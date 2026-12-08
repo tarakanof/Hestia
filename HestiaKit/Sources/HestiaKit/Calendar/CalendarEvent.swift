@@ -1,0 +1,57 @@
+import Foundation
+
+/// A calendar's colour, in sRGB components from 0 to 1.
+public struct EventColor: Equatable, Hashable, Sendable {
+    public var red: Double
+    public var green: Double
+    public var blue: Double
+
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+}
+
+/// One event from the iPad's calendars, read only. Never logged or sent anywhere.
+public struct CalendarEvent: Equatable, Identifiable, Sendable {
+    /// Unique per occurrence, so repeating events don't collide.
+    public var id: String
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var isAllDay: Bool
+    public var calendarID: String
+    /// The calendar's name; calendars are usually one per person ("Mila").
+    public var calendarTitle: String
+    public var color: EventColor
+
+    public init(
+        id: String, title: String, start: Date, end: Date, isAllDay: Bool,
+        calendarID: String, calendarTitle: String = "", color: EventColor
+    ) {
+        self.id = id
+        self.title = title
+        self.start = start
+        self.end = end
+        self.isAllDay = isAllDay
+        self.calendarID = calendarID
+        self.calendarTitle = calendarTitle
+        self.color = color
+    }
+
+    /// Whether any part of the event falls in `[start, end)`. A zero-length event
+    /// counts when it starts inside.
+    func overlaps(_ interval: DateInterval) -> Bool {
+        if end <= start {
+            return start >= interval.start && start < interval.end
+        }
+        return start < interval.end && end > interval.start
+    }
+}
+
+/// Where the events come from (EventKit in the app, a fake in tests).
+public protocol CalendarSource: Sendable {
+    /// Events overlapping `interval`, from the calendars Hestia shows.
+    func events(in interval: DateInterval) async throws -> [CalendarEvent]
+}

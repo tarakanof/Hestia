@@ -15,6 +15,8 @@ enum Log {
 
     static let app = Logger(subsystem: subsystem, category: "app")
     static let display = Logger(subsystem: subsystem, category: "display")
+    /// Access and counts only: never titles or other event data.
+    static let calendar = Logger(subsystem: subsystem, category: "calendar")
 
     static func launch() {
         let info = Bundle.main.infoDictionary ?? [:]

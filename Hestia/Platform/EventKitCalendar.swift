@@ -1,0 +1,54 @@
+import CoreGraphics
+import EventKit
+import HestiaKit
+
+/// Reads events from every calendar on the iPad through EventKit. Read only:
+/// Hestia never saves, changes or deletes anything in the store.
+final class EventKitCalendar: CalendarSource, @unchecked Sendable {
+    /// Posted by EventKit whenever events change, including iCloud syncs.
+    static let changed = Notification.Name.EKEventStoreChanged
+
+    let store = EKEventStore()
+
+    func requestAccess() async -> Bool {
+        if #available(iOS 17.0, *) {
+            return (try? await store.requestFullAccessToEvents()) ?? false
+        } else {
+            return (try? await store.requestAccess(to: .event)) ?? false
+        }
+    }
+
+    func events(in interval: DateInterval) async throws -> [CalendarEvent] {
+        let predicate = store.predicateForEvents(
+            withStart: interval.start, end: interval.end, calendars: nil
+        )
+        return store.events(matching: predicate).map(Self.event)
+    }
+
+    static func event(_ event: EKEvent) -> CalendarEvent {
+        let start = event.startDate ?? Date.distantPast
+        return CalendarEvent(
+            // One identifier per occurrence: repeating events share the item's.
+            id: "\(event.calendarItemIdentifier)@\(start.timeIntervalSinceReferenceDate)",
+            title: event.title ?? "",
+            start: start,
+            end: event.endDate ?? start,
+            isAllDay: event.isAllDay,
+            calendarID: event.calendar?.calendarIdentifier ?? "",
+            calendarTitle: event.calendar?.title ?? "",
+            color: color(event.calendar?.cgColor)
+        )
+    }
+
+    /// The calendar's colour in sRGB; grey when there is none.
+    static func color(_ cgColor: CGColor?) -> EventColor {
+        guard
+            let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let rgb = cgColor?.converted(to: space, intent: .defaultIntent, options: nil),
+            let c = rgb.components, c.count >= 3
+        else {
+            return EventColor(red: 0.55, green: 0.53, blue: 0.5)
+        }
+        return EventColor(red: Double(c[0]), green: Double(c[1]), blue: Double(c[2]))
+    }
+}
