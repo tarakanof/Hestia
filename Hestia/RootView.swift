@@ -54,6 +54,10 @@ struct RootView: View {
         }
         .task {
             while !Task.isCancelled {
+                // HA's login page and the keyboard are other windows whose
+                // touches Hestia never sees: hold Active while a sign-in runs,
+                // so Settings doesn't time out and close under it.
+                if homeAssistant.status == .signingIn { model.send(.touch) }
                 model.send(.tick)
                 await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
