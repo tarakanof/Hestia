@@ -1,0 +1,62 @@
+import HestiaKit
+import SwiftUI
+
+/// The Frame theme (design note "Look and themes"): warm paper, ink, thick
+/// rules, narrow heavy numbers and serif text. System fonts stand in for
+/// Archivo and Instrument Serif until they are bundled.
+enum Frame {
+    static let paper = Color(red: 0.949, green: 0.933, blue: 0.902)  // #F2EEE6
+    static let card = Color(red: 0.984, green: 0.980, blue: 0.965)  // #FBFAF6
+    static let fill = Color(red: 0.914, green: 0.890, blue: 0.847)  // #E9E3D8
+    static let ink = Color(red: 0.078, green: 0.078, blue: 0.078)  // #141414
+    static let mute = Color(red: 0.549, green: 0.529, blue: 0.494)  // #8C877E
+    static let alert = Color(red: 0.878, green: 0.192, blue: 0.169)  // #E0312B
+
+    /// Narrow heavy numbers (clock, temperatures).
+    static func number(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .heavy).width(.compressed).monospacedDigit()
+    }
+
+    /// Dates, headings and notes.
+    static func serif(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .regular, design: .serif)
+    }
+
+    /// Small uppercase labels.
+    static func caps(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .heavy)
+    }
+
+    static func text(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
+        .system(size: size, weight: weight)
+    }
+}
+
+/// A full-width ink rule.
+struct FrameRule: View {
+    var height: CGFloat = 3
+
+    var body: some View {
+        Rectangle().fill(Frame.ink).frame(height: height)
+    }
+}
+
+/// "TUESDAY 8 December": caps weekday, serif day and month.
+struct FrameDateLine: View {
+    let date: Date
+    var size: CGFloat = 20
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: size * 0.4) {
+            Text(date.formatted(.dateTime.weekday(.wide)).uppercased())
+                .font(Frame.caps(size))
+                .tracking(size * 0.07)
+            Text(date.formatted(.dateTime.day().month(.wide)))
+                .font(Frame.serif(size * 1.45))
+        }
+    }
+}
+
+extension EventColor {
+    var color: Color { Color(red: red, green: green, blue: blue) }
+}
