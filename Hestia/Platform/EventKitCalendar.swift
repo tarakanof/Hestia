@@ -11,6 +11,11 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
     let store = EKEventStore()
 
     func requestAccess() async -> Bool {
+        // Ask only while undecided. On iPadOS 16 a second request after the
+        // answer never returned, so a recheck reads the status instead.
+        // `.authorized` is the same value as iOS 17's `.fullAccess`.
+        let status = EKEventStore.authorizationStatus(for: .event)
+        guard status == .notDetermined else { return status == .authorized }
         if #available(iOS 17.0, *) {
             return (try? await store.requestFullAccessToEvents()) ?? false
         } else {
