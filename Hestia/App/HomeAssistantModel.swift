@@ -37,7 +37,7 @@ final class HomeAssistantModel: ObservableObject {
             case .unreachable: "Couldn't reach Home Assistant at that address."
             case .notHomeAssistant: "That address didn't answer like Home Assistant."
             case .serverError: "Home Assistant answered with an error. Try again later."
-            case .couldNotSave: "Couldn't keep the sign-in on this iPad. Try again."
+            case .couldNotSave: "Couldn't update the sign-in stored on this iPad. Try again."
             }
         }
     }
@@ -74,7 +74,7 @@ final class HomeAssistantModel: ObservableObject {
             let code = try HAAuth.code(fromCallback: callback, config: config, state: state)
             try await session.signIn(server: server, code: code)
             guard try await answersLikeHomeAssistant() else {
-                await session.signOut()
+                try? await session.signOut()
                 throw HAAuthError.malformedResponse
             }
             status = .signedIn(server)
@@ -82,7 +82,7 @@ final class HomeAssistantModel: ObservableObject {
         } catch is WebSignInCancelled {
             status = .signedOut
         } catch {
-            if await session.server != nil { await session.signOut() }
+            if await session.server != nil { try? await session.signOut() }
             status = .signedOut
             problem = Self.problem(for: error)
             Log.homeAssistant.error("sign-in failed: \(String(describing: self.problem!), privacy: .public)")
@@ -90,10 +90,15 @@ final class HomeAssistantModel: ObservableObject {
     }
 
     func signOut() async {
-        await session.signOut()
-        status = .signedOut
-        problem = nil
-        Log.homeAssistant.notice("signed out")
+        do {
+            try await session.signOut()
+            status = .signedOut
+            problem = nil
+            Log.homeAssistant.notice("signed out")
+        } catch {
+            problem = .couldNotSave
+            Log.homeAssistant.error("sign-out failed: keychain")
+        }
     }
 
     /// `GET /api/` answers `{"message": "API running."}` with a valid token.

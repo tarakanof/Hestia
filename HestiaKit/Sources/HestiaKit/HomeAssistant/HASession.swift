@@ -105,10 +105,16 @@ public actor HASession {
         return try await transport.data(for: request)
     }
 
-    /// Revokes the tokens on the server when it can be reached, and forgets
-    /// them either way.
-    public func signOut() async {
+    /// Deletes the stored credentials, then revokes them on the server when it
+    /// can be reached. Throws `.storage`, still signed in, when the Keychain
+    /// keeps them: otherwise they'd come back on the next launch.
+    public func signOut() async throws {
         let signedIn = credentials
+        do {
+            try store.clear()
+        } catch {
+            throw HAAuthError.storage
+        }
         forget()
         if let signedIn {
             let request = HAAuth.revokeRequest(server: signedIn.server, refreshToken: signedIn.refreshToken)

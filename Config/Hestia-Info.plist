@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Keys the generated Info.plist can't express; Xcode merges them in.
+<!-- Keys the generated Info.plist can't express (or that belong with them);
+     Xcode merges them in. NSLocalNetworkUsageDescription is the text of iPadOS's
+     local-network permission prompt, which a 192.168.x.x connection triggers.
      Local networking: Home Assistant usually runs at a plain-HTTP address on the
      home network (http://192.168.x.x:8123, http://homeassistant.local:8123).
      HAServer refuses plain HTTP to anything else. -->
 <plist version="1.0">
 <dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Hestia connects to Home Assistant on your home network.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

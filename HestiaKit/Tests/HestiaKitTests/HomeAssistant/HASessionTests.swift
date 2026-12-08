@@ -54,6 +54,15 @@ private final class BrokenStore: HACredentialStore, @unchecked Sendable {
     func clear() throws {}
 }
 
+/// Saves, but can't delete.
+private final class StuckStore: HACredentialStore, @unchecked Sendable {
+    struct Refused: Error {}
+    var saved: HACredentials?
+    func load() throws -> HACredentials? { saved }
+    func save(_ credentials: HACredentials) throws { saved = credentials }
+    func clear() throws { throw Refused() }
+}
+
 private final class Clock: @unchecked Sendable {
     var now = Date(timeIntervalSince1970: 1_000_000)
 }
@@ -196,18 +205,31 @@ struct HASessionTests {
         let (s, transport, store, _) = try await signedInSession()
         transport.answer("/auth/revoke", 200, "")
 
-        await s.signOut()
+        try await s.signOut()
 
         #expect(transport.sent(to: "/auth/revoke").count == 1)
         #expect(store.saved == nil)
         #expect(await s.server == nil)
     }
 
+    @Test func staysSignedInWhenTheCredentialsCannotBeDeleted() async throws {
+        let transport = FakeTransport()
+        let store = StuckStore()
+        let s = HASession(store: store, transport: transport, config: testConfig)
+        transport.answer("/auth/token", 200, signedIn)
+        try await s.signIn(server: testServer, code: "abc123")
+
+        await #expect(throws: HAAuthError.storage) { try await s.signOut() }
+
+        #expect(await s.server == testServer)
+        #expect(transport.sent(to: "/auth/revoke").isEmpty)
+    }
+
     @Test func signingOutForgetsEvenWhenTheRevokeFails() async throws {
         let (s, transport, store, _) = try await signedInSession()
         transport.fail("/auth/revoke")
 
-        await s.signOut()
+        try await s.signOut()
 
         #expect(store.saved == nil)
     }
