@@ -1,0 +1,11 @@
+# gitleaks configuration - secret scanning. Extends the built-in ruleset.
+# Keep allowlists narrow (over-broad ones hide real leaks). Add verified false
+# positives by exact value or path under an [allowlist] block, e.g.:
+#   [allowlist]
+#   description = "Repo-specific allowlist"
+#   regexes = ['''<exact-false-positive-value>''']
+#   paths   = ['''path/to/generated/.*''']
+title = "gitleaks config"
+
+[extend]
+useDefault = true

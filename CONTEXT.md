@@ -1,0 +1,54 @@
+# CONTEXT.md
+
+> Domain language and architecture orientation. Read by agents so names and tests
+> match the project. Full v1 design: `~/Obsidian/Personal/Hestia/Specs/2026-12-08-hestia-v1-design.md`.
+
+## What this is
+
+Hestia: an iPadOS app for a wall-mounted iPad that shows clock, weather and the
+family calendar, reacts to people in the room, and opens the Home Assistant
+dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
+
+## Domain glossary
+
+- **Panel**: one wall-mounted iPad running Hestia.
+- **Display state**: what the panel shows now. One of:
+  - **Ambient**: nobody there; large clock + current weather, dim.
+  - **Glance**: a person is seen; today + tomorrow agenda and forecast.
+  - **Active**: someone touched the screen; navigable screens.
+  - **Night**: during night hours; very dim clock, only a touch wakes it.
+- **Night hours**: the configured time range for Night (default 23:00–07:00).
+- **Presence**: whether a person is in front of the panel, from sampled
+  front-camera frames run through Vision person detection, on the device.
+- **Screen**: a full-screen view in Active: Calendar (Agenda / Week / Month),
+  Weather, Dashboard, Settings.
+- **Dashboard**: the Home Assistant web frontend in a web view (optional).
+- **Home Apple ID**: the Apple ID the wall iPad signs in to; family calendars are
+  shared to it and read through EventKit.
+- **HA link**: optional connection to Home Assistant as a mobile_app device that
+  reports battery, charging, presence and display state.
+- **Lockdown**: keeping the iPad in Hestia: Single App Mode on a supervised iPad
+  (recommended) or Guided Access.
+
+## Architecture orientation
+
+- `Hestia/` (app target): SwiftUI screens, app wiring, and thin adapters over
+  Apple frameworks (camera, EventKit, WeatherKit, battery, Keychain, web auth,
+  WKWebView).
+- `HestiaKit/` (Swift package, no UIKit): display state machine and night
+  schedule, presence policy, calendar and weather models and layout logic, HA
+  client (OAuth tokens, mobile_app registration, sensor payloads). Defines the
+  protocols the app's adapters implement, so logic is tested with fakes.
+
+Data flow: adapters produce inputs (person seen, touch, clock, events, weather,
+battery) → HestiaKit computes display state and view models → SwiftUI renders;
+the HA client sends sensor updates when inputs change.
+
+## External systems & trust boundaries
+
+- **EventKit / iCloud**: read-only calendar access; data stays on the iPad.
+- **WeatherKit**: Apple's weather service, authenticated by the app's
+  entitlement; results cached on the iPad.
+- **Home Assistant** (optional): OAuth sign-in, mobile_app webhook for sensors,
+  web view with external auth. Tokens live in the Keychain.
+- **Person at the panel**: can touch screens; settings need the PIN.

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Pre-commit secret scan via gitleaks. Scans STAGED changes only, so it catches a
+# secret before it ever lands in a commit (which .gitignore cannot do).
+#
+# Activate once per clone:   git config core.hooksPath .githooks
+# Requires gitleaks:         https://github.com/gitleaks/gitleaks
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks not installed - skipping secret scan. See https://github.com/gitleaks/gitleaks" >&2
+  exit 0
+fi
+
+# gitleaks >=8.19 uses 'git --staged'; older versions use 'protect --staged'.
+if gitleaks git --help >/dev/null 2>&1; then
+  gitleaks git --staged --no-banner --redact -v
+else
+  gitleaks protect --staged --no-banner --redact -v
+fi

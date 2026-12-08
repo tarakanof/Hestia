@@ -1,0 +1,27 @@
+# 5. Calendars from EventKit, weather from WeatherKit
+
+Date: 2026-12-08
+
+## Status
+
+Accepted
+
+## Context
+
+The family uses Apple (iCloud) calendars, which are not in Home Assistant. The
+main value of v1 is calendar, weather and screensavers; HA should be optional.
+
+## Decision
+
+- Calendars: read the iPad's own calendars through **EventKit**, read-only. The
+  wall iPad signs in to a dedicated home Apple ID that family members share
+  calendars with.
+- Weather: **Apple WeatherKit** (paid developer account), location set once in
+  Settings, cached for offline display, with Apple Weather attribution shown.
+- Hestia works fully without Home Assistant.
+
+## Consequences
+
+- No calendar passwords or CalDAV code in Hestia; EventKit keeps an offline copy.
+- Calendar-driven HA automations would need the calendars added to HA separately.
+- WeatherKit ties weather to the Apple developer account and its quota.

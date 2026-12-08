@@ -1,0 +1,27 @@
+name: CI
+
+# Swift needs macOS. Enable "Require status checks to pass" in
+# Settings -> Branches for `main` and mark this job required.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Cancel superseded runs on PRs only; never cancel an in-flight main build.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  swift:
+    name: Swift (iPadOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check
+        run: ./scripts/check.sh
