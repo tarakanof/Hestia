@@ -19,8 +19,10 @@ can't debug on devices below iOS 17.
   storage, with `if #available` only for optional extras.
 - iPad only, **landscape only**.
 - Daily development and tests run in the iPad simulator. Builds reach the device
-  through TestFlight or Apple Configurator. Xcode 26.6 is kept alongside Xcode 27
-  for on-device debugging.
+  through Apple Configurator's `cfgutil install-app` (or TestFlight), and its
+  `cfgutil syslog` replaces the debugger for device checks
+  (`docs/testing/device-testing.md`). Xcode 26.6 would allow on-device debugging,
+  but Apple lists it for macOS Tahoe 26.x only, so it is optional, not relied on.
 - Memory budget is treated as a constraint: the HA web view is loaded only while
   the dashboard screen is open.
 
@@ -28,4 +30,5 @@ can't debug on devices below iOS 17.
 
 - Hestia runs on old iPads that are otherwise retired, which suits a wall panel.
 - Newer Swift/SwiftUI conveniences wait until the floor is raised (a new ADR).
-- On-device debugging needs a second Xcode install.
+- No debugger on the device: device issues are diagnosed from logs, so logging
+  has to be good from the start.

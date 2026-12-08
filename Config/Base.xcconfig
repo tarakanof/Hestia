@@ -1,0 +1,9 @@
+// Shared build settings for all targets. Signing identity and bundle prefix
+// can be overridden per machine in Local.xcconfig (git-ignored); copy
+// Local.xcconfig.example to start.
+
+HESTIA_BUNDLE_ID_PREFIX = io.github.tarakanof
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+
+#include? "Local.xcconfig"

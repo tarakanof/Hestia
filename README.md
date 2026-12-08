@@ -15,10 +15,17 @@ Status: early design. Nothing to install yet.
 See [AGENTS.md](AGENTS.md) for how work is done here, and
 [docs/adr](docs/adr) for decisions.
 
+Requirements: Xcode 26 or later. The app targets iPadOS 16.
+
 ```bash
-git config core.hooksPath .githooks   # secret scanning, once per clone
-./scripts/check.sh
+git config core.hooksPath .githooks              # secret scanning, once per clone
+cp Config/Local.xcconfig.example Config/Local.xcconfig   # set DEVELOPMENT_TEAM
+./scripts/check.sh                               # HestiaKit + app tests
+open Hestia.xcodeproj
 ```
+
+Testing on a physical iPad running iPadOS 16: see
+[docs/testing/device-testing.md](docs/testing/device-testing.md).
 
 ## License
 
