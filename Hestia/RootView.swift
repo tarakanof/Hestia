@@ -15,6 +15,11 @@ struct RootView: View {
             changes: (.default, EventKitCalendar.changed)
         )
     }()
+    @StateObject private var homeAssistant = HomeAssistantModel(
+        session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
+        web: SystemWebSignIn()
+    )
+    @State private var showsSettings = false
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -30,10 +35,17 @@ struct RootView: View {
             case .night: NightScreen()
             }
         }
+        .overlay(alignment: .topTrailing) {
+            SettingsCorner { showsSettings = true }
+        }
+        .sheet(isPresented: $showsSettings) {
+            SettingsSheet(homeAssistant: homeAssistant)
+        }
         .background(TouchObserver { model.send(.touch) })
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .task { await calendar.start() }
+        .task { await homeAssistant.load() }
         .onAppear {
             if DebugOptions.current.simulatePerson {
                 model.send(.presence(personSeen: true))

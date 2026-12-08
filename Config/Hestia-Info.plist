@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keys the generated Info.plist can't express; Xcode merges them in.
+     Local networking: Home Assistant usually runs at a plain-HTTP address on the
+     home network (http://192.168.x.x:8123, http://homeassistant.local:8123).
+     HAServer refuses plain HTTP to anything else. -->
+<plist version="1.0">
+<dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

@@ -1,0 +1,119 @@
+import Foundation
+import HestiaKit
+
+/// Opens HA's login page and returns the redirect it ends on. The app uses
+/// `ASWebAuthenticationSession`; tests play the page.
+@MainActor
+protocol WebSignIn {
+    func signIn(at url: URL, callbackScheme: String) async throws -> URL
+}
+
+/// The person closed the login page.
+struct WebSignInCancelled: Error {}
+
+/// The Home Assistant link as Settings shows it: signed in or not, and what
+/// went wrong last.
+@MainActor
+final class HomeAssistantModel: ObservableObject {
+    enum Status: Equatable {
+        case signedOut
+        case signingIn
+        case signedIn(HAServer)
+    }
+
+    enum Problem: Equatable {
+        case badAddress
+        case refused
+        case unreachable
+        case notHomeAssistant
+        case serverError
+
+        var message: String {
+            switch self {
+            case .badAddress:
+                "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address."
+            case .refused: "Home Assistant didn't accept the sign-in. Try again."
+            case .unreachable: "Couldn't reach Home Assistant at that address."
+            case .notHomeAssistant: "That address didn't answer like Home Assistant."
+            case .serverError: "Home Assistant answered with an error. Try again later."
+            }
+        }
+    }
+
+    @Published private(set) var status = Status.signedOut
+    @Published private(set) var problem: Problem?
+
+    let session: HASession
+    private let web: WebSignIn
+    private let config: HAAuthConfig
+
+    init(session: HASession, web: WebSignIn, config: HAAuthConfig = .hestia) {
+        self.session = session
+        self.web = web
+        self.config = config
+    }
+
+    /// Shows a sign-in kept from an earlier launch.
+    func load() async {
+        if let server = await session.server { status = .signedIn(server) }
+    }
+
+    func signIn(address: String) async {
+        problem = nil
+        guard let server = HAServer(address) else {
+            problem = .badAddress
+            return
+        }
+        status = .signingIn
+        let state = UUID().uuidString
+        do {
+            let url = HAAuth.authorizeURL(server: server, config: config, state: state)
+            let callback = try await web.signIn(at: url, callbackScheme: config.redirectURI.scheme ?? "hestia")
+            let code = try HAAuth.code(fromCallback: callback, config: config, state: state)
+            try await session.signIn(server: server, code: code)
+            guard try await answersLikeHomeAssistant() else {
+                await session.signOut()
+                throw HAAuthError.malformedResponse
+            }
+            status = .signedIn(server)
+            Log.homeAssistant.notice("signed in")
+        } catch is WebSignInCancelled {
+            status = .signedOut
+        } catch {
+            if await session.server != nil { await session.signOut() }
+            status = .signedOut
+            problem = Self.problem(for: error)
+            Log.homeAssistant.error("sign-in failed: \(String(describing: self.problem!), privacy: .public)")
+        }
+    }
+
+    func signOut() async {
+        await session.signOut()
+        status = .signedOut
+        problem = nil
+        Log.homeAssistant.notice("signed out")
+    }
+
+    /// `GET /api/` answers `{"message": "API running."}` with a valid token.
+    private func answersLikeHomeAssistant() async throws -> Bool {
+        let (data, http) = try await session.send(path: "/api/")
+        struct Answer: Decodable { var message: String }
+        guard http.statusCode == 200,
+              let answer = try? JSONDecoder().decode(Answer.self, from: data)
+        else { return false }
+        return answer.message == "API running."
+    }
+
+    private static func problem(for error: Error) -> Problem {
+        switch error {
+        case let error as HAAuthError:
+            switch error {
+            case .stateMismatch, .rejected, .signedOut: .refused
+            case .malformedResponse: .notHomeAssistant
+            case .server: .serverError
+            }
+        case is URLError: .unreachable
+        default: .unreachable
+        }
+    }
+}
