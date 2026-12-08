@@ -24,12 +24,17 @@ struct HADiscoveryTests {
         #expect(HADiscovery.found(txt: txt, serviceName: "x")?.server.url.absoluteString == "http://192.168.0.36:8123")
     }
 
-    @Test func fallsBackToTheOtherAddresses() {
+    @Test func fallsBackToTheBaseAddress() {
         var txt = announced
         txt["internal_url"] = ""
-        txt["base_url"] = ""
-        txt["external_url"] = "https://home.example.com"
-        #expect(HADiscovery.found(txt: txt, serviceName: "x")?.server.url.absoluteString == "https://home.example.com")
+        txt["base_url"] = "https://homeassistant.local:8123"
+        #expect(HADiscovery.found(txt: txt, serviceName: "x")?.server.url.absoluteString == "https://homeassistant.local:8123")
+    }
+
+    @Test func dropsControlCharactersFromTheName() {
+        var txt = announced
+        txt["location_name"] = "Home\nAssistant\u{202E}"
+        #expect(HADiscovery.found(txt: txt, serviceName: "x")?.name == "HomeAssistant")
     }
 
     @Test func namesItByTheServiceWhenTheLocationIsBlank() {
@@ -44,9 +49,13 @@ struct HADiscoveryTests {
         #expect(HADiscovery.found(txt: txt, serviceName: "x")?.name.count == 60)
     }
 
-    /// Anyone on the network can announce the service: an address the typed
-    /// field would refuse is refused here too.
+    /// Anyone on the network can announce the service, so only an address on
+    /// the home network is offered: a rogue announcement can't send the login
+    /// to a look-alike page on the internet.
     @Test(arguments: [
+        ["internal_url": "", "base_url": "", "external_url": "https://home.example.com"],
+        ["internal_url": "https://home.example.com"],
+        ["base_url": "https://8.8.8.8:8123"],
         [String: String](),
         ["internal_url": "", "base_url": "", "external_url": ""],
         ["internal_url": "http://8.8.8.8:8123"],
