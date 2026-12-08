@@ -29,6 +29,7 @@ struct RootView: View {
         .onAppear { applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: scenePhase) { phase in
+            Log.app.notice("scene \(String(describing: phase), privacy: .public)")
             // Catch up on the time spent away before lighting the screen.
             if phase == .active {
                 model.send(.tick)
@@ -39,9 +40,10 @@ struct RootView: View {
 
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
-        screenBrightness.set(
-            phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
-        )
+        let level = phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
+        if screenBrightness.set(level) {
+            Log.brightness(level)
+        }
     }
 }
 

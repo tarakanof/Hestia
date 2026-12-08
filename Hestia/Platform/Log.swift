@@ -1,0 +1,49 @@
+import Foundation
+import HestiaKit
+import os
+
+/// Hestia's unified-log messages, read from the wall iPad with
+/// `scripts/device.sh logs` (see `docs/testing/device-testing.md`).
+///
+/// Rules: log at `.notice` or above what an agent needs to see on the device
+/// (the system keeps those; `.info` and `.debug` are mostly dropped). Mark a value
+/// `.public` only when it holds no personal data. Never log secrets, calendar
+/// contents, camera images or audio; the presence result (seen / not seen) is
+/// allowed (AGENTS.md → Security).
+enum Log {
+    static let subsystem = Bundle.main.bundleIdentifier ?? "io.github.tarakanof.hestia"
+
+    static let app = Logger(subsystem: subsystem, category: "app")
+    static let display = Logger(subsystem: subsystem, category: "display")
+
+    static func launch() {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        let os = ProcessInfo.processInfo.operatingSystemVersionString
+        app.notice("launch version \(version, privacy: .public) (\(build, privacy: .public)) on \(os, privacy: .public)")
+    }
+
+    static func displayChange(_ change: DisplayChange) {
+        display.notice("state \(change.from.rawValue, privacy: .public) -> \(change.to.rawValue, privacy: .public) on \(change.cause.logName, privacy: .public)")
+    }
+
+    static func brightness(_ level: Double?) {
+        if let level {
+            display.notice("brightness \(level, format: .fixed(precision: 2), privacy: .public)")
+        } else {
+            display.notice("brightness restored")
+        }
+    }
+}
+
+extension DisplayInput {
+    /// A short name for the log; presence carries only seen / not seen.
+    var logName: String {
+        switch self {
+        case .touch: "touch"
+        case .tick: "tick"
+        case .presence(let personSeen): personSeen ? "person seen" : "nobody seen"
+        }
+    }
+}
