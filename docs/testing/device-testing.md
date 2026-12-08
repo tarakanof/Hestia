@@ -7,6 +7,12 @@ Configurator tools still work with it, so the loop on the device is
 
 ## One-time setup
 
+iPadOS 16 runs a build signed for registered devices (development or ad hoc)
+only with **Settings → Privacy & Security → Developer Mode** on. An erase turns
+it off, and while it is off Single App Mode keeps retrying the launch and the
+screen stays black (the log shows `Developer mode is required to run this
+application`). It can only be switched on at the iPad.
+
 1. Install **Apple Configurator** from the Mac App Store.
 2. On the iPad, set **Settings → Display & Brightness → Auto-Lock** to **Never**.
 3. Connect the iPad by USB and tap **Trust** on the iPad.
@@ -22,7 +28,7 @@ Configurator tools still work with it, so the loop on the device is
 tool. Builds and pulled logs go to `.device/` (git-ignored).
 
 ```bash
-scripts/device.sh run                  # build an ad hoc IPA and install it (no Developer Mode needed)
+scripts/device.sh run                  # build an ad hoc IPA and install it
 scripts/device.sh logs                 # stream Hestia's messages; Ctrl-C stops
 scripts/device.sh logs --out FILE      # same, appended to FILE (agents run this in the background)
 scripts/device.sh logs --system        # every line naming Hestia (UIKit, SpringBoard, RunningBoard)
@@ -39,9 +45,11 @@ scripts/device.sh info                 # iPadOS version, battery, charging, supe
 - `collect` runs `log collect --device-udid`, which macOS allows only as root.
   An agent asks the owner for the password with a secret prompt and passes it
   as a file in `HESTIA_SUDO_PASSWORD_FILE`.
-- After `install`, iPadOS stops the running copy and doesn't restart it. Until
-  Single App Mode is set up (#11, the app then starts by itself), someone taps
-  the Hestia icon once. That tap is the only thing to ask the owner for.
+- After `install`, iPadOS stops the running copy and doesn't restart it:
+  someone taps the Hestia icon once. That tap is the only thing to ask the
+  owner for. Keep Single App Mode off while developing: on 2026-12-08 Hestia
+  did not come back under it after a reinstall or a restart, and removing it
+  left the screen frozen until `cfgutil restart` (details in #11).
 
 ## What the app logs
 

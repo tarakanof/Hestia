@@ -13,8 +13,8 @@ usage() {
   cat <<'EOF'
 usage: scripts/device.sh <command>
 
-  build                      archive and export an ad hoc IPA (runs without
-                             Developer Mode, also on a supervised iPad)
+  build                      archive and export an ad hoc IPA (the iPad needs
+                             Developer Mode on; see device-testing.md)
   install [ipa]              install the IPA on the attached iPad
   run                        build, then install
   logs [--system|--all] [--out FILE]
@@ -76,8 +76,8 @@ cmd_install() {
   local ipa="${1:-$IPA}"
   [ -f "$ipa" ] || die "no IPA at $ipa (run: scripts/device.sh build)"
   "$CFG" install-app "$ipa"
-  echo "Installed. iPadOS stops the old copy; until Single App Mode is set up" \
-    "(issue #11), someone taps the Hestia icon to start it." >&2
+  echo "Installed. iPadOS stops the old copy; someone taps the Hestia icon" \
+    "to start it." >&2
 }
 
 # Hestia's own messages, plus the system's lines about it ending: termination,
@@ -122,7 +122,7 @@ cmd_collect() {
     shift
   done
   local udid dir
-  udid="$("$CFG" --format JSON get UDID \
+  udid="$({ "$CFG" --format JSON get UDID || true; } \
     | jq -r '.Output | to_entries[] | select(.key != "Errors") | .value.UDID' | head -1 || true)"
   [ -n "$udid" ] || die "no iPad attached"
   dir="$OUT/collect-$(date +%Y%m%d-%H%M%S)"
@@ -143,7 +143,8 @@ cmd_collect() {
 
 cmd_info() {
   need_cfgutil
-  "$CFG" --format JSON get name firmwareVersion batteryCurrentCapacity batteryIsCharging isSupervised \
+  # cfgutil get exits 1 on a supervised iPad even when it answers.
+  { "$CFG" --format JSON get name firmwareVersion batteryCurrentCapacity batteryIsCharging isSupervised || true; } \
     | jq '.Output | del(.Errors)'
 }
 

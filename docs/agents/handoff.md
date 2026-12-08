@@ -43,8 +43,9 @@ and per-state brightness. Presence is never "seen" until #7.
 
 - Brightness levels are untried on hardware (the simulator ignores them).
 - 2 GB RAM on the target iPad: web view + camera + SwiftUI; measure early (#7).
-- After an install someone taps the Hestia icon once; Single App Mode (#11)
-  removes that.
+- After an install someone taps the Hestia icon once. Single App Mode didn't
+  relaunch Hestia after a reinstall or restart in a first try (#11); keep it off
+  while developing.
 - HA OAuth `client_id` needs a public page (GitHub Pages) with the redirect link (#9).
 - WeatherKit capability not added yet; comes with #5.
 
