@@ -1,0 +1,161 @@
+import Foundation
+
+/// Sends a request and returns the HTTP answer; URLSession in the app, a fake
+/// in tests.
+public protocol HTTPTransport: Sendable {
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+/// What a signed-in panel keeps between launches (in the Keychain).
+public struct HACredentials: Codable, Equatable, Sendable {
+    public var server: HAServer
+    public var refreshToken: String
+    public var accessToken: String
+    public var expiresAt: Date
+
+    public init(server: HAServer, refreshToken: String, accessToken: String, expiresAt: Date) {
+        self.server = server
+        self.refreshToken = refreshToken
+        self.accessToken = accessToken
+        self.expiresAt = expiresAt
+    }
+}
+
+public protocol HACredentialStore: Sendable {
+    func load() throws -> HACredentials?
+    func save(_ credentials: HACredentials) throws
+    func clear() throws
+}
+
+/// The signed-in link to one Home Assistant server: keeps the tokens, renews
+/// the access token before it runs out, and signs out when HA refuses the
+/// refresh token.
+public actor HASession {
+    /// Renew this long before the access token expires.
+    static let margin: TimeInterval = 60
+
+    private let store: HACredentialStore
+    private let transport: HTTPTransport
+    private let config: HAAuthConfig
+    private let now: @Sendable () -> Date
+    private var credentials: HACredentials?
+    private var refreshing: Task<String, Error>?
+
+    public init(
+        store: HACredentialStore,
+        transport: HTTPTransport,
+        config: HAAuthConfig = .hestia,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.store = store
+        self.transport = transport
+        self.config = config
+        self.now = now
+        credentials = try? store.load()
+    }
+
+    /// The server this panel is signed in to, or nil.
+    public var server: HAServer? { credentials?.server }
+
+    /// Swaps the login page's code for tokens and keeps them.
+    public func signIn(server: HAServer, code: String) async throws {
+        let request = HAAuth.tokenRequest(server: server, grant: .code(code), config: config)
+        let (data, http) = try await transport.data(for: request)
+        let tokens = try HAAuth.tokens(from: data, response: http, now: now())
+        guard let refreshToken = tokens.refreshToken else { throw HAAuthError.malformedResponse }
+        let signedIn = HACredentials(
+            server: server, refreshToken: refreshToken,
+            accessToken: tokens.accessToken, expiresAt: tokens.expiresAt
+        )
+        try store.save(signedIn)
+        refreshing?.cancel()
+        refreshing = nil
+        credentials = signedIn
+    }
+
+    /// A valid access token, renewed first when it is about to run out.
+    public func accessToken() async throws -> String {
+        guard let credentials else { throw HAAuthError.signedOut }
+        if credentials.expiresAt.timeIntervalSince(now()) > Self.margin {
+            return credentials.accessToken
+        }
+        return try await refresh()
+    }
+
+    /// Sends a request to an API path with the access token; after a 401 it
+    /// renews the token once and tries again.
+    public func send(path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
+        guard let server else { throw HAAuthError.signedOut }
+        var request = URLRequest(url: server.url(path: path))
+        request.httpMethod = method
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        request.setValue("Bearer \(try await accessToken())", forHTTPHeaderField: "Authorization")
+        let answer = try await transport.data(for: request)
+        guard answer.1.statusCode == 401 else { return answer }
+        request.setValue("Bearer \(try await refresh())", forHTTPHeaderField: "Authorization")
+        return try await transport.data(for: request)
+    }
+
+    /// Revokes the tokens on the server when it can be reached, and forgets
+    /// them either way.
+    public func signOut() async {
+        let signedIn = credentials
+        forget()
+        if let signedIn {
+            let request = HAAuth.revokeRequest(server: signedIn.server, refreshToken: signedIn.refreshToken)
+            _ = try? await transport.data(for: request)
+        }
+    }
+
+    /// One renewal at a time; callers arriving meanwhile wait for it.
+    private func refresh() async throws -> String {
+        if let refreshing { return try await refreshing.value }
+        guard let used = credentials else { throw HAAuthError.signedOut }
+        let request = HAAuth.tokenRequest(server: used.server, grant: .refresh(used.refreshToken), config: config)
+        let transport = transport
+        let now = now
+        // The task runs on this actor, so the bookkeeping below needs no hop.
+        let task = Task { () throws -> String in
+            let (data, http) = try await transport.data(for: request)
+            let tokens: HATokens
+            do {
+                tokens = try HAAuth.tokens(from: data, response: http, now: now())
+            } catch HAAuthError.rejected {
+                self.refused(used)
+                throw HAAuthError.signedOut
+            }
+            self.renewed(used, with: tokens)
+            return tokens.accessToken
+        }
+        refreshing = task
+        defer { if refreshing == task { refreshing = nil } }
+        return try await task.value
+    }
+
+    /// Keeps a renewed token, unless the panel signed out or in again meanwhile.
+    private func renewed(_ used: HACredentials, with tokens: HATokens) {
+        guard credentials?.refreshToken == used.refreshToken else { return }
+        var updated = used
+        updated.accessToken = tokens.accessToken
+        updated.expiresAt = tokens.expiresAt
+        updated.refreshToken = tokens.refreshToken ?? used.refreshToken
+        credentials = updated
+        try? store.save(updated)
+    }
+
+    /// HA no longer accepts the refresh token: the panel is signed out.
+    private func refused(_ used: HACredentials) {
+        guard credentials?.refreshToken == used.refreshToken else { return }
+        forget()
+    }
+
+    private func forget() {
+        refreshing?.cancel()
+        refreshing = nil
+        credentials = nil
+        try? store.clear()
+    }
+}
