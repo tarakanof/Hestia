@@ -12,6 +12,11 @@ the Ambient and Night clocks, placeholder Glance and Active screens, touch input
 and per-state brightness. Presence is never "seen" until #7.
 #15 adds `os.Logger` messages (launch, scene, display state, brightness) and
 `scripts/device.sh`, so agents check the wall iPad through its logs.
+#6 part 1 adds the calendar: `HestiaKit/Sources/HestiaKit/Calendar` (today and
+tomorrow grouping, the next event), `CalendarModel` + `EventKitCalendar` (access,
+reload on `EKEventStoreChanged` and at midnight), and Frame-style Ambient (clock +
+up next), Glance (clock, next event, today, tomorrow) and Night. Active shows the
+Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exist.
 
 - Design spec: `~/Obsidian/Personal/Hestia/Specs/2026-12-08-hestia-v1-design.md`
 - Decisions: `docs/adr/0002`–`0007`
@@ -31,7 +36,21 @@ and per-state brightness. Presence is never "seen" until #7.
   `Hestia/HestiaApp.swift`, `HestiaTests/DisplayWiringTests.swift`
 - `scripts/device.sh`, `.gitignore`, `AGENTS.md`, `docs/testing/device-testing.md`
 
+## Files changed (#6 part 1)
+
+- `HestiaKit/Sources/HestiaKit/Calendar/`, its tests
+- `Hestia/App/CalendarModel.swift`, `Hestia/App/DebugOptions.swift`,
+  `Hestia/Platform/EventKitCalendar.swift`, `Hestia/Platform/Log.swift`
+- `Hestia/Screens/` (Frame, Glance, Ambient, Night; ClockView and
+  PlaceholderScreen removed), `Hestia/RootView.swift`
+- `HestiaTests/CalendarModelTests.swift`
+
 ## Tests run
+
+- #6: `./scripts/check.sh` green (54 HestiaKit, 13 app tests). Simulator: the
+  calendar prompt, the empty state, sample data (`-sample-calendar
+  -simulate-person`), and an event added in the Calendar app appearing in Hestia
+  without a relaunch.
 
 - `./scripts/check.sh`: HestiaKit and app tests green in the iPad (A16) simulator.
 - Simulator: Ambient → tap → Active → Glance (2 min) → Ambient (2 more min).
@@ -51,8 +70,9 @@ and per-state brightness. Presence is never "seen" until #7.
 
 ## Next action
 
-#5 (weather) or #6 (calendar), styled in the Frame theme (decided in #2; other
-themes are #14). Check them on the iPad with `scripts/device.sh`.
+Check #6 part 1 on the iPad (`scripts/device.sh run`, allow calendar access,
+read `access granted` / `loaded N events` in the logs). Then #5 (weather) or #6
+part 2 (Agenda / Week / Month screens), in the Frame theme (other themes: #14).
 
 ## Follow-ups
 
@@ -60,6 +80,10 @@ themes are #14). Check them on the iPad with `scripts/device.sh`.
 - #8: touches on the system keyboard are in another window and don't restart the
   Active timeout.
 - Optional: connect Xcode's MCP bridge (`xcrun mcpbridge`) to agent sessions.
+- Frame fonts are system stand-ins (compressed SF, New York serif); bundling
+  Archivo / Instrument Serif needs a follow-up issue.
+- Debug launch arguments: `-sample-calendar` (fictional events) and
+  `-simulate-person` (start in Glance); Release builds ignore them.
 - Write the repo's review profile, `docs/agents/pr-review.md`.
 
 ## Docs updated
