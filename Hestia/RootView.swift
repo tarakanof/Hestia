@@ -56,8 +56,11 @@ struct RootView: View {
             while !Task.isCancelled {
                 // HA's login page and the keyboard are other windows whose
                 // touches Hestia never sees: hold Active while a sign-in runs,
-                // so Settings doesn't time out and close under it.
-                if homeAssistant.status == .signingIn { model.send(.touch) }
+                // so Settings doesn't close under it. At most 10 minutes, so an
+                // abandoned login page still lets Settings time out and lock.
+                if let started = homeAssistant.signInStarted, Date().timeIntervalSince(started) < 600 {
+                    model.send(.touch)
+                }
                 model.send(.tick)
                 await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
