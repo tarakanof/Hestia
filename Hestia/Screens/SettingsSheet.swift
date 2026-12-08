@@ -7,8 +7,11 @@ import SwiftUI
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
+    /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
+    var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
+    @FocusState private var addressFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -16,7 +19,7 @@ struct SettingsSheet: View {
                 if lock.stage == .unlocked {
                     Form { homeAssistantSection }
                 } else {
-                    PinEntry(lock: lock)
+                    PinEntry(lock: lock, onActivity: onActivity)
                 }
             }
             .navigationTitle("Settings")
@@ -43,8 +46,12 @@ struct SettingsSheet: View {
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .focused($addressFocused)
+                    // The PIN's keyboard is still up: carry it on to the address.
+                    .onAppear { addressFocused = address.isEmpty }
                     .submitLabel(.go)
                     .onSubmit(signIn)
+                    .onChange(of: address) { _ in onActivity() }
                 Button(action: signIn) {
                     HStack {
                         Text("Sign In")
@@ -75,6 +82,7 @@ struct SettingsSheet: View {
 /// Asks for the PIN, or to choose one the first time.
 struct PinEntry: View {
     @ObservedObject var lock: SettingsLock
+    var onActivity: () -> Void = {}
     @State private var entry = ""
     @FocusState private var focused: Bool
 
@@ -90,6 +98,7 @@ struct PinEntry: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(submit)
+                .onChange(of: entry) { _ in onActivity() }
             Button("Continue", action: submit)
                 .buttonStyle(.borderedProminent)
                 .disabled(entry.isEmpty)

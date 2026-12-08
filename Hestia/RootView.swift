@@ -21,6 +21,8 @@ struct RootView: View {
     )
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
+    /// While Settings is open, its own activity decides when it closes.
+    @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -37,12 +39,27 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            SettingsCorner { showsSettings = true }
+            SettingsCorner {
+                settingsIdle = SettingsIdle(openedAt: Date())
+                showsSettings = true
+            }
         }
-        .sheet(isPresented: $showsSettings, onDismiss: settingsLock.relock) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant)
+        .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+                settingsIdle?.activity(at: Date())
+            }
         }
-        .background(TouchObserver { model.send(.touch) })
+        .background(TouchObserver {
+            model.send(.touch)
+            settingsIdle?.activity(at: Date())
+        })
+        .onChange(of: homeAssistant.status) { status in
+            if status == .signingIn {
+                settingsIdle?.signInStarted(at: Date())
+            } else {
+                settingsIdle?.signInEnded(at: Date())
+            }
+        }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .task { await calendar.start() }
@@ -54,12 +71,14 @@ struct RootView: View {
         }
         .task {
             while !Task.isCancelled {
-                // HA's login page and the keyboard are other windows whose
-                // touches Hestia never sees: hold Active while a sign-in runs,
-                // so Settings doesn't close under it. At most 10 minutes, so an
-                // abandoned login page still lets Settings time out and lock.
-                if let started = homeAssistant.signInStarted, Date().timeIntervalSince(started) < 600 {
-                    model.send(.touch)
+                // Typing and HA's login page are other windows whose touches
+                // Hestia never sees, so while Settings is open its own activity
+                // keeps the panel awake, and closes (locks) it when it runs out.
+                if showsSettings, let idle = settingsIdle {
+                    switch idle.decide(now: Date()) {
+                    case .keepAwake: model.send(.touch)
+                    case .close: showsSettings = false
+                    }
                 }
                 model.send(.tick)
                 await calendar.tick()
@@ -82,6 +101,11 @@ struct RootView: View {
             }
             applyBrightness(in: phase)
         }
+    }
+
+    private func closedSettings() {
+        settingsIdle = nil
+        settingsLock.relock()
     }
 
     private func applyBrightness(in phase: ScenePhase) {

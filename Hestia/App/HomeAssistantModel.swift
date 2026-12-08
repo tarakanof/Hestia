@@ -44,8 +44,6 @@ final class HomeAssistantModel: ObservableObject {
 
     @Published private(set) var status = Status.signedOut
     @Published private(set) var problem: Problem?
-    /// When the running sign-in began; nil when none runs.
-    private(set) var signInStarted: Date?
 
     let session: HASession
     private let web: WebSignIn
@@ -69,8 +67,6 @@ final class HomeAssistantModel: ObservableObject {
             return
         }
         status = .signingIn
-        signInStarted = Date()
-        defer { signInStarted = nil }
         let state = UUID().uuidString
         do {
             let url = HAAuth.authorizeURL(server: server, config: config, state: state)
