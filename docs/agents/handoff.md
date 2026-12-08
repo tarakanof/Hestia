@@ -40,12 +40,14 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 (`HAServer` address rules, `HAAuth` OAuth requests and strict token parsing,
 `HASession` token renewal and authorized requests), `HomeAssistantModel`, the
 Keychain store, the system login sheet, and a Settings sheet (hold the top-right
-corner 2 s) behind a PIN (`PinGuard` in HestiaKit, `SettingsLock` in the app). The `client_id` page lives on the `gh-pages` branch.
+corner 2 s) behind a PIN (`PinGuard` in HestiaKit, `SettingsLock` in the app). While open,
+Settings keeps the panel awake by its own use (`SettingsIdle`: typing never reaches
+Hestia as a touch) and closes and locks after 5 quiet minutes. The `client_id` page lives on the `gh-pages` branch.
 
 ## Files changed (#9 part 1)
 
 - `HestiaKit/Sources/HestiaKit/HomeAssistant/`, its tests
-- `HestiaKit/Sources/HestiaKit/Settings/PinGuard.swift`, its tests
+- `HestiaKit/Sources/HestiaKit/Settings/PinGuard.swift`, `SettingsIdle.swift`, their tests
 - `Hestia/App/SettingsLock.swift`, `Hestia/Platform/Keychain.swift`, `HestiaTests/SettingsLockTests.swift`
 - `Hestia/App/HomeAssistantModel.swift`, `Hestia/Platform/HomeAssistantPlatform.swift`,
   `Hestia/Screens/SettingsSheet.swift`, `Hestia/RootView.swift`, `Hestia/Platform/Log.swift`
