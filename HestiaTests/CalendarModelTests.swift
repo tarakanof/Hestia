@@ -1,0 +1,193 @@
+import Foundation
+import HestiaKit
+import Testing
+@testable import Hestia
+
+/// Records what it was asked for and answers with fixed events, or fails.
+private final class FakeSource: CalendarSource, @unchecked Sendable {
+    var events: [CalendarEvent] = []
+    var fails = false
+    private(set) var asked: [DateInterval] = []
+
+    func events(in interval: DateInterval) async throws -> [CalendarEvent] {
+        asked.append(interval)
+        if fails { throw CocoaError(.fileReadUnknown) }
+        return events
+    }
+}
+
+/// Holds every fetch until the test answers it, so fetches can finish out of order.
+private final class HeldSource: CalendarSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [CheckedContinuation<[CalendarEvent], Never>?] = []
+
+    var count: Int { lock.withLock { held.count } }
+
+    func events(in interval: DateInterval) async throws -> [CalendarEvent] {
+        await withCheckedContinuation { continuation in
+            lock.withLock { held.append(continuation) }
+        }
+    }
+
+    /// Answers fetch number `index` (from 0, in call order).
+    func answer(_ index: Int, with events: [CalendarEvent]) {
+        let continuation = lock.withLock { () -> CheckedContinuation<[CalendarEvent], Never>? in
+            defer { held[index] = nil }
+            return held[index]
+        }
+        continuation?.resume(returning: events)
+    }
+
+    func waitForFetches(_ n: Int) async {
+        while count < n { await Task.yield() }
+    }
+}
+
+private let utc: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    return calendar
+}()
+
+/// 2026-12-08 at `hour` UTC, `day` days later.
+private func at(_ hour: Int, _ minute: Int = 0, day: Int = 0) -> Date {
+    utc.date(from: DateComponents(year: 2026, month: 12, day: 8 + day, hour: hour, minute: minute))!
+}
+
+private func swimming() -> CalendarEvent {
+    CalendarEvent(
+        id: "1", title: "Swimming", start: at(16, 30), end: at(17, 30), isAllDay: false,
+        calendarID: "home", color: EventColor(red: 0, green: 0.6, blue: 0.4)
+    )
+}
+
+@MainActor
+struct CalendarModelTests {
+    private let changed = Notification.Name("test.calendarChanged")
+
+    @Test func loadsTodayAndTomorrowOnceAccessIsGranted() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+
+        await model.start()
+
+        #expect(model.access == .granted)
+        #expect(model.events == [swimming()])
+        #expect(source.asked == [DateInterval(start: at(0), end: at(0, day: 2))])
+    }
+
+    @Test func readsNothingWhenAccessIsDenied() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { false }, calendar: utc, now: { at(14, 35) }
+        )
+
+        await model.start()
+
+        #expect(model.access == .denied)
+        #expect(source.asked.isEmpty)
+    }
+
+    @Test func keepsTheNewestEventsWhenReloadsFinishOutOfOrder() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let first = Task { await model.start() }
+        await source.waitForFetches(1)
+        let second = Task { await model.reload() }
+        await source.waitForFetches(2)
+
+        source.answer(1, with: [swimming()])
+        await second.value
+        source.answer(0, with: [])
+        await first.value
+
+        #expect(model.events == [swimming()])
+    }
+
+    @Test func picksUpAccessGrantedLaterInSettings() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        var allowed = false
+        let model = CalendarModel(
+            source: source, requestAccess: { allowed }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+        #expect(model.events.isEmpty)
+
+        allowed = true
+        await model.start()
+
+        #expect(model.access == .granted)
+        #expect(model.events == [swimming()])
+    }
+
+    @Test func forgetsEventsWhenAccessIsTakenAway() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        var allowed = true
+        let model = CalendarModel(
+            source: source, requestAccess: { allowed }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        allowed = false
+        await model.start()
+
+        #expect(model.access == .denied)
+        #expect(model.events.isEmpty)
+    }
+
+    @Test func reloadsWhenTheCalendarChanges() async {
+        let source = FakeSource()
+        let center = NotificationCenter()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) },
+            changes: (center, changed)
+        )
+        await model.start()
+
+        source.events = [swimming()]
+        center.post(name: changed, object: nil)
+        await model.waitForReload()
+
+        #expect(model.events == [swimming()])
+        #expect(source.asked.count == 2)
+    }
+
+    @Test func reloadsForTheNewDayAfterMidnight() async {
+        let source = FakeSource()
+        var time = at(23, 59)
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { time }
+        )
+        await model.start()
+
+        await model.tick()  // same day: nothing to do
+        time = at(0, 1, day: 1)
+        await model.tick()
+
+        #expect(source.asked == [
+            DateInterval(start: at(0), end: at(0, day: 2)),
+            DateInterval(start: at(0, day: 1), end: at(0, day: 3)),
+        ])
+    }
+
+    @Test func keepsTheLastEventsWhenReadingFails() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        source.fails = true
+        await model.reload()
+
+        #expect(model.events == [swimming()])
+    }
+}

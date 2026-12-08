@@ -4,6 +4,17 @@ import SwiftUI
 /// Shows the screen for the current display state.
 struct RootView: View {
     @StateObject private var model = DisplayModel()
+    @StateObject private var calendar: CalendarModel = {
+        if DebugOptions.current.sampleCalendar {
+            return CalendarModel(source: SampleCalendar(), requestAccess: { true })
+        }
+        let source = EventKitCalendar()
+        return CalendarModel(
+            source: source,
+            requestAccess: { await source.requestAccess() },
+            changes: (.default, EventKitCalendar.changed)
+        )
+    }()
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -11,18 +22,27 @@ struct RootView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch model.state {
-            case .ambient: AmbientScreen()
-            case .glance: PlaceholderScreen(title: "Glance")
-            case .active: PlaceholderScreen(title: "Active")
+            case .ambient: AmbientScreen(calendar: calendar)
+            case .glance: GlanceScreen(calendar: calendar)
+            // Until the Calendar screens (Agenda / Week / Month) arrive, a touch
+            // shows the same agenda.
+            case .active: GlanceScreen(calendar: calendar)
             case .night: NightScreen()
             }
         }
         .background(TouchObserver { model.send(.touch) })
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
+        .task { await calendar.start() }
+        .onAppear {
+            if DebugOptions.current.simulatePerson {
+                model.send(.presence(personSeen: true))
+            }
+        }
         .task {
             while !Task.isCancelled {
                 model.send(.tick)
+                await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -33,6 +53,8 @@ struct RootView: View {
             // Catch up on the time spent away before lighting the screen.
             if phase == .active {
                 model.send(.tick)
+                // Calendar access may have been changed in Settings meanwhile.
+                Task { await calendar.start() }
             }
             applyBrightness(in: phase)
         }
