@@ -19,6 +19,24 @@ public struct AgendaEntry: Equatable, Identifiable, Sendable {
     public var isOver: Bool
 
     public var id: String { event.id }
+
+    /// What the row's time column says on this day.
+    public enum Time: Equatable, Sendable {
+        /// It starts on this day.
+        case starts(Date)
+        /// It started earlier and ends on this day.
+        case ends(Date)
+        /// It started earlier and goes on past this day.
+        case allDay
+    }
+
+    public var time: Time {
+        switch (startsBeforeDay, endsAfterDay) {
+        case (true, true): .allDay
+        case (true, false): .ends(event.end)
+        case (false, _): .starts(event.start)
+        }
+    }
 }
 
 /// When an event happens, relative to now, for the "next event" card.

@@ -42,13 +42,18 @@ struct GlanceContent: View {
                         NextEventCard(event: next, when: Agenda.when(next, now: now, calendar: calendar))
                     }
                     if let today = days.first {
-                        AgendaSection(label: "Today", day: today, maxRows: next == nil ? 9 : 6)
+                        AgendaSection(
+                            label: "Today", day: today, maxRows: next == nil ? 9 : 6,
+                            showsEmpty: access != .denied
+                        )
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if days.count > 1 {
-                    AgendaSection(label: "Tomorrow", day: days[1], maxRows: 11)
+                    AgendaSection(
+                        label: "Tomorrow", day: days[1], maxRows: 11, showsEmpty: access != .denied
+                    )
                         .padding(18)
                         .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
                         .frame(width: 330, alignment: .top)
@@ -113,6 +118,9 @@ struct AgendaSection: View {
     let label: String
     let day: AgendaDay
     let maxRows: Int
+    /// Says "Nothing planned" for an empty day; off when calendars can't be read,
+    /// so an empty day isn't mistaken for a free one.
+    var showsEmpty = true
 
     var body: some View {
         let rows = day.allDay.map(Row.allDay) + day.timed.map(Row.timed)
@@ -124,7 +132,7 @@ struct AgendaSection: View {
             }
             .padding(.bottom, 6)
             FrameRule(height: 2)
-            if rows.isEmpty {
+            if rows.isEmpty && showsEmpty {
                 Text("Nothing planned")
                     .font(Frame.serif(22)).foregroundColor(Frame.mute)
                     .padding(.top, 12)
@@ -194,8 +202,11 @@ struct AgendaRow: View {
         switch row {
         case .allDay: return "ALL DAY"
         case .timed(let e):
-            if e.startsBeforeDay { return "…" + e.event.end.formatted(.dateTime.hour().minute()) }
-            return e.event.start.formatted(.dateTime.hour().minute())
+            switch e.time {
+            case .starts(let start): return start.formatted(.dateTime.hour().minute())
+            case .ends(let end): return "…" + end.formatted(.dateTime.hour().minute())
+            case .allDay: return "ALL DAY"
+            }
         }
     }
 }

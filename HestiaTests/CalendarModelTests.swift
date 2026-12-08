@@ -16,6 +16,33 @@ private final class FakeSource: CalendarSource, @unchecked Sendable {
     }
 }
 
+/// Holds every fetch until the test answers it, so fetches can finish out of order.
+private final class HeldSource: CalendarSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [CheckedContinuation<[CalendarEvent], Never>?] = []
+
+    var count: Int { lock.withLock { held.count } }
+
+    func events(in interval: DateInterval) async throws -> [CalendarEvent] {
+        await withCheckedContinuation { continuation in
+            lock.withLock { held.append(continuation) }
+        }
+    }
+
+    /// Answers fetch number `index` (from 0, in call order).
+    func answer(_ index: Int, with events: [CalendarEvent]) {
+        let continuation = lock.withLock { () -> CheckedContinuation<[CalendarEvent], Never>? in
+            defer { held[index] = nil }
+            return held[index]
+        }
+        continuation?.resume(returning: events)
+    }
+
+    func waitForFetches(_ n: Int) async {
+        while count < n { await Task.yield() }
+    }
+}
+
 private let utc: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -62,6 +89,24 @@ struct CalendarModelTests {
 
         #expect(model.access == .denied)
         #expect(source.asked.isEmpty)
+    }
+
+    @Test func keepsTheNewestEventsWhenReloadsFinishOutOfOrder() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let first = Task { await model.start() }
+        await source.waitForFetches(1)
+        let second = Task { await model.reload() }
+        await source.waitForFetches(2)
+
+        source.answer(1, with: [swimming()])
+        await second.value
+        source.answer(0, with: [])
+        await first.value
+
+        #expect(model.events == [swimming()])
     }
 
     @Test func reloadsWhenTheCalendarChanges() async {

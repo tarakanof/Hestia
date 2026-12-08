@@ -56,6 +56,15 @@ struct AgendaDaysTests {
         #expect(days[1].timed.first?.endsAfterDay == false)
     }
 
+    @Test func labelsEachDayOfAMultiDayTimedEvent() {
+        let trip = event("Dad in Berlin", at(18), at(20, day: 2))
+
+        let days = Agenda.days([trip], now: at(9), count: 3, calendar: utc)
+
+        // Starts at 18:00, takes all of the middle day, ends at 20:00 on the last.
+        #expect(days.map { $0.timed.first?.time } == [.starts(at(18)), .allDay, .ends(at(20, day: 2))])
+    }
+
     @Test func showsOverlappingEventsInStartThenEndOrder() {
         let events = [
             event("Long", at(10), at(12)),

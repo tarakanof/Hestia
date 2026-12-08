@@ -24,6 +24,9 @@ final class CalendarModel: ObservableObject {
     private var loadedRange: DateInterval?
     private var observer: ObserverToken?
     private var pendingReload: Task<Void, Never>?
+    /// Counts reloads started; only the latest one may publish what it read,
+    /// so an older fetch that finishes last can't bring back stale events.
+    private var generation = 0
 
     init(
         source: CalendarSource,
@@ -69,12 +72,17 @@ final class CalendarModel: ObservableObject {
 
     func reload() async {
         guard access == .granted else { return }
+        generation += 1
+        let mine = generation
         let range = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
         do {
-            events = try await source.events(in: range)
+            let loaded = try await source.events(in: range)
+            guard mine == generation else { return }
+            events = loaded
             loadedRange = range
             Log.calendar.notice("loaded \(self.events.count, privacy: .public) events")
         } catch {
+            guard mine == generation else { return }
             // Keep what is on screen; the next change or day retries.
             Log.calendar.error("loading events failed")
         }
