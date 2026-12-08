@@ -7,11 +7,6 @@ struct RootView: View {
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
 
-    /// `nil` while Hestia isn't in front.
-    private var brightness: Double? {
-        scenePhase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
-    }
-
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -31,8 +26,22 @@ struct RootView: View {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
-        .onAppear { screenBrightness.set(brightness) }
-        .onChange(of: brightness) { screenBrightness.set($0) }
+        .onAppear { applyBrightness(in: scenePhase) }
+        .onChange(of: model.state) { _ in applyBrightness(in: scenePhase) }
+        .onChange(of: scenePhase) { phase in
+            // Catch up on the time spent away before lighting the screen.
+            if phase == .active {
+                model.send(.tick)
+            }
+            applyBrightness(in: phase)
+        }
+    }
+
+    private func applyBrightness(in phase: ScenePhase) {
+        // Hands the brightness back while Hestia isn't in front.
+        screenBrightness.set(
+            phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
+        )
     }
 }
 
