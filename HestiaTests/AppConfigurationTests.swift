@@ -13,6 +13,11 @@ struct AppConfigurationTests {
         ])
     }
 
+    @Test func runsOnIPadOnly() {
+        // UIDeviceFamily 2 = iPad. 1 (iPhone) must never be added.
+        #expect(info["UIDeviceFamily"] as? [Int] == [2])
+    }
+
     @Test func statusBarStartsHidden() {
         #expect(info["UIStatusBarHidden"] as? Bool == true)
     }
