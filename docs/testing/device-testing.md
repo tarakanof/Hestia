@@ -3,7 +3,7 @@
 The target iPad (5th generation, iPadOS 16.7) can't be debugged by Xcode 27,
 which supports on-device debugging only for iOS 17 and later. Apple's
 Configurator tools still work with it, so the loop on the device is
-**build → install → watch the log**.
+**build → install → read the log**, all from `scripts/device.sh`.
 
 ## One-time setup
 
@@ -15,29 +15,67 @@ Configurator tools still work with it, so the loop on the device is
 5. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set
    `DEVELOPMENT_TEAM`.
 
-The command-line tool lives inside the app; call it by full path (or choose
-**Apple Configurator → Install Automation Tools…** to get `cfgutil` on `PATH`):
+## The script
+
+`scripts/device.sh` wraps Apple Configurator's `cfgutil` (inside the app, at
+`/Applications/Apple Configurator.app/Contents/MacOS/cfgutil`) and macOS's `log`
+tool. Builds and pulled logs go to `.device/` (git-ignored).
 
 ```bash
-CFG="/Applications/Apple Configurator.app/Contents/MacOS/cfgutil"
-"$CFG" list                                    # attached devices, ECID, UDID
-"$CFG" --format JSON get firmwareVersion batteryCurrentCapacity batteryIsCharging isSupervised
-"$CFG" syslog | grep -i hestia                 # live device log
-"$CFG" install-app path/to/Hestia.ipa          # install a signed build
-"$CFG" restart
+scripts/device.sh run                  # build a development IPA and install it
+scripts/device.sh logs                 # stream Hestia's log lines; Ctrl-C stops
+scripts/device.sh logs --out FILE      # same, appended to FILE (agents run this in the background)
+scripts/device.sh logs --all           # the whole device log, unfiltered
+scripts/device.sh collect --last 30m   # stored log archive, incl. lines from before you connected (sudo)
+scripts/device.sh info                 # iPadOS version, battery, charging, supervised
 ```
+
+- `logs` needs no password. It shows every line that mentions Hestia: the app's
+  own messages and what the system says about it (launch, termination, memory
+  kills, crash reports by `ReportCrash`/`osanalyticshelper`).
+- `collect` runs `log collect --device-udid`, which macOS allows only as root.
+  An agent asks the owner for the password with a secret prompt and passes it
+  as a file in `HESTIA_SUDO_PASSWORD_FILE`.
+- After `install`, iPadOS stops the running copy and doesn't restart it. Until
+  Single App Mode is set up (#11, the app then starts by itself), someone taps
+  the Hestia icon once. That tap is the only thing to ask the owner for.
+
+## What the app logs
+
+Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
+`io.github.tarakanof.hestia`, one category per area (`app`, `display`, …).
+
+- Log at `.notice` (or `.error`/`.fault`) whatever an agent needs to see on the
+  device: the system stores those. `.info` is kept only briefly and `.debug` not
+  at all ([Apple: Generating log messages from your code](https://developer.apple.com/documentation/os/generating-log-messages-from-your-code)).
+- Interpolated values are redacted (`<private>`) unless marked
+  `privacy: .public`. Mark a value public only when it holds no personal data:
+  state names, levels, counts, versions. Never log secrets, calendar contents,
+  names, camera or audio data.
+- Messages today: `launch version … on …`, `scene active|inactive|background`,
+  `state ambient -> active on touch`, `brightness 0.60` / `brightness restored`.
+
+## Crash reports
+
+A crash shows up in the `logs` stream as lines from `ReportCrash` or
+`osanalyticshelper` naming Hestia, followed by a new `launch` line when it is
+started again. The full report stays on the iPad: **Settings → Privacy &
+Security → Analytics & Improvements → Analytics Data → `Hestia-<date>.ips`**,
+shared to the Mac with AirDrop ([Apple: Acquiring crash reports and diagnostic
+logs](https://developer.apple.com/documentation/xcode/acquiring-crash-reports-and-diagnostic-logs)).
+Xcode's Devices window can't read them from an iOS 16 device with Xcode 27.
 
 ## Loop
 
 1. Day-to-day work and automated tests run in the iPad simulator
    (`./scripts/check.sh`).
-2. For device checks (camera, memory, look on the real screen), archive and
-   export a development-signed `.ipa`, install it with `cfgutil install-app`,
-   and follow `cfgutil syslog`. Hestia logs with `os.Logger`; mark values that
-   are safe to show as `privacy: .public`, and never log secrets or calendar
-   contents.
-3. Things only a person can judge (what the screen shows) come back as
-   numbered check steps in the PR, plus a screenshot when layout matters.
+2. For device checks (camera, memory, brightness, look on the real screen):
+   start `scripts/device.sh logs --out .device/logs/<name>.log` in the
+   background, run `scripts/device.sh run`, ask the owner to tap the Hestia icon
+   once, then read the log file. Ask the owner only for physical actions (tap,
+   stand in front of the camera) and for what only a person can judge.
+3. What the screen looks like comes back as numbered check steps in the PR,
+   plus a photo when layout matters.
 
 Optional: Xcode 26.6 supports debugging on iOS 15+, but Apple lists it for macOS
 Tahoe 26.x only; on a newer macOS it may not run. Don't depend on it.

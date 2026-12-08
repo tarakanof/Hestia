@@ -3,6 +3,10 @@ import SwiftUI
 
 @main
 struct HestiaApp: App {
+    init() {
+        Log.launch()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

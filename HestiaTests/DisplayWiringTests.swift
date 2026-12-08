@@ -25,6 +25,24 @@ struct DisplayModelTests {
         model.send(.tick)
         #expect(model.state == .ambient)
     }
+
+    @Test func reportsEachStateChangeWithItsCause() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        var time = Date(timeIntervalSince1970: 1_796_731_200)
+        var changes: [DisplayChange] = []
+        let model = DisplayModel(calendar: calendar, now: { time }, onChange: { changes.append($0) })
+
+        model.send(.touch)
+        model.send(.tick)  // no change: not reported
+        time += 120
+        model.send(.tick)
+
+        #expect(changes == [
+            DisplayChange(from: .ambient, to: .active, cause: .touch),
+            DisplayChange(from: .active, to: .glance, cause: .tick),
+        ])
+    }
 }
 
 @MainActor

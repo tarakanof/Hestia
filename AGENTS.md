@@ -71,6 +71,9 @@ server.
 - Validate every response from the network (HA, WeatherKit) before acting on it;
   fail closed on malformed data.
 - Calendar data is read-only and never leaves the iPad.
+- Logs: values are `privacy: .public` only when they hold no personal data
+  (state names, levels, versions). Never log secrets, calendar contents, names,
+  camera or audio data.
 - Camera frames and microphone audio are processed on the device and never
   stored or sent anywhere, except audio streamed to the user's own Home Assistant
   during an Assist conversation.
@@ -86,6 +89,20 @@ server.
 
 Camera, microphone and Guided Access/Single App Mode need a physical iPad; the
 simulator covers UI and logic only.
+
+The wall iPad (iPadOS 16, USB) can't be debugged from Xcode 27. Check it through
+its logs, not by asking the owner to watch it (`docs/testing/device-testing.md`):
+
+```bash
+scripts/device.sh logs --out .device/logs/<name>.log   # run in the background first
+scripts/device.sh run                                  # build + install
+scripts/device.sh collect --last 30m                   # stored logs, needs sudo
+```
+
+Ask the owner only for physical actions (tap the Hestia icon after an install,
+stand in front of the camera), as numbered steps, then read the log yourself.
+Anything you need to confirm on the device gets a `Log` message at `.notice`
+(`Hestia/Platform/Log.swift`).
 
 ## Development cycle
 

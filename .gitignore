@@ -14,3 +14,6 @@ DerivedData/
 Config/Local.xcconfig
 xcuserdata/
 .swiftpm/
+
+# Device builds and pulled logs (scripts/device.sh)
+.device/
