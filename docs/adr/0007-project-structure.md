@@ -13,7 +13,11 @@ MCP server for agents.
 
 ## Decision
 
-- A normal Xcode project using synchronized folders (no XcodeGen).
+- A normal Xcode project using synchronized folders. XcodeGen was used once to
+  create it; no `project.yml` is kept, and the project is edited in Xcode from
+  then on.
+- Shared build settings in `Config/Base.xcconfig`; the signing team goes in a
+  git-ignored `Config/Local.xcconfig`, so the public repo carries no team ID.
 - A local Swift package **HestiaKit** for logic with no UIKit dependency: display
   state machine, presence policy, calendar and weather models, HA client. The app
   target holds SwiftUI screens and thin adapters over Apple frameworks, behind

@@ -1,0 +1,500 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D2AB0EE018B0CB8184FC25D5 /* HestiaKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3F46BEC23767762F764ACEE8 /* HestiaKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		ECA98C89F5B7A703BA80F621 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CE632E94DFE51EF3DF280BDF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D55D039A87050BC6F514D87;
+			remoteInfo = Hestia;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		839846911D31D91FCA940D00 /* HestiaKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = HestiaKit; path = HestiaKit; sourceTree = SOURCE_ROOT; };
+		D7DC36EA1804C25F541CE45E /* Hestia.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Hestia.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EF4D6C49A7196860C8E3AFC4 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		F4FF62A3907DDE63FACEBF9D /* HestiaTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HestiaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		677205C74604FD57FBAFB9CD /* Hestia */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Hestia;
+			sourceTree = "<group>";
+		};
+		D36C059D0FCDA237F853B2DC /* HestiaTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = HestiaTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		186D8AB52F7F392B3A42BF11 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D2AB0EE018B0CB8184FC25D5 /* HestiaKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		02ABD7582D2940769F65A662 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D7DC36EA1804C25F541CE45E /* Hestia.app */,
+				F4FF62A3907DDE63FACEBF9D /* HestiaTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AEF8BCAF5035A5505F2E2428 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				EF4D6C49A7196860C8E3AFC4 /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		B80E219FDEDE18CA99468FE8 = {
+			isa = PBXGroup;
+			children = (
+				AEF8BCAF5035A5505F2E2428 /* Config */,
+				677205C74604FD57FBAFB9CD /* Hestia */,
+				D36C059D0FCDA237F853B2DC /* HestiaTests */,
+				E54B5FF0D0572BC2B247B9E0 /* Packages */,
+				02ABD7582D2940769F65A662 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E54B5FF0D0572BC2B247B9E0 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				839846911D31D91FCA940D00 /* HestiaKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1D55D039A87050BC6F514D87 /* Hestia */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 96A2CAE147B225058506AF32 /* Build configuration list for PBXNativeTarget "Hestia" */;
+			buildPhases = (
+				543388B5300EF30A69EE131D /* Sources */,
+				D912A848A6B6F7C8B9D68627 /* Resources */,
+				186D8AB52F7F392B3A42BF11 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				677205C74604FD57FBAFB9CD /* Hestia */,
+			);
+			name = Hestia;
+			packageProductDependencies = (
+				3F46BEC23767762F764ACEE8 /* HestiaKit */,
+			);
+			productName = Hestia;
+			productReference = D7DC36EA1804C25F541CE45E /* Hestia.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C6D586F48F9FFB1F73024720 /* HestiaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE581B33352BB2A20122D61B /* Build configuration list for PBXNativeTarget "HestiaTests" */;
+			buildPhases = (
+				2B2EC10EAAD7D8CD28AC0A05 /* Sources */,
+				36FFB28392A1DEE441851915 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C9154E9FA375DDB34FF54233 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D36C059D0FCDA237F853B2DC /* HestiaTests */,
+			);
+			name = HestiaTests;
+			packageProductDependencies = (
+			);
+			productName = HestiaTests;
+			productReference = F4FF62A3907DDE63FACEBF9D /* HestiaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CE632E94DFE51EF3DF280BDF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					1D55D039A87050BC6F514D87 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					C6D586F48F9FFB1F73024720 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 4CCD8265DE0888EDDF326408 /* Build configuration list for PBXProject "Hestia" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = B80E219FDEDE18CA99468FE8;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				561B9EDDC6B7B1CB43D62798 /* XCLocalSwiftPackageReference "HestiaKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 02ABD7582D2940769F65A662 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1D55D039A87050BC6F514D87 /* Hestia */,
+				C6D586F48F9FFB1F73024720 /* HestiaTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		36FFB28392A1DEE441851915 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D912A848A6B6F7C8B9D68627 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2B2EC10EAAD7D8CD28AC0A05 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		543388B5300EF30A69EE131D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C9154E9FA375DDB34FF54233 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1D55D039A87050BC6F514D87 /* Hestia */;
+			targetProxy = ECA98C89F5B7A703BA80F621 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0DD72269FBD312528F4157AC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HESTIA_BUNDLE_ID_PREFIX).hestia.tests";
+				SDKROOT = iphoneos;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Hestia.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Hestia";
+			};
+			name = Release;
+		};
+		2402F449EA356C22CE1C2895 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Hestia;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Hestia uses the front camera to notice when someone is in front of the display. Images are checked on this iPad and never stored or sent.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HESTIA_BUNDLE_ID_PREFIX).hestia";
+				PRODUCT_NAME = Hestia;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		65D83A539418CA23CB0A018C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = EF4D6C49A7196860C8E3AFC4 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		8184F5811F02497BFC3D85C8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Hestia;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Hestia uses the front camera to notice when someone is in front of the display. Images are checked on this iPad and never stored or sent.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HESTIA_BUNDLE_ID_PREFIX).hestia";
+				PRODUCT_NAME = Hestia;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		AAFEE1583541C54EC9E36A23 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(HESTIA_BUNDLE_ID_PREFIX).hestia.tests";
+				SDKROOT = iphoneos;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Hestia.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Hestia";
+			};
+			name = Debug;
+		};
+		C1CDD64A72F4EFC8AF22CEF2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = EF4D6C49A7196860C8E3AFC4 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4CCD8265DE0888EDDF326408 /* Build configuration list for PBXProject "Hestia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				65D83A539418CA23CB0A018C /* Debug */,
+				C1CDD64A72F4EFC8AF22CEF2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		96A2CAE147B225058506AF32 /* Build configuration list for PBXNativeTarget "Hestia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2402F449EA356C22CE1C2895 /* Debug */,
+				8184F5811F02497BFC3D85C8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CE581B33352BB2A20122D61B /* Build configuration list for PBXNativeTarget "HestiaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AAFEE1583541C54EC9E36A23 /* Debug */,
+				0DD72269FBD312528F4157AC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		561B9EDDC6B7B1CB43D62798 /* XCLocalSwiftPackageReference "HestiaKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = HestiaKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3F46BEC23767762F764ACEE8 /* HestiaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HestiaKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = CE632E94DFE51EF3DF280BDF /* Project object */;
+}

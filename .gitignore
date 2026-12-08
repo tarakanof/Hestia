@@ -9,3 +9,8 @@ Thumbs.db
 .build/
 DerivedData/
 *.xcuserstate
+
+# Per-machine signing settings
+Config/Local.xcconfig
+xcuserdata/
+.swiftpm/
