@@ -46,6 +46,14 @@ private final class MemoryStore: HACredentialStore, @unchecked Sendable {
     func clear() throws { saved = nil }
 }
 
+/// Fails every save, like a Keychain that refuses the item.
+private final class BrokenStore: HACredentialStore, @unchecked Sendable {
+    struct Refused: Error {}
+    func load() throws -> HACredentials? { nil }
+    func save(_ credentials: HACredentials) throws { throw Refused() }
+    func clear() throws {}
+}
+
 private final class Clock: @unchecked Sendable {
     var now = Date(timeIntervalSince1970: 1_000_000)
 }
@@ -144,6 +152,28 @@ struct HASessionTests {
 
         await #expect(throws: HAAuthError.signedOut) { try await s.accessToken() }
         #expect(store.saved == nil)
+        #expect(await s.server == nil)
+    }
+
+    @Test func keepsTheCredentialsWhenSomethingInFrontOfHomeAssistantRefuses() async throws {
+        let (s, transport, store, clock) = try await signedInSession()
+        clock.now += 3600
+        transport.answer("/auth/token", 403, "<html>Forbidden</html>")
+
+        await #expect(throws: HAAuthError.server(403)) { try await s.accessToken() }
+        #expect(store.saved?.refreshToken == "r1")
+    }
+
+    @Test func revokesTheNewTokensWhenTheyCannotBeKept() async {
+        let transport = FakeTransport()
+        let s = HASession(store: BrokenStore(), transport: transport, config: testConfig)
+        transport.answer("/auth/token", 200, signedIn)
+        transport.answer("/auth/revoke", 200, "")
+
+        await #expect(throws: HAAuthError.storage) {
+            try await s.signIn(server: testServer, code: "abc123")
+        }
+        #expect(transport.sent(to: "/auth/revoke").count == 1)
         #expect(await s.server == nil)
     }
 

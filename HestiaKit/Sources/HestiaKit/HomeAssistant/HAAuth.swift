@@ -36,7 +36,8 @@ public struct HATokens: Equatable, Sendable {
 public enum HAAuthError: Error, Equatable, Sendable {
     /// The callback's state isn't the one this sign-in sent.
     case stateMismatch
-    /// HA refused the grant (400 or 403): the person must sign in again.
+    /// HA refused the grant (400 or 403 with an OAuth error): the person must
+    /// sign in again.
     case rejected
     /// HA answered with another error status.
     case server(Int)
@@ -44,6 +45,8 @@ public enum HAAuthError: Error, Equatable, Sendable {
     case malformedResponse
     /// No credentials: nobody has signed in, or HA revoked them.
     case signedOut
+    /// The new credentials couldn't be kept on the iPad (Keychain).
+    case storage
 }
 
 public enum HAAuth {
@@ -103,7 +106,7 @@ public enum HAAuth {
     public static func tokens(from data: Data, response: HTTPURLResponse, now: Date) throws -> HATokens {
         switch response.statusCode {
         case 200: break
-        case 400, 403: throw HAAuthError.rejected
+        case 400 where isOAuthError(data), 403 where isOAuthError(data): throw HAAuthError.rejected
         default: throw HAAuthError.server(response.statusCode)
         }
         guard let answer = try? JSONDecoder().decode(TokenAnswer.self, from: data),
@@ -117,6 +120,16 @@ public enum HAAuth {
             refreshToken: answer.refresh_token,
             expiresAt: now.addingTimeInterval(TimeInterval(answer.expires_in))
         )
+    }
+
+    /// HA's token endpoint refuses with `{"error": …}` in OAuth's terms. A 400
+    /// or 403 without one comes from something else (an IP ban, a proxy), and
+    /// must not cost the panel its sign-in.
+    private static func isOAuthError(_ data: Data) -> Bool {
+        struct Refusal: Decodable { var error: String }
+        let known: Set = ["invalid_request", "invalid_grant", "invalid_client", "unauthorized_client", "access_denied"]
+        guard let refusal = try? JSONDecoder().decode(Refusal.self, from: data) else { return false }
+        return known.contains(refusal.error)
     }
 
     private struct TokenAnswer: Decodable {

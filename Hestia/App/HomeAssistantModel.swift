@@ -27,6 +27,7 @@ final class HomeAssistantModel: ObservableObject {
         case unreachable
         case notHomeAssistant
         case serverError
+        case couldNotSave
 
         var message: String {
             switch self {
@@ -36,6 +37,7 @@ final class HomeAssistantModel: ObservableObject {
             case .unreachable: "Couldn't reach Home Assistant at that address."
             case .notHomeAssistant: "That address didn't answer like Home Assistant."
             case .serverError: "Home Assistant answered with an error. Try again later."
+            case .couldNotSave: "Couldn't keep the sign-in on this iPad. Try again."
             }
         }
     }
@@ -111,6 +113,7 @@ final class HomeAssistantModel: ObservableObject {
             case .stateMismatch, .rejected, .signedOut: .refused
             case .malformedResponse: .notHomeAssistant
             case .server: .serverError
+            case .storage: .couldNotSave
             }
         case is URLError: .unreachable
         default: .unreachable

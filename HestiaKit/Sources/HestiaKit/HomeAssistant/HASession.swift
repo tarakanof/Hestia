@@ -67,7 +67,13 @@ public actor HASession {
             server: server, refreshToken: refreshToken,
             accessToken: tokens.accessToken, expiresAt: tokens.expiresAt
         )
-        try store.save(signedIn)
+        do {
+            try store.save(signedIn)
+        } catch {
+            // HA issued tokens nobody will keep: take them back.
+            _ = try? await transport.data(for: HAAuth.revokeRequest(server: server, refreshToken: refreshToken))
+            throw HAAuthError.storage
+        }
         refreshing?.cancel()
         refreshing = nil
         credentials = signedIn

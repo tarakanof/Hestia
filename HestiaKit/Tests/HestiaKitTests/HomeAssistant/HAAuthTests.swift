@@ -119,6 +119,12 @@ struct HATokenResponseTests {
     @Test(arguments: [
         (400, #"{"error":"invalid_grant"}"#, HAAuthError.rejected),
         (403, #"{"error":"access_denied"}"#, HAAuthError.rejected),
+        (400, #"{"error":"invalid_request","error_description":"Invalid client id"}"#, HAAuthError.rejected),
+        // A 400 or 403 without HA's OAuth error (an IP ban, a proxy) isn't a
+        // refusal of the token.
+        (403, "<html>Forbidden</html>", HAAuthError.server(403)),
+        (400, "", HAAuthError.server(400)),
+        (403, #"{"message":"Forbidden"}"#, HAAuthError.server(403)),
         (500, "oops", HAAuthError.server(500)),
         (200, "<html>", HAAuthError.malformedResponse),
         (200, #"{"access_token":"","expires_in":1800,"token_type":"Bearer"}"#, HAAuthError.malformedResponse),
