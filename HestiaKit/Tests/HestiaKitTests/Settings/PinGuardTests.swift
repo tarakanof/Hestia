@@ -47,6 +47,15 @@ struct PinGuardTests {
         #expect(locks == [120, 240, 480, 900, 900, 900])
     }
 
+    @Test func survivesBeingSavedAndRead() throws {
+        var guardian = PinGuard()
+        for _ in 1...5 { _ = guardian.check("0000", against: "1234", now: start) }
+
+        var restored = try JSONDecoder().decode(PinGuard.self, from: JSONEncoder().encode(guardian))
+
+        #expect(restored.check("1234", against: "1234", now: start + 30) == .lockedOut(until: start + 60))
+    }
+
     @Test func theRightPinStartsCountingAgain() {
         var guardian = PinGuard()
         for _ in 1...4 { _ = guardian.check("0000", against: "1234", now: start) }

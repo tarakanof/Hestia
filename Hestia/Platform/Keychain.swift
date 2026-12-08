@@ -1,4 +1,5 @@
 import Foundation
+import HestiaKit
 import Security
 
 /// One generic-password Keychain item of Hestia's. Readable after the first
@@ -41,6 +42,15 @@ struct KeychainItem {
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
+    /// Adds the item; fails with `errSecDuplicateItem` when it exists.
+    func add(_ data: Data) throws {
+        var add = query
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
     func delete() throws {
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
@@ -59,7 +69,23 @@ struct KeychainPinStore: PinStore {
         try item.read().map { String(decoding: $0, as: UTF8.self) }
     }
 
-    func save(_ pin: String) throws {
-        try item.write(Data(pin.utf8))
+    func create(_ pin: String) throws {
+        try item.add(Data(pin.utf8))
+    }
+}
+
+/// The wrong-PIN count and lock, in UserDefaults: not secret, and it must
+/// outlive a relaunch.
+struct DefaultsPinAttempts: PinAttemptStore {
+    private let key = "settings.pinAttempts"
+
+    func load() -> PinGuard? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(PinGuard.self, from: $0) }
+    }
+
+    func save(_ guardian: PinGuard) {
+        if let data = try? JSONEncoder().encode(guardian) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
     }
 }

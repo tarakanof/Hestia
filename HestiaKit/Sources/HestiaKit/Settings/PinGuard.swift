@@ -17,8 +17,9 @@ public enum PinCheck: Equatable, Sendable {
 }
 
 /// Counts wrong PINs at the panel. Five tries, then a lock of one minute that
-/// doubles with each further wrong try, up to 15 minutes. Kept in memory.
-public struct PinGuard: Equatable, Sendable {
+/// doubles with each further wrong try, up to 15 minutes. The app saves it
+/// after every check, so relaunching Hestia doesn't reset the count.
+public struct PinGuard: Codable, Equatable, Sendable {
     public static let freeTries = 5
     public static let firstLock: TimeInterval = 60
     public static let longestLock: TimeInterval = 15 * 60

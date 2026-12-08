@@ -19,7 +19,7 @@ struct RootView: View {
         session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
         web: SystemWebSignIn()
     )
-    @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore())
+    @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase

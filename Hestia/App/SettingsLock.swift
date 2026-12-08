@@ -3,8 +3,16 @@ import HestiaKit
 
 /// Where the settings PIN is kept: the Keychain in the app.
 protocol PinStore {
+    /// Nil only when there is no PIN; throws when it can't be read.
     func load() throws -> String?
-    func save(_ pin: String) throws
+    /// Stores a new PIN; fails when one already exists, so it never replaces it.
+    func create(_ pin: String) throws
+}
+
+/// Where the wrong-try count is kept between launches (not secret).
+protocol PinAttemptStore {
+    func load() -> PinGuard?
+    func save(_ guardian: PinGuard)
 }
 
 /// The PIN in front of Settings: chosen on first open, asked for every time
@@ -22,14 +30,15 @@ final class SettingsLock: ObservableObject {
     @Published private(set) var message: String?
 
     private let store: PinStore
+    private let attempts: PinAttemptStore
     private let now: () -> Date
-    private var guardian = PinGuard()
     private var chosen: String?
 
-    init(store: PinStore, now: @escaping () -> Date = { Date() }) {
+    init(store: PinStore, attempts: PinAttemptStore, now: @escaping () -> Date = { Date() }) {
         self.store = store
+        self.attempts = attempts
         self.now = now
-        stage = Self.hasPin(store) ? .enter : .choose
+        stage = Self.startingStage(store)
     }
 
     func submit(_ entry: String) {
@@ -50,20 +59,30 @@ final class SettingsLock: ObservableObject {
                 return
             }
             do {
-                try store.save(entry)
+                try store.create(entry)
                 stage = .unlocked
                 Log.app.notice("settings pin set")
             } catch {
-                stage = .choose
+                stage = Self.startingStage(store)
                 message = "Couldn't save the PIN on this iPad. Try again."
             }
         case .enter:
-            guard let pin = try? store.load() else {
-                // The Keychain lost it: start over rather than lock the owner out.
+            let pin: String?
+            do {
+                pin = try store.load()
+            } catch {
+                // Fail closed: e.g. before the first unlock after a restart.
+                message = "Couldn't read the PIN on this iPad. Try again in a moment."
+                return
+            }
+            guard let pin else {
                 stage = .choose
                 return
             }
-            switch guardian.check(entry, against: pin, now: now()) {
+            var guardian = attempts.load() ?? PinGuard()
+            let result = guardian.check(entry, against: pin, now: now())
+            attempts.save(guardian)
+            switch result {
             case .accepted:
                 stage = .unlocked
             case .wrong:
@@ -83,10 +102,16 @@ final class SettingsLock: ObservableObject {
     func relock() {
         chosen = nil
         message = nil
-        stage = Self.hasPin(store) ? .enter : .choose
+        stage = Self.startingStage(store)
     }
 
-    private static func hasPin(_ store: PinStore) -> Bool {
-        (try? store.load()).flatMap { $0 } != nil
+    /// Choosing a PIN only when there certainly is none; a read error asks
+    /// for the PIN, so nobody can set a new one over the owner's.
+    private static func startingStage(_ store: PinStore) -> Stage {
+        do {
+            return try store.load() == nil ? .choose : .enter
+        } catch {
+            return .enter
+        }
     }
 }
