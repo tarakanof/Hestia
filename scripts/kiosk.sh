@@ -1,7 +1,8 @@
 #!/bin/bash
 # One-time and maintenance setup of the wall iPad as a kiosk, from the Mac over
 # USB with Apple Configurator's cfgutil: erase + supervise, Wi-Fi, Single App
-# Mode. See docs/setup/kiosk.md. Bash 3.2 compatible.
+# Mode. Status: first tried 2026-12-08, see issue #11: Single App Mode did not
+# relaunch Hestia after a reinstall or a restart. Bash 3.2 compatible.
 #
 # The supervision identity (certificate + key) lives outside the repo, in
 # $HESTIA_SUPERVISION_DIR (default ~/Library/Application Support/Hestia/supervision).
