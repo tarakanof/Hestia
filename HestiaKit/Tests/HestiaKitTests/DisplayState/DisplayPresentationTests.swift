@@ -1,0 +1,35 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+struct DisplayBrightnessTests {
+    @Test func nightIsDarkerThanAmbientWhichIsDarkerThanActive() {
+        let level = DisplayBrightness.defaults
+        #expect(level.level(for: .night) < level.level(for: .ambient))
+        #expect(level.level(for: .ambient) < level.level(for: .active))
+        #expect(level.level(for: .night) <= 0.05)
+    }
+
+    @Test func glanceUsesTheActiveLevel() {
+        let level = DisplayBrightness.defaults
+        #expect(level.level(for: .glance) == level.level(for: .active))
+    }
+}
+
+struct ClockTextTests {
+    private func text(_ locale: String) -> String {
+        ClockText.time(
+            at(21, 5), locale: Locale(identifier: locale), timeZone: utc.timeZone
+        )
+    }
+
+    @Test func uses24HourTimeWhereTheLocaleDoes() {
+        #expect(text("en_GB") == "21:05")
+        #expect(text("ru_RU") == "21:05")
+    }
+
+    @Test func uses12HourTimeWhereTheLocaleDoes() {
+        #expect(text("en_US").hasPrefix("9:05"))
+        #expect(text("en_US").hasSuffix("PM"))
+    }
+}
