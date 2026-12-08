@@ -2,7 +2,7 @@
 <!--
   PROTOTYPE, throwaway (issue #2). Not production code; lives on branch prototype/2-screens.
   Question: what should Hestia's Ambient, Glance and Calendar screens look like?
-  Plan: three structurally different directions (A Paper, B Sky, C Dial), each drawing
+  Plan: four directions (A Paper, B Sky, C Dial, D Frame after slcr/ha-frame-starter, MIT), each drawing
   Ambient / Glance / Agenda / Week / Month in Day and Night, at the iPad (5th gen)
   landscape size of 1024x768 pt. Switch with the bottom bar, ←/→ (direction),
   1–5 (screen), N (night). URL keeps ?variant=&screen=&mode=.
@@ -12,6 +12,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hestia screens prototype</title>
+<!-- Direction D fonts (both SIL OFL, so the app may bundle them) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Instrument+Serif:ital@0;1&display=swap">
 <style>
   :root { --bar: #111; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -366,8 +368,144 @@ const C = {
   },
 };
 
+/* =================== D · FRAME (paper & ink; after slcr/ha-frame-starter, MIT) ===================
+   Palette and type direction (Archivo condensed numerals + Instrument Serif, paper/ink, thick
+   rules, saturated person colours) follow ha-frame-starter (MIT, (c) 2026 Chris Jahn). Layout and
+   code here are our own. If adopted, credit it in THIRD_PARTY_NOTICES.md. */
+const DCOL = { dad:["#3E6FF5","#2c4a99"], mum:["#DE3F7B","#8f2f55"], mila:["#0E9F6E","#1f6b50"], family:["#7C4DFF","#55399e"] };
+const dc = (p, n) => DCOL[p][n ? 1 : 0];
+const MONTH_TITLES = { dad:["07:00","Gym"], mum:["12:00","Yoga"], mila:["17:00","Football"], family:["18:30","Pizza night"] };
+const D = {
+  name: "Frame",
+  css: (n) => `
+    .D { --paper:${n?"#0b0a09":"#F2EEE6"}; --card:${n?"#141210":"#FBFAF6"}; --paper-2:${n?"#1b1815":"#E9E3D8"};
+         --ink:${n?"#b3a796":"#141414"}; --ink-2:${n?"#8a7f70":"#3a3835"}; --mute:${n?"#5c544a":"#8C877E"};
+         --line:${n?"#2a2622":"#141414"}; --hair:${n?"#1d1a17":"#DCD5C8"}; --alert:${n?"#8f3b2f":"#E0312B"}; --wet:${n?"#36508a":"#3E6FF5"};
+         position:absolute; inset:0; background:var(--paper); color:var(--ink); font-family:"Archivo", -apple-system, system-ui, sans-serif; }
+    .D .num { font-family:"Archivo"; font-stretch:62%; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em; line-height:.86; }
+    .D .serif { font-family:"Instrument Serif", ui-serif, Georgia, serif; font-weight:400; }
+    .D .caps { font-weight:800; text-transform:uppercase; letter-spacing:.07em; }
+    .D .mute { color:var(--mute); }
+    .D .rule { position:absolute; height:3px; background:var(--line); }
+    .D .card { background:var(--card); border-radius:20px; }
+    .D .badge { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:13px; color:#fff; font-size:13px; font-weight:800; flex:none; }
+    .D .tabs { position:absolute; top:30px; right:40px; display:flex; gap:8px; }
+    .D .tabs span { padding:9px 18px; border-radius:22px; background:var(--paper-2); font-size:14px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+    .D .tabs span.on { background:var(--ink); color:var(--paper); }
+  `,
+  badge(p, n) { return `<span class="badge" style="background:${dc(p,n)}">${PEOPLE[p].name[0]}</span>`; },
+  dateLine(n, size=20) { return `<span class="caps" style="font-size:${size}px">Tuesday</span> <span class="serif" style="font-size:${size*1.45}px">8 December</span>`; },
+  ambient(n) {
+    if (n) return `<div class="D" style="background:#000">
+      <div class="num" style="position:absolute;left:64px;top:300px;font-size:260px;color:#3a2f26">${WX.night.time}</div>
+      <div style="position:absolute;left:68px;top:560px;color:#2e261f">${this.dateLine(n,18)}</div>
+      <div class="caps" style="position:absolute;left:68px;top:612px;font-size:14px;color:#2e261f">${icon("moon",14,"#2e261f")} ${WX.night.temp}° · Clear</div></div>`;
+    const w = WX.day, next = evOf(1).find(e => !e.allDay && mins(e.s) > mins(w.time));
+    return `<div class="D">
+      <div style="position:absolute;left:60px;top:58px">${this.dateLine(n,22)}</div>
+      <div class="serif" style="position:absolute;right:60px;top:44px;text-align:right;font-size:46px;line-height:1.02">Coat.<br>Rain from 18:00.</div>
+      <div class="rule" style="left:60px;right:60px;top:170px"></div>
+      <div class="num" style="position:absolute;left:52px;top:196px;font-size:380px">${w.time}</div>
+      <div class="rule" style="left:60px;right:60px;top:546px"></div>
+      <div style="position:absolute;left:60px;top:574px;display:flex;align-items:flex-start;gap:22px">
+        <div class="num" style="font-size:118px">${w.temp}°</div>
+        <div style="padding-top:6px"><div class="caps" style="font-size:18px;display:flex;gap:8px;align-items:center">${icon(w.icon,22)} ${w.cond}</div>
+          <div class="mute" style="font-size:19px;margin-top:8px">High ${w.hi}° · Low ${w.lo}° · Feels ${w.feels}°</div></div>
+      </div>
+      <div style="position:absolute;right:60px;top:580px;text-align:right">
+        <div class="caps mute" style="font-size:14px">Up next</div>
+        <div style="display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-top:10px">${this.badge(next.p,n)}
+          <span class="serif" style="font-size:44px;font-style:italic">${next.t}</span></div>
+        <div class="mute" style="font-size:18px;margin-top:4px">${next.s} – ${next.e} · ${PEOPLE[next.p].name}</div>
+      </div>
+      <div class="caps" style="position:absolute;left:60px;bottom:34px;font-size:13px;display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:5px;background:${dc("family",n)}"></span>All day · Recycling day</div>
+    </div>`;
+  },
+  rows(n, d, max) {
+    return evOf(d).slice(0, max).map(e => `<div style="display:flex;align-items:center;gap:14px;padding:8px 0;${d===TODAY&&!e.allDay&&mins(e.e)<mins(WX.day.time)?"opacity:.4":""}">
+      <div class="caps" style="width:70px;font-size:14px;${d===TODAY&&e.s==="16:30"?"color:var(--alert)":""}">${e.allDay?"All day":e.s}</div>
+      ${this.badge(e.p,n)}<div style="font-size:20px;font-weight:700;white-space:nowrap">${e.t}</div>
+      <div class="mute" style="font-size:16px;white-space:nowrap">${PEOPLE[e.p].name}</div></div>`).join("");
+  },
+  section(n, label, date) { return `<div style="display:flex;align-items:baseline;gap:10px;border-bottom:2px solid var(--line);padding:14px 0 6px"><span class="caps" style="font-size:16px">${label}</span><span class="serif mute" style="font-size:24px">${date}</span></div>`; },
+  glance(n) {
+    const w = WX.day, t = n ? WX.night.time : w.time, next = n ? evOf(2).find(e => !e.allDay) : evOf(1).find(e => !e.allDay && mins(e.s) > mins(w.time));
+    const lo = -2, hi = 11, bar = (a,b) => `<div style="position:relative;flex:1;height:6px;border-radius:3px;background:var(--paper-2)"><div style="position:absolute;left:${(a-lo)/(hi-lo)*100}%;right:${100-(b-lo)/(hi-lo)*100}%;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,${n?"#36508a,#8a5a36":"#5b8def,#ee9a4d"})"></div></div>`;
+    return `<div class="D">
+      <div class="num" style="position:absolute;left:36px;top:22px;font-size:168px">${t}</div>
+      <div style="position:absolute;left:40px;top:180px">${this.dateLine(n,17)}</div>
+      <div class="num" style="position:absolute;left:468px;top:26px;font-size:92px">${n?WX.night.temp:w.temp}°</div>
+      <div style="position:absolute;left:584px;top:34px"><div class="caps" style="font-size:15px;display:flex;gap:6px;align-items:center">${icon(n?"moon":w.icon,18)} ${n?"Clear":w.cond}</div>
+        <div class="mute" style="font-size:15px;margin-top:4px">High ${w.hi}° · Low ${w.lo}°</div></div>
+      <div class="serif" style="position:absolute;right:40px;top:24px;text-align:right;font-size:34px;line-height:1.02"><i>Coat.</i><br>Rain from 18:00.</div>
+      <div style="position:absolute;left:468px;right:40px;top:126px;display:flex;justify-content:space-between">
+        ${w.hourly.map(h => `<div style="text-align:center;width:64px;${h[2]==="rain"?"background:"+(n?"#18213a":"#DCE6FB")+";border-radius:8px":""};padding:4px 0">
+          <div class="caps" style="font-size:12px">${h[0]}:00</div><div style="margin:2px 0;color:${h[2]==="rain"?"var(--wet)":"inherit"}">${icon(h[2],22)}</div>
+          <div class="caps" style="font-size:14px">${h[1]}°</div></div>`).join("")}
+      </div>
+      <div class="rule" style="left:36px;right:40px;top:222px"></div>
+      <div class="card" style="position:absolute;left:36px;width:600px;top:244px;height:148px;background:${dc(next.p,n)};color:${n?"#d9cfc2":"#fff"};padding:18px 26px">
+        <div class="serif" style="font-size:28px;opacity:.9">${n?"Tomorrow":"In 2 hours"} · ${next.s}</div>
+        <div class="serif" style="font-size:58px;font-style:italic;line-height:1">${next.t}</div>
+        <div style="font-size:18px;margin-top:8px;opacity:.9">${PEOPLE[next.p].name} · until ${next.e}</div>
+      </div>
+      <div style="position:absolute;left:36px;width:600px;top:396px">${this.section(n,"Today","8 December")}${this.rows(n,1,6).replace(/padding:8px 0/g,"padding:5px 0")}</div>
+      <div class="card" style="position:absolute;left:660px;right:40px;top:244px;padding:18px 22px">
+        <div class="caps mute" style="font-size:13px;margin-bottom:8px">Next days</div>
+        ${w.daily.slice(1,6).map(d => `<div style="display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--hair)">
+          <div style="width:40px;font-weight:700;font-size:16px">${d[0]}</div>${icon(d[3],20)}
+          <div class="mute caps" style="width:30px;text-align:right;font-size:14px">${d[2]}°</div>${bar(d[2],d[1])}<div class="caps" style="width:28px;font-size:14px">${d[1]}°</div></div>`).join("")}
+      </div>
+      <div class="card" style="position:absolute;left:660px;right:40px;top:494px;padding:16px 22px">
+        <div class="caps mute" style="font-size:13px">Tomorrow · Wed 9</div>
+        ${evOf(2).map(e => `<div style="display:flex;gap:10px;align-items:center;margin-top:9px">${this.badge(e.p,n)}<span style="font-weight:700;font-size:17px">${e.t}</span><span class="mute caps" style="font-size:13px;margin-left:auto">${e.allDay?"All day":e.s}</span></div>`).join("")}
+      </div>
+    </div>`;
+  },
+  tabs(n,on){ return `<div class="tabs">${["Agenda","Week","Month"].map(t=>`<span class="${t===on?"on":""}">${t}</span>`).join("")}</div>`; },
+  header(n, big, small, on) { return `<div style="position:absolute;left:40px;top:18px;display:flex;align-items:baseline;gap:22px"><span class="serif" style="font-size:60px;line-height:1">${big}</span><span class="caps mute" style="font-size:14px">${small}</span></div>${this.tabs(n,on)}
+      <div class="rule" style="left:40px;right:40px;top:92px"></div>`; },
+  legend(n) { return `<div style="position:absolute;right:40px;bottom:14px;display:flex;gap:18px">${Object.keys(PEOPLE).map(p=>`<span class="caps" style="font-size:12px;display:flex;gap:6px;align-items:center"><span style="width:11px;height:11px;border-radius:3px;background:${dc(p,n)}"></span>${PEOPLE[p].name}</span>`).join("")}</div>`; },
+  agenda(n) {
+    const col = (ds) => ds.map(d => this.section(n, d===TODAY?"Today":d===2?"Tomorrow":["Mon","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][d], `${DATES[d]} December`) + this.rows(n,d,6).replace(/padding:8px 0/g,"padding:4px 0")).join("");
+    return `<div class="D">${this.header(n,"December","Week 50 · This week","Agenda")}
+      <div style="position:absolute;left:40px;width:456px;top:96px">${col([1,2,3])}</div>
+      <div style="position:absolute;left:528px;width:456px;top:96px">${col([4,5,6])}</div></div>`;
+  },
+  week(n) {
+    const top=150, h0=7, h1=23, ph=(768-top-44)/(h1-h0), left=72, cw=(1024-left-40)/7;
+    let g = "";
+    g += `<div style="position:absolute;left:${left+TODAY*cw}px;width:${cw}px;top:${top}px;bottom:44px;background:${n?"#12100e":"#E9E4DA"}"></div>`;
+    for (let h=h0+1; h<h1; h++) g += `<div class="caps" style="position:absolute;left:40px;top:${top+(h-h0)*ph-7}px;font-size:11px;color:var(--mute)">${h}</div><div style="position:absolute;left:${left}px;right:40px;top:${top+(h-h0)*ph}px;height:1px;background:var(--hair)"></div>`;
+    for (let i=0;i<=7;i++) g += `<div style="position:absolute;left:${left+i*cw}px;top:96px;bottom:44px;width:1px;background:var(--hair)"></div>`;
+    DAYS.forEach((d,i) => { g += `<div style="position:absolute;left:${left+i*cw+1}px;width:${cw-1}px;top:96px;height:30px;padding:6px 8px;${i===TODAY?"background:var(--ink);color:var(--paper)":""}"><span class="caps" style="font-size:12px">${d}</span> <span class="num" style="font-size:22px">${DATES[i]}</span></div>`; });
+    g += `<div class="rule" style="left:40px;right:40px;top:${top-2}px;height:2px"></div>`;
+    EVENTS.forEach(e => {
+      if (e.allDay) { g += `<div style="position:absolute;left:${left+e.d*cw+3}px;width:${cw-6}px;top:${top-22}px;height:18px;font-size:11px;font-weight:800;padding:2px 6px;border-radius:5px;background:${dc(e.p,n)};color:#fff;white-space:nowrap;overflow:hidden">${e.t}</div>`; return; }
+      const y = top+(mins(e.s)/60-h0)*ph, hh = (mins(e.e)-mins(e.s))/60*ph;
+      g += `<div style="position:absolute;left:${left+e.d*cw+3}px;width:${cw-6}px;top:${y+1}px;height:${hh-3}px;border-radius:6px;background:${dc(e.p,n)};color:${n?"#d9cfc2":"#fff"};padding:3px 7px;overflow:hidden;${e.d<TODAY?"opacity:.5":""}"><div style="font-size:12px;font-weight:800;line-height:1.15">${e.t}</div>${hh>40?`<div style="font-size:10px;font-weight:700;opacity:.85">${e.s}–${e.e}</div>`:""}</div>`;
+    });
+    const ny = top+(14+35/60-h0)*ph;
+    g += `<div style="position:absolute;left:${left+TODAY*cw-4}px;top:${ny-4}px;width:9px;height:9px;border-radius:5px;background:var(--alert)"></div><div style="position:absolute;left:${left+TODAY*cw}px;width:${cw}px;top:${ny}px;height:2px;background:var(--alert)"></div>`;
+    return `<div class="D"><div class="serif" style="position:absolute;left:40px;top:18px;font-size:60px;line-height:1">7 – 13 December</div><div class="caps mute" style="position:absolute;left:440px;top:48px;font-size:14px">Week 50</div>${this.tabs(n,"Week")}${g}${this.legend(n)}</div>`;
+  },
+  month(n) {
+    const top=126, left=40, cw=(1024-80)/7, rh=(768-top-44)/5; let g="";
+    DAYS.forEach((d,i)=> g += `<div class="caps mute" style="position:absolute;left:${left+i*cw+8}px;top:${top-24}px;font-size:12px">${d}</div>`);
+    g += `<div class="rule" style="left:40px;right:40px;top:${top-3}px;height:2px"></div>`;
+    for (let k=0;k<35;k++){ const day=k-1, r=Math.floor(k/7), c=k%7, inM=day>=1&&day<=31;
+      const evs = day>=7&&day<=13 ? evOf(day-7).slice(0,3) : (MONTH_EXTRA[day]||[]).slice(0,3).map(p=>({p, s:MONTH_TITLES[p][0], t:MONTH_TITLES[p][1]}));
+      g += `<div style="position:absolute;left:${left+c*cw}px;top:${top+r*rh}px;width:${cw}px;height:${rh}px;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:6px 8px;${!inM?"background:"+(n?"#100e0c":"#EAE5DC"):""};${day<8&&inM?"":""}">
+        <div class="num" style="font-size:24px;${!inM?"color:var(--mute)":""};${day===8?"display:inline-block;background:var(--ink);color:var(--paper);border-radius:7px;padding:3px 6px 1px":""}">${inM?day:(day<1?30+day:day-31)}</div>
+        ${evs.map(e=> e.allDay ? `<div style="font-size:11px;font-weight:800;color:#fff;background:${dc(e.p,n)};border-radius:4px;padding:1px 5px;margin-top:3px;white-space:nowrap;overflow:hidden">${e.t}</div>`
+          : `<div style="font-size:11px;white-space:nowrap;overflow:hidden;margin-top:3px;display:flex;gap:5px;align-items:center"><span style="width:7px;height:7px;border-radius:4px;background:${dc(e.p,n)};flex:none"></span><b>${e.s}</b> ${e.t}</div>`).join("")}
+      </div>`; }
+    return `<div class="D"><div class="serif" style="position:absolute;left:40px;top:18px;font-size:60px;line-height:1">December</div><div class="caps mute" style="position:absolute;left:270px;top:48px;font-size:14px">2026</div>${this.tabs(n,"Month")}${g}${this.legend(n)}</div>`;
+  },
+};
+
 /* =================== switcher =================== */
-const VARIANTS = { A, B, C };
+const VARIANTS = { A, B, C, D };
 const SCREENS = ["ambient","glance","agenda","week","month"];
 const P = new URLSearchParams(location.search);
 let state = { variant: P.get("variant") || "A", screen: P.get("screen") || "ambient", mode: P.get("mode") || "day" };
