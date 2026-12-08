@@ -26,6 +26,15 @@ struct HAServerTests {
         "http://home.example.com:8123",
         "http://8.8.8.8:8123",
         "http://172.32.0.1:8123",
+        // Forms some resolvers read as a public IPv4: integer, hex, octal, short.
+        "http://134744072:8123",
+        "http://0x8080808:8123",
+        "http://010.0.0.1:8123",
+        "http://192.168.36:8123",
+        // IPv6 has no dots, but isn't a local name.
+        "http://[2001:db8::1]:8123",
+        "http://[fe80::1]:8123",
+        "http://-bad-:8123",
         // No credentials in the address.
         "http://user:pass@192.168.0.36:8123",
         "https://",
