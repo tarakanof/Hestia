@@ -73,7 +73,9 @@ server.
 - Calendar data is read-only and never leaves the iPad.
 - Logs: values are `privacy: .public` only when they hold no personal data
   (state names, levels, versions). Never log secrets, calendar contents, names,
-  camera or audio data.
+  camera images or audio. The presence result (person seen / nobody seen) may be
+  logged: the display state already shows it, and the logs stay on the iPad
+  unless the owner pulls them over USB.
 - Camera frames and microphone audio are processed on the device and never
   stored or sent anywhere, except audio streamed to the user's own Home Assistant
   during an Assist conversation.

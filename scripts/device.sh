@@ -7,7 +7,6 @@ cd "$(dirname "$0")/.."
 
 CFG="${CFGUTIL:-/Applications/Apple Configurator.app/Contents/MacOS/cfgutil}"
 OUT="${HESTIA_DEVICE_OUT:-.device}" # git-ignored
-SUBSYSTEM="io.github.tarakanof.hestia"
 IPA="$OUT/export/Hestia.ipa"
 
 usage() {
@@ -136,7 +135,7 @@ cmd_collect() {
       --output "$dir/device.logarchive"
   fi
   /usr/bin/log show --archive "$dir/device.logarchive" --info --debug --style compact \
-    --predicate "subsystem == \"$SUBSYSTEM\" OR process == \"Hestia\" OR eventMessage CONTAINS[c] \"$SUBSYSTEM\"" \
+    --predicate 'subsystem ENDSWITH ".hestia" OR process == "Hestia" OR eventMessage CONTAINS[c] ".hestia"' \
     >"$dir/hestia.log"
   echo "$dir/hestia.log ($(wc -l <"$dir/hestia.log" | tr -d ' ') lines; full archive: $dir/device.logarchive)"
 }

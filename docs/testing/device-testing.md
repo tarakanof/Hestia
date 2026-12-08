@@ -53,8 +53,8 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   at all ([Apple: Generating log messages from your code](https://developer.apple.com/documentation/os/generating-log-messages-from-your-code)).
 - Interpolated values are redacted (`<private>`) unless marked
   `privacy: .public`. Mark a value public only when it holds no personal data:
-  state names, levels, counts, versions. Never log secrets, calendar contents,
-  names, camera or audio data.
+  state names, levels, counts, versions, the presence result. Never log
+  secrets, calendar contents, names, camera images or audio.
 - Messages today, as seen on the iPad:
 
   ```

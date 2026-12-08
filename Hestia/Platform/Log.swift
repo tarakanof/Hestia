@@ -8,7 +8,8 @@ import os
 /// Rules: log at `.notice` or above what an agent needs to see on the device
 /// (the system keeps those; `.info` and `.debug` are mostly dropped). Mark a value
 /// `.public` only when it holds no personal data. Never log secrets, calendar
-/// contents, camera or audio data.
+/// contents, camera images or audio; the presence result (seen / not seen) is
+/// allowed (AGENTS.md → Security).
 enum Log {
     static let subsystem = Bundle.main.bundleIdentifier ?? "io.github.tarakanof.hestia"
 
