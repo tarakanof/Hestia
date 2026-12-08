@@ -42,7 +42,7 @@ team() {
 
 cmd_build() {
   local t
-  t="$(team)"
+  t="$(team || true)"
   [ -n "$t" ] || die "set DEVELOPMENT_TEAM in Config/Local.xcconfig"
   mkdir -p "$OUT"
   rm -rf "$OUT/Hestia.xcarchive" "$OUT/export"
@@ -123,7 +123,7 @@ cmd_collect() {
   done
   local udid dir
   udid="$("$CFG" --format JSON get UDID \
-    | jq -r '.Output | to_entries[] | select(.key != "Errors") | .value.UDID' | head -1)"
+    | jq -r '.Output | to_entries[] | select(.key != "Errors") | .value.UDID' | head -1 || true)"
   [ -n "$udid" ] || die "no iPad attached"
   dir="$OUT/collect-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$dir"
