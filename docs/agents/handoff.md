@@ -36,6 +36,21 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
   `Hestia/HestiaApp.swift`, `HestiaTests/DisplayWiringTests.swift`
 - `scripts/device.sh`, `.gitignore`, `AGENTS.md`, `docs/testing/device-testing.md`
 
+#9 part 1 adds the Home Assistant sign-in: `HestiaKit/Sources/HestiaKit/HomeAssistant`
+(`HAServer` address rules, `HAAuth` OAuth requests and strict token parsing,
+`HASession` token renewal and authorized requests), `HomeAssistantModel`, the
+Keychain store, the system login sheet, and a Settings sheet (hold the top-right
+corner 2 s). The `client_id` page lives on the `gh-pages` branch.
+
+## Files changed (#9 part 1)
+
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/`, its tests
+- `Hestia/App/HomeAssistantModel.swift`, `Hestia/Platform/HomeAssistantPlatform.swift`,
+  `Hestia/Screens/SettingsSheet.swift`, `Hestia/RootView.swift`, `Hestia/Platform/Log.swift`
+- `Config/Hestia-Info.plist` (local networking), `Hestia.xcodeproj/project.pbxproj`
+- `HestiaTests/HomeAssistantModelTests.swift`
+- `gh-pages` branch: `index.html` (client_id page)
+
 ## Files changed (#6 part 1)
 
 - `HestiaKit/Sources/HestiaKit/Calendar/`, its tests
@@ -70,10 +85,9 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 
 ## Next action
 
-Family calendars come from Home Assistant (ADR 0008, decided 2026-12-08): #18,
-after the HA sign-in (#9). The iPad has no calendars of its own, so part 1 can
-only show its empty state there. Next: #9 (HA sign-in), then #18; or #5
-(weather), which needs the WeatherKit capability turned on for the app ID first.
+Sign in to the real HA on the wall iPad (#9 part 1 check), then #9 part 2
+(mobile_app registration and sensors) and #18 (calendars from HA). Weather (#5)
+needs the WeatherKit capability turned on for the app ID first.
 
 ## Follow-ups
 
@@ -85,6 +99,8 @@ only show its empty state there. Next: #9 (HA sign-in), then #18; or #5
   Archivo / Instrument Serif needs a follow-up issue.
 - Debug launch arguments: `-sample-calendar` (fictional events) and
   `-simulate-person` (start in Glance); Release builds ignore them.
+- Settings has no PIN yet (#8): anyone at the panel can sign HA out or in
+  (signing in still needs an HA login).
 - Write the repo's review profile, `docs/agents/pr-review.md`.
 
 ## Docs updated
