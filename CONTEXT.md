@@ -18,6 +18,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   - **Active**: someone touched the screen; navigable screens.
   - **Night**: during night hours; very dim clock, only a touch wakes it.
 - **Night hours**: the configured time range for Night (default 23:00–07:00).
+  Their start forces Night from any state; a touch still wakes it to Active.
+- **Timeouts** (default 2 min each): Active ends that long after the last touch.
+  Glance ends that long after the later of entering it and the person leaving,
+  so Glance is also seen on the way from Active back to Ambient.
 - **Presence**: whether a person is in front of the panel, from sampled
   front-camera frames run through Vision person detection, on the device.
 - **Screen**: a full-screen view in Active: Calendar (Agenda / Week / Month),
