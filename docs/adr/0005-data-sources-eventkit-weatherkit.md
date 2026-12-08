@@ -4,7 +4,8 @@ Date: 2026-12-08
 
 ## Status
 
-Accepted
+Accepted. The calendar part is superseded by ADR 0008 (calendars from Home
+Assistant).
 
 ## Context
 

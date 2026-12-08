@@ -27,8 +27,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Screen**: a full-screen view in Active: Calendar (Agenda / Week / Month),
   Weather, Dashboard, Settings.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
-- **Home Apple ID**: the Apple ID the wall iPad signs in to; family calendars are
-  shared to it and read through EventKit.
+- **Family calendars**: Home Assistant's `calendar.*` entities, read over the
+  HA link (ADR 0008). Without HA, Hestia shows the iPad's own calendars
+  (EventKit). No family member's account is added to the iPad.
 - **HA link**: optional connection to Home Assistant as a mobile_app device that
   reports battery, charging, presence and display state.
 - **Lockdown**: keeping the iPad in Hestia: Single App Mode on a supervised iPad
@@ -50,9 +51,11 @@ the HA client sends sensor updates when inputs change.
 
 ## External systems & trust boundaries
 
-- **EventKit / iCloud**: read-only calendar access; data stays on the iPad.
+- **EventKit**: read-only access to calendars kept on the iPad itself; data stays
+  on the iPad.
 - **WeatherKit**: Apple's weather service, authenticated by the app's
   entitlement; results cached on the iPad.
 - **Home Assistant** (optional): OAuth sign-in, mobile_app webhook for sensors,
-  web view with external auth. Tokens live in the Keychain.
+  calendar events (REST and WebSocket), web view with external auth. Tokens
+  live in the Keychain.
 - **Person at the panel**: can touch screens; settings need the PIN.

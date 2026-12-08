@@ -70,9 +70,10 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 
 ## Next action
 
-Check #6 part 1 on the iPad (`scripts/device.sh run`, allow calendar access,
-read `access granted` / `loaded N events` in the logs). Then #5 (weather) or #6
-part 2 (Agenda / Week / Month screens), in the Frame theme (other themes: #14).
+Family calendars come from Home Assistant (ADR 0008, decided 2026-12-08): #18,
+after the HA sign-in (#9). The iPad has no calendars of its own, so part 1 can
+only show its empty state there. Next: #9 (HA sign-in), then #18; or #5
+(weather), which needs the WeatherKit capability turned on for the app ID first.
 
 ## Follow-ups
 
@@ -88,4 +89,5 @@ part 2 (Agenda / Week / Month screens), in the Frame theme (other themes: #14).
 
 ## Docs updated
 
-- `CONTEXT.md` (night hours and timeout rules), this handoff.
+- `CONTEXT.md` (night hours and timeout rules; family calendars from HA),
+  ADR 0008 (supersedes the calendar part of ADR 0005), this handoff.
