@@ -52,13 +52,19 @@ final class CalendarModel: ObservableObject {
         }
     }
 
-    /// Asks for access once, then loads.
+    /// Asks for access (iPadOS prompts only the first time), then loads. Run again
+    /// whenever the app comes back, so a change made in Settings takes effect.
     func start() async {
         let granted = await requestAccess()
         access = granted ? .granted : .denied
         Log.calendar.notice("access \(granted ? "granted" : "denied", privacy: .public)")
         if granted {
             await reload()
+        } else {
+            // Forget what was read, and drop any reload still in flight.
+            generation += 1
+            events = []
+            loadedRange = nil
         }
     }
 

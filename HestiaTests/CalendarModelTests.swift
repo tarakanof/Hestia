@@ -109,6 +109,39 @@ struct CalendarModelTests {
         #expect(model.events == [swimming()])
     }
 
+    @Test func picksUpAccessGrantedLaterInSettings() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        var allowed = false
+        let model = CalendarModel(
+            source: source, requestAccess: { allowed }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+        #expect(model.events.isEmpty)
+
+        allowed = true
+        await model.start()
+
+        #expect(model.access == .granted)
+        #expect(model.events == [swimming()])
+    }
+
+    @Test func forgetsEventsWhenAccessIsTakenAway() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        var allowed = true
+        let model = CalendarModel(
+            source: source, requestAccess: { allowed }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        allowed = false
+        await model.start()
+
+        #expect(model.access == .denied)
+        #expect(model.events.isEmpty)
+    }
+
     @Test func reloadsWhenTheCalendarChanges() async {
         let source = FakeSource()
         let center = NotificationCenter()

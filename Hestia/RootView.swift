@@ -53,6 +53,8 @@ struct RootView: View {
             // Catch up on the time spent away before lighting the screen.
             if phase == .active {
                 model.send(.tick)
+                // Calendar access may have been changed in Settings meanwhile.
+                Task { await calendar.start() }
             }
             applyBrightness(in: phase)
         }
