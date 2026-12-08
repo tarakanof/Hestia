@@ -22,7 +22,7 @@ Configurator tools still work with it, so the loop on the device is
 tool. Builds and pulled logs go to `.device/` (git-ignored).
 
 ```bash
-scripts/device.sh run                  # build a development IPA and install it
+scripts/device.sh run                  # build an ad hoc IPA and install it (no Developer Mode needed)
 scripts/device.sh logs                 # stream Hestia's messages; Ctrl-C stops
 scripts/device.sh logs --out FILE      # same, appended to FILE (agents run this in the background)
 scripts/device.sh logs --system        # every line naming Hestia (UIKit, SpringBoard, RunningBoard)

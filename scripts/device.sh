@@ -13,7 +13,8 @@ usage() {
   cat <<'EOF'
 usage: scripts/device.sh <command>
 
-  build                      archive and export a development-signed IPA
+  build                      archive and export an ad hoc IPA (runs without
+                             Developer Mode, also on a supervised iPad)
   install [ipa]              install the IPA on the attached iPad
   run                        build, then install
   logs [--system|--all] [--out FILE]
@@ -49,7 +50,7 @@ cmd_build() {
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>method</key><string>debugging</string>
+<key>method</key><string>release-testing</string>
 <key>teamID</key><string>$t</string>
 <key>signingStyle</key><string>automatic</string>
 </dict></plist>
