@@ -17,8 +17,11 @@ usage: scripts/device.sh <command>
   build                      archive and export a development-signed IPA
   install [ipa]              install the IPA on the attached iPad
   run                        build, then install
-  logs [--all] [--out FILE]  stream the iPad's log (Hestia lines unless --all)
-                             to the terminal and FILE; no password; Ctrl-C stops
+  logs [--system|--all] [--out FILE]
+                             stream the iPad's log to the terminal and FILE;
+                             no password; Ctrl-C stops. Default: Hestia's own
+                             messages plus terminations, memory kills, crashes.
+                             --system: every line naming Hestia. --all: all.
   collect [--last 30m]       pull the iPad's stored log archive and extract the
                              Hestia lines (needs sudo; set
                              HESTIA_SUDO_PASSWORD_FILE to pipe the password)
@@ -77,12 +80,17 @@ cmd_install() {
     "(issue #11), someone taps the Hestia icon to start it." >&2
 }
 
+# Hestia's own messages, plus the system's lines about it ending: termination,
+# memory (jetsam) kills and crash reports.
+APP_LINES=' hestia\[[0-9]+\] |(terminating with context|termination reported|reportcrash|osanalyticshelper|jetsam|memorystatus).*hestia'
+
 cmd_logs() {
   need_cfgutil
-  local all=0 out=""
+  local level=app out=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --all) all=1 ;;
+      --system) level=system ;;
+      --all) level=all ;;
       --out) out="${2:?--out needs a file}"; shift ;;
       *) die "logs: unknown option $1" ;;
     esac
@@ -90,15 +98,16 @@ cmd_logs() {
   done
   [ -n "$out" ] || out="$OUT/logs/$(date +%Y%m%d-%H%M%S).log"
   mkdir -p "$(dirname "$out")"
-  echo "Streaming the iPad log to $out (Ctrl-C to stop)…" >&2
+  echo "Streaming the iPad log ($level) to $out (Ctrl-C to stop)…" >&2
   # cfgutil only flushes line by line on a terminal, so give it a pseudo-terminal.
-  if [ "$all" = 1 ]; then
-    script -q /dev/null "$CFG" syslog </dev/null | LC_ALL=C sed -l 's/\r$//' | tee -a "$out"
-  else
-    script -q /dev/null "$CFG" syslog </dev/null | LC_ALL=C sed -l 's/\r$//' \
-      | grep -i --line-buffered 'hestia' \
-      | grep -v --line-buffered 'wifid' | tee -a "$out" # wifid names the foreground app every 5 s
-  fi
+  script -q /dev/null "$CFG" syslog </dev/null | LC_ALL=C sed -l 's/\r$//' | {
+    case "$level" in
+      app) grep -iE --line-buffered "$APP_LINES" ;;
+      # every line naming Hestia; wifid names the foreground app every 5 s
+      system) grep -i --line-buffered 'hestia' | grep -v --line-buffered 'wifid' ;;
+      all) cat ;;
+    esac
+  } | tee -a "$out"
 }
 
 cmd_collect() {

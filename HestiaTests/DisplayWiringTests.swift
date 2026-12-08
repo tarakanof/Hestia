@@ -58,9 +58,10 @@ struct ScreenBrightnessTests {
         brightness.set(nil)
         #expect(level == 0.6)
 
-        // Nothing to restore twice: a level changed meanwhile is left alone.
+        // Nothing to restore twice: a level changed meanwhile is left alone, and
+        // nothing is reported as written.
         level = 0.4
-        brightness.set(nil)
+        #expect(brightness.set(nil) == false)
         #expect(level == 0.4)
     }
 }

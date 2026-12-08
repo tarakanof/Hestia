@@ -16,16 +16,21 @@ final class ScreenBrightness {
         self.write = write
     }
 
-    /// `nil` restores the level from before Hestia changed it.
-    func set(_ level: Double?) {
+    /// `nil` restores the level from before Hestia changed it. Returns whether
+    /// the brightness was written.
+    @discardableResult
+    func set(_ level: Double?) -> Bool {
         if let level {
             if original == nil {
                 original = read()
             }
             write(CGFloat(level))
+            return true
         } else if let previous = original {
             write(previous)
             original = nil
+            return true
         }
+        return false
     }
 }

@@ -41,8 +41,9 @@ struct RootView: View {
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
         let level = phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
-        screenBrightness.set(level)
-        Log.brightness(level)
+        if screenBrightness.set(level) {
+            Log.brightness(level)
+        }
     }
 }
 

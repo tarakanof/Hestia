@@ -23,16 +23,19 @@ tool. Builds and pulled logs go to `.device/` (git-ignored).
 
 ```bash
 scripts/device.sh run                  # build a development IPA and install it
-scripts/device.sh logs                 # stream Hestia's log lines; Ctrl-C stops
+scripts/device.sh logs                 # stream Hestia's messages; Ctrl-C stops
 scripts/device.sh logs --out FILE      # same, appended to FILE (agents run this in the background)
+scripts/device.sh logs --system        # every line naming Hestia (UIKit, SpringBoard, RunningBoard)
 scripts/device.sh logs --all           # the whole device log, unfiltered
 scripts/device.sh collect --last 30m   # stored log archive, incl. lines from before you connected (sudo)
 scripts/device.sh info                 # iPadOS version, battery, charging, supervised
 ```
 
-- `logs` needs no password. It shows every line that mentions Hestia: the app's
-  own messages and what the system says about it (launch, termination, memory
-  kills, crash reports by `ReportCrash`/`osanalyticshelper`).
+- `logs` needs no password. By default it keeps Hestia's own messages
+  (`Hestia[pid] <Notice>: …`) and the system's lines about it ending:
+  RunningBoard terminations, memory (jetsam) kills, crash reports by
+  `ReportCrash`/`osanalyticshelper`. `--system` adds everything else that names
+  Hestia (about a line a second while it is in front); `--all` is unfiltered.
 - `collect` runs `log collect --device-udid`, which macOS allows only as root.
   An agent asks the owner for the password with a secret prompt and passes it
   as a file in `HESTIA_SUDO_PASSWORD_FILE`.
@@ -52,8 +55,15 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   `privacy: .public`. Mark a value public only when it holds no personal data:
   state names, levels, counts, versions. Never log secrets, calendar contents,
   names, camera or audio data.
-- Messages today: `launch version … on …`, `scene active|inactive|background`,
-  `state ambient -> active on touch`, `brightness 0.60` / `brightness restored`.
+- Messages today, as seen on the iPad:
+
+  ```
+  Hestia[472] <Notice>: launch version 0.1.0 (1) on Version 16.7.16 (Build 20H392)
+  Hestia[472] <Notice>: scene active
+  Hestia[472] <Notice>: brightness 0.25
+  Hestia[472] <Notice>: state ambient -> active on touch
+  Hestia[472] <Notice>: brightness 0.80
+  ```
 
 ## Crash reports
 
