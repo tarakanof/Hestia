@@ -40,11 +40,13 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 (`HAServer` address rules, `HAAuth` OAuth requests and strict token parsing,
 `HASession` token renewal and authorized requests), `HomeAssistantModel`, the
 Keychain store, the system login sheet, and a Settings sheet (hold the top-right
-corner 2 s). The `client_id` page lives on the `gh-pages` branch.
+corner 2 s) behind a PIN (`PinGuard` in HestiaKit, `SettingsLock` in the app). The `client_id` page lives on the `gh-pages` branch.
 
 ## Files changed (#9 part 1)
 
 - `HestiaKit/Sources/HestiaKit/HomeAssistant/`, its tests
+- `HestiaKit/Sources/HestiaKit/Settings/PinGuard.swift`, its tests
+- `Hestia/App/SettingsLock.swift`, `Hestia/Platform/Keychain.swift`, `HestiaTests/SettingsLockTests.swift`
 - `Hestia/App/HomeAssistantModel.swift`, `Hestia/Platform/HomeAssistantPlatform.swift`,
   `Hestia/Screens/SettingsSheet.swift`, `Hestia/RootView.swift`, `Hestia/Platform/Log.swift`
 - `Config/Hestia-Info.plist` (local networking), `Hestia.xcodeproj/project.pbxproj`
@@ -99,8 +101,8 @@ needs the WeatherKit capability turned on for the app ID first.
   Archivo / Instrument Serif needs a follow-up issue.
 - Debug launch arguments: `-sample-calendar` (fictional events) and
   `-simulate-person` (start in Glance); Release builds ignore them.
-- Settings has no PIN yet (#8): anyone at the panel can sign HA out or in
-  (signing in still needs an HA login).
+- A forgotten Settings PIN has no reset yet: the Keychain keeps it across
+  reinstalls, so only erasing the iPad clears it. Needs a recovery path (#8).
 - Write the repo's review profile, `docs/agents/pr-review.md`.
 
 ## Docs updated

@@ -1,7 +1,6 @@
 import AuthenticationServices
 import Foundation
 import HestiaKit
-import Security
 import UIKit
 
 /// HA network calls through URLSession, with no cookies or cache kept.
@@ -19,54 +18,20 @@ struct URLSessionTransport: HTTPTransport {
     }
 }
 
-/// The HA credentials as one Keychain item, readable after the first unlock
-/// (the panel starts unattended after a restart) and never synced or backed up
-/// to another device.
+/// The HA credentials as one Keychain item.
 struct KeychainCredentialStore: HACredentialStore {
-    private let service = (Bundle.main.bundleIdentifier ?? "io.github.tarakanof.hestia") + ".ha"
-    private let account = "credentials"
-
-    private var query: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-    }
+    private let item = KeychainItem(account: "ha.credentials")
 
     func load() throws -> HACredentials? {
-        var search = query
-        search[kSecReturnData as String] = true
-        search[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(search as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else { throw KeychainError(status: status) }
-        return try JSONDecoder().decode(HACredentials.self, from: data)
+        try item.read().map { try JSONDecoder().decode(HACredentials.self, from: $0) }
     }
 
     func save(_ credentials: HACredentials) throws {
-        let data = try JSONEncoder().encode(credentials)
-        let update: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
-        var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
-        if status == errSecItemNotFound {
-            var add = query
-            add.merge(update) { $1 }
-            status = SecItemAdd(add as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else { throw KeychainError(status: status) }
+        try item.write(JSONEncoder().encode(credentials))
     }
 
     func clear() throws {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
-    }
-
-    struct KeychainError: Error {
-        var status: OSStatus
+        try item.delete()
     }
 }
 

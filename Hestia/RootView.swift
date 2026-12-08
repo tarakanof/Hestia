@@ -19,6 +19,7 @@ struct RootView: View {
         session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
         web: SystemWebSignIn()
     )
+    @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore())
     @State private var showsSettings = false
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
@@ -38,8 +39,8 @@ struct RootView: View {
         .overlay(alignment: .topTrailing) {
             SettingsCorner { showsSettings = true }
         }
-        .sheet(isPresented: $showsSettings) {
-            SettingsSheet(homeAssistant: homeAssistant)
+        .sheet(isPresented: $showsSettings, onDismiss: settingsLock.relock) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant)
         }
         .background(TouchObserver { model.send(.touch) })
         .statusBarHidden(true)
@@ -59,7 +60,11 @@ struct RootView: View {
             }
         }
         .onAppear { applyBrightness(in: scenePhase) }
-        .onChange(of: model.state) { _ in applyBrightness(in: scenePhase) }
+        .onChange(of: model.state) { state in
+            applyBrightness(in: scenePhase)
+            // Nobody touched the panel for a while: close Settings, which locks it.
+            if state != .active { showsSettings = false }
+        }
         .onChange(of: scenePhase) { phase in
             Log.app.notice("scene \(String(describing: phase), privacy: .public)")
             // Catch up on the time spent away before lighting the screen.
