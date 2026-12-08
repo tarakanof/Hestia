@@ -85,6 +85,7 @@ final class SettingsLock: ObservableObject {
             switch result {
             case .accepted:
                 stage = .unlocked
+                Log.app.notice("settings unlocked")
             case .wrong:
                 message = "Wrong PIN."
                 Log.app.notice("settings pin wrong")

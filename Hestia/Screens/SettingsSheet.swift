@@ -12,6 +12,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @FocusState private var addressFocused: Bool
+    @StateObject private var finder = HomeAssistantFinder()
 
     var body: some View {
         NavigationStack {
@@ -21,6 +22,14 @@ struct SettingsSheet: View {
                 } else {
                     PinEntry(lock: lock, onActivity: onActivity)
                 }
+            }
+            // Whether the on-screen keyboard came up: the wall iPad can't be
+            // watched from the Mac, only read through its log.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                Log.app.notice("keyboard shown")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                Log.app.notice("keyboard hidden")
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -33,25 +42,45 @@ struct SettingsSheet: View {
     }
 
     @ViewBuilder private var homeAssistantSection: some View {
-        Section {
-            switch homeAssistant.status {
-            case .signedIn(let server):
+        switch homeAssistant.status {
+        case .signedIn(let server):
+            Section {
                 LabeledContent("Connected to", value: server.url.absoluteString)
                 Button("Sign Out", role: .destructive) {
                     Task { await homeAssistant.signOut() }
                 }
-            case .signedOut, .signingIn:
+                problemText
+            } header: {
+                Text("Home Assistant")
+            } footer: {
+                Text(footer)
+            }
+        case .signedOut, .signingIn:
+            Section {
+                foundServers
+            } header: {
+                Text("Home Assistant on this network")
+            }
+            .onAppear(perform: finder.start)
+            .onDisappear(perform: finder.stop)
+            Section {
                 TextField("Address", text: $address, prompt: Text("http://homeassistant.local:8123"))
                     .keyboardType(.URL)
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($addressFocused)
-                    // The PIN's keyboard is still up: carry it on to the address.
-                    .onAppear { addressFocused = address.isEmpty }
                     .submitLabel(.go)
                     .onSubmit(signIn)
-                    .onChange(of: address) { _ in onActivity() }
+                    .onChange(of: address) { [address] new in
+                        onActivity()
+                        if address.isEmpty != new.isEmpty {
+                            Log.app.notice("address \(new.isEmpty ? "cleared" : "typed", privacy: .public)")
+                        }
+                    }
+                    .onChange(of: addressFocused) { focused in
+                        Log.app.notice("address field \(focused ? "focused" : "left", privacy: .public)")
+                    }
                 Button(action: signIn) {
                     HStack {
                         Text("Sign In")
@@ -62,19 +91,61 @@ struct SettingsSheet: View {
                     }
                 }
                 .disabled(homeAssistant.status == .signingIn || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                problemText
+            } header: {
+                Text("Or type its address")
+            } footer: {
+                Text(footer)
             }
-            if let problem = homeAssistant.problem {
-                Text(problem.message).foregroundColor(.red)
-            }
-        } header: {
-            Text("Home Assistant")
-        } footer: {
-            Text("Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard.")
         }
     }
 
+    @ViewBuilder private var foundServers: some View {
+        if finder.found.isEmpty {
+            switch finder.search {
+            case .idle, .searching:
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text("Looking for Home Assistant…").foregroundColor(.secondary)
+                }
+            case .notAllowed:
+                Text("Hestia isn't allowed to search your network. Turn on Local Network for Hestia in the iPad's Settings › Privacy & Security, or type the address below.")
+                    .foregroundColor(.secondary)
+            case .failed:
+                Text("Couldn't search your network. Type the address below.")
+                    .foregroundColor(.secondary)
+            }
+        } else {
+            ForEach(finder.found, id: \.self) { found in
+                Button {
+                    onActivity()
+                    Task { await homeAssistant.signIn(server: found.server) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sign in to \(found.name)")
+                        Text(found.server.url.absoluteString).font(.footnote).foregroundColor(.secondary)
+                    }
+                }
+                .disabled(homeAssistant.status == .signingIn)
+            }
+        }
+    }
+
+    @ViewBuilder private var problemText: some View {
+        if let problem = homeAssistant.problem {
+            Text(problem.message).foregroundColor(.red)
+        }
+    }
+
+    private var footer: String {
+        "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard."
+    }
+
     private func signIn() {
-        guard homeAssistant.status != .signingIn else { return }
+        onActivity()
+        guard homeAssistant.status != .signingIn,
+              !address.trimmingCharacters(in: .whitespaces).isEmpty
+        else { return }
         Task { await homeAssistant.signIn(address: address) }
     }
 }

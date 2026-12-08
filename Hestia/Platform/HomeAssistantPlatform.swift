@@ -55,7 +55,10 @@ final class SystemWebSignIn: NSObject, WebSignIn, ASWebAuthenticationPresentatio
             session.prefersEphemeralWebBrowserSession = true
             session.presentationContextProvider = self
             current = session
-            if !session.start() {
+            if session.start() {
+                Log.homeAssistant.notice("login page opened")
+            } else {
+                Log.homeAssistant.error("login page didn't open")
                 current = nil
                 continuation.resume(throwing: URLError(.cannotLoadFromNetwork))
             }

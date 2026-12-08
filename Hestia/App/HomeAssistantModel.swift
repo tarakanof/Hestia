@@ -61,16 +61,24 @@ final class HomeAssistantModel: ObservableObject {
     }
 
     func signIn(address: String) async {
-        problem = nil
         guard let server = HAServer(address) else {
             problem = .badAddress
+            Log.homeAssistant.notice("address refused")
             return
         }
+        await signIn(server: server)
+    }
+
+    /// Signs in to a server found on the network or typed in Settings.
+    func signIn(server: HAServer) async {
+        problem = nil
         status = .signingIn
+        Log.homeAssistant.notice("sign-in started")
         let state = UUID().uuidString
         do {
             let url = HAAuth.authorizeURL(server: server, config: config, state: state)
             let callback = try await web.signIn(at: url, callbackScheme: config.redirectURI.scheme ?? "hestia")
+            Log.homeAssistant.notice("login page returned")
             let code = try HAAuth.code(fromCallback: callback, config: config, state: state)
             try await session.signIn(server: server, code: code)
             guard try await answersLikeHomeAssistant() else {
@@ -81,6 +89,7 @@ final class HomeAssistantModel: ObservableObject {
             Log.homeAssistant.notice("signed in")
         } catch is WebSignInCancelled {
             status = .signedOut
+            Log.homeAssistant.notice("sign-in cancelled")
         } catch {
             if await session.server != nil { try? await session.signOut() }
             status = .signedOut

@@ -42,6 +42,7 @@ struct RootView: View {
             SettingsCorner {
                 settingsIdle = SettingsIdle(openedAt: Date())
                 showsSettings = true
+                Log.app.notice("settings opened")
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
@@ -77,7 +78,9 @@ struct RootView: View {
                 if showsSettings, let idle = settingsIdle {
                     switch idle.decide(now: Date()) {
                     case .keepAwake: model.send(.touch)
-                    case .close: showsSettings = false
+                    case .close:
+                        showsSettings = false
+                        Log.app.notice("settings closed: unused")
                     }
                 }
                 model.send(.tick)
@@ -104,6 +107,7 @@ struct RootView: View {
     }
 
     private func closedSettings() {
+        Log.app.notice("settings closed")
         settingsIdle = nil
         settingsLock.relock()
     }

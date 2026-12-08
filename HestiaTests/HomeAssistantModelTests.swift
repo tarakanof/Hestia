@@ -83,6 +83,18 @@ struct HomeAssistantModelTests {
         #expect(store.saved?.refreshToken == "r1")
     }
 
+    @Test func signsInToAServerFoundOnTheNetwork() async {
+        let model = model()
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+        let server = HAServer("http://192.168.0.36:8123")!
+
+        await model.signIn(server: server)
+
+        #expect(model.status == .signedIn(server))
+        #expect(page.opened.first?.absoluteString.hasPrefix("http://192.168.0.36:8123/auth/authorize?") == true)
+    }
+
     @Test func refusesAnAddressItCannotUseWithoutOpeningTheLoginPage() async {
         let model = model()
 
