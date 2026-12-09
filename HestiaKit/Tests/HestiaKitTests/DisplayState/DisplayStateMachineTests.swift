@@ -264,3 +264,46 @@ struct DisplayStateNightTests {
         #expect(m.state == .ambient)
     }
 }
+
+/// Settings changed from the Settings sheet, which is open in Active.
+struct DisplayStateSettingsChangeTests {
+    @Test func nightHoursChangedInActiveWaitForTheTouchTimeout() {
+        var m = machine(at: at(21))
+        m.handle(.touch, at: at(21))
+        m.update(DisplaySettings(nightHours: NightHours(start: .init(hour: 20), end: .init(hour: 7))), at: at(21, 0, 30))
+        m.handle(.tick, at: at(21, 1))
+        #expect(m.state == .active)
+
+        m.handle(.tick, at: at(21, 2, 30))
+        #expect(m.state == .night)
+    }
+
+    @Test func nightHoursThatNowIncludeTheTimeDarkenAmbient() {
+        var m = machine(at: at(21))
+        m.update(DisplaySettings(nightHours: NightHours(start: .init(hour: 20), end: .init(hour: 7))), at: at(21))
+        #expect(m.state == .night)
+    }
+
+    @Test func nightHoursMovedAwayEndNight() {
+        var m = machine(at: at(23, 30))
+        m.update(DisplaySettings(nightHours: NightHours(start: .init(hour: 0), end: .init(hour: 6))), at: at(23, 30))
+        #expect(m.state == .ambient)
+    }
+
+    @Test func newNightHoursStillStartNightOnTime() {
+        var m = machine(at: at(21))
+        m.update(DisplaySettings(nightHours: NightHours(start: .init(hour: 22), end: .init(hour: 6))), at: at(21))
+        m.handle(.tick, at: at(21, 59))
+        #expect(m.state == .ambient)
+        m.handle(.tick, at: at(22))
+        #expect(m.state == .night)
+    }
+
+    @Test func aShorterTouchTimeoutAppliesToTheRunningCountdown() {
+        var m = machine(at: at(12))
+        m.handle(.touch, at: at(12))
+        m.update(DisplaySettings(personTimeout: 120, touchTimeout: 30), at: at(12, 0, 10))
+        m.handle(.tick, at: at(12, 0, 30))
+        #expect(m.state == .glance)
+    }
+}

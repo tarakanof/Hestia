@@ -10,9 +10,17 @@ struct DisplayBrightnessTests {
         #expect(level.level(for: .night) <= 0.05)
     }
 
-    @Test func glanceUsesTheActiveLevel() {
+    @Test func glanceStartsAtTheActiveLevel() {
         let level = DisplayBrightness.defaults
         #expect(level.level(for: .glance) == level.level(for: .active))
+    }
+
+    @Test func eachStateHasItsOwnLevel() {
+        let level = DisplayBrightness(active: 0.9, glance: 0.6, ambient: 0.3, night: 0.02)
+        #expect(level.level(for: .active) == 0.9)
+        #expect(level.level(for: .glance) == 0.6)
+        #expect(level.level(for: .ambient) == 0.3)
+        #expect(level.level(for: .night) == 0.02)
     }
 }
 

@@ -3,10 +3,11 @@ import HestiaKit
 import Testing
 @testable import Hestia
 
-private final class PinVault: PinStore {
+final class PinVault: PinStore {
     var pin: String?
     var failsToSave = false
     var failsToRead = false
+    var failsToDelete = false
     struct Refused: Error {}
     func load() throws -> String? {
         if failsToRead { throw Refused() }
@@ -16,10 +17,18 @@ private final class PinVault: PinStore {
         if failsToSave || self.pin != nil { throw Refused() }
         self.pin = pin
     }
+    func replace(_ pin: String) throws {
+        if failsToSave { throw Refused() }
+        self.pin = pin
+    }
+    func delete() throws {
+        if failsToDelete { throw Refused() }
+        pin = nil
+    }
 }
 
 /// Wrong-try state that outlives one SettingsLock, like UserDefaults does.
-private final class Attempts: PinAttemptStore {
+final class Attempts: PinAttemptStore {
     var saved: PinGuard?
     func load() -> PinGuard? { saved }
     func save(_ guardian: PinGuard) { saved = guardian }

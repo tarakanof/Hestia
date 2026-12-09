@@ -20,6 +20,7 @@ struct RootView: View {
         web: SystemWebSignIn()
     )
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
+    @StateObject private var panelSettings = PanelSettingsModel()
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
@@ -41,7 +42,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, panel: panelSettings) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -83,7 +84,15 @@ struct RootView: View {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
-        .onAppear { applyBrightness(in: scenePhase) }
+        .onAppear {
+            model.apply(panelSettings.settings.display)
+            applyBrightness(in: scenePhase)
+        }
+        .onChange(of: panelSettings.settings) { settings in
+            model.apply(settings.display)
+            applyBrightness(in: scenePhase)
+        }
+        .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { state in
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
@@ -131,7 +140,7 @@ struct RootView: View {
 
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
-        let level = phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
+        let level = phase == .active ? panelSettings.brightness(for: model.state) : nil
         if screenBrightness.set(level) {
             Log.brightness(level)
         }

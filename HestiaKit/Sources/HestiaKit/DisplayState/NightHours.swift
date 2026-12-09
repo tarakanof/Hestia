@@ -1,7 +1,7 @@
 import Foundation
 
 /// A wall-clock time with minute precision.
-public struct TimeOfDay: Equatable, Sendable {
+public struct TimeOfDay: Equatable, Sendable, Codable {
     public var hour: Int
     public var minute: Int
 
@@ -11,11 +11,16 @@ public struct TimeOfDay: Equatable, Sendable {
     }
 
     var minutesSinceMidnight: Int { hour * 60 + minute }
+
+    /// Hour within 0...23 and minute within 0...59.
+    func validated() -> TimeOfDay {
+        TimeOfDay(hour: min(max(hour, 0), 23), minute: min(max(minute, 0), 59))
+    }
 }
 
 /// The daily time range for Night. `start` is inside the range, `end` is not.
 /// A range whose end is before its start spans midnight; equal times mean no night.
-public struct NightHours: Equatable, Sendable {
+public struct NightHours: Equatable, Sendable, Codable {
     public var start: TimeOfDay
     public var end: TimeOfDay
 

@@ -72,12 +72,21 @@ struct KeychainPinStore: PinStore {
     func create(_ pin: String) throws {
         try item.add(Data(pin.utf8))
     }
+
+    func replace(_ pin: String) throws {
+        try item.write(Data(pin.utf8))
+    }
+
+    func delete() throws {
+        try item.delete()
+    }
 }
 
 /// The wrong-PIN count and lock, in UserDefaults: not secret, and it must
 /// outlive a relaunch.
 struct DefaultsPinAttempts: PinAttemptStore {
-    private let key = "settings.pinAttempts"
+    static let key = "settings.pinAttempts"
+    private let key = Self.key
 
     func load() -> PinGuard? {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(PinGuard.self, from: $0) }

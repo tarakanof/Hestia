@@ -1,0 +1,64 @@
+import Foundation
+import HestiaKit
+
+/// A brightness slider being dragged: the screen shows its level until it is
+/// let go.
+struct BrightnessPreview: Equatable {
+    var state: DisplayState
+    var level: Double
+}
+
+/// The panel's settings while Hestia runs. Every change is saved at once and
+/// takes effect without a restart.
+@MainActor
+final class PanelSettingsModel: ObservableObject {
+    @Published var settings: PanelSettings {
+        didSet {
+            guard settings != oldValue else { return }
+            store.save(settings)
+            Self.log(from: oldValue, to: settings)
+        }
+    }
+
+    @Published private(set) var preview: BrightnessPreview?
+
+    private let store: PanelSettingsStore
+
+    init(store: PanelSettingsStore = PanelSettingsStore()) {
+        self.store = store
+        settings = store.load()
+    }
+
+    /// The level the screen should have in `state` now.
+    func brightness(for state: DisplayState) -> Double {
+        preview?.level ?? settings.brightness.level(for: state)
+    }
+
+    /// A slider moved: show the level without saving it yet.
+    func preview(_ state: DisplayState, at level: Double) {
+        preview = BrightnessPreview(state: state, level: min(max(level, 0), 1))
+    }
+
+    /// The slider was let go: keep the level it shows.
+    func commitPreview() {
+        guard let preview else { return }
+        self.preview = nil
+        settings.brightness[preview.state] = preview.level
+    }
+
+    private static func log(from old: PanelSettings, to new: PanelSettings) {
+        for state in DisplayState.allCases where old.brightness[state] != new.brightness[state] {
+            Log.app.notice("setting brightness \(state.rawValue, privacy: .public) \(new.brightness[state], format: .fixed(precision: 2), privacy: .public)")
+        }
+        if old.nightHours != new.nightHours {
+            let hours = new.nightHours
+            Log.app.notice("setting night hours \(hours.start.hour, privacy: .public):\(hours.start.minute, privacy: .public)-\(hours.end.hour, privacy: .public):\(hours.end.minute, privacy: .public)")
+        }
+        if old.activeTimeout != new.activeTimeout {
+            Log.app.notice("setting active timeout \(Int(new.activeTimeout), privacy: .public)s")
+        }
+        if old.glanceTimeout != new.glanceTimeout {
+            Log.app.notice("setting glance timeout \(Int(new.glanceTimeout), privacy: .public)s")
+        }
+    }
+}
