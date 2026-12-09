@@ -46,6 +46,7 @@ struct SettingsSheet: View {
         case .signedIn(let server):
             Section {
                 LabeledContent("Connected to", value: server.url.absoluteString)
+                LabeledContent("Panel device", value: homeAssistant.deviceStatus.message)
                 Button("Sign Out", role: .destructive) {
                     Task { await homeAssistant.signOut() }
                 }

@@ -15,10 +15,8 @@ struct RootView: View {
             changes: (.default, EventKitCalendar.changed)
         )
     }()
-    @StateObject private var homeAssistant = HomeAssistantModel(
-        session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
-        web: SystemWebSignIn()
-    )
+    @StateObject private var homeAssistant = HomeAssistantModel.live()
+    @StateObject private var panelFeed = PanelFeed()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
@@ -60,6 +58,9 @@ struct RootView: View {
         .persistentSystemOverlays(.hidden)
         .task { await calendar.start() }
         .task { await homeAssistant.load() }
+        .task {
+            if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
+        }
         .onAppear {
             if DebugOptions.current.simulatePerson {
                 model.send(.presence(personSeen: true))
