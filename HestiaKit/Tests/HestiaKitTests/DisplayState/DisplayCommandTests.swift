@@ -75,6 +75,23 @@ struct DisplayCommandTests {
         #expect(m.state == .ambient)
     }
 
+    /// No tick between the command and the morning: the app was suspended.
+    @Test func startedNightEndsEvenWhenNoInputSawTheMorning() {
+        var m = machine(at: at(20))
+        m.handle(.startNight, at: at(20))
+        m.handle(.tick, at: at(8, day: 1))
+        #expect(m.state == .ambient)
+        m.handle(.tick, at: at(12, day: 1))
+        #expect(m.state == .ambient)
+    }
+
+    @Test func endedNightComesBackEvenWhenNoInputSawTheMorning() {
+        var m = machine(at: at(2))
+        m.handle(.endNight, at: at(2))
+        m.handle(.tick, at: at(23, 30, day: 1))
+        #expect(m.state == .night)
+    }
+
     @Test func endNightDuringNightHoursHoldsUntilTheNextNight() {
         var m = machine(at: at(23, 30))
         m.handle(.endNight, at: at(23, 30))
