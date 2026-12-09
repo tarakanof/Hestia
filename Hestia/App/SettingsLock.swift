@@ -50,7 +50,7 @@ final class SettingsLock: ObservableObject {
         switch stage {
         case .choose:
             guard PinRules.isValid(entry) else {
-                message = "Use 4 to 8 digits."
+                message = String(localized: "Use 4 to 8 digits.")
                 return
             }
             chosen = entry
@@ -59,7 +59,7 @@ final class SettingsLock: ObservableObject {
             defer { chosen = nil }
             guard entry == chosen else {
                 stage = .choose
-                message = "The PINs didn't match. Choose a PIN again."
+                message = String(localized: "The PINs didn't match. Choose a PIN again.")
                 return
             }
             do {
@@ -68,7 +68,7 @@ final class SettingsLock: ObservableObject {
                 Log.app.notice("settings pin set")
             } catch {
                 stage = Self.startingStage(store)
-                message = "Couldn't save the PIN on this iPad. Try again."
+                message = String(localized: "Couldn't save the PIN on this iPad. Try again.")
             }
         case .enter:
             let pin: String?
@@ -76,7 +76,7 @@ final class SettingsLock: ObservableObject {
                 pin = try store.load()
             } catch {
                 // Fail closed: e.g. before the first unlock after a restart.
-                message = "Couldn't read the PIN on this iPad. Try again in a moment."
+                message = String(localized: "Couldn't read the PIN on this iPad. Try again in a moment.")
                 return
             }
             guard let pin else {
@@ -91,7 +91,7 @@ final class SettingsLock: ObservableObject {
                 stage = .unlocked
                 Log.app.notice("settings unlocked")
             case .wrong:
-                message = "Wrong PIN."
+                message = String(localized: "Wrong PIN.")
                 Log.app.notice("settings pin wrong")
             case .lockedOut(let until):
                 message = Self.lockedOutMessage(until: until, now: now())
@@ -116,7 +116,7 @@ final class SettingsLock: ObservableObject {
 
     static func lockedOutMessage(until: Date, now: Date) -> String {
         let minutes = max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up)))
-        return "Too many wrong PINs. Try again in \(minutes) minute\(minutes == 1 ? "" : "s")."
+        return String(localized: "Too many wrong PINs. Try again in \(minutes) minutes.")
     }
 
     /// Choosing a PIN only when there certainly is none; a read error asks

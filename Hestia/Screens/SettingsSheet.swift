@@ -143,7 +143,7 @@ struct SettingsSheet: View {
     }
 
     private var footer: String {
-        "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard."
+        String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard.")
     }
 
     private func signIn() {
@@ -187,7 +187,7 @@ struct PinEntry: View {
         .onAppear { focused = true }
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch lock.stage {
         case .choose: "Choose a Settings PIN"
         case .confirm: "Enter the PIN again"
@@ -197,8 +197,8 @@ struct PinEntry: View {
 
     private var hint: String {
         switch lock.stage {
-        case .choose: "4 to 8 digits. Anyone at the panel will need it to change settings."
-        case .enter: "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad."
+        case .choose: String(localized: "4 to 8 digits. Anyone at the panel will need it to change settings.")
+        case .enter: String(localized: "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad.")
         case .confirm, .unlocked: " "
         }
     }

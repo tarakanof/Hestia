@@ -33,11 +33,11 @@ final class HomeAssistantModel: ObservableObject {
             switch self {
             case .badAddress:
                 "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address."
-            case .refused: "Home Assistant didn't accept the sign-in. Try again."
-            case .unreachable: "Couldn't reach Home Assistant at that address."
-            case .notHomeAssistant: "That address didn't answer like Home Assistant."
-            case .serverError: "Home Assistant answered with an error. Try again later."
-            case .couldNotSave: "Couldn't update the sign-in stored on this iPad. Try again."
+            case .refused: String(localized: "Home Assistant didn't accept the sign-in. Try again.")
+            case .unreachable: String(localized: "Couldn't reach Home Assistant at that address.")
+            case .notHomeAssistant: String(localized: "That address didn't answer like Home Assistant.")
+            case .serverError: String(localized: "Home Assistant answered with an error. Try again later.")
+            case .couldNotSave: String(localized: "Couldn't update the sign-in stored on this iPad. Try again.")
             }
         }
     }

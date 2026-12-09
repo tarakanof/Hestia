@@ -1,0 +1,65 @@
+# Localization: English and Russian
+
+Hestia's own text is in English (the source language) and Russian. The
+strings live in two String Catalogs in the app target:
+
+- `Hestia/Localizable.xcstrings`: everything Hestia shows.
+- `Hestia/InfoPlist.xcstrings`: the permission prompts (`NS…UsageDescription`).
+  Each entry carries the English text too (`"en"`), copied from the build
+  setting or `Config/Hestia-Info.plist`; without it Xcode marks the Russian
+  as needing review.
+
+Dates and times are not in the catalogs: they follow the iPad's language and
+region through `Date.FormatStyle`, `ClockText` and `Duration` formatting, so
+never build a date out of words.
+
+## Adding a string
+
+1. Write the English text in code so the compiler can extract it:
+   - In a SwiftUI view, a literal is enough: `Text("Night hours")`,
+     `Button("Done")`, `Section { … } header: { Text("Weather") }`. A parameter
+     that passes text on to a view should be `LocalizedStringKey`, not `String`.
+   - Anywhere else (a model, an error message, a `String` property shown with
+     `Text(someString)`), use `String(localized: "Couldn't reach the server.")`.
+     `Text(someString)` with a plain `String` is shown as is, untranslated.
+   - Interpolate values, don't concatenate: `String(localized: "Sign in to \(name)")`
+     gives the key `Sign in to %@`; an `Int` gives `%lld`.
+   - Don't localize what isn't Hestia's text: calendar titles, names from Home
+     Assistant, server addresses, log messages.
+2. Add the key with its Russian translation to `Hestia/Localizable.xcstrings`.
+   In Xcode: build once, open the catalog, pick **Russian**, fill in the new
+   row. By hand, add an entry under `"strings"` (keys sorted):
+
+   ```json
+   "Night hours" : {
+     "localizations" : {
+       "ru" : {
+         "stringUnit" : {
+           "state" : "translated",
+           "value" : "Ночные часы"
+         }
+       }
+     }
+   },
+   ```
+
+   A number that needs plural forms (Russian has one / few / many) gets
+   `variations` instead of `stringUnit`: see `Too many wrong PINs. Try again
+   in %lld minutes.` in the catalog.
+3. Run `scripts/l10n-missing.sh`. It extracts every string from the code and
+   lists those without a Russian translation; it must print nothing.
+4. Check the screen in Russian: launch with `-AppleLanguages "(ru)"` (Xcode:
+   scheme › Run › Arguments), or set the simulator's language.
+
+## Words we use
+
+| English | Russian |
+|---|---|
+| Settings | Настройки |
+| PIN | PIN-код |
+| Ambient / Glance / Active / Night (display states) | Фоновый / Обзор / Активный / Ночной |
+| Home Assistant, Hestia | not translated |
+| Today / Tomorrow | Сегодня / Завтра |
+
+Keep Russian as short and plain as the English; the panel is read from across
+the room.

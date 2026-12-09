@@ -169,6 +169,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ru,
 			);
 			mainGroup = B80E219FDEDE18CA99468FE8;
 			minimizedProjectReferenceProxies = 1;
@@ -257,6 +258,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Hestia-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Hestia;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Hestia uses the front camera to notice when someone is in front of the display. Images are checked on this iPad and never stored or sent.";
@@ -355,6 +357,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Hestia-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Hestia;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Hestia shows your family calendars on the display. Events are read only and never leave this iPad.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Hestia uses the front camera to notice when someone is in front of the display. Images are checked on this iPad and never stored or sent.";
