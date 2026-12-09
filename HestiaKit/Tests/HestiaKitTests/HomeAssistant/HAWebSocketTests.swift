@@ -243,14 +243,29 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         #expect(await !ws.isConnected)
     }
 
-    @Test func garbageFromTheServerIsIgnored() async throws {
+    @Test func messagesOfUnknownShapeAreIgnored() async throws {
         let fake = FakeHAServer()
         let ws = socket(fake)
         try await ws.connect()
-        fake.latest?.pushText("not json")
         fake.latest?.push(["type": "result"])
         fake.latest?.push(["id": "x", "type": "result", "success": true])
+        fake.latest?.push(["id": 50, "type": "something_new"])
         #expect(try await ws.command("ping") == .null)
+    }
+
+    @Test func aFrameThatIsNotJSONClosesTheConnection() async throws {
+        let fake = FakeHAServer()
+        fake.answer = { message, connection in
+            if message["type"]?.string == "get_states" {
+                connection.pushText("<html>proxy error</html>")
+                return []
+            }
+            return FakeHAServer.standard(message, connection)
+        }
+        let ws = socket(fake)
+        await #expect(throws: HAWebSocketError.disconnected) { try await ws.command("get_states") }
+        #expect(fake.latest?.isClosed == true)
+        #expect(await !ws.isConnected)
     }
 }
 

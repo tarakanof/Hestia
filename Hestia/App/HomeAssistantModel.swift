@@ -158,17 +158,17 @@ extension HomeAssistantModel {
         let transport = URLSessionTransport()
         let session = HASession(store: KeychainCredentialStore(), transport: transport)
         let box = WeakBox()
-        let device = HAPanelDevice(
+        let device = PanelDeviceInfo.current().map { info in HAPanelDevice(
             session: session,
             transport: transport,
             store: KeychainRegistrationStore(),
-            info: PanelDeviceInfo.current(),
+            info: info,
             onStatus: { status in
                 Log.homeAssistant.notice("device \(status.logName, privacy: .public)")
                 Task { @MainActor in box.model?.deviceStatus = status }
             },
             onSent: Log.sensorsSent
-        )
+        ) }
         let model = HomeAssistantModel(session: session, web: SystemWebSignIn(), device: device)
         box.model = model
         return model

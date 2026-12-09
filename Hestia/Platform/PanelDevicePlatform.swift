@@ -24,31 +24,39 @@ struct KeychainRegistrationStore: HARegistrationStore {
 enum PanelDeviceInfo {
     /// This iPad's identity towards HA. The device ID is made once and kept in
     /// the Keychain, which outlives a reinstall, so HA keeps one device for
-    /// the panel.
-    static func current() -> HADeviceInfo {
+    /// the panel. Nil when the Keychain can't be read or written: the panel
+    /// then doesn't register this launch rather than register as a new device.
+    static func current() -> HADeviceInfo? {
+        guard let deviceID = deviceID() else { return nil }
         let bundle = Bundle.main.infoDictionary ?? [:]
         let version = bundle["CFBundleShortVersionString"] as? String ?? "0"
         let build = bundle["CFBundleVersion"] as? String ?? "0"
         return HADeviceInfo(
-            deviceID: deviceID(),
+            deviceID: deviceID,
             appVersion: "\(version) (\(build))",
             osVersion: UIDevice.current.systemVersion,
             model: modelIdentifier()
         )
     }
 
-    private static func deviceID() -> String {
+    private static func deviceID() -> String? {
         let item = KeychainItem(account: "ha.deviceID")
-        if let data = try? item.read(), let id = String(data: data, encoding: .utf8), !id.isEmpty {
-            return id
-        }
-        let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         do {
-            try item.write(Data(id.utf8))
+            if let data = try item.read() {
+                guard let id = String(data: data, encoding: .utf8), !id.isEmpty else {
+                    Log.homeAssistant.error("device id unreadable")
+                    return nil
+                }
+                return id
+            }
+            // Confirmed missing: make one. `add` never overwrites an existing ID.
+            let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+            try item.add(Data(id.utf8))
+            return id
         } catch {
-            Log.homeAssistant.error("device id not kept: keychain")
+            Log.homeAssistant.error("device id not available: keychain")
+            return nil
         }
-        return id
     }
 
     /// `iPad7,5`; the simulator reports the model it plays.

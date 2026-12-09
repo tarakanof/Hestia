@@ -205,7 +205,12 @@ public actor HAWebSocket {
                 return
             }
             guard connection === self.connection else { return }
-            guard let message = JSONValue(text: text) else { continue }
+            // Not JSON: nothing on this connection can be trusted to line up
+            // with the commands any more, so fail them all (fail closed).
+            guard let message = JSONValue(text: text) else {
+                dropped(connection)
+                return
+            }
             // With `coalesce_messages` HA sends several messages as one array.
             for item in message.array ?? [message] {
                 handle(item)
