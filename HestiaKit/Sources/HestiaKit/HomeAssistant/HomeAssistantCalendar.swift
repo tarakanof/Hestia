@@ -11,13 +11,15 @@ extension HASession: HARequests {}
 /// The family calendars from Home Assistant's `calendar.*` entities (ADR 0008).
 ///
 /// Each load lists the calendars, then reads every calendar's events for the
-/// range. When one calendar fails but read fine for the same range before, its
-/// earlier events stand in, so one broken account in HA doesn't freeze the
-/// others; any other failure throws and the panel keeps what it shows.
+/// range. One calendar failing (say, its account needs signing in again in
+/// HA) doesn't blank or freeze the others: its last events that fall in the
+/// range stand in, and `onUnread` hears how many failed. When the list or
+/// every calendar fails, the load throws and the panel keeps what it shows.
 public actor HomeAssistantCalendar: CalendarSource {
     private let ha: HARequests
     private let panel: Calendar
     private let chosenColors: @Sendable () -> [String: Int]
+    private let onUnread: @Sendable (Int) -> Void
     /// The calendars the last load found, for Settings.
     public private(set) var calendars: [HACalendar] = []
     /// The last good answer per calendar, for the range it was read for.
@@ -25,11 +27,13 @@ public actor HomeAssistantCalendar: CalendarSource {
 
     public init(
         ha: HARequests, panel: Calendar,
-        chosenColors: @escaping @Sendable () -> [String: Int] = { [:] }
+        chosenColors: @escaping @Sendable () -> [String: Int] = { [:] },
+        onUnread: @escaping @Sendable (Int) -> Void = { _ in }
     ) {
         self.ha = ha
         self.panel = panel
         self.chosenColors = chosenColors
+        self.onUnread = onUnread
     }
 
     /// Reads which calendars HA has, without their events.
@@ -67,17 +71,21 @@ public actor HomeAssistantCalendar: CalendarSource {
 
         var events: [CalendarEvent] = []
         var fresh: [String: (range: DateInterval, events: [CalendarEvent])] = [:]
+        var failures: [Error] = []
         for (calendar, result) in answers {
             switch result {
             case .success(let read):
                 events += read
                 fresh[calendar.entityID] = (interval, read)
             case .failure(let error):
-                guard let kept = lastGood[calendar.entityID], kept.range == interval else { throw error }
-                events += kept.events
+                failures.append(error)
+                guard let kept = lastGood[calendar.entityID] else { continue }
+                events += kept.events.filter { $0.start < interval.end && $0.end > interval.start }
                 fresh[calendar.entityID] = kept
             }
         }
+        if let first = failures.first, failures.count == answers.count { throw first }
+        if !failures.isEmpty { onUnread(failures.count) }
         // Calendars no longer listed are forgotten.
         lastGood = fresh
         return events

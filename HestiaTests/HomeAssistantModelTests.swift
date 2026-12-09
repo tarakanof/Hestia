@@ -161,6 +161,24 @@ struct HomeAssistantModelTests {
         #expect(model.status == .signedIn(HAServer("http://192.168.0.36:8123")!))
     }
 
+    @Test func notesWhenHomeAssistantEndedTheSignIn() async {
+        // HA refused the refresh token while the calendar was reading: the
+        // session forgot it, and the next check shows the panel signed out.
+        store.saved = HACredentials(
+            server: HAServer("http://192.168.0.36:8123")!, refreshToken: "r1",
+            accessToken: "a1", expiresAt: .distantPast
+        )
+        let session = HASession(store: store, transport: transport)
+        let model = HomeAssistantModel(session: session, web: page)
+        await model.load()
+        transport.answer("/auth/token", 400, #"{"error":"invalid_grant"}"#)
+        _ = try? await session.send(path: "/api/calendars")
+
+        await model.load()
+
+        #expect(model.status == .signedOut)
+    }
+
     @Test func signsOut() async {
         let model = model()
         transport.answer("/auth/token", 200, tokens)

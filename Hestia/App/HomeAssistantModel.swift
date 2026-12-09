@@ -55,9 +55,15 @@ final class HomeAssistantModel: ObservableObject {
         self.config = config
     }
 
-    /// Shows a sign-in kept from an earlier launch.
+    /// Shows a sign-in kept from an earlier launch, and notices when the
+    /// sign-in has ended since (HA refused the panel's refresh token).
     func load() async {
-        if let server = await session.server { status = .signedIn(server) }
+        if let server = await session.server {
+            status = .signedIn(server)
+        } else if case .signedIn = status {
+            status = .signedOut
+            Log.homeAssistant.notice("signed out by Home Assistant")
+        }
     }
 
     func signIn(address: String) async {

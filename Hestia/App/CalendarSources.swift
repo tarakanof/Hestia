@@ -39,22 +39,32 @@ final class CalendarSources {
     static let homeAssistantRefresh: TimeInterval = 5 * 60
 
     let session: HASession
-    let homeAssistant: HomeAssistantCalendar
+    /// HA's calendars for the current link. Each switch to HA starts a new
+    /// one, so nothing read through an earlier link stands in for this one.
+    private(set) var homeAssistant: HomeAssistantCalendar
     let colors: CalendarColorChoices
     private let debug: DebugOptions
+    private let defaults: UserDefaults
     private lazy var eventKit = EventKitCalendar()
     private(set) var kind: Kind?
 
-    init(debug: DebugOptions = .current, defaults: UserDefaults = .standard) {
+    init(debug: DebugOptions = .current, defaults: UserDefaults = .standard, session: HASession? = nil) {
         self.debug = debug
-        session = debug.sampleHomeAssistant
+        self.defaults = defaults
+        let session = session ?? (debug.sampleHomeAssistant
             ? SampleHomeAssistant.session()
-            : HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
+            : HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()))
+        self.session = session
         colors = CalendarColorChoices(defaults: defaults)
+        homeAssistant = Self.homeAssistant(session: session, defaults: defaults)
+    }
+
+    private static func homeAssistant(session: HASession, defaults: UserDefaults) -> HomeAssistantCalendar {
         nonisolated(unsafe) let defaults = defaults
-        homeAssistant = HomeAssistantCalendar(
+        return HomeAssistantCalendar(
             ha: session, panel: .autoupdatingCurrent,
-            chosenColors: { CalendarColorChoices.stored(in: defaults) }
+            chosenColors: { CalendarColorChoices.stored(in: defaults) },
+            onUnread: { count in Log.calendar.error("\(count, privacy: .public) calendars could not be read") }
         )
     }
 
@@ -87,6 +97,7 @@ final class CalendarSources {
         kind = wanted
         switch wanted {
         case .homeAssistant:
+            homeAssistant = Self.homeAssistant(session: session, defaults: defaults)
             model.use(source: homeAssistant, requestAccess: { true }, refreshEvery: Self.homeAssistantRefresh)
         default:
             let eventKit = eventKit

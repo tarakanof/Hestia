@@ -7,11 +7,12 @@ import Testing
 private final class FakeSource: CalendarSource, @unchecked Sendable {
     var events: [CalendarEvent] = []
     var fails = false
+    var error: Error = CocoaError(.fileReadUnknown)
     private(set) var asked: [DateInterval] = []
 
     func events(in interval: DateInterval) async throws -> [CalendarEvent] {
         asked.append(interval)
-        if fails { throw CocoaError(.fileReadUnknown) }
+        if fails { throw error }
         return events
     }
 }
@@ -230,6 +231,45 @@ struct CalendarModelTests {
 
         #expect(source.asked.count == 2)
         #expect(model.events == [swimming()])
+    }
+
+    @Test func waitsAMinuteBetweenRetriesAfterMidnightToo() async {
+        // HA down at midnight mustn't be asked every second until it's back.
+        let source = FakeSource()
+        var time = at(23, 59)
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { time },
+            refreshEvery: 300
+        )
+        await model.start()
+
+        source.fails = true
+        time = at(0, 0, day: 1).addingTimeInterval(1)
+        await model.tick()
+        time = at(0, 0, day: 1).addingTimeInterval(2)
+        await model.tick()
+        #expect(source.asked.count == 2)
+        source.fails = false
+        time = at(0, 1, day: 1).addingTimeInterval(1)
+        await model.tick()
+
+        #expect(source.asked.count == 3)
+        #expect(source.asked.last == DateInterval(start: at(0, day: 1), end: at(0, day: 3)))
+    }
+
+    @Test func saysSoWhenHomeAssistantNoLongerAcceptsThePanel() async {
+        let source = FakeSource()
+        source.fails = true
+        source.error = HAAuthError.signedOut
+        var signedOut = 0
+        let model = CalendarModel(source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) })
+        model.onSignedOut = { signedOut += 1 }
+
+        await model.start()
+        source.error = URLError(.notConnectedToInternet)
+        await model.reload()
+
+        #expect(signedOut == 1)
     }
 
     @Test func leavesTheIPadsCalendarsToTheirChangeNotifications() async {

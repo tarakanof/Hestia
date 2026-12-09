@@ -76,7 +76,10 @@ failure) on its own loop. Settings › Calendars picks colours. Debug launch
 argument `-sample-home-assistant` signs in to a pretend HA that serves the
 sample family as HA JSON. Live check against the test HA: signed in as
 `hestia-panel`, `loaded 2 events` from the demo calendars. Polling instead of
-the WebSocket: ADR 0008, update 2026-12-09.
+the WebSocket: ADR 0008, update 2026-12-09. After review round 1: one failing
+HA calendar no longer blanks the others (`N calendars could not be read` in the
+log), HA refusing the refresh token signs the panel out and falls back to the
+iPad, and each new HA link starts with an empty cache.
 
 ## Tests run
 

@@ -42,6 +42,17 @@ private func event(_ title: String, _ hour: Int) -> String {
     #"{"summary": "\#(title)", "start": {"dateTime": "2026-12-08T\#(hour):00:00+00:00"}, "end": {"dateTime": "2026-12-08T\#(hour):30:00+00:00"}}"#
 }
 
+private func tomorrow(_ title: String, _ hour: Int) -> String {
+    #"{"summary": "\#(title)", "start": {"dateTime": "2026-12-09T\#(hour):00:00+00:00"}, "end": {"dateTime": "2026-12-09T\#(hour):30:00+00:00"}}"#
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [Int] = []
+    var values: [Int] { lock.withLock { stored } }
+    func add(_ value: Int) { lock.withLock { stored.append(value) } }
+}
+
 struct HomeAssistantCalendarTests {
     @Test func readsEveryCalendarsEventsWithItsNameAndColour() async throws {
         let ha = FakeHA()
@@ -90,14 +101,35 @@ struct HomeAssistantCalendarTests {
         }
     }
 
-    @Test func failsWhenACalendarFailsForTheFirstTime() async {
+    @Test func showsTheOtherCalendarsWhenOneFailsForTheFirstTime() async throws {
+        // A calendar whose account needs signing in again in HA mustn't blank
+        // the whole panel; how many failed is reported, not which.
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[\(event("Dinner", 19))]")
         ha.answer(milaPath, "oops", status: 500)
-        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        let unread = Counter()
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, onUnread: { unread.add($0) })
 
-        await #expect(throws: HAAuthError.server(500)) { try await source.events(in: range) }
+        let read = try await source.events(in: range)
+
+        #expect(read.map(\.title) == ["Dinner"])
+        #expect(unread.values == [1])
+    }
+
+    @Test func failsWhenEveryCalendarFails() async throws {
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[\(event("Dinner", 19))]")
+        ha.answer(milaPath, "[\(event("Swimming", 16))]")
+        ha.answer(list, twoCalendars)
+        ha.fail(familyPath)
+        ha.fail(milaPath)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        _ = try await source.events(in: range)
+
+        // The panel keeps what it shows and tries again soon.
+        await #expect(throws: URLError.self) { try await source.events(in: range) }
     }
 
     @Test func keepsACalendarsLastEventsWhenOnlyItFailsLater() async throws {
@@ -118,20 +150,21 @@ struct HomeAssistantCalendarTests {
         #expect(read.map(\.title).sorted() == ["Dinner", "Late call", "Swimming"])
     }
 
-    @Test func doesNotReuseEventsReadForAnotherRange() async {
+    @Test func keepsOnlyTheLastEventsThatFallInTheNewRange() async throws {
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
-        ha.answer(milaPath, "[\(event("Swimming", 16))]")
-        let later = DateInterval(start: at(0, day: 7), end: at(0, day: 14))
+        ha.answer(milaPath, "[\(event("Swimming", 16)), \(tomorrow("Piano", 17))]")
+        let next = DateInterval(start: at(0, day: 1), end: at(0, day: 3))
         ha.answer(list, twoCalendars)
-        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: later), "[]")
-        ha.fail(HACalendarAPI.eventsPath(entityID: "calendar.mila", in: later))
+        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: next), "[]")
+        ha.fail(HACalendarAPI.eventsPath(entityID: "calendar.mila", in: next))
         let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        _ = try await source.events(in: range)
 
-        _ = try? await source.events(in: range)
+        let read = try await source.events(in: next)
 
-        await #expect(throws: URLError.self) { try await source.events(in: later) }
+        #expect(read.map(\.title) == ["Piano"])
     }
 
     @Test func readsNothingWithoutCalendars() async throws {

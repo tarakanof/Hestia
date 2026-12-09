@@ -14,6 +14,10 @@ enum CalendarAccess: Equatable {
 final class CalendarModel: ObservableObject {
     @Published private(set) var access: CalendarAccess = .unknown
     @Published private(set) var events: [CalendarEvent] = []
+    /// Home Assistant no longer accepts the panel (it refused the refresh
+    /// token): the HA link should check itself, so the panel falls back to
+    /// the iPad's calendars.
+    var onSignedOut: (() -> Void)?
 
     /// Days the agenda shows, from today.
     static let dayCount = 2
@@ -88,6 +92,8 @@ final class CalendarModel: ObservableObject {
     /// source's refresh (or a retry after a failure) is due.
     func tick() async {
         guard access == .granted else { return }
+        // After a failure, wait a minute whatever is due, new day included.
+        if lastFailed, let lastAttempt, now().timeIntervalSince(lastAttempt) < Self.retryAfter { return }
         if let loadedRange, !calendar.isDate(loadedRange.start, inSameDayAs: now()) {
             await reload()
         } else if let refreshEvery, let lastAttempt,
@@ -114,6 +120,7 @@ final class CalendarModel: ObservableObject {
             // Keep what is on screen; the next change, retry or day tries again.
             lastFailed = true
             Log.calendar.error("loading events failed: \(Self.kind(of: error), privacy: .public)")
+            if (error as? HAAuthError) == .signedOut { onSignedOut?() }
         }
     }
 

@@ -9,12 +9,14 @@ struct CalendarColorsSection: View {
     /// A colour changed: reload so the screens show it.
     var onChange: () -> Void = {}
     @State private var calendars: [HACalendar]?
+    @State private var unreachable = false
 
     var body: some View {
         Section {
             if let calendars {
                 if calendars.isEmpty {
-                    Text("Home Assistant has no calendars yet.").foregroundColor(.secondary)
+                    Text(unreachable ? "Home Assistant can't be reached right now." : "Home Assistant has no calendars yet.")
+                        .foregroundColor(.secondary)
                 }
                 let assigned = CalendarPalette.assign(calendars.map(\.entityID), chosen: colors.chosen)
                 ForEach(calendars, id: \.entityID) { calendar in
@@ -41,6 +43,7 @@ struct CalendarColorsSection: View {
                 calendars = listed
             } else {
                 calendars = await source.calendars
+                unreachable = true
             }
         }
     }

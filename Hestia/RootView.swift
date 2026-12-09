@@ -62,6 +62,10 @@ struct RootView: View {
             // HA never asks for the iPad's calendars.
             await homeAssistant.load()
             _ = Self.calendarSources.select(for: homeAssistant.status, in: calendar)
+            // HA refused the panel while reading: show it signed out, which
+            // switches the calendar back to the iPad's.
+            let link = homeAssistant
+            calendar.onSignedOut = { Task { await link.load() } }
             calendarStarted = true
             await calendar.start()
         }

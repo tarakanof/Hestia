@@ -141,6 +141,19 @@ struct HACalendarEventTests {
         #expect(read.first?.end == at(0, day: 4))
     }
 
+    @Test func readsAllDayDatesAsGregorianWhateverCalendarTheIPadUses() throws {
+        // HA's dates are ISO dates; an iPad set to the Buddhist or Japanese
+        // calendar must still put them on the same day.
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = utc.timeZone
+        let json = #"[{"summary": "Dad in Berlin", "start": {"date": "2026-12-09"}, "end": {"date": "2026-12-12"}}]"#
+
+        let read = try events(json, in: buddhist)
+
+        #expect(read.first?.start == at(0, day: 1))
+        #expect(read.first?.end == at(0, day: 4))
+    }
+
     @Test func readsAnAllDayEventOnTheDayClocksGoForward() throws {
         // 29 March 2026 in Berlin has 23 hours.
         let json = #"[{"summary": "Clocks change", "start": {"date": "2026-03-29"}, "end": {"date": "2026-03-30"}}]"#
@@ -175,6 +188,19 @@ struct HACalendarEventTests {
         let read = try events(json)
 
         #expect(Set(read.map(\.id)).count == 4)
+    }
+
+    @Test func keepsEventsWithoutAUidApart() throws {
+        let json = """
+            [{"summary": "Call", "uid": null, "start": {"dateTime": "2026-12-08T10:00:00+00:00"}, "end": {"dateTime": "2026-12-08T10:30:00+00:00"}},
+             {"summary": "Call", "uid": null, "start": {"dateTime": "2026-12-08T10:00:00+00:00"}, "end": {"dateTime": "2026-12-08T11:00:00+00:00"}},
+             {"summary": "Call", "start": {"dateTime": "2026-12-08T10:00:00+00:00"}, "end": {"dateTime": "2026-12-08T11:00:00+00:00"}}]
+            """
+
+        let read = try events(json)
+
+        #expect(read.count == 3)
+        #expect(Set(read.map(\.id)).count == 3)
     }
 
     @Test func dropsMalformedEventsAndKeepsTheRest() throws {
