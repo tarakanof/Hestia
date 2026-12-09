@@ -65,25 +65,27 @@ Hestia as a touch) and closes and locks after 5 quiet minutes. The `client_id` p
 - `HestiaTests/CalendarModelTests.swift`
 
 #22 adds native buttons for chosen Home Assistant entities:
-`HestiaKit/Sources/HestiaKit/HomeAssistant/HAWebSocket*.swift` (a WebSocket
-client behind the small `HAEntityLink` protocol: `states()`, `subscribe`,
-`callService`), `HAEntity.swift` (states, compressed `subscribe_entities`
-events, tap actions, the 12-button list), `HAButtonsModel`, the Home Assistant
+`HAEntityClient` (behind the small `HAEntityLink` protocol: `states()`,
+`subscribe`, `callService`) runs on the shared `HAWebSocket` from #23.
+`HAEntity.swift` holds states, compressed `subscribe_entities` events, tap
+actions and the 12-button list. Also `HAButtonsModel`, the Home Assistant
 screen (`HomeAssistantScreen`, replacing its `ComingScreen`) and Settings ›
 Home Assistant › Buttons (`HAButtonsSettings`). The socket connects only while
-the screen or Settings needs it. Written next to the ha-device thread's
-WebSocket work (#9 part 2 / #21), which wasn't pushed yet: reconcile the two at
-merge (same `HAWebSocket` file prefix).
+the screen or Settings needs it. A refused token is expired
+(`HASession.expireAccessToken`, from #33), so the next try renews it; after a
+second refusal in a row the feed stops, since HA bans an address after
+too many failed logins.
 
 ## Files changed (#22)
 
-- `HestiaKit/Sources/HestiaKit/HomeAssistant/HAJSON.swift`, `HAEntity.swift`,
-  `HAWebSocketMessage.swift`, `HAWebSocketClient.swift`, `HASession.swift`
-  (`renewAccessToken`), their tests
-- `Hestia/App/HAButtonsModel.swift`, `Hestia/Platform/HAWebSocketPlatform.swift`,
-  `Hestia/Screens/HomeAssistantScreen.swift`, `Hestia/Screens/HAButtonsSettings.swift`,
-  `Hestia/Platform/Log.swift` (`ha-buttons`), `Hestia/RootView.swift`,
-  `Hestia/Screens/SettingsSheet.swift`, `HestiaTests/HAButtonsModelTests.swift`
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/HAEntityLink.swift`,
+  `HAEntityClient.swift`, `HAEntity.swift`, `HASession.swift`
+  (`expireAccessToken`), their tests
+- `Hestia/App/HAButtonsModel.swift`, `Hestia/App/HomeAssistantModel.swift`
+  (`live(session:transport:)`, `recheck`), `Hestia/Screens/HomeAssistantScreen.swift`,
+  `Hestia/Screens/HAButtonsSettings.swift`, `Hestia/Platform/Log.swift`
+  (`ha-buttons`), `Hestia/RootView.swift`, `Hestia/Screens/SettingsSheet.swift`,
+  `HestiaTests/HAButtonsModelTests.swift`
 
 ## Tests run
 

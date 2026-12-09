@@ -32,7 +32,14 @@ struct RootView: View {
         let homeAssistant = HomeAssistantModel.live(session: session, transport: transport)
         _homeAssistant = StateObject(wrappedValue: homeAssistant)
         _haButtons = StateObject(wrappedValue: HAButtonsModel(
-            link: HAWebSocketClient(access: session, connector: URLSessionWebSocketConnector(), onEvent: Log.haLink),
+            link: HAEntityClient(
+                server: { await session.server },
+                makeSocket: { server in
+                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) { try await session.accessToken() }
+                },
+                tokenRejected: { await session.expireAccessToken() },
+                onEvent: Log.haLink
+            ),
             store: DefaultsButtonStore(),
             // HA refused the refresh token: Settings offers the sign-in again.
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }

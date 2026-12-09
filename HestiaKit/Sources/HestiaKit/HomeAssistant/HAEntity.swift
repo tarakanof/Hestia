@@ -4,9 +4,9 @@ import Foundation
 public struct HAEntityState: Equatable, Sendable, Identifiable {
     public let entityID: String
     public var state: String
-    public var attributes: [String: HAJSON]
+    public var attributes: [String: JSONValue]
 
-    public init(entityID: String, state: String, attributes: [String: HAJSON] = [:]) {
+    public init(entityID: String, state: String, attributes: [String: JSONValue] = [:]) {
         self.entityID = entityID
         self.state = state
         self.attributes = attributes
@@ -66,7 +66,7 @@ public struct HAEntityState: Equatable, Sendable, Identifiable {
     }
 
     /// The `get_states` result: every entity, or `.malformed`.
-    static func list(from json: HAJSON) throws -> [HAEntityState] {
+    static func list(from json: JSONValue) throws -> [HAEntityState] {
         guard let items = json.array else { throw HALinkError.malformed }
         return try items.map { item in
             guard let id = item["entity_id"]?.string, isValidID(id),
@@ -87,7 +87,7 @@ public struct HAEntityStates: Equatable, Sendable {
     public init() {}
 
     /// Applies one event, all or nothing: a malformed event changes nothing.
-    public mutating func apply(_ event: HAJSON) throws {
+    public mutating func apply(_ event: JSONValue) throws {
         guard let event = event.object else { throw HALinkError.malformed }
         var next = all
         if let added = event["a"] {
@@ -128,7 +128,7 @@ public struct HAEntityStates: Equatable, Sendable {
         all = next
     }
 
-    private static func entities(_ json: HAJSON) throws -> [(String, HAJSON)] {
+    private static func entities(_ json: JSONValue) throws -> [(String, JSONValue)] {
         guard let object = json.object else { throw HALinkError.malformed }
         return try object.map { id, value in
             guard HAEntityState.isValidID(id), value.object != nil else { throw HALinkError.malformed }
@@ -136,7 +136,7 @@ public struct HAEntityStates: Equatable, Sendable {
         }
     }
 
-    private static func attributes(_ json: HAJSON?) throws -> [String: HAJSON] {
+    private static func attributes(_ json: JSONValue?) throws -> [String: JSONValue] {
         guard let json else { return [:] }
         guard let object = json.object else { throw HALinkError.malformed }
         return object

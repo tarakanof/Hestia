@@ -141,13 +141,14 @@ struct HASessionTests {
         #expect(store.saved?.expiresAt == clock.now + 1800)
     }
 
-    @Test func renewsTheAccessTokenWhenAskedEvenBeforeItExpires() async throws {
+    @Test func refreshesATokenHomeAssistantRejected() async throws {
         let (s, transport, store, _) = try await signedInSession()
         transport.answer("/auth/token", 200, fresh)
 
-        #expect(try await s.renewAccessToken() == "a2")
-        #expect(store.saved?.accessToken == "a2")
+        await s.expireAccessToken()
+
         #expect(try await s.accessToken() == "a2")
+        #expect(store.saved?.accessToken == "a2")
     }
 
     @Test func refreshesOnceForCallersWaitingTogether() async throws {

@@ -117,7 +117,8 @@ struct HomeAssistantModelTests {
 
         // HA refused the refresh token while the WebSocket used it.
         transport.answer("/auth/token", 400, #"{"error":"invalid_grant"}"#)
-        _ = try? await model.session.renewAccessToken()
+        await model.session.expireAccessToken()
+        _ = try? await model.session.accessToken()
         await model.recheck()
         #expect(model.status == .signedOut)
     }

@@ -73,15 +73,17 @@ struct HomeAssistantScreen: View {
             switch buttons.connection {
             case .live: Text("Connected").foregroundColor(Frame.mute)
             case .connecting: Text("Connecting…").foregroundColor(Frame.mute)
-            case .offline, .signedOut: Text("Offline").foregroundColor(Frame.alert)
+            case .offline, .signedOut, .refused: Text("Offline").foregroundColor(Frame.alert)
             }
         }
         .font(Frame.serif(26))
     }
 
     private var note: LocalizedStringKey? {
-        if buttons.connection == .offline {
-            return "Lost the connection to Home Assistant. Trying again…"
+        switch buttons.connection {
+        case .offline: return "Lost the connection to Home Assistant. Trying again…"
+        case .refused: return "Home Assistant refused Hestia's sign-in. Open this screen again to retry, or sign in again in Settings."
+        default: break
         }
         switch buttons.problem {
         case .unreachable: return "That didn't reach Home Assistant. Try again."

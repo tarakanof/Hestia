@@ -21,6 +21,8 @@ struct DefaultsButtonStore: HAButtonStore {
 final class HAButtonsModel: ObservableObject {
     enum Connection: Equatable {
         case connecting, live, offline, signedOut
+        /// HA refused the panel's sign-in twice; the link stopped trying.
+        case refused
     }
 
     enum Problem: Equatable {
@@ -88,6 +90,9 @@ final class HAButtonsModel: ObservableObject {
                 connection = .live
             case .offline:
                 connection = .offline
+            case .refused:
+                connection = .refused
+                Log.haButtons.error("link stopped: HA refused the sign-in twice")
             case .signedOut:
                 connection = .signedOut
                 onSignedOut()

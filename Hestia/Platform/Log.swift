@@ -23,7 +23,7 @@ enum Log {
     /// and services. Never entity IDs or names, never tokens.
     static let haButtons = Logger(subsystem: subsystem, category: "ha-buttons")
 
-    static func haLink(_ event: HAWebSocketClient.Event) {
+    static func haLink(_ event: HAEntityClient.Event) {
         switch event {
         case .connecting: haButtons.notice("link connecting")
         case .connected(let entities): haButtons.notice("link connected, following \(entities, privacy: .public)")
