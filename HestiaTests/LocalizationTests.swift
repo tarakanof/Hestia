@@ -24,9 +24,13 @@ struct LocalizationTests {
         #expect(text.hasSuffix("\(minutes) \(ending)"))
     }
 
-    @MainActor @Test func englishSaysOneMinute() {
-        #expect(SettingsLock.lockedOutMessage(until: Date(timeIntervalSince1970: 60), now: Date(timeIntervalSince1970: 0))
-            == "Too many wrong PINs. Try again in 1 minute.")
+    @Test(arguments: [(1, "1 minute."), (5, "5 minutes.")])
+    func englishCountsMinutes(minutes: Int, ending: String) throws {
+        // From the English bundle, whatever language the tests run in.
+        let format = try bundle("en").localizedString(
+            forKey: "Too many wrong PINs. Try again in %lld minutes.", value: nil, table: nil
+        )
+        #expect(String.localizedStringWithFormat(format, minutes) == "Too many wrong PINs. Try again in \(ending)")
     }
 
     @Test func permissionPromptsHaveRussian() throws {
