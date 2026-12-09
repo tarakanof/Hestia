@@ -122,6 +122,21 @@ struct HAWeatherSourceTests {
         #expect(weather.days.count == 2)
     }
 
+    @Test func readsDateOnlyDailyEntriesAsThatDay() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":1"#))
+        transport.answer(forecasts, """
+            {"service_response":{"weather.forecast_home":{"forecast":[
+              {"datetime":"2026-12-08","condition":"rainy","temperature":9.0,"templow":2.0},
+              {"datetime":"2026-12-09","condition":"sunny","temperature":7.0}
+            ]}}}
+            """)
+
+        let weather = try await source(transport, entity: "weather.forecast_home").report()
+
+        #expect(weather.days.map(\.date) == [at(0), at(0, day: 1)])
+    }
+
     @Test func convertsFahrenheitToCelsius() async throws {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.home", """

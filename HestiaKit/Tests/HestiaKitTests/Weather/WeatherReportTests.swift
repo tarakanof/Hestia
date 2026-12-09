@@ -108,7 +108,7 @@ struct WeatherNoteTests {
 
     @Test func trustsAClearSkyOverAChanceOfRain() {
         // Some Home Assistant integrations (the demo) pair "sunny" with a high chance.
-        let weather = report(hours: hours([.clear, .clear], chance: 0.9))
+        let weather = report(hours: hours(Array(repeating: .clear, count: 6), chance: 0.9))
 
         #expect(WeatherNote(weather, now: at(14)).sky == .dry)
     }
@@ -135,6 +135,19 @@ struct WeatherNoteTests {
         let weather = report(hours: hours([.cloudy, .snow]))
 
         #expect(WeatherNote(weather, now: at(14)).sky == .from(.snow, at(15)))
+    }
+
+    @Test func saysNothingAboutRainWithoutAnHourlyForecast() {
+        #expect(WeatherNote(report(hours: []), now: at(14)).sky == nil)
+        let raining = report(now: WeatherNow(temperature: 4, condition: .rain), hours: [])
+        #expect(WeatherNote(raining, now: at(14)).sky == nil)
+        // Kept hours that have run out count as none.
+        #expect(WeatherNote(report(hours: hours([.cloudy, .cloudy])), now: at(20)).sky == nil)
+    }
+
+    @Test func promisesNoDryDayFromAFewHoursOnly() {
+        #expect(WeatherNote(report(hours: hours([.cloudy, .cloudy])), now: at(14)).sky == nil)
+        #expect(WeatherNote(report(hours: hours(Array(repeating: .cloudy, count: 6))), now: at(14)).sky == .dry)
     }
 
     @Test func looksOnlyTwelveHoursAhead() {

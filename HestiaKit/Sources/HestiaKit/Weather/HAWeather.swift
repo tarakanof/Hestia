@@ -80,7 +80,11 @@ public enum HAWeather {
         var isDaylight: Bool?
     }
 
-    static func forecast(from data: Data, entity: String, unit: UnitTemperature) throws -> [Entry] {
+    /// `calendar` reads a date-only `datetime` ("2026-12-09", as some
+    /// integrations send for daily forecasts) as the start of that day.
+    static func forecast(
+        from data: Data, entity: String, unit: UnitTemperature, calendar: Calendar
+    ) throws -> [Entry] {
         struct Item: Decodable {
             var datetime: String
             var condition: String?
@@ -95,7 +99,9 @@ public enum HAWeather {
               let items = answer.service_response[entity]?.forecast
         else { throw WeatherError.malformed }
         return try items.map { item in
-            guard let date = date(item.datetime), item.temperature.isFinite else { throw WeatherError.malformed }
+            guard let date = date(item.datetime, calendar: calendar), item.temperature.isFinite else {
+                throw WeatherError.malformed
+            }
             let chance = try item.precipitation_probability.map { value -> Double in
                 guard (0...100).contains(value) else { throw WeatherError.malformed }
                 return value / 100
@@ -135,13 +141,21 @@ public enum HAWeather {
         unit == .celsius ? value : Measurement(value: value, unit: unit).converted(to: .celsius).value
     }
 
-    private static func date(_ text: String) -> Date? {
+    private static func date(_ text: String, calendar: Calendar) -> Date? {
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime]
         if let date = plain.date(from: text) { return date }
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: text)
+        if let date = fractional.date(from: text) { return date }
+        // A full date alone: that day in the panel's calendar.
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard text.count == 10, parts.count == 3,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              let date = calendar.date(from: DateComponents(year: year, month: month, day: day)),
+              calendar.component(.day, from: date) == day
+        else { return nil }
+        return date
     }
 }
 
@@ -219,7 +233,7 @@ public struct HAWeatherSource: WeatherSource {
             path: "/api/services/weather/get_forecasts?return_response", method: "POST", body: body
         )
         try check(http, missing: .noEntity)
-        return try HAWeather.forecast(from: data, entity: entity, unit: unit)
+        return try HAWeather.forecast(from: data, entity: entity, unit: unit, calendar: calendar)
     }
 
     private func get(_ path: String, missing: WeatherError) async throws -> Data {

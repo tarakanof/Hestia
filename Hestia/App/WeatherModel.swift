@@ -51,6 +51,16 @@ enum WeatherProblem: Equatable {
     var logName: String { String(describing: self) }
 }
 
+extension WeatherProvider {
+    var title: String {
+        switch self {
+        case .apple: "Apple Weather"
+        case .homeAssistant: "Home Assistant"
+        case .sample: "Sample weather"
+        }
+    }
+}
+
 /// Fetches the weather every 20 minutes from the chosen source, keeps the last
 /// report (also across launches) and says what went wrong. Weather is not
 /// personal; the location and city are never logged.
@@ -59,6 +69,8 @@ final class WeatherModel: ObservableObject {
     @Published private(set) var report: WeatherReport?
     @Published private(set) var settings: WeatherSettings
     @Published private(set) var problems: [WeatherProvider: WeatherProblem] = [:]
+    /// The same problems, in the order the sources were tried.
+    @Published private(set) var problemList: [(provider: WeatherProvider, problem: WeatherProblem)] = []
     @Published private(set) var isLoading = false
 
     let policy = WeatherRefresh()
@@ -93,6 +105,12 @@ final class WeatherModel: ObservableObject {
         report = cache.load().flatMap { Self.allowed($0, by: settings.choice) ? $0 : nil }
     }
 
+    /// "Home Assistant: Couldn't reach …", one line per failed source, in the
+    /// order they were tried.
+    var problemLines: [String] {
+        problemList.map { "\($0.provider.title): \($0.problem.message)" }
+    }
+
     /// The report to show now: nil when there is none or it's over a day old.
     func shown(at date: Date) -> WeatherReport? {
         guard let report, policy.isUsable(fetchedAt: report.fetchedAt, now: date) else { return nil }
@@ -123,14 +141,14 @@ final class WeatherModel: ObservableObject {
         let signedIn = await isSignedIn()
         signedInAtRefresh = signedIn
         let order = plan(settings.choice, signedIn)
-        var problems: [WeatherProvider: WeatherProblem] = [:]
-        if order.isEmpty { problems[.homeAssistant] = .signedOut }
+        var problems: [(provider: WeatherProvider, problem: WeatherProblem)] = []
+        if order.isEmpty { problems.append((.homeAssistant, .signedOut)) }
         for provider in order {
             do {
                 let fresh = try await makeSource(provider, settings).report()
                 guard mine == generation else { return }
                 report = fresh
-                self.problems = problems
+                publish(problems)
                 cache.save(fresh)
                 Log.weather.notice(
                     "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours, \(fresh.days.count, privacy: .public) days"
@@ -138,13 +156,18 @@ final class WeatherModel: ObservableObject {
                 return
             } catch {
                 let problem = Self.problem(for: error)
-                problems[provider] = problem
+                problems.append((provider, problem))
                 Log.weather.error("\(provider.rawValue, privacy: .public) failed: \(problem.logName, privacy: .public)")
             }
         }
         guard mine == generation else { return }
         // Keep what is on screen; the policy retries in a few minutes.
-        self.problems = problems
+        publish(problems)
+    }
+
+    private func publish(_ list: [(provider: WeatherProvider, problem: WeatherProblem)]) {
+        problemList = list
+        problems = Dictionary(list, uniquingKeysWith: { _, last in last })
     }
 
     /// Changes a setting, keeps it, and fetches again from the right source.

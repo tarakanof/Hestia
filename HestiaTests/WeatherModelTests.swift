@@ -128,6 +128,18 @@ struct WeatherModelTests {
         #expect(model.problems == [.homeAssistant: .noEntity])
     }
 
+    @Test func listsProblemsInTheOrderTheSourcesWereTried() async {
+        let harness = Harness(signedIn: true)
+        harness.homeAssistant.error = URLError(.timedOut)
+        harness.apple.error = WeatherError.noLocation
+        let model = harness.model()
+
+        await model.tick()
+
+        #expect(model.problemList.map(\.provider) == [.homeAssistant, .apple])
+        #expect(model.problemList.map(\.problem) == [.unreachable, .noLocation])
+    }
+
     @Test func automaticUsesHomeAssistantWhenSignedIn() async {
         let harness = Harness(signedIn: true)
         let model = harness.model()

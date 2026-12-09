@@ -43,7 +43,7 @@ struct WeatherSettingsSection: View {
     @ViewBuilder private var status: some View {
         let now = Date()
         if let report = weather.shown(at: now) {
-            LabeledContent("Showing", value: [providerName(report.provider), ageText(weather.age(at: now))]
+            LabeledContent("Showing", value: [report.provider.title, ageText(weather.age(at: now))]
                 .compactMap { $0 }.joined(separator: " · "))
         } else if weather.isLoading {
             HStack(spacing: 12) {
@@ -51,7 +51,7 @@ struct WeatherSettingsSection: View {
                 Text("Fetching the weather…").foregroundColor(.secondary)
             }
         }
-        ForEach(problemLines, id: \.self) { line in
+        ForEach(weather.problemLines, id: \.self) { line in
             Text(line).foregroundColor(.red)
         }
     }
@@ -84,12 +84,6 @@ struct WeatherSettingsSection: View {
             if let cityProblem {
                 Text(cityProblem).foregroundColor(.red)
             }
-        }
-    }
-
-    private var problemLines: [String] {
-        weather.problems.sorted { $0.key.rawValue < $1.key.rawValue }.map { provider, problem in
-            "\(providerName(provider)): \(problem.message)"
         }
     }
 
@@ -143,14 +137,6 @@ struct WeatherSettingsSection: View {
             return
         }
         entities = (try? await HAWeatherSource(session: session, entity: nil).entities()) ?? []
-    }
-
-    private func providerName(_ provider: WeatherProvider) -> String {
-        switch provider {
-        case .apple: "Apple Weather"
-        case .homeAssistant: "Home Assistant"
-        case .sample: "Sample weather"
-        }
     }
 
     private func ageText(_ age: WeatherRefresh.Age?) -> String? {

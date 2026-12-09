@@ -13,7 +13,7 @@ struct WeatherScreen: View {
                 report: weather.shown(at: context.date),
                 age: weather.age(at: context.date),
                 isLoading: weather.isLoading,
-                problem: weather.problems.values.first,
+                problems: weather.problemLines,
                 calendar: .autoupdatingCurrent
             )
         }
@@ -26,7 +26,7 @@ struct WeatherContent: View {
     let report: WeatherReport?
     let age: WeatherRefresh.Age?
     let isLoading: Bool
-    let problem: WeatherProblem?
+    let problems: [String]
     let calendar: Calendar
 
     var body: some View {
@@ -137,7 +137,12 @@ struct WeatherContent: View {
                     Text("Fetching the weather…").font(Frame.serif(28))
                 }
             } else {
-                Text(problem?.message ?? "No weather yet.").font(Frame.serif(28))
+                if problems.isEmpty {
+                    Text("No weather yet.").font(Frame.serif(28))
+                }
+                ForEach(problems, id: \.self) { line in
+                    Text(line).font(Frame.serif(28))
+                }
                 Text("Choose where the weather comes from in Settings › Weather.")
                     .font(Frame.text(18, weight: .regular)).foregroundColor(Frame.mute)
             }
@@ -156,6 +161,6 @@ struct WeatherContent: View {
 #Preview("Weather") {
     WeatherContent(
         now: .now, report: SampleWeather.report(now: .now), age: .fresh, isLoading: false,
-        problem: nil, calendar: .autoupdatingCurrent
+        problems: [], calendar: .autoupdatingCurrent
     )
 }

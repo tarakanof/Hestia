@@ -74,6 +74,7 @@ extension WeatherNote {
         case .until(let kind, let date): lines.append("\(name(kind)) until \(hourText(date)).")
         case .continues(let kind): lines.append("\(name(kind)) for hours.")
         case .dry: lines.append("No rain ahead.")
+        case nil: break
         }
         return lines
     }
