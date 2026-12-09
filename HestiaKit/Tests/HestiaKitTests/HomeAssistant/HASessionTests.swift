@@ -84,7 +84,7 @@ private func signedInSession() async throws -> (HASession, FakeTransport, Memory
     let clock = Clock()
     let s = session(transport, store, clock)
     transport.answer("/auth/token", 200, signedIn)
-    try await s.signIn(server: testServer, code: "abc123")
+    try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
     return (s, transport, store, clock)
 }
 
@@ -105,7 +105,7 @@ struct HASessionTests {
         transport.answer("/auth/token", 200, fresh)
 
         await #expect(throws: HAAuthError.malformedResponse) {
-            try await s.signIn(server: testServer, code: "abc123")
+            try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
         }
         #expect(store.saved == nil)
     }
@@ -189,7 +189,7 @@ struct HASessionTests {
         transport.answer("/auth/revoke", 200, "")
 
         await #expect(throws: HAAuthError.storage) {
-            try await s.signIn(server: testServer, code: "abc123")
+            try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
         }
         #expect(transport.sent(to: "/auth/revoke").count == 1)
         #expect(await s.server == nil)
@@ -226,7 +226,7 @@ struct HASessionTests {
         let store = StuckStore()
         let s = HASession(store: store, transport: transport, config: testConfig)
         transport.answer("/auth/token", 200, signedIn)
-        try await s.signIn(server: testServer, code: "abc123")
+        try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
 
         await #expect(throws: HAAuthError.storage) { try await s.signOut() }
 

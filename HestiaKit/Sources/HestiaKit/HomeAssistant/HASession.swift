@@ -58,8 +58,8 @@ public actor HASession {
     public var server: HAServer? { credentials?.server }
 
     /// Swaps the login page's code for tokens and keeps them.
-    public func signIn(server: HAServer, code: String) async throws {
-        let request = HAAuth.tokenRequest(server: server, grant: .code(code), config: config)
+    public func signIn(server: HAServer, code: String, verifier: String) async throws {
+        let request = HAAuth.tokenRequest(server: server, grant: .code(code, verifier: verifier), config: config)
         let (data, http) = try await transport.data(for: request)
         let tokens = try HAAuth.tokens(from: data, response: http, now: now())
         guard let refreshToken = tokens.refreshToken else { throw HAAuthError.malformedResponse }
