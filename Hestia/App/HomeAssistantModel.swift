@@ -203,7 +203,8 @@ extension HomeAssistantModel {
         let listener = device.map { device in
             HAPushListener(
                 registration: { await device.currentRegistration },
-                makeSocket: { HAWebSocket(server: $0, connector: connector, token: { try await session.accessToken() }) }
+                makeSocket: { HAWebSocket(server: $0, connector: connector, token: { try await session.accessToken() }) },
+                tokenRejected: { await session.expireAccessToken() }
             )
         }
         let model = HomeAssistantModel(session: session, web: SystemWebSignIn(), device: device, listener: listener)

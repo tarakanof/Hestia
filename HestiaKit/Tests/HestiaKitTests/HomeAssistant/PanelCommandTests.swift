@@ -182,6 +182,30 @@ struct HAPushListenerTests {
         try await eventually { events.all.first == .rejected }
     }
 
+    /// HA counts each refused token as a failed login and may ban the
+    /// address, so a rejected token is renewed before the next try.
+    @Test func aRejectedTokenIsRenewedBeforeTryingAgain() async throws {
+        let fake = FakeHAServer()
+        fake.token = "a2"
+        let current = Locked("a1")
+        let rejections = Locked(0)
+        let events = Events()
+        let listener = HAPushListener(
+            registration: { HARegistration(server: home, webhookID: "hook1") },
+            makeSocket: { HAWebSocket(server: $0, connector: fake, keepAlive: nil, token: { current.value }) },
+            tokenRejected: {
+                rejections.value += 1
+                current.value = "a2"
+            },
+            sleep: { _ in try await Task.sleep(nanoseconds: 1_000_000) }
+        )
+        let running = Task { await listener.run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all.contains(.connected) }
+        #expect(rejections.value == 1)
+        #expect(fake.connectionCount == 2)
+    }
+
     @Test func waitsWhileThereIsNoRegistration() async throws {
         let fake = FakeHAServer()
         let sleeps = Sleeps()
@@ -200,5 +224,15 @@ struct HAPushListenerTests {
         await running.value
         #expect(fake.latest?.isClosed == true)
         #expect(events.all == [.connected])
+    }
+}
+
+private final class Locked<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Value
+    init(_ value: Value) { stored = value }
+    var value: Value {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
     }
 }

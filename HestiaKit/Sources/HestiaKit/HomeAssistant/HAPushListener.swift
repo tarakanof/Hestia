@@ -25,6 +25,7 @@ public actor HAPushListener {
 
     private let registration: @Sendable () async -> HARegistration?
     private let makeSocket: @Sendable (HAServer) -> HAWebSocket
+    private let tokenRejected: @Sendable () async -> Void
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private var socket: HAWebSocket?
 
@@ -32,13 +33,17 @@ public actor HAPushListener {
     ///   - registration: the current mobile_app registration, nil while there is none.
     ///   - makeSocket: a WebSocket client for a server, authenticated with the
     ///     panel's token.
+    ///   - tokenRejected: HA refused the token, such as
+    ///     `HASession.expireAccessToken`, so the next try renews it.
     public init(
         registration: @escaping @Sendable () async -> HARegistration?,
         makeSocket: @escaping @Sendable (HAServer) -> HAWebSocket,
+        tokenRejected: @escaping @Sendable () async -> Void = {},
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     ) {
         self.registration = registration
         self.makeSocket = makeSocket
+        self.tokenRejected = tokenRejected
         self.sleep = sleep
     }
 
@@ -83,6 +88,9 @@ public actor HAPushListener {
             return .dropped
         } catch HAWebSocketError.failed(let code) where code == "not_found" || code == "unauthorized" {
             return .rejected
+        } catch HAWebSocketError.authInvalid {
+            await tokenRejected()
+            return .dropped
         } catch {
             return .dropped
         }
