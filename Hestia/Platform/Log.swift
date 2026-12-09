@@ -56,6 +56,10 @@ extension DisplayInput {
         case .touch: "touch"
         case .tick: "tick"
         case .presence(let personSeen): personSeen ? "person seen" : "nobody seen"
+        case .wake: "ha wake"
+        case .sleep: "ha sleep"
+        case .startNight: "ha night"
+        case .endNight: "ha day"
         }
     }
 }

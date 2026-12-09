@@ -5,9 +5,8 @@ import Foundation
 /// Apple push certificates while Hestia is open
 /// (https://developers.home-assistant.io/docs/api/native-app-integration/notifications).
 ///
-/// It keeps the channel open: subscribes, sends a `ping` every `heartbeat`
-/// to notice a dead connection, and subscribes again with a growing delay
-/// after a drop. Only Hestia's own signed-in HA can reach it: the socket is
+/// It keeps the channel open: subscribes, and subscribes again with a growing
+/// delay after a drop (`HAWebSocket`'s pings notice a dead connection). Only Hestia's own signed-in HA can reach it: the socket is
 /// authenticated with the panel's token, and HA checks the webhook belongs to
 /// that user.
 public actor HAPushListener {
@@ -26,7 +25,6 @@ public actor HAPushListener {
 
     private let registration: @Sendable () async -> HARegistration?
     private let makeSocket: @Sendable (HAServer) -> HAWebSocket
-    private let heartbeat: TimeInterval
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private var socket: HAWebSocket?
 
@@ -37,12 +35,10 @@ public actor HAPushListener {
     public init(
         registration: @escaping @Sendable () async -> HARegistration?,
         makeSocket: @escaping @Sendable (HAServer) -> HAWebSocket,
-        heartbeat: TimeInterval = 30,
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     ) {
         self.registration = registration
         self.makeSocket = makeSocket
-        self.heartbeat = heartbeat
         self.sleep = sleep
     }
 
@@ -74,15 +70,6 @@ public actor HAPushListener {
             )
             backoff.reset()
             await handle(.connected)
-            let heartbeat = heartbeat
-            let sleep = sleep
-            let beat = Task {
-                while !Task.isCancelled {
-                    try await sleep(heartbeat)
-                    try await socket.ping()
-                }
-            }
-            defer { beat.cancel() }
             for try await event in events {
                 if let confirmID = event["hass_confirm_id"]?.string {
                     // Otherwise HA tries its cloud push after 10 s, which fails.

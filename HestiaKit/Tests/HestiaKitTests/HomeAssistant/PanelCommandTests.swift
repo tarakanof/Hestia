@@ -75,19 +75,14 @@ private final class Sleeps: @unchecked Sendable {
 private let home = HAServer("http://192.168.1.10:8123")!
 
 struct HAPushListenerTests {
-    /// Heartbeats wait for real (long, so never); backoffs return at once.
+    /// Backoff waits are recorded and short.
     private func listener(_ fake: FakeHAServer, sleeps: Sleeps, registration: HARegistration? = HARegistration(server: home, webhookID: "hook1")) -> HAPushListener {
         HAPushListener(
             registration: { registration },
-            makeSocket: { HAWebSocket(server: $0, connector: fake, token: { "a1" }) },
-            heartbeat: 3600,
+            makeSocket: { HAWebSocket(server: $0, connector: fake, keepAlive: nil, token: { "a1" }) },
             sleep: { seconds in
-                if seconds == 3600 {
-                    try await Task.sleep(nanoseconds: 3_600_000_000_000)
-                } else {
-                    sleeps.record(seconds)
-                    try await Task.sleep(nanoseconds: 1_000_000)
-                }
+                sleeps.record(seconds)
+                try await Task.sleep(nanoseconds: 1_000_000)
             }
         )
     }
