@@ -20,7 +20,8 @@ struct LocalizationTests {
         let format = try bundle("ru").localizedString(
             forKey: "Too many wrong PINs. Try again in %lld minutes.", value: nil, table: nil
         )
-        let text = String.localizedStringWithFormat(format, minutes)
+        // Plural rules come from the locale the text is formatted in.
+        let text = String(format: format, locale: Locale(identifier: "ru_RU"), minutes)
         #expect(text.hasSuffix("\(minutes) \(ending)"))
     }
 
@@ -30,7 +31,7 @@ struct LocalizationTests {
         let format = try bundle("en").localizedString(
             forKey: "Too many wrong PINs. Try again in %lld minutes.", value: nil, table: nil
         )
-        #expect(String.localizedStringWithFormat(format, minutes) == "Too many wrong PINs. Try again in \(ending)")
+        #expect(String(format: format, locale: Locale(identifier: "en_GB"), minutes) == "Too many wrong PINs. Try again in \(ending)")
     }
 
     @Test func permissionPromptsHaveRussian() throws {
