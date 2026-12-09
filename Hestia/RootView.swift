@@ -17,6 +17,7 @@ struct RootView: View {
     }()
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
+    @StateObject private var haDashboard: HADashboardModel
     @StateObject private var panelFeed = PanelFeed()
     @StateObject private var control = PanelControl()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
@@ -48,6 +49,10 @@ struct RootView: View {
             // HA refused the refresh token: Settings offers the sign-in again.
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
+        _haDashboard = StateObject(wrappedValue: HADashboardModel(
+            grant: { server, renew in try await session.accessGrant(for: server, renew: renew) },
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
     }
 
     var body: some View {
@@ -74,7 +79,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, haButtons: haButtons) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, haButtons: haButtons, haDashboard: haDashboard) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -83,6 +88,7 @@ struct RootView: View {
             settingsIdle?.activity(at: Date())
         })
         .onChange(of: homeAssistant.status) { status in
+            haDashboard.signInChanged(to: status)
             if status != .signingIn { haButtons.signInChanged() }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
@@ -119,6 +125,7 @@ struct RootView: View {
                     }
                 }
                 model.send(.tick)
+                haDashboard.tick(now: Date())
                 control.tick()
                 await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -152,7 +159,9 @@ struct RootView: View {
         case .weather:
             ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
         case .dashboard:
-            HomeAssistantScreen(homeAssistant: homeAssistant, buttons: haButtons, openSettings: openSettings)
+            HomeAssistantScreen(
+                homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings
+            )
         }
     }
 

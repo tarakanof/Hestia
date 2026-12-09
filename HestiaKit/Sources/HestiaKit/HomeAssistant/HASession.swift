@@ -105,6 +105,17 @@ public actor HASession {
         credentials?.expiresAt = .distantPast
     }
 
+    /// The access token and how long it has left, for the dashboard page of
+    /// `server`; `renew` asks HA for a new one first. Throws `.signedOut` when
+    /// the session belongs to another server, so a page left open after
+    /// signing in elsewhere never gets the new server's token.
+    public func accessGrant(for server: HAServer, renew: Bool) async throws -> (token: String, expiresIn: TimeInterval) {
+        guard self.server == server else { throw HAAuthError.signedOut }
+        let token = try await renew ? refresh() : accessToken()
+        guard let credentials, credentials.server == server else { throw HAAuthError.signedOut }
+        return (token, credentials.expiresAt.timeIntervalSince(now()))
+    }
+
     /// Sends a request to an API path with the access token; after a 401 it
     /// renews the token once and tries again.
     public func send(path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
