@@ -109,6 +109,24 @@ struct PresenceBrightnessGuardTests {
         #expect(policy.record(.person, at: at(12, 0, 3)) == .changed(personSeen: true))
     }
 
+    @Test func aFrameStartedInsideTheGuardIsIgnoredEvenIfDetectionEndsAfterIt() {
+        var policy = PresencePolicy()
+        policy.brightnessChanged(at: at(12))
+        #expect(policy.record(.person, from: at(12, 0, 2), to: at(12, 0, 4)) == .ignored)
+    }
+
+    @Test func aBrightnessChangeDuringTheCaptureIgnoresTheFrame() {
+        var policy = PresencePolicy()
+        policy.brightnessChanged(at: at(12, 0, 1))
+        #expect(policy.record(.person, from: at(12), to: at(12, 0, 2)) == .ignored)
+    }
+
+    @Test func aFrameFinishedBeforeTheChangeCounts() {
+        var policy = PresencePolicy()
+        policy.brightnessChanged(at: at(12))
+        #expect(policy.record(.person, from: at(11, 59, 57), to: at(11, 59, 58)) == .changed(personSeen: true))
+    }
+
     @Test func dimmingCannotWakeThePanelByItself() {
         // The self-wake loop: the panel dims, the camera sees the change, the panel
         // wakes and dims again. Here nobody is ever there, and frames around each

@@ -39,8 +39,14 @@ public struct PresenceSample: Equatable, Sendable {
 public final class PresenceMonitor {
     /// The panel's display state: it sets how often frames are taken.
     public var displayState: DisplayState = .ambient
-    /// Hestia isn't in front: the camera is off.
-    public var isPaused = false
+    /// Hestia isn't in front: the camera is off, and a person seen is
+    /// forgotten at once, not at the next round, which may come only after
+    /// Hestia is back in front.
+    public var isPaused = false {
+        didSet {
+            if isPaused { apply(policy.stop()) }
+        }
+    }
     public var settings: PresenceSettings {
         get { policy.settings }
         set { policy.settings = newValue }
@@ -97,7 +103,7 @@ public final class PresenceMonitor {
             apply(policy.stop())
             return Self.idleCheck
         }
-        let decision = observation.map { policy.record($0, at: takenAt) } ?? .unchanged
+        let decision = observation.map { policy.record($0, from: started, to: takenAt) } ?? .unchanged
         sampled(PresenceSample(
             observation: observation, decision: decision,
             takenAt: takenAt, duration: takenAt.timeIntervalSince(started)

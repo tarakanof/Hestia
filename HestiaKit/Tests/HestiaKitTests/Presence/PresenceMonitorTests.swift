@@ -115,6 +115,15 @@ struct PresenceMonitorTests {
         #expect(await h.camera.framesTaken == 1)
     }
 
+    @Test func pausingForgetsThePersonAtOnce() async {
+        let h = Harness([.person])
+        await h.step()
+        h.monitor.isPaused = true
+        #expect(h.reports == [true, false])
+        h.monitor.isPaused = false
+        #expect(h.reports == [true, false])
+    }
+
     @Test func takesNoFrameWhilePaused() async {
         let h = Harness([.person])
         h.monitor.isPaused = true

@@ -100,8 +100,15 @@ public struct PresencePolicy: Equatable, Sendable {
 
     /// Takes in what a frame taken at `time` showed.
     public mutating func record(_ observation: PresenceObservation, at time: Date) -> PresenceDecision {
+        record(observation, from: time, to: time)
+    }
+
+    /// Takes in what a frame showed, asked for at `start` and looked at by
+    /// `end`. The frame is ignored if any of that span falls within the guard
+    /// after a brightness change: it may have been captured in it.
+    public mutating func record(_ observation: PresenceObservation, from start: Date, to end: Date) -> PresenceDecision {
         if let change = lastBrightnessChange,
-           time >= change, time.timeIntervalSince(change) < settings.brightnessGuard {
+           end >= change, start < change + settings.brightnessGuard {
             return .ignored
         }
         lastWasDark = observation == .tooDark
