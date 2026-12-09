@@ -27,12 +27,13 @@ public struct WeatherRefresh: Equatable, Sendable {
     /// `fetchedAt` is the kept weather's time; `lastAttempt` the last try,
     /// whether it worked or not.
     public func isDue(fetchedAt: Date?, lastAttempt: Date?, now: Date) -> Bool {
-        if let fetchedAt, fetchedAt > now { return true }  // the clock went back
+        // Never more often than the retry wait, whatever the kept weather's time.
         if let lastAttempt, lastAttempt <= now {
             let wait = fetchedAt == nil ? firstRetry : retry
             if now.timeIntervalSince(lastAttempt) < wait { return false }
         }
         guard let fetchedAt else { return true }
+        if fetchedAt > now { return true }  // the clock went back
         return now.timeIntervalSince(fetchedAt) >= interval
     }
 

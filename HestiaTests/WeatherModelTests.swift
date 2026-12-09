@@ -34,6 +34,7 @@ private final class MemoryCache: WeatherCache {
     var kept: WeatherReport?
     func load() -> WeatherReport? { kept }
     func save(_ report: WeatherReport) { kept = report }
+    func clear() { kept = nil }
 }
 
 private final class SignIn: @unchecked Sendable {
@@ -173,6 +174,43 @@ struct WeatherModelTests {
 
         #expect(harness.settings.kept.choice == .apple)
         #expect(model.report?.provider == .apple)
+    }
+
+    @Test func aNewCityDropsAppleWeatherForTheOldOne() async {
+        let harness = Harness()
+        let model = harness.model()
+        await model.tick()
+        harness.apple.error = URLError(.notConnectedToInternet)
+
+        await model.update { $0.city = WeatherCity(name: "Novi Sad", location: WeatherLocation(latitude: 45.25, longitude: 19.85)!) }
+
+        #expect(model.report == nil)
+        #expect(harness.cache.kept == nil)
+    }
+
+    @Test func aNewEntityDropsHomeAssistantWeatherForTheOldOne() async {
+        let harness = Harness(signedIn: true)
+        let model = harness.model()
+        await model.tick()
+        harness.homeAssistant.error = URLError(.notConnectedToInternet)
+        harness.apple.error = URLError(.notConnectedToInternet)
+
+        await model.update { $0.entity = "weather.cottage" }
+
+        #expect(model.report == nil)
+        #expect(harness.cache.kept == nil)
+    }
+
+    @Test func aNewCityKeepsHomeAssistantWeather() async {
+        let harness = Harness(signedIn: true)
+        let model = harness.model()
+        await model.tick()
+        harness.homeAssistant.error = URLError(.notConnectedToInternet)
+        harness.apple.error = URLError(.notConnectedToInternet)
+
+        await model.update { $0.city = WeatherCity(name: "Novi Sad", location: WeatherLocation(latitude: 45.25, longitude: 19.85)!) }
+
+        #expect(model.report?.provider == .homeAssistant)
     }
 
     @Test func homeAssistantChosenWhileSignedOutSaysSo() async {

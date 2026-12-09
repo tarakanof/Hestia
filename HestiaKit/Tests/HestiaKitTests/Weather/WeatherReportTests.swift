@@ -75,6 +75,7 @@ struct WeatherConditionTests {
         #expect(WeatherCondition.snow.precipitation == .snow)
         #expect(WeatherCondition.sleet.precipitation == .snow)
         #expect(WeatherCondition.cloudy.precipitation == nil)
+        #expect(WeatherCondition.lightning.precipitation == nil)
     }
 
     @Test func readsHomeAssistantConditions() {
@@ -83,6 +84,7 @@ struct WeatherConditionTests {
         #expect(WeatherCondition(homeAssistant: "partlycloudy") == .partlyCloudy)
         #expect(WeatherCondition(homeAssistant: "pouring") == .heavyRain)
         #expect(WeatherCondition(homeAssistant: "lightning-rainy") == .thunderstorm)
+        #expect(WeatherCondition(homeAssistant: "lightning") == .lightning)
         #expect(WeatherCondition(homeAssistant: "snowy-rainy") == .sleet)
         #expect(WeatherCondition(homeAssistant: "windy-variant") == .windy)
         #expect(WeatherCondition(homeAssistant: "something-new") == .unknown)
@@ -196,6 +198,12 @@ struct WeatherRefreshTests {
 
     @Test func refreshesWhenTheClockWentBackwards() {
         #expect(policy.isDue(fetchedAt: at(15), lastAttempt: at(15), now: at(14)))
+    }
+
+    @Test func waitsBeforeRetryingAfterTheClockWentBack() {
+        // Kept weather from 15:00, the clock now says 14:00, the 14:00 try failed.
+        #expect(!policy.isDue(fetchedAt: at(15), lastAttempt: at(14), now: at(14, 0, 1)))
+        #expect(policy.isDue(fetchedAt: at(15), lastAttempt: at(14), now: at(14, 5)))
     }
 
     @Test func marksWeatherOlderThanFortyMinutesAsStale() {

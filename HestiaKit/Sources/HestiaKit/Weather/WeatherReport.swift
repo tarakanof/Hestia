@@ -3,6 +3,8 @@ import Foundation
 /// The sky, in the few kinds Hestia draws. Every source maps onto these.
 public enum WeatherCondition: String, Codable, Equatable, Sendable, CaseIterable {
     case clear, partlyCloudy, cloudy, fog, windy
+    /// Lightning without rain.
+    case lightning
     case drizzle, rain, heavyRain, thunderstorm
     case snow, sleet, hail
     case unknown
@@ -12,7 +14,7 @@ public enum WeatherCondition: String, Codable, Equatable, Sendable, CaseIterable
         switch self {
         case .drizzle, .rain, .heavyRain, .thunderstorm, .hail: .rain
         case .snow, .sleet: .snow
-        case .clear, .partlyCloudy, .cloudy, .fog, .windy, .unknown: nil
+        case .clear, .partlyCloudy, .cloudy, .fog, .windy, .lightning, .unknown: nil
         }
     }
 
@@ -28,7 +30,8 @@ public enum WeatherCondition: String, Codable, Equatable, Sendable, CaseIterable
         case "windy", "windy-variant": self = .windy
         case "rainy": self = .rain
         case "pouring": self = .heavyRain
-        case "lightning", "lightning-rainy": self = .thunderstorm
+        case "lightning": self = .lightning
+        case "lightning-rainy": self = .thunderstorm
         case "snowy": self = .snow
         case "snowy-rainy": self = .sleet
         case "hail": self = .hail

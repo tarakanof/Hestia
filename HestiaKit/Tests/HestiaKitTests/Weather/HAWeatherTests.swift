@@ -137,6 +137,40 @@ struct HAWeatherSourceTests {
         #expect(weather.days.map(\.date) == [at(0), at(0, day: 1)])
     }
 
+    @Test(arguments: ["1e100", "-1", "1.5"])
+    func failsClosedOnAFeatureFlagThatIsNotOne(_ features: String) async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":5,"temperature_unit":"°C","supported_features":\(features)}}
+            """)
+
+        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
+    }
+
+    @Test func refusesDateOnlyHours() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":2"#))
+        transport.answer(forecasts, """
+            {"service_response":{"weather.forecast_home":{"forecast":[{"datetime":"2026-12-08","temperature":6}]}}}
+            """)
+
+        await #expect(throws: WeatherError.malformed) {
+            try await source(transport, entity: "weather.forecast_home").report()
+        }
+    }
+
+    @Test func refusesADateThatDoesNotExist() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":1"#))
+        transport.answer(forecasts, """
+            {"service_response":{"weather.forecast_home":{"forecast":[{"datetime":"2026-13-08","temperature":6}]}}}
+            """)
+
+        await #expect(throws: WeatherError.malformed) {
+            try await source(transport, entity: "weather.forecast_home").report()
+        }
+    }
+
     @Test func convertsFahrenheitToCelsius() async throws {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.home", """

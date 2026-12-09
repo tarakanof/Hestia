@@ -25,6 +25,7 @@ protocol WeatherSettingsStore {
 protocol WeatherCache {
     func load() -> WeatherReport?
     func save(_ report: WeatherReport)
+    func clear()
 }
 
 /// Why a source gave no weather, as Settings explains it.
@@ -177,7 +178,11 @@ final class WeatherModel: ObservableObject {
         guard changed != settings else { return }
         settings = changed
         settingsStore.save(changed)
-        if let report, !Self.allowed(report, by: changed.choice) { self.report = nil }
+        if let report, !Self.stillValid(report, from: settings, after: changed) {
+            // Weather for another source, place or entity: not what was asked for.
+            self.report = nil
+            cache.clear()
+        }
         Log.weather.notice("source set to \(changed.choice.rawValue, privacy: .public)")
         await refresh()
     }
@@ -187,6 +192,19 @@ final class WeatherModel: ObservableObject {
     func signInChanged() async {
         guard await isSignedIn() != signedInAtRefresh else { return }
         await refresh()
+    }
+
+    /// A kept report still answers the changed settings: same kind of source,
+    /// and for Apple Weather the same city, for Home Assistant the same entity.
+    private static func stillValid(
+        _ report: WeatherReport, from old: WeatherSettings, after new: WeatherSettings
+    ) -> Bool {
+        guard allowed(report, by: new.choice) else { return false }
+        switch report.provider {
+        case .apple: return old.city == new.city
+        case .homeAssistant: return old.entity == new.entity
+        case .sample: return true
+        }
     }
 
     private static func allowed(_ report: WeatherReport, by choice: WeatherSourceChoice) -> Bool {
@@ -244,5 +262,10 @@ struct FileWeatherCache: WeatherCache {
         guard let url, let data = try? JSONEncoder().encode(report) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func clear() {
+        guard let url else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 }

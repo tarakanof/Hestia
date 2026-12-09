@@ -55,7 +55,9 @@ public enum HAWeather {
               let unit = unit(entity.attributes["temperature_unit"]?.string),
               let temperature = entity.attributes["temperature"]?.number
         else { throw WeatherError.malformed }
-        let features = Int(entity.attributes["supported_features"]?.number ?? 0)
+        // A bit field: a whole, non-negative number, or the entity is refused.
+        guard let features = Int(exactly: entity.attributes["supported_features"]?.number ?? 0), features >= 0
+        else { throw WeatherError.malformed }
         return Current(
             now: WeatherNow(
                 temperature: celsius(temperature, unit),
@@ -83,7 +85,7 @@ public enum HAWeather {
     /// `calendar` reads a date-only `datetime` ("2026-12-09", as some
     /// integrations send for daily forecasts) as the start of that day.
     static func forecast(
-        from data: Data, entity: String, unit: UnitTemperature, calendar: Calendar
+        from data: Data, entity: String, unit: UnitTemperature, calendar: Calendar, daily: Bool
     ) throws -> [Entry] {
         struct Item: Decodable {
             var datetime: String
@@ -99,7 +101,7 @@ public enum HAWeather {
               let items = answer.service_response[entity]?.forecast
         else { throw WeatherError.malformed }
         return try items.map { item in
-            guard let date = date(item.datetime, calendar: calendar), item.temperature.isFinite else {
+            guard let date = date(item.datetime, dateOnlyIn: daily ? calendar : nil), item.temperature.isFinite else {
                 throw WeatherError.malformed
             }
             let chance = try item.precipitation_probability.map { value -> Double in
@@ -141,20 +143,25 @@ public enum HAWeather {
         unit == .celsius ? value : Measurement(value: value, unit: unit).converted(to: .celsius).value
     }
 
-    private static func date(_ text: String, calendar: Calendar) -> Date? {
+    /// A date-time with its offset; a date alone only when `calendar` is given
+    /// (daily forecasts).
+    private static func date(_ text: String, dateOnlyIn calendar: Calendar?) -> Date? {
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime]
         if let date = plain.date(from: text) { return date }
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: text) { return date }
-        // A full date alone: that day in the panel's calendar.
+        // A full date alone: the start of that day in the panel's calendar.
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
-        guard text.count == 10, parts.count == 3,
+        guard let calendar, text.count == 10, parts.count == 3,
+              parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
               let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
-              let date = calendar.date(from: DateComponents(year: year, month: month, day: day)),
-              calendar.component(.day, from: date) == day
+              let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
         else { return nil }
+        // Refuse dates the calendar had to roll over (2026-13-08, 2026-02-30).
+        let read = calendar.dateComponents([.year, .month, .day], from: date)
+        guard read.year == year, read.month == month, read.day == day else { return nil }
         return date
     }
 }
@@ -233,7 +240,9 @@ public struct HAWeatherSource: WeatherSource {
             path: "/api/services/weather/get_forecasts?return_response", method: "POST", body: body
         )
         try check(http, missing: .noEntity)
-        return try HAWeather.forecast(from: data, entity: entity, unit: unit, calendar: calendar)
+        return try HAWeather.forecast(
+            from: data, entity: entity, unit: unit, calendar: calendar, daily: type == "daily"
+        )
     }
 
     private func get(_ path: String, missing: WeatherError) async throws -> Data {

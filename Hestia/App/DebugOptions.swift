@@ -92,4 +92,5 @@ extension WeatherModel {
 private struct SampleWeatherCache: WeatherCache {
     func load() -> WeatherReport? { SampleWeather.report(now: Date()) }
     func save(_ report: WeatherReport) {}
+    func clear() {}
 }
