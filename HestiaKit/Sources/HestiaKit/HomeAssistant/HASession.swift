@@ -88,6 +88,12 @@ public actor HASession {
         return try await refresh()
     }
 
+    /// A new access token, after a server refused the current one (the
+    /// WebSocket's `auth_invalid`).
+    public func renewAccessToken() async throws -> String {
+        try await refresh()
+    }
+
     /// Sends a request to an API path with the access token; after a 401 it
     /// renews the token once and tries again.
     public func send(path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
