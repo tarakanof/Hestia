@@ -44,8 +44,10 @@ struct HomeAssistantScreen: View {
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
         // A new choice, or a new sign-in, starts a new subscription.
-        .task(id: FollowKey(signedIn: isSignedIn, ids: buttons.chosen.ids)) {
-            guard isSignedIn, !buttons.chosen.ids.isEmpty else { return }
+        // The dashboard has its own connection: the buttons' only runs while
+        // they show.
+        .task(id: FollowKey(signedIn: isSignedIn, ids: buttons.chosen.ids, mode: mode)) {
+            guard isSignedIn, mode == .buttons, !buttons.chosen.ids.isEmpty else { return }
             await buttons.follow()
         }
     }
@@ -53,6 +55,7 @@ struct HomeAssistantScreen: View {
     private struct FollowKey: Equatable {
         let signedIn: Bool
         let ids: [String]
+        let mode: Mode
     }
 
     private var isSignedIn: Bool {
