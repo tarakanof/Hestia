@@ -8,6 +8,7 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [String: [(Int, String)]] = [:]
     private(set) var paths: [String] = []
+    private(set) var forms: [String: [String: String]] = [:]
 
     func answer(_ path: String, _ status: Int, _ body: String) {
         lock.withLock { answers[path, default: []].append((status, body)) }
@@ -15,8 +16,17 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.path } ?? ""
+        var form: [String: String] = [:]
+        // Only OAuth's form posts; the mobile_app calls send JSON.
+        if let body = request.httpBody,
+           request.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded" {
+            var parts = URLComponents()
+            parts.percentEncodedQuery = String(decoding: body, as: UTF8.self)
+            for item in parts.queryItems ?? [] { form[item.name] = item.value }
+        }
         let next = lock.withLock { () -> (Int, String)? in
             paths.append(path)
+            forms[path] = form
             guard var queue = answers[path], !queue.isEmpty else { return nil }
             let first = queue.removeFirst()
             answers[path] = queue
@@ -81,6 +91,36 @@ struct HomeAssistantModelTests {
         #expect(model.problem == nil)
         #expect(page.opened.first?.absoluteString.hasPrefix("http://192.168.0.36:8123/auth/authorize?") == true)
         #expect(store.saved?.refreshToken == "r1")
+    }
+
+    @Test func provesWithPKCEThatTheCodeIsItsOwn() async throws {
+        let model = model()
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+
+        await model.signIn(address: "192.168.0.36:8123")
+
+        let opened = try #require(page.opened.first)
+        let query = URLComponents(url: opened, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let challenge = query.first { $0.name == "code_challenge" }?.value
+        #expect(query.first { $0.name == "code_challenge_method" }?.value == "S256")
+        let verifier = try #require(transport.forms["/auth/token"]?["code_verifier"])
+        #expect(HAPKCE(verifier: verifier).challenge == challenge)
+    }
+
+    @Test func noticesWhenTheSessionWasSignedOutElsewhere() async throws {
+        let server = try #require(HAServer("http://192.168.0.36:8123"))
+        store.saved = HACredentials(server: server, refreshToken: "r1", accessToken: "a1", expiresAt: Date() + 600)
+        let model = model()
+        await model.load()
+        #expect(model.status == .signedIn(server))
+
+        // HA refused the refresh token while the WebSocket used it.
+        transport.answer("/auth/token", 400, #"{"error":"invalid_grant"}"#)
+        await model.session.expireAccessToken()
+        _ = try? await model.session.accessToken()
+        await model.recheck()
+        #expect(model.status == .signedOut)
     }
 
     @Test func signsInToAServerFoundOnTheNetwork() async {
@@ -174,7 +214,7 @@ struct HomeAssistantModelTests {
         transport.answer("/auth/token", 400, #"{"error":"invalid_grant"}"#)
         _ = try? await session.send(path: "/api/calendars")
 
-        await model.load()
+        await model.recheck()
 
         #expect(model.status == .signedOut)
     }
@@ -192,4 +232,131 @@ struct HomeAssistantModelTests {
         #expect(store.saved == nil)
         #expect(transport.paths.last == "/auth/revoke")
     }
+
+    // MARK: - The panel as a device (#9 part 2)
+
+    private func modelWithDevice(_ registrations: Registrations) -> HomeAssistantModel {
+        let session = HASession(store: store, transport: transport)
+        let device = HAPanelDevice(
+            session: session, transport: transport, store: registrations,
+            info: HADeviceInfo(deviceID: "dev1", appVersion: "1", osVersion: "16.7", model: "iPad7,5"),
+            sleep: { _ in throw CancellationError() }
+        )
+        return HomeAssistantModel(session: session, web: page, device: device)
+    }
+
+    private func answerRegistration() {
+        transport.answer("/api/mobile_app/registrations", 201, #"{"webhook_id":"hook1","secret":null}"#)
+        for _ in 0..<4 { transport.answer("/api/webhook/hook1", 201, #"{"success":true}"#) }
+    }
+
+    @Test func signingInRegistersThePanelAndItsSensors() async throws {
+        let registrations = Registrations()
+        let model = modelWithDevice(registrations)
+        let device = try #require(model.device)
+        await device.report(PanelReadings(batteryLevel: 80, charging: true, personSeen: false, display: .active))
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+        answerRegistration()
+
+        await model.signIn(address: "192.168.0.36:8123")
+        await device.idle()
+
+        #expect(transport.paths.filter { $0 == "/api/webhook/hook1" }.count == 4)
+        #expect(registrations.saved?.webhookID == "hook1")
+        #expect(await device.status == .reporting)
+    }
+
+    @Test func signingOutForgetsTheRegistration() async throws {
+        let registrations = Registrations()
+        let model = modelWithDevice(registrations)
+        let device = try #require(model.device)
+        await device.report(PanelReadings(batteryLevel: 80, charging: true, personSeen: false, display: .active))
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+        answerRegistration()
+        await model.signIn(address: "192.168.0.36:8123")
+        await device.idle()
+        transport.answer("/auth/revoke", 200, "")
+
+        await model.signOut()
+
+        #expect(registrations.saved == nil)
+        #expect(await device.status == .off)
+    }
+
+    @Test func aSignInFromAnEarlierLaunchReportsAgain() async throws {
+        store.saved = HACredentials(
+            server: HAServer("http://192.168.0.36:8123")!, refreshToken: "r1",
+            accessToken: "a1", expiresAt: .distantFuture
+        )
+        let registrations = Registrations()
+        registrations.saved = HARegistration(server: HAServer("http://192.168.0.36:8123")!, webhookID: "hook1")
+        let model = modelWithDevice(registrations)
+        let device = try #require(model.device)
+        transport.answer("/api/webhook/hook1", 200, #"{"device_name":"Hestia"}"#)
+        for _ in 0..<4 { transport.answer("/api/webhook/hook1", 201, #"{"success":true}"#) }
+
+        await model.load()
+        await device.report(PanelReadings(batteryLevel: nil, charging: nil, personSeen: false, display: .ambient))
+        await device.idle()
+
+        #expect(!transport.paths.contains("/api/mobile_app/registrations"))
+        #expect(transport.paths.filter { $0 == "/api/webhook/hook1" }.count == 5)
+    }
+
+    @Test func theFeedReportsDisplayChanges() async throws {
+        store.saved = HACredentials(
+            server: HAServer("http://192.168.0.36:8123")!, refreshToken: "r1",
+            accessToken: "a1", expiresAt: .distantFuture
+        )
+        let registrations = Registrations()
+        registrations.saved = HARegistration(server: HAServer("http://192.168.0.36:8123")!, webhookID: "hook1")
+        let session = HASession(store: store, transport: transport)
+        let sent = SentLog()
+        let device = HAPanelDevice(
+            session: session, transport: transport, store: registrations,
+            info: HADeviceInfo(deviceID: "dev1", appVersion: "1", osVersion: "16.7", model: "iPad7,5"),
+            throttle: 0, sleep: { _ in }, onSent: { sent.append($0) }
+        )
+        transport.answer("/api/webhook/hook1", 200, #"{"device_name":"Hestia"}"#)
+        for _ in 0..<4 { transport.answer("/api/webhook/hook1", 201, #"{"success":true}"#) }
+        for _ in 0..<2 {
+            transport.answer("/api/webhook/hook1", 200, #"{"battery_level":{"success":true},"battery_charging":{"success":true},"presence":{"success":true},"display_state":{"success":true}}"#)
+        }
+        let display = DisplayModel(onChange: { _ in })
+        let feed = PanelFeed()
+        await device.start()
+        let running = Task { await feed.run(display: display, device: device) }
+        defer { running.cancel() }
+
+        try await waitFor { sent.all.last?.display == .ambient }
+        display.send(.touch)
+        try await waitFor { sent.all.last?.display == .active }
+        #expect(sent.all.map(\.display) == [.ambient, .active])
+        display.send(.presence(personSeen: true))
+        try await waitFor { sent.all.last?.personSeen == true }
+    }
+
+    private func waitFor(_ condition: () -> Bool) async throws {
+        for _ in 0..<300 {
+            if condition() { return }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        Issue.record("condition never held")
+    }
+}
+
+private final class Registrations: HARegistrationStore, @unchecked Sendable {
+    var saved: HARegistration?
+    func load() throws -> HARegistration? { saved }
+    func save(_ registration: HARegistration) throws { saved = registration }
+    func clear() throws { saved = nil }
+}
+
+private final class SentLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [PanelReadings] = []
+    func append(_ readings: PanelReadings) { lock.withLock { items.append(readings) } }
+    var all: [PanelReadings] { lock.withLock { items } }
 }

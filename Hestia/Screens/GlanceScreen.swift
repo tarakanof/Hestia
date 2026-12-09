@@ -43,7 +43,7 @@ struct GlanceContent: View {
                     }
                     if let today = days.first {
                         AgendaSection(
-                            label: "Today", day: today, maxRows: next == nil ? 9 : 6,
+                            label: String(localized: "Today"), day: today, maxRows: next == nil ? 9 : 6,
                             showsEmpty: access != .denied
                         )
                     }
@@ -52,7 +52,7 @@ struct GlanceContent: View {
 
                 if days.count > 1 {
                     AgendaSection(
-                        label: "Tomorrow", day: days[1], maxRows: 11, showsEmpty: access != .denied
+                        label: String(localized: "Tomorrow"), day: days[1], maxRows: 11, showsEmpty: access != .denied
                     )
                         .padding(18)
                         .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
@@ -105,9 +105,9 @@ struct NextEventCard: View {
     private var whenText: String {
         let time = Date.FormatStyle.dateTime.hour().minute()
         switch when {
-        case .now(let until): return "Now · until \(until.formatted(time))"
-        case .today(let at): return "Today · \(at.formatted(time))"
-        case .tomorrow(let at): return "Tomorrow · \(at.formatted(time))"
+        case .now(let until): return String(localized: "Now · until \(until.formatted(time))")
+        case .today(let at): return String(localized: "Today · \(at.formatted(time))")
+        case .tomorrow(let at): return String(localized: "Tomorrow · \(at.formatted(time))")
         case .later(let at): return at.formatted(.dateTime.weekday(.wide).day().month().hour().minute())
         }
     }
@@ -200,12 +200,12 @@ struct AgendaRow: View {
 
     private var timeText: String {
         switch row {
-        case .allDay: return "ALL DAY"
+        case .allDay: return String(localized: "ALL DAY")
         case .timed(let e):
             switch e.time {
             case .starts(let start): return start.formatted(.dateTime.hour().minute())
             case .ends(let end): return "…" + end.formatted(.dateTime.hour().minute())
-            case .allDay: return "ALL DAY"
+            case .allDay: return String(localized: "ALL DAY")
             }
         }
     }

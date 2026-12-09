@@ -28,7 +28,8 @@ func response(_ status: Int, _ json: String) -> (Data, HTTPURLResponse) {
 
 struct HAAuthorizeTests {
     @Test func sendsThePersonToTheServersLoginPage() {
-        let url = HAAuth.authorizeURL(server: testServer, config: testConfig, state: "s1")
+        let pkce = HAPKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        let url = HAAuth.authorizeURL(server: testServer, config: testConfig, state: "s1", pkce: pkce)
 
         #expect(url.absoluteString.hasPrefix("http://192.168.0.36:8123/auth/authorize?"))
         #expect(query(url) == [
@@ -36,7 +37,24 @@ struct HAAuthorizeTests {
             "client_id": "https://example.github.io/Hestia/",
             "redirect_uri": "hestia://auth-callback",
             "state": "s1",
+            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            "code_challenge_method": "S256",
         ])
+    }
+
+    @Test func makesTheChallengeFromTheVerifierAsRFC7636Shows() {
+        // RFC 7636, appendix B.
+        let pkce = HAPKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        #expect(pkce.challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+    }
+
+    @Test func makesANewUnguessableVerifierForEachSignIn() {
+        let first = HAPKCE.make(), second = HAPKCE.make()
+        #expect(first.verifier != second.verifier)
+        // 32 random bytes, base64url without padding: 43 unreserved characters.
+        #expect(first.verifier.count == 43)
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        #expect(first.verifier.unicodeScalars.allSatisfy { unreserved.contains($0) && $0.isASCII })
     }
 
     @Test func takesTheCodeFromTheCallback() throws {
@@ -61,7 +79,9 @@ struct HAAuthorizeTests {
 
 struct HATokenRequestTests {
     @Test func exchangesTheCodeWithAFormPost() {
-        let request = HAAuth.tokenRequest(server: testServer, grant: .code("abc123"), config: testConfig)
+        let request = HAAuth.tokenRequest(
+            server: testServer, grant: .code("abc123", verifier: "v1"), config: testConfig
+        )
 
         #expect(request.url?.absoluteString == "http://192.168.0.36:8123/auth/token")
         #expect(request.httpMethod == "POST")
@@ -69,6 +89,7 @@ struct HATokenRequestTests {
         #expect(form(request) == [
             "grant_type": "authorization_code",
             "code": "abc123",
+            "code_verifier": "v1",
             "client_id": "https://example.github.io/Hestia/",
         ])
     }

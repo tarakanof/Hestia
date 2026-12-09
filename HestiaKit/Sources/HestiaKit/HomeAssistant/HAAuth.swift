@@ -51,18 +51,21 @@ public enum HAAuthError: Error, Equatable, Sendable {
 
 public enum HAAuth {
     public enum Grant: Sendable {
-        case code(String)
+        /// The login page's code, with the PKCE verifier of that sign-in.
+        case code(String, verifier: String)
         case refresh(String)
     }
 
     /// The server's login page; HA redirects to the config's redirect URI.
-    public static func authorizeURL(server: HAServer, config: HAAuthConfig, state: String) -> URL {
+    public static func authorizeURL(server: HAServer, config: HAAuthConfig, state: String, pkce: HAPKCE) -> URL {
         var parts = URLComponents(url: server.url(path: "/auth/authorize"), resolvingAgainstBaseURL: false)!
         parts.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: config.clientID.absoluteString),
             URLQueryItem(name: "redirect_uri", value: config.redirectURI.absoluteString),
             URLQueryItem(name: "state", value: state),
+            URLQueryItem(name: "code_challenge", value: pkce.challenge),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
         ]
         return parts.url!
     }
@@ -88,8 +91,8 @@ public enum HAAuth {
     public static func tokenRequest(server: HAServer, grant: Grant, config: HAAuthConfig) -> URLRequest {
         var fields: [(String, String)]
         switch grant {
-        case .code(let code):
-            fields = [("grant_type", "authorization_code"), ("code", code)]
+        case .code(let code, let verifier):
+            fields = [("grant_type", "authorization_code"), ("code", code), ("code_verifier", verifier)]
         case .refresh(let token):
             fields = [("grant_type", "refresh_token"), ("refresh_token", token)]
         }
