@@ -69,7 +69,8 @@ struct DialRing: View {
                     .frame(width: radius * 2, height: radius * 2)
                 ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
                     Circle()
-                        .trim(from: span.start, to: max(span.start, span.end - 0.002))
+                        // A point event still shows as a short mark.
+                        .trim(from: span.start, to: max(span.start + 0.004, span.end - 0.002))
                         .stroke(span.event.color.color.opacity(palette.eventOpacity), lineWidth: width)
                         .rotationEffect(.degrees(-90))
                         .frame(width: radius * 2, height: radius * 2)
@@ -83,9 +84,9 @@ struct DialRing: View {
     }
 
     @ViewBuilder private func ticks(center: CGPoint, radius: CGFloat) -> some View {
+        let ticks = DialLayout.hourTicks(on: now, calendar: .autoupdatingCurrent)
         Path { path in
-            for hour in 0..<24 {
-                let fraction = Double(hour) / 24
+            for (hour, fraction) in ticks.enumerated() {
                 path.move(to: point(center, radius + 22, fraction))
                 path.addLine(to: point(center, radius + (hour % 6 == 0 ? 34 : 28), fraction))
             }
@@ -95,7 +96,7 @@ struct DialRing: View {
             Text(verbatim: "\(hour)")
                 .font(DialPalette.font(14, weight: .regular))
                 .foregroundColor(palette.label)
-                .position(point(center, radius + 50, Double(hour) / 24))
+                .position(point(center, radius + 50, ticks[hour]))
         }
     }
 
@@ -219,16 +220,22 @@ struct DialTimeline: View {
                         .frame(width: barWidth, height: bar)
                         .offset(x: x, y: y)
                         .opacity(span.event.end <= (now ?? .distantPast) ? 0.45 : 1)
-                    HStack(spacing: 5) {
-                        Text(span.event.start.formatted(.dateTime.hour().minute())).opacity(0.6)
-                        Text(span.event.title)
+                    // The label goes after the bar while there's room up to the
+                    // next bar in its lane; otherwise inside a wide enough bar.
+                    let after = width * span.room - 16
+                    if after >= 60 {
+                        label(span, size: bar)
+                            .foregroundColor(DialPalette.day.ink.opacity(0.85))
+                            .frame(maxWidth: after, alignment: .leading)
+                            .frame(height: bar)
+                            .offset(x: x + barWidth + 8, y: y)
+                    } else if barWidth >= 70 {
+                        label(span, size: bar)
+                            .foregroundColor(DialPalette.day.background)
+                            .frame(maxWidth: barWidth - 16, alignment: .leading)
+                            .frame(height: bar)
+                            .offset(x: x + 8, y: y)
                     }
-                    .font(DialPalette.font(bar >= 18 ? 14 : 12, weight: .regular))
-                    .foregroundColor(DialPalette.day.ink.opacity(0.85))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(height: bar)
-                    .offset(x: x + barWidth + 8, y: y)
                 }
                 if let now, day.day <= now {
                     let fraction = DialLayout.fraction(of: now, in: day.day, hours: hours, calendar: calendar)
@@ -240,6 +247,16 @@ struct DialTimeline: View {
             }
         }
         .frame(height: height)
+    }
+
+    private func label(_ span: DialLayout.Span, size: CGFloat) -> some View {
+        HStack(spacing: 5) {
+            Text(span.event.start.formatted(.dateTime.hour().minute())).opacity(0.6)
+            Text(span.event.title)
+        }
+        .font(DialPalette.font(size >= 18 ? 14 : 12, weight: .regular))
+        .lineLimit(1)
+        .truncationMode(.tail)
     }
 }
 

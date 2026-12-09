@@ -84,4 +84,50 @@ struct DialLayoutTests {
         #expect(DialLayout.fraction(of: at(15), in: day, hours: 7...23, calendar: utc) == 0.5)
         #expect(DialLayout.fraction(of: at(6), in: day, hours: 7...23, calendar: utc) < 0)
     }
+
+    private var berlin: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }
+
+    /// 29 March 2026 in Berlin: clocks go forward at 02:00 (a 23-hour day).
+    private func march29(_ hour: Int, _ minute: Int = 0) -> Date {
+        berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: hour, minute: minute))!
+    }
+
+    @Test func timelineHoursAreWallClockHoursOnAClockChangeDay() {
+        let day = Agenda.days([event("dentist", march29(8), march29(9))], now: march29(12), count: 1, calendar: berlin)[0]
+        let timeline = DialLayout.timeline(day, hours: 7...23, calendar: berlin)
+        #expect(timeline.spans[0].start == 1.0 / 16)
+        #expect(DialLayout.fraction(of: march29(15), in: day.day, hours: 7...23, calendar: berlin) == 0.5)
+    }
+
+    @Test func ringTicksFollowAClockChangeDay() {
+        let ticks = DialLayout.hourTicks(on: march29(0), calendar: berlin)
+        #expect(ticks.count == 24)
+        #expect(abs(ticks[12] - 11.0 / 23) < 1e-9)
+        #expect(ticks[0] == 0)
+    }
+
+    @Test func aZeroLengthEventStaysAsAPoint() {
+        let day = today([event("reminder", at(15), at(15))])
+        #expect(DialLayout.ring(day, calendar: utc).map(\.start) == [0.625])
+        let timeline = DialLayout.timeline(day, calendar: utc)
+        #expect(timeline.spans.map(\.start) == [0.5])
+        #expect(timeline.spans.map(\.end) == [0.5])
+    }
+
+    @Test func eachLabelHasRoomUpToTheNextSpanInItsLane() {
+        let day = today([
+            event("dentist", at(10), at(11)),
+            event("swim", at(12), at(13)),
+            event("school", at(10, 30), at(11), calendar: "dad"),
+        ])
+        let spans = DialLayout.timeline(day, calendar: utc).spans
+        let room = Dictionary(uniqueKeysWithValues: spans.map { ($0.event.id, $0.room) })
+        #expect(room["dentist"] == 1.0 / 16)
+        #expect(room["swim"] == 10.0 / 16)
+        #expect(room["school"] == 12.0 / 16)
+    }
 }
