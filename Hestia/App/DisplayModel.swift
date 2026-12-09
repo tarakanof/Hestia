@@ -8,11 +8,21 @@ struct DisplayChange: Equatable {
     let cause: DisplayInput
 }
 
+/// The screens the button bar opens while the panel is Active. Settings is a
+/// sheet on top of them, not one of them.
+enum PanelScreen: String, CaseIterable, Identifiable {
+    case today, calendar, weather, dashboard
+
+    var id: String { rawValue }
+}
+
 /// Feeds inputs, stamped with the current time, to the display state machine and
 /// publishes the state it computes.
 @MainActor
 final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
+    /// The screen shown while Active; back to Today whenever Active ends.
+    @Published private(set) var screen: PanelScreen = .today
 
     private var machine: DisplayStateMachine
     private let now: () -> Date
@@ -36,7 +46,17 @@ final class DisplayModel: ObservableObject {
         if state != machine.state {
             let change = DisplayChange(from: state, to: machine.state, cause: input)
             state = machine.state
+            if state != .active { screen = .today }
             onChange(change)
+        }
+    }
+
+    /// A button in the bar was pressed: that is a touch, and opens its screen.
+    func show(_ screen: PanelScreen) {
+        send(.touch)
+        if self.screen != screen {
+            self.screen = screen
+            Log.display.notice("screen \(screen.rawValue, privacy: .public)")
         }
     }
 }

@@ -32,17 +32,12 @@ struct RootView: View {
             switch model.state {
             case .ambient: AmbientScreen(calendar: calendar)
             case .glance: GlanceScreen(calendar: calendar)
-            // Until the Calendar screens (Agenda / Week / Month) arrive, a touch
-            // shows the same agenda.
-            case .active: GlanceScreen(calendar: calendar)
+            case .active:
+                VStack(spacing: 0) {
+                    activeScreen
+                    PanelBar(selected: model.screen, show: model.show, openSettings: openSettings)
+                }
             case .night: NightScreen()
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            SettingsCorner {
-                settingsIdle = SettingsIdle(openedAt: Date())
-                showsSettings = true
-                Log.app.notice("settings opened")
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
@@ -104,6 +99,28 @@ struct RootView: View {
             }
             applyBrightness(in: phase)
         }
+    }
+
+    @ViewBuilder private var activeScreen: some View {
+        switch model.screen {
+        case .today: GlanceScreen(calendar: calendar)
+        case .calendar:
+            ComingScreen(title: "Calendar", detail: "Coming soon: Agenda, Week and Month.")
+        case .weather:
+            ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
+        case .dashboard:
+            ComingScreen(
+                title: "Home Assistant",
+                detail: "Coming soon: your Home Assistant dashboard, signed in from Settings."
+            )
+        }
+    }
+
+    private func openSettings() {
+        model.send(.touch)
+        settingsIdle = SettingsIdle(openedAt: Date())
+        showsSettings = true
+        Log.app.notice("settings opened")
     }
 
     private func closedSettings() {
