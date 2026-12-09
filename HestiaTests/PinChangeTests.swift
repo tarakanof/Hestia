@@ -101,8 +101,11 @@ private final class Mark: InstallMark {
         if locked { throw PinVault.Refused() }
         return present
     }
+    /// Runs as the Keychain mark is written.
+    var onSet: () -> Void = {}
     func set() throws {
         if locked || cutBeforeSet { throw PinVault.Refused() }
+        onSet()
         present = true
     }
 }
@@ -153,6 +156,16 @@ final class PinRecoveryTests {
         launch(install())
         #expect(vault.pin == "4829")
         #expect(mark.present)
+    }
+
+    @Test func writesTheUserDefaultsMarkBeforeTheKeychainMark() {
+        // Hestia stopped between the two writes must not leave only the
+        // Keychain mark: the next launch would take it for a reinstall.
+        let defaults = install()
+        var seenFirst = false
+        mark.onSet = { seenFirst = defaults.bool(forKey: PinRecovery.installedKey) }
+        launch(defaults)
+        #expect(seenFirst)
     }
 
     @Test func aLaunchCutShortDuringAnUpdateNeverLooksLikeAReinstall() {
