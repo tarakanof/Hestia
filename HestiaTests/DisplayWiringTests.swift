@@ -26,6 +26,32 @@ struct DisplayModelTests {
         #expect(model.state == .ambient)
     }
 
+    @Test func opensAScreenFromTheButtonsAndReturnsToTodayWhenActiveEnds() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        var time = Date(timeIntervalSince1970: 1_796_731_200)
+        let model = DisplayModel(calendar: calendar, now: { time })
+        #expect(model.screen == .today)
+
+        model.send(.touch)
+        model.show(.calendar)
+        #expect(model.screen == .calendar)
+        #expect(model.state == .active)
+
+        // Choosing a screen counts as a touch: Active lasts 2 minutes from it.
+        time += 100
+        model.show(.weather)
+        time += 100
+        model.send(.tick)
+        #expect(model.state == .active)
+        #expect(model.screen == .weather)
+
+        time += 120
+        model.send(.tick)
+        #expect(model.state == .glance)
+        #expect(model.screen == .today)
+    }
+
     @Test func reportsEachStateChangeWithItsCause() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

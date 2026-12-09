@@ -24,10 +24,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   so Glance is also seen on the way from Active back to Ambient.
 - **Presence**: whether a person is in front of the panel, from sampled
   front-camera frames run through Vision person detection, on the device.
-- **Screen**: a full-screen view in Active: Calendar (Agenda / Week / Month),
-  Weather, Dashboard, Settings.
+- **Screen**: what Active shows: Today (the Glance agenda), Calendar (Agenda /
+  Week / Month), Weather, Dashboard. Picked from the **button bar** along the
+  bottom, which Active always shows; it returns to Today whenever Active ends.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
-- **Settings**: a sheet opened by holding the top-right corner for 2 seconds,
+- **Settings**: a sheet opened from the button bar's Settings button,
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
   leaves Active. For now only the Home Assistant link; the other settings come

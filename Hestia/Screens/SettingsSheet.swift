@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings, opened by holding the top-right corner, behind the PIN. For now
+/// Settings, opened from the Settings button in the bar, behind the PIN. For now
 /// only the Home Assistant link; brightness, night hours and the rest come
 /// with #8.
 struct SettingsSheet: View {
@@ -201,21 +201,5 @@ struct PinEntry: View {
         // Keep the keyboard up for the next step (confirm, or another try).
         // Return ends editing after this handler, so refocus on the next turn.
         DispatchQueue.main.async { focused = true }
-    }
-}
-
-/// An invisible corner that opens Settings when held, so a passing touch never
-/// does.
-struct SettingsCorner: View {
-    let open: () -> Void
-
-    var body: some View {
-        Color.clear
-            .frame(width: 120, height: 120)
-            .contentShape(Rectangle())
-            .onLongPressGesture(minimumDuration: 2, perform: open)
-            .accessibilityLabel("Settings")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { open() }
     }
 }
