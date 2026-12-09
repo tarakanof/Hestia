@@ -23,6 +23,8 @@ final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today
+    /// The latest presence result, for the HA presence sensor.
+    @Published private(set) var personSeen = false
 
     private var machine: DisplayStateMachine
     private let now: () -> Date
@@ -42,6 +44,7 @@ final class DisplayModel: ObservableObject {
 
     func send(_ input: DisplayInput) {
         machine.handle(input, at: now())
+        if case .presence(let seen) = input, seen != personSeen { personSeen = seen }
         // Publish changes only, so the once-a-second tick doesn't redraw.
         if state != machine.state {
             let change = DisplayChange(from: state, to: machine.state, cause: input)

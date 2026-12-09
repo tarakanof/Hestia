@@ -132,3 +132,38 @@ needs the WeatherKit capability turned on for the app ID first.
 
 - `CONTEXT.md` (night hours and timeout rules; family calendars from HA),
   ADR 0008 (supersedes the calendar part of ADR 0005), this handoff.
+
+## HA device (#9 part 2, PR #23)
+
+**Summary.** After sign-in the panel registers as a Home Assistant mobile_app
+device named **Hestia** and reports four sensors: `sensor.hestia_battery_level`,
+`binary_sensor.hestia_charging`, `binary_sensor.hestia_presence` (always off until
+#7) and `sensor.hestia_display_state`. Changes go out after a 5 s throttle, failures
+retry with backoff, and the network coming back re-sends everything. A registration
+deleted in HA (410, or an empty 200 until HA restarts) is made again. Sign Out forgets
+the registration; the device stays in HA. `HAWebSocket` is the shared client for HA's
+WebSocket API (#21, #22). Decisions (no payload encryption, the signed-in address
+only, a stable device ID): `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-device-design.md`.
+
+**Files changed.**
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/`: `HAWebSocket.swift`,
+  `HAWebSocketURLSession.swift`, `JSONValue.swift`, `HAMobileApp.swift`,
+  `HAPanelSensors.swift`, `HAPanelDevice.swift`; their tests and `FakeWebSocket.swift`
+- `Hestia/Platform/PanelDevicePlatform.swift` (Keychain registration and device ID,
+  battery, network watch), `Hestia/App/PanelFeed.swift`
+- `Hestia/App/HomeAssistantModel.swift` (`live()`, device start/forget),
+  `Hestia/App/DisplayModel.swift` (`personSeen`), `Hestia/Platform/Log.swift`
+  (`sensors sent`), `Hestia/RootView.swift`, `Hestia/Screens/SettingsSheet.swift`
+  ("Panel device" row), `HestiaTests/HomeAssistantModelTests.swift`
+
+**Tests run.** See PR #23 and `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-device-tests.md`.
+
+**Risks.**
+- The battery level is untried on hardware (the simulator reports none).
+- Sign Out leaves the device in HA; the owner deletes it there if it should go.
+- Payloads aren't encrypted: on plain HTTP, the home network sees the sensor values
+  (as it already sees the token).
+
+**Next action.** Owner check on the wall iPad (PR #23's steps), then #21 (PR stacked on #23).
+
+**Follow-ups.** Sync enabled/disabled sensors from HA's `get_config` (`entities`).
