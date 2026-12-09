@@ -212,6 +212,28 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         #expect(fake.latest?.sentTypes.last == "ping")
     }
 
+    @Test func keepsTheConnectionAliveWithPings() async throws {
+        let fake = FakeHAServer()
+        let ws = HAWebSocket(server: server, connector: fake, keepAlive: 0.02, token: { "a1" })
+        try await ws.connect()
+        try await eventually { (fake.latest?.sentTypes.filter { $0 == "ping" }.count ?? 0) >= 2 }
+        #expect(await ws.isConnected)
+    }
+
+    @Test func aMissingPongClosesTheConnection() async throws {
+        let fake = FakeHAServer()
+        fake.answer = { message, connection in
+            message["type"]?.string == "ping" ? [] : FakeHAServer.standard(message, connection)
+        }
+        let ws = HAWebSocket(server: server, connector: fake, keepAlive: 0.02, pingTimeout: 0.05, token: { "a1" })
+        let events = try await ws.subscribe("subscribe_events")
+        await #expect(throws: HAWebSocketError.disconnected) {
+            for try await _ in events {}
+        }
+        #expect(fake.latest?.isClosed == true)
+        #expect(await !ws.isConnected)
+    }
+
     @Test func disconnectClosesTheConnection() async throws {
         let fake = FakeHAServer()
         let ws = socket(fake)

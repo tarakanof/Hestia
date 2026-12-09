@@ -6,7 +6,10 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
 
     public init() {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
+        // URLSession also times out a WebSocket that receives nothing for this
+        // long; HAWebSocket's keepalive pings well within it, and its own
+        // watchdog bounds the handshake.
+        config.timeoutIntervalForRequest = 120
         session = URLSession(configuration: config)
     }
 

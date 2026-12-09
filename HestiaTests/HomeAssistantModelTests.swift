@@ -286,7 +286,9 @@ struct HomeAssistantModelTests {
         )
         transport.answer("/api/webhook/hook1", 200, #"{"device_name":"Hestia"}"#)
         for _ in 0..<4 { transport.answer("/api/webhook/hook1", 201, #"{"success":true}"#) }
-        transport.answer("/api/webhook/hook1", 200, #"{"battery_level":{"success":true},"battery_charging":{"success":true},"presence":{"success":true},"display_state":{"success":true}}"#)
+        for _ in 0..<2 {
+            transport.answer("/api/webhook/hook1", 200, #"{"battery_level":{"success":true},"battery_charging":{"success":true},"presence":{"success":true},"display_state":{"success":true}}"#)
+        }
         let display = DisplayModel(onChange: { _ in })
         let feed = PanelFeed()
         await device.start()
@@ -297,6 +299,8 @@ struct HomeAssistantModelTests {
         display.send(.touch)
         try await waitFor { sent.all.last?.display == .active }
         #expect(sent.all.map(\.display) == [.ambient, .active])
+        display.send(.presence(personSeen: true))
+        try await waitFor { sent.all.last?.personSeen == true }
     }
 
     private func waitFor(_ condition: () -> Bool) async throws {

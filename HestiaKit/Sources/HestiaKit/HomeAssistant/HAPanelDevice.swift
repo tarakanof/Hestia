@@ -201,7 +201,9 @@ public actor HAPanelDevice {
             registration = try await register(server)
         }
         if !registrationUpdated {
-            _ = try await post(HAMobileApp.updateRegistration(info, localPush: localPush), to: registration)
+            let data = try await post(HAMobileApp.updateRegistration(info, localPush: localPush), to: registration)
+            // HA answers with the registration it now holds.
+            guard JSONValue(data: data)?["device_name"]?.string != nil else { throw HAMobileAppError.malformedResponse }
             registrationUpdated = true
         }
         if !sensorsRegistered {

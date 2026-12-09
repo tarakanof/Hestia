@@ -34,6 +34,10 @@ public enum HAWebSocketError: Error, Equatable, Sendable {
 /// - `command(_:_:)` sends one command and returns its `result`.
 /// - `subscribe(_:_:)` sends a subscribing command and streams its events.
 ///
+/// While connected it sends a `ping` every `keepAlive` seconds; a `pong` that
+/// doesn't come within `pingTimeout` closes the connection, so a socket that
+/// died without closing (Wi-Fi gone, HA restarted) is noticed.
+///
 /// It never reconnects by itself: when the connection drops, waiting commands
 /// throw `.disconnected` and subscriptions end with it. The next command opens
 /// a new connection, so a caller that subscribes runs a loop that subscribes
@@ -44,24 +48,34 @@ public actor HAWebSocket {
     private let connector: WebSocketConnector
     private let token: @Sendable () async throws -> String
     private let handshakeTimeout: TimeInterval
+    private let keepAlive: TimeInterval?
+    private let pingTimeout: TimeInterval
 
     private var connection: WebSocketConnection?
     private var opening: Task<WebSocketConnection, Error>?
     private var nextID = 1
     private var waiting: [Int: AsyncThrowingStream<JSONValue, Error>.Continuation] = [:]
     private var subscriptions: [Int: AsyncThrowingStream<JSONValue, Error>.Continuation] = [:]
+    /// Pings the open connection; cancelled when it closes.
+    private var keeper: Task<Void, Never>?
 
-    /// - Parameter token: a valid access token, such as `HASession.accessToken`.
+    /// - Parameters:
+    ///   - keepAlive: seconds between pings while connected; nil for none.
+    ///   - token: a valid access token, such as `HASession.accessToken`.
     public init(
         server: HAServer,
         connector: WebSocketConnector,
         handshakeTimeout: TimeInterval = 15,
+        keepAlive: TimeInterval? = 30,
+        pingTimeout: TimeInterval = 10,
         token: @escaping @Sendable () async throws -> String
     ) {
         self.server = server
         self.connector = connector
         self.token = token
         self.handshakeTimeout = handshakeTimeout
+        self.keepAlive = keepAlive
+        self.pingTimeout = pingTimeout
         url = Self.socketURL(for: server)
     }
 
@@ -112,9 +126,11 @@ public actor HAWebSocket {
         return events
     }
 
-    /// HA's `ping`; when no `pong` comes within `timeout` the connection is
-    /// taken as broken and closed, which ends every subscription.
-    public func ping(timeout: TimeInterval = 10) async throws {
+    /// HA's `ping`; when no `pong` comes within `timeout` (default
+    /// `pingTimeout`) the connection is taken as broken and closed, which ends
+    /// every subscription.
+    public func ping(timeout: TimeInterval? = nil) async throws {
+        let timeout = timeout ?? pingTimeout
         let connection = try await open()
         let watchdog = Task { [weak self] in
             try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
@@ -164,7 +180,19 @@ public actor HAWebSocket {
         self.connection = connection
         nextID = 1
         Task { await self.read(connection) }
+        if let keepAlive {
+            keeper = Task { [weak self] in await self?.keepAlive(connection, every: keepAlive) }
+        }
         return connection
+    }
+
+    private func keepAlive(_ connection: WebSocketConnection, every interval: TimeInterval) async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+            guard !Task.isCancelled, connection === self.connection else { return }
+            // A missing pong closes the connection inside `ping`.
+            do { try await ping() } catch { return }
+        }
     }
 
     private func read(_ connection: WebSocketConnection) async {
@@ -246,6 +274,8 @@ public actor HAWebSocket {
     private func dropped(_ connection: WebSocketConnection) {
         guard connection === self.connection else { return }
         self.connection = nil
+        keeper?.cancel()
+        keeper = nil
         connection.close()
         let answers = waiting.values
         let streams = subscriptions.values

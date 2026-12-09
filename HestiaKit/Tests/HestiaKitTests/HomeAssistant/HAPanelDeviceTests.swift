@@ -322,6 +322,19 @@ private final class StatusLog: @unchecked Sendable {
         #expect(rig.ha.requests.allSatisfy { $0.url?.path != "/api/webhook/hook1" })
     }
 
+    @Test func anUpdateAnswerThatIsNotHAsIsRetried() async throws {
+        let rig = Rig(registration: HARegistration(server: home, webhookID: "kept"))
+        rig.clock.limit = 1
+        rig.ha.route = { request, ha in
+            JSONValue(data: request.httpBody ?? Data())?["type"] == "update_registration"
+                ? (200, "<html>Captive portal</html>") : try FakeHA.standard(request, ha)
+        }
+        await rig.device.report(ambient)
+        await rig.device.idle()
+        #expect(!rig.ha.messageTypes.contains("register_sensor"))
+        #expect(await rig.device.status == .problem(.malformed))
+    }
+
     @Test func aRegistrationWithAnotherServerIsMadeAgain() async throws {
         let other = HAServer("http://192.168.1.99:8123")!
         let rig = Rig(registration: HARegistration(server: other, webhookID: "old"))
