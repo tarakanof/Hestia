@@ -1,0 +1,224 @@
+import Foundation
+
+/// The sky, in the few kinds Hestia draws. Every source maps onto these.
+public enum WeatherCondition: String, Codable, Equatable, Sendable, CaseIterable {
+    case clear, partlyCloudy, cloudy, fog, windy
+    case drizzle, rain, heavyRain, thunderstorm
+    case snow, sleet, hail
+    case unknown
+
+    /// What falls, if anything: rain (wet) or snow (white).
+    public var precipitation: Precipitation? {
+        switch self {
+        case .drizzle, .rain, .heavyRain, .thunderstorm, .hail: .rain
+        case .snow, .sleet: .snow
+        case .clear, .partlyCloudy, .cloudy, .fog, .windy, .unknown: nil
+        }
+    }
+
+    /// Home Assistant's weather conditions
+    /// (developers.home-assistant.io/docs/core/entity/weather). An unknown one
+    /// is kept as `.unknown`, not refused: HA adds conditions over time.
+    public init(homeAssistant value: String) {
+        switch value {
+        case "sunny", "clear-night": self = .clear
+        case "partlycloudy": self = .partlyCloudy
+        case "cloudy": self = .cloudy
+        case "fog": self = .fog
+        case "windy", "windy-variant": self = .windy
+        case "rainy": self = .rain
+        case "pouring": self = .heavyRain
+        case "lightning", "lightning-rainy": self = .thunderstorm
+        case "snowy": self = .snow
+        case "snowy-rainy": self = .sleet
+        case "hail": self = .hail
+        default: self = .unknown
+        }
+    }
+}
+
+public enum Precipitation: String, Codable, Equatable, Sendable {
+    case rain, snow
+}
+
+/// The weather now. Temperatures are in degrees Celsius throughout HestiaKit;
+/// views convert them to the region's unit (`WeatherText`).
+public struct WeatherNow: Codable, Equatable, Sendable {
+    public var temperature: Double
+    public var condition: WeatherCondition
+    public var feelsLike: Double?
+    /// Nil when the source doesn't say; views then assume daylight.
+    public var isDaylight: Bool?
+
+    public init(temperature: Double, condition: WeatherCondition, feelsLike: Double? = nil, isDaylight: Bool? = nil) {
+        self.temperature = temperature
+        self.condition = condition
+        self.feelsLike = feelsLike
+        self.isDaylight = isDaylight
+    }
+}
+
+/// One hour of forecast, starting at `date`.
+public struct HourForecast: Codable, Equatable, Sendable {
+    public var date: Date
+    public var temperature: Double
+    public var condition: WeatherCondition
+    /// 0 to 1, when the source gives it.
+    public var precipitationChance: Double?
+    public var isDaylight: Bool?
+
+    public init(
+        date: Date, temperature: Double, condition: WeatherCondition,
+        precipitationChance: Double? = nil, isDaylight: Bool? = nil
+    ) {
+        self.date = date
+        self.temperature = temperature
+        self.condition = condition
+        self.precipitationChance = precipitationChance
+        self.isDaylight = isDaylight
+    }
+
+    /// Rain or snow is expected: the sky says so, or the chance is at least even.
+    public var precipitation: Precipitation? {
+        if let kind = condition.precipitation { return kind }
+        guard let chance = precipitationChance, chance >= 0.5 else { return nil }
+        return temperature <= 0 ? .snow : .rain
+    }
+}
+
+/// One day of forecast; `date` is the start of that day.
+public struct DayForecast: Codable, Equatable, Sendable {
+    public var date: Date
+    public var high: Double
+    /// Some Home Assistant integrations give no low.
+    public var low: Double?
+    public var condition: WeatherCondition
+    public var precipitationChance: Double?
+    public var sunrise: Date?
+    public var sunset: Date?
+
+    public init(
+        date: Date, high: Double, low: Double?, condition: WeatherCondition,
+        precipitationChance: Double? = nil, sunrise: Date? = nil, sunset: Date? = nil
+    ) {
+        self.date = date
+        self.high = high
+        self.low = low
+        self.condition = condition
+        self.precipitationChance = precipitationChance
+        self.sunrise = sunrise
+        self.sunset = sunset
+    }
+}
+
+/// Where the weather came from.
+public enum WeatherProvider: String, Codable, Equatable, Sendable {
+    case apple, homeAssistant, sample
+}
+
+/// What a source asks to be credited with. Apple Weather needs its mark and a
+/// link to its legal page wherever its data shows; Home Assistant integrations
+/// carry a line of text.
+public struct WeatherAttribution: Codable, Equatable, Sendable {
+    public var text: String?
+    public var markLight: URL?
+    public var markDark: URL?
+    public var legalPage: URL?
+
+    public init(text: String? = nil, markLight: URL? = nil, markDark: URL? = nil, legalPage: URL? = nil) {
+        self.text = text
+        self.markLight = markLight
+        self.markDark = markDark
+        self.legalPage = legalPage
+    }
+}
+
+/// One answer from a weather source, kept as a whole with the time it was
+/// fetched, so the panel can show it (with its age) while offline.
+public struct WeatherReport: Codable, Equatable, Sendable {
+    public var now: WeatherNow
+    public var hours: [HourForecast]
+    public var days: [DayForecast]
+    public var provider: WeatherProvider
+    public var fetchedAt: Date
+    public var attribution: WeatherAttribution?
+
+    public init(
+        now: WeatherNow, hours: [HourForecast], days: [DayForecast],
+        provider: WeatherProvider, fetchedAt: Date, attribution: WeatherAttribution? = nil
+    ) {
+        self.now = now
+        self.hours = hours.sorted { $0.date < $1.date }
+        self.days = days.sorted { $0.date < $1.date }
+        self.provider = provider
+        self.fetchedAt = fetchedAt
+        self.attribution = attribution
+    }
+
+    /// Up to `count` hours, from the one underway at `now`.
+    public func hours(from now: Date, count: Int) -> [HourForecast] {
+        Array(hours.filter { $0.date.addingTimeInterval(3600) > now }.prefix(count))
+    }
+
+    /// The days from today on.
+    public func days(from now: Date, calendar: Calendar) -> [DayForecast] {
+        let today = calendar.startOfDay(for: now)
+        return days.filter { calendar.startOfDay(for: $0.date) >= today }
+    }
+
+    public func today(_ now: Date, calendar: Calendar) -> DayForecast? {
+        days.first { calendar.isDate($0.date, inSameDayAs: now) }
+    }
+
+    /// The lowest low and highest high, for drawing every day's bar on one scale.
+    public static func temperatureRange(_ days: [DayForecast]) -> ClosedRange<Double>? {
+        let values = days.flatMap { [$0.high] + ($0.low.map { [$0] } ?? []) }
+        guard let low = values.min(), let high = values.max() else { return nil }
+        return low...high
+    }
+}
+
+/// Coordinates for a weather source that needs them (Apple Weather).
+public struct WeatherLocation: Codable, Equatable, Hashable, Sendable {
+    public let latitude: Double
+    public let longitude: Double
+
+    /// Nil unless the coordinates are on Earth.
+    public init?(latitude: Double, longitude: Double) {
+        guard latitude.isFinite, longitude.isFinite,
+              (-90...90).contains(latitude), (-180...180).contains(longitude)
+        else { return nil }
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let latitude = try container.decode(Double.self, forKey: .latitude)
+        let longitude = try container.decode(Double.self, forKey: .longitude)
+        guard let valid = WeatherLocation(latitude: latitude, longitude: longitude) else {
+            throw DecodingError.dataCorruptedError(forKey: .latitude, in: container, debugDescription: "Not on Earth")
+        }
+        self = valid
+    }
+}
+
+/// Fetches a fresh report. Apple Weather and Home Assistant in the app, fakes
+/// in tests.
+public protocol WeatherSource: Sendable {
+    func report() async throws -> WeatherReport
+}
+
+/// Why a source gave no weather. Logged by kind; carries no data.
+public enum WeatherError: Error, Equatable, Sendable {
+    /// No location for a source that needs one.
+    case noLocation
+    /// Home Assistant has no `weather.*` entity, or not the chosen one.
+    case noEntity
+    /// The answer didn't look like weather (fail closed).
+    case malformed
+    /// The service answered with an error status.
+    case server(Int)
+    /// Home Assistant isn't signed in.
+    case signedOut
+}

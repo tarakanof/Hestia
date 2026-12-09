@@ -1,0 +1,234 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+/// Answers by path (query included) from a queue, and records what was sent.
+private final class WeatherTransport: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var answers: [String: [(Data, HTTPURLResponse)]] = [:]
+    private(set) var sent: [URLRequest] = []
+
+    func answer(_ path: String, _ json: String, status: Int = 200) {
+        lock.withLock { answers[path, default: []].append(response(status, json)) }
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try lock.withLock {
+            sent.append(request)
+            let url = request.url!
+            let key = url.path + (url.query.map { "?" + $0 } ?? "")
+            guard var queue = answers[key], !queue.isEmpty else { throw URLError(.badServerResponse) }
+            let first = queue.removeFirst()
+            answers[key] = queue
+            return first
+        }
+    }
+}
+
+private final class KeptCredentials: HACredentialStore, @unchecked Sendable {
+    var saved: HACredentials?
+    init(_ saved: HACredentials?) { self.saved = saved }
+    func load() throws -> HACredentials? { saved }
+    func save(_ credentials: HACredentials) throws { saved = credentials }
+    func clear() throws { saved = nil }
+}
+
+private let signedInCredentials = HACredentials(
+    server: testServer, refreshToken: "r1", accessToken: "a1",
+    expiresAt: Date(timeIntervalSinceNow: 3600)
+)
+
+private func source(
+    _ transport: WeatherTransport, entity: String? = nil, signedIn: Bool = true
+) -> HAWeatherSource {
+    let session = HASession(
+        store: KeptCredentials(signedIn ? signedInCredentials : nil), transport: transport, config: testConfig
+    )
+    return HAWeatherSource(session: session, entity: entity, calendar: utc, now: { at(14, 30) })
+}
+
+private let forecasts = "/api/services/weather/get_forecasts?return_response"
+
+private let state = """
+    {"entity_id":"weather.forecast_home","state":"partlycloudy","attributes":{
+      "temperature":5.3,"apparent_temperature":3.1,"temperature_unit":"°C",
+      "attribution":"Weather forecast from met.no","supported_features":3}}
+    """
+
+private let hourly = """
+    {"changed_states":[],"service_response":{"weather.forecast_home":{"forecast":[
+      {"datetime":"2026-12-08T14:00:00+00:00","condition":"cloudy","temperature":6.0,"precipitation_probability":10},
+      {"datetime":"2026-12-08T15:00:00.000000+00:00","condition":"rainy","temperature":5.0,"precipitation_probability":80}
+    ]}}}
+    """
+
+private let daily = """
+    {"changed_states":[],"service_response":{"weather.forecast_home":{"forecast":[
+      {"datetime":"2026-12-08T11:00:00+00:00","condition":"rainy","temperature":9.0,"templow":2.0},
+      {"datetime":"2026-12-09T11:00:00+00:00","condition":"sunny","temperature":7.0}
+    ]}}}
+    """
+
+struct HAWeatherSourceTests {
+    @Test func readsTheStateAndBothForecasts() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state)
+        transport.answer(forecasts, hourly)
+        transport.answer(forecasts, daily)
+
+        let weather = try await source(transport, entity: "weather.forecast_home").report()
+
+        #expect(weather.provider == .homeAssistant)
+        #expect(weather.fetchedAt == at(14, 30))
+        #expect(weather.now == WeatherNow(temperature: 5.3, condition: .partlyCloudy, feelsLike: 3.1))
+        #expect(weather.hours == [
+            HourForecast(date: at(14), temperature: 6, condition: .cloudy, precipitationChance: 0.1),
+            HourForecast(date: at(15), temperature: 5, condition: .rain, precipitationChance: 0.8),
+        ])
+        #expect(weather.days == [
+            DayForecast(date: at(0), high: 9, low: 2, condition: .rain),
+            DayForecast(date: at(0, day: 1), high: 7, low: nil, condition: .clear),
+        ])
+        #expect(weather.attribution?.text == "Weather forecast from met.no")
+    }
+
+    @Test func asksForEachForecastWithItsTypeAndTheBearerToken() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state)
+        transport.answer(forecasts, hourly)
+        transport.answer(forecasts, daily)
+
+        _ = try await source(transport, entity: "weather.forecast_home").report()
+
+        let calls = transport.sent.filter { $0.url?.path == "/api/services/weather/get_forecasts" }
+        let bodies = try calls.map { try JSONSerialization.jsonObject(with: $0.httpBody ?? Data()) as? [String: String] }
+        #expect(calls.allSatisfy { $0.httpMethod == "POST" })
+        #expect(calls.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer a1" })
+        #expect(bodies == [
+            ["entity_id": "weather.forecast_home", "type": "hourly"],
+            ["entity_id": "weather.forecast_home", "type": "daily"],
+        ])
+    }
+
+    @Test func asksOnlyForTheForecastsTheEntitySupports() async throws {
+        let transport = WeatherTransport()
+        let dailyOnly = state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":1"#)
+        transport.answer("/api/states/weather.forecast_home", dailyOnly)
+        transport.answer(forecasts, daily)
+
+        let weather = try await source(transport, entity: "weather.forecast_home").report()
+
+        #expect(weather.hours.isEmpty)
+        #expect(weather.days.count == 2)
+    }
+
+    @Test func convertsFahrenheitToCelsius() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":50,"temperature_unit":"°F","supported_features":0}}
+            """)
+
+        let weather = try await source(transport, entity: "weather.home").report()
+
+        #expect(abs(weather.now.temperature - 10) < 0.001)
+    }
+
+    @Test func findsTheFirstWeatherEntityWhenNoneIsChosen() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states", """
+            [{"entity_id":"sun.sun","state":"below_horizon","attributes":{}},
+             {"entity_id":"weather.zz_other","state":"sunny","attributes":{}},
+             {"entity_id":"weather.forecast_home","state":"cloudy","attributes":{}}]
+            """)
+        transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":0"#))
+
+        let weather = try await source(transport).report()
+
+        #expect(weather.now.condition == .partlyCloudy)
+    }
+
+    @Test func listsWeatherEntities() throws {
+        let states = Data("""
+            [{"entity_id":"weather.b","state":"sunny","attributes":{"friendly_name":"Cottage"}},
+             {"entity_id":"light.kitchen","state":"on","attributes":{}},
+             {"entity_id":"weather.a","state":"cloudy","attributes":{}}]
+            """.utf8)
+
+        let entities = try HAWeather.entities(fromStates: states)
+
+        #expect(entities == [HAWeatherEntity(id: "weather.a", name: nil), HAWeatherEntity(id: "weather.b", name: "Cottage")])
+    }
+
+    @Test func failsWithoutAWeatherEntity() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states", #"[{"entity_id":"sun.sun","state":"above_horizon","attributes":{}}]"#)
+
+        await #expect(throws: WeatherError.noEntity) { try await source(transport).report() }
+    }
+
+    @Test func failsWhenTheChosenEntityIsGone() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.gone", #"{"message":"Entity not found."}"#, status: 404)
+
+        await #expect(throws: WeatherError.noEntity) { try await source(transport, entity: "weather.gone").report() }
+    }
+
+    @Test func failsClosedOnAnUnavailableEntity() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", #"{"entity_id":"weather.home","state":"unavailable","attributes":{}}"#)
+
+        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
+    }
+
+    @Test func failsClosedOnAMalformedForecast() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state)
+        transport.answer(forecasts, """
+            {"service_response":{"weather.forecast_home":{"forecast":[{"datetime":"yesterday","temperature":6}]}}}
+            """)
+
+        await #expect(throws: WeatherError.malformed) {
+            try await source(transport, entity: "weather.forecast_home").report()
+        }
+    }
+
+    @Test func failsClosedOnAnUnknownUnit() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":280,"temperature_unit":"K","supported_features":0}}
+            """)
+
+        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
+    }
+
+    @Test func refusesAnEntityIDThatIsNotAWeatherEntity() async {
+        let transport = WeatherTransport()
+
+        await #expect(throws: WeatherError.noEntity) {
+            try await source(transport, entity: "weather.home/../../config").report()
+        }
+        #expect(transport.sent.isEmpty)
+    }
+
+    @Test func needsASignIn() async {
+        await #expect(throws: WeatherError.signedOut) {
+            try await source(WeatherTransport(), signedIn: false).report()
+        }
+    }
+
+    @Test func readsTheHomeLocationFromTheConfig() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/config", #"{"latitude":44.8,"longitude":20.46,"location_name":"Home","time_zone":"Europe/Belgrade"}"#)
+
+        let location = try await source(transport).homeLocation()
+
+        #expect(location == WeatherLocation(latitude: 44.8, longitude: 20.46))
+    }
+
+    @Test func refusesAHomeLocationOffTheMap() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/config", #"{"latitude":144.8,"longitude":20.46}"#)
+
+        await #expect(throws: WeatherError.malformed) { try await source(transport).homeLocation() }
+    }
+}
