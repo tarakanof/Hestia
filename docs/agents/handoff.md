@@ -23,6 +23,30 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 - Device loop: `docs/testing/device-testing.md` and `scripts/device.sh`
   (build, install, stream and collect the iPad's logs; #15)
 
+## Settings (#8 part 1)
+
+Settings gets Brightness (a slider per display state, previewed live), Night
+hours and Timeouts, kept in `PanelSettings` (HestiaKit, UserDefaults key
+`panel.settings`) and applied at once through `DisplayModel.apply` and
+`PanelSettingsModel.brightness(for:)`. Settings PIN › Change PIN (current PIN,
+then the new one twice). Forgotten PIN: deleting and reinstalling Hestia clears
+it (`PinRecovery`, a Keychain install mark; decision in the vault, `2026-12-09-settings-design.md`).
+Areas add their Settings section as one line in `SettingsSheet`'s `Form`, with
+the section in its own file.
+
+- Files: `HestiaKit/Sources/HestiaKit/Settings/PanelSettings.swift`,
+  `DisplayState/` (Glance brightness, `DisplayStateMachine.update`),
+  `Hestia/App/PanelSettingsModel.swift`, `Hestia/App/PinChange.swift`,
+  `Hestia/Screens/PanelSettingsSections.swift`, small edits in `SettingsSheet`,
+  `RootView`, `HestiaApp`, `SettingsLock`, `Keychain`.
+- Tests: `PanelSettingsTests`, `PanelSettingsStoreTests`,
+  `DisplayStateSettingsChangeTests`, `PanelSettingsModelTests`,
+  `DisplaySettingsWiringTests`, `PinChangeTests`, `PinRecoveryTests`.
+- Risks: brightness levels still untried on the iPad (the simulator ignores
+  them); PIN recovery works only once this build has run on the iPad (it sets
+  the Keychain mark that tells a reinstall from an update).
+- Next: EN/RU strings (#8 part 2), Paper and Dial themes (#14).
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests
@@ -143,8 +167,6 @@ needs the WeatherKit capability turned on for the app ID first.
   Archivo / Instrument Serif needs a follow-up issue.
 - Debug launch arguments: `-sample-calendar` (fictional events) and
   `-simulate-person` (start in Glance); Release builds ignore them.
-- A forgotten Settings PIN has no reset yet: the Keychain keeps it across
-  reinstalls, so only erasing the iPad clears it. Needs a recovery path (#8).
 - Write the repo's review profile, `docs/agents/pr-review.md`.
 
 ## Docs updated

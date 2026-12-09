@@ -21,6 +21,7 @@ struct RootView: View {
     @StateObject private var panelFeed = PanelFeed()
     @StateObject private var control = PanelControl()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
+    @StateObject private var panelSettings = PanelSettingsModel()
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
@@ -79,7 +80,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, haButtons: haButtons, haDashboard: haDashboard) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -131,7 +132,17 @@ struct RootView: View {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
-        .onAppear { applyBrightness(in: scenePhase) }
+        .onAppear {
+            model.apply(panelSettings.settings.display)
+            applyBrightness(in: scenePhase)
+        }
+        .onChange(of: panelSettings.settings) { settings in
+            // A brightness saved in Settings replaces Home Assistant's.
+            control.displayChanged()
+            model.apply(settings.display)
+            applyBrightness(in: scenePhase)
+        }
+        .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { state in
             control.displayChanged()
             applyBrightness(in: scenePhase)
@@ -180,8 +191,14 @@ struct RootView: View {
 
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
-        let level = phase == .active ? (control.brightness ?? DisplayBrightness.defaults.level(for: model.state)) : nil
-        if screenBrightness.set(level) {
+        // A slider being dragged in Settings wins; otherwise Home Assistant's
+        // brightness holds until the state changes, then the setting's.
+        let level: Double? = phase != .active ? nil
+            : panelSettings.preview != nil ? panelSettings.brightness(for: model.state)
+            : (control.brightness ?? panelSettings.brightness(for: model.state))
+        // A slider being dragged changes the level many times a second: log
+        // only the levels the panel settles on.
+        if screenBrightness.set(level), panelSettings.preview == nil {
             Log.brightness(level)
         }
     }

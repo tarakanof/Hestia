@@ -7,6 +7,10 @@ protocol PinStore {
     func load() throws -> String?
     /// Stores a new PIN; fails when one already exists, so it never replaces it.
     func create(_ pin: String) throws
+    /// Replaces the PIN, after the current one was entered (`PinChange`).
+    func replace(_ pin: String) throws
+    /// Removes the PIN (`PinRecovery`, after a fresh install).
+    func delete() throws
 }
 
 /// Where the wrong-try count is kept between launches (not secret).
@@ -90,8 +94,7 @@ final class SettingsLock: ObservableObject {
                 message = "Wrong PIN."
                 Log.app.notice("settings pin wrong")
             case .lockedOut(let until):
-                let minutes = max(1, Int((until.timeIntervalSince(now()) / 60).rounded(.up)))
-                message = "Too many wrong PINs. Try again in \(minutes) minute\(minutes == 1 ? "" : "s")."
+                message = Self.lockedOutMessage(until: until, now: now())
                 Log.app.notice("settings pin locked out")
             }
         case .unlocked:
@@ -99,11 +102,21 @@ final class SettingsLock: ObservableObject {
         }
     }
 
+    /// A PIN change that checks against, and writes to, the same store.
+    func makePinChange() -> PinChange {
+        PinChange(store: store, attempts: attempts, now: now)
+    }
+
     /// Settings closed: the next visitor needs the PIN again.
     func relock() {
         chosen = nil
         message = nil
         stage = Self.startingStage(store)
+    }
+
+    static func lockedOutMessage(until: Date, now: Date) -> String {
+        let minutes = max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up)))
+        return "Too many wrong PINs. Try again in \(minutes) minute\(minutes == 1 ? "" : "s")."
     }
 
     /// Choosing a PIN only when there certainly is none; a read error asks

@@ -1,12 +1,13 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings, opened from the Settings button in the bar, behind the PIN. For now
-/// only the Home Assistant link; brightness, night hours and the rest come
-/// with #8.
+/// Settings, opened from the Settings button in the bar, behind the PIN. One
+/// section (or group of sections) per area, each in its own file; this sheet
+/// only lists them.
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
+    @ObservedObject var panel: PanelSettingsModel
     @ObservedObject var haButtons: HAButtonsModel
     @ObservedObject var haDashboard: HADashboardModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
@@ -20,7 +21,11 @@ struct SettingsSheet: View {
         NavigationStack {
             Group {
                 if lock.stage == .unlocked {
-                    Form { homeAssistantSection }
+                    Form {
+                        PanelDisplaySections(panel: panel)
+                        homeAssistantSection
+                        PinSection(lock: lock, onActivity: onActivity)
+                    }
                 } else {
                     PinEntry(lock: lock, onActivity: onActivity)
                 }
@@ -204,7 +209,11 @@ struct PinEntry: View {
     }
 
     private var hint: String {
-        lock.stage == .choose ? "4 to 8 digits. Anyone at the panel will need it to change settings." : " "
+        switch lock.stage {
+        case .choose: "4 to 8 digits. Anyone at the panel will need it to change settings."
+        case .enter: "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad."
+        case .confirm, .unlocked: " "
+        }
     }
 
     private func submit() {

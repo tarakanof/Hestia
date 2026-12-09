@@ -19,6 +19,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   - **Night**: during night hours; very dim clock, only a touch wakes it.
 - **Night hours**: the configured time range for Night (default 23:00–07:00).
   Their start forces Night from any state; a touch still wakes it to Active.
+  Hours changed in Settings that include the time darken the panel at once,
+  except in Active, where Night waits for the touch timeout.
 - **Panel commands**: what Home Assistant tells the panel through notifications
   to its mobile_app device: wake, sleep, night, day, brightness, reload. Any
   other notification text shows as a **banner** for 30 s. HA's `night` holds
@@ -35,8 +37,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Settings**: a sheet opened from the button bar's Settings button,
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
-  leaves Active. For now only the Home Assistant link; the other settings come
-  with #8.
+  leaves Active. Sections: Brightness (one level per display state, previewed
+  live while a slider is dragged), Night hours, Timeouts, Home Assistant and
+  Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
+  HestiaKit, UserDefaults); the PIN stays in the Keychain. Every change applies
+  at once. A forgotten PIN: delete Hestia and install it again, which clears
+  the PIN and the panel settings (only the supervising Mac can do that on a
+  locked-down iPad).
 - **Family calendars**: Home Assistant's `calendar.*` entities, read over the
   HA link (ADR 0008). Without HA, Hestia shows the iPad's own calendars
   (EventKit). No family member's account is added to the iPad.

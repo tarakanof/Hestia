@@ -45,9 +45,20 @@ final class DisplayModel: ObservableObject {
     func send(_ input: DisplayInput) {
         machine.handle(input, at: now())
         if case .presence(let seen) = input, seen != personSeen { personSeen = seen }
+        publish(cause: input)
+    }
+
+    /// Settings changed: they apply now, without a restart.
+    func apply(_ settings: DisplaySettings) {
+        guard settings != machine.settings else { return }
+        machine.update(settings, at: now())
+        publish(cause: .tick)
+    }
+
+    private func publish(cause: DisplayInput) {
         // Publish changes only, so the once-a-second tick doesn't redraw.
         if state != machine.state {
-            let change = DisplayChange(from: state, to: machine.state, cause: input)
+            let change = DisplayChange(from: state, to: machine.state, cause: cause)
             state = machine.state
             if state != .active { screen = .today }
             onChange(change)
