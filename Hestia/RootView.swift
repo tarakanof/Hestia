@@ -28,14 +28,18 @@ struct RootView: View {
     init() {
         // One session: the sign-in and the buttons' WebSocket share its tokens.
         let session = HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
-        _homeAssistant = StateObject(wrappedValue: HomeAssistantModel(session: session, web: SystemWebSignIn()))
+        let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
+        _homeAssistant = StateObject(wrappedValue: homeAssistant)
         _haButtons = StateObject(wrappedValue: HAButtonsModel(
             link: HAWebSocketClient(access: session, connector: URLSessionWebSocketConnector(), onEvent: Log.haLink),
-            store: DefaultsButtonStore()
+            store: DefaultsButtonStore(),
+            // HA refused the refresh token: Settings offers the sign-in again.
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
-        _haDashboard = StateObject(wrappedValue: HADashboardModel { server, renew in
-            try await session.accessGrant(for: server, renew: renew)
-        })
+        _haDashboard = StateObject(wrappedValue: HADashboardModel(
+            grant: { server, renew in try await session.accessGrant(for: server, renew: renew) },
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
     }
 
     var body: some View {
@@ -63,6 +67,7 @@ struct RootView: View {
         })
         .onChange(of: homeAssistant.status) { status in
             haDashboard.signInChanged(to: status)
+            if status != .signingIn { haButtons.signInChanged() }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {

@@ -53,10 +53,14 @@ final class HAButtonsModel: ObservableObject {
 
     private let link: HAEntityLink
     private let store: HAButtonStore
+    /// The link found the panel signed out (HA refused the refresh token),
+    /// whichever request found it: Settings must catch up.
+    private let onSignedOut: () -> Void
 
-    init(link: HAEntityLink, store: HAButtonStore) {
+    init(link: HAEntityLink, store: HAButtonStore, onSignedOut: @escaping () -> Void = {}) {
         self.link = link
         self.store = store
+        self.onSignedOut = onSignedOut
         chosen = HAButtonList(ids: store.load())
     }
 
@@ -86,6 +90,7 @@ final class HAButtonsModel: ObservableObject {
                 connection = .offline
             case .signedOut:
                 connection = .signedOut
+                onSignedOut()
             }
         }
     }
@@ -101,6 +106,9 @@ final class HAButtonsModel: ObservableObject {
         Log.haButtons.notice("tap \(call.domain, privacy: .public).\(call.service, privacy: .public)")
         do {
             try await link.callService(call)
+        } catch HALinkError.signedOut {
+            problem = .unreachable
+            onSignedOut()
         } catch HALinkError.failed(let code) {
             problem = .refused
             Log.haButtons.error("tap refused: \(code, privacy: .public)")
@@ -121,8 +129,16 @@ final class HAButtonsModel: ObservableObject {
             Log.haButtons.notice("entities listed: \(all.count, privacy: .public)")
         } catch {
             catalog = .failed
+            if case HALinkError.signedOut = error { onSignedOut() }
             Log.haButtons.error("entities not listed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Signed out, or in to another server: nothing of the old one may be
+    /// offered or shown.
+    func signInChanged() {
+        catalog = .idle
+        states = [:]
     }
 
     func add(_ id: String) {

@@ -269,6 +269,35 @@ struct HAWebSocketClientTests {
         #expect(await access.renewals == 1)
     }
 
+    @Test func aOneOffCommandAfterARefusedTokenRenewsItNextTime() async throws {
+        let access = FakeAccess()
+        let connector = FakeConnector()
+        let client = makeClient(access, connector)
+
+        let first = Task { try await client.states() }
+        let socket = await connector.next()
+        await socket.serve(#"{"type":"auth_required"}"#)
+        _ = await socket.sent()
+        await socket.serve(#"{"type":"auth_invalid","message":"Invalid access token or password"}"#)
+        await #expect(throws: HALinkError.self) { try await first.value }
+
+        let second = Task { try await client.states() }
+        var next = await connector.next()
+        // The client may still be in its own retry; play until it signs in.
+        while true {
+            await next.serve(#"{"type":"auth_required"}"#)
+            let auth = try await next.sentJSON()
+            if auth["access_token"] as? String == "t2" { break }
+            await next.serve(#"{"type":"auth_invalid"}"#)
+            next = await connector.next()
+        }
+        await next.serve(#"{"type":"auth_ok"}"#)
+        let sent = try await next.sentJSON()
+        await next.serve(#"{"id":\#(sent["id"] as! Int),"type":"result","success":true,"result":[]}"#)
+        #expect(try await second.value.isEmpty)
+        #expect(await access.renewals == 1)
+    }
+
     @Test func stopsWhenThePanelIsSignedOut() async throws {
         let access = FakeAccess()
         await access.signOut()

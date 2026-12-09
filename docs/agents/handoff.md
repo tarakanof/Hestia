@@ -85,6 +85,23 @@ merge (same `HAWebSocket` file prefix).
   `Hestia/Platform/Log.swift` (`ha-buttons`), `Hestia/RootView.swift`,
   `Hestia/Screens/SettingsSheet.swift`, `HestiaTests/HAButtonsModelTests.swift`
 
+#10 adds the Home Assistant dashboard on the same screen (Buttons / Dashboard
+switch): `HADashboardModel` loads `?external_auth=1` in a `WKWebView` and answers
+the frontend's `getExternalAuth` with `HASession.accessGrant(for:renew:)`, only for
+the main frame on the signed-in server's origin. `revokeExternalAuth` is refused:
+signing out stays behind the Settings PIN. Main-frame navigation stays on the
+server, new windows are blocked, load errors show **Try Again**, and the web view
+is released 2 minutes after it leaves the screen, or at once when the sign-in
+changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
+
+## Files changed (#10)
+
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/HADashboard.swift`, `HASession.swift`
+  (`accessGrant`), their tests
+- `Hestia/App/HADashboardModel.swift`, `Hestia/Screens/HADashboardView.swift`,
+  `Hestia/Screens/HomeAssistantScreen.swift` (mode switch), `Hestia/RootView.swift`,
+  `Hestia/Screens/SettingsSheet.swift`, `HestiaTests/HADashboardModelTests.swift`
+
 ## Tests run
 
 - #6: `./scripts/check.sh` green (54 HestiaKit, 13 app tests). Simulator: the

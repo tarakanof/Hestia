@@ -110,6 +110,9 @@ public actor HAWebSocketClient: HAEntityLink {
     private var closedUnused = false
     /// The current connection got past the auth phase.
     private var signedIn = false
+    /// HA refused the last token: the next try renews it first, even when
+    /// that try comes in a later run.
+    private var renewToken = false
     private var replies: [Int: CheckedContinuation<HAJSON, Error>] = [:]
     private var waiting: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var subscriptions: [UUID: Subscription] = [:]
@@ -174,7 +177,6 @@ public actor HAWebSocketClient: HAEntityLink {
     /// while anyone uses the link.
     private func run() async {
         var tries = 0
-        var renew = false
         // Checks the sign-in afresh, and tells everyone again if it's still gone.
         if phase == .signedOut { phase = .idle }
         while users > 0 {
@@ -183,7 +185,8 @@ public actor HAWebSocketClient: HAEntityLink {
             let problem: HALinkError
             var wasLive = false
             do {
-                let token = try await renew ? access.renewAccessToken() : access.accessToken()
+                let token = try await renewToken ? access.renewAccessToken() : access.accessToken()
+                renewToken = false
                 (problem, wasLive) = await serve(HAOutbound.url(for: server), token: token)
             } catch HAAuthError.signedOut {
                 return stopSignedOut()
@@ -197,7 +200,7 @@ public actor HAWebSocketClient: HAEntityLink {
                 continue
             }
             if wasLive { tries = 0 }
-            renew = problem == .refused
+            if problem == .refused { renewToken = true }
             enter(.offline(problem))
             try? await wait(options.backoff[min(tries, options.backoff.count - 1)])
             tries += 1

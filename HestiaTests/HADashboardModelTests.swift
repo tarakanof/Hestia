@@ -79,6 +79,17 @@ struct HADashboardModelTests {
         #expect(HADashboardModel(grant: { _, _ in ("", 0) }, defaults: defaults).path == "/lovelace/0")
     }
 
+    @Test func aSignedOutSessionIsReported() async {
+        var reported = false
+        let model = HADashboardModel(
+            grant: { _, _ in throw HAAuthError.signedOut }, onSignedOut: { reported = true },
+            defaults: defaults
+        )
+        model.show(server: server)
+        #expect(await model.answer(.getToken(callback: "cb", force: false)) == "cb(false);")
+        #expect(reported)
+    }
+
     @Test func noPageNoToken() async {
         let model = model()
         #expect(await model.answer(.getToken(callback: "cb", force: false)) == "cb(false);")

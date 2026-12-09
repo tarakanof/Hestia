@@ -21,14 +21,20 @@ final class HADashboardModel: NSObject, ObservableObject {
     private(set) var webView: WKWebView?
 
     private let grant: Grant
+    /// The token couldn't be had because the session is signed out.
+    private let onSignedOut: () -> Void
     private let defaults: UserDefaults
     private var server: HAServer?
     private var retention: HADashboardRetention
 
     private static let pathKey = "ha.dashboardPath"
 
-    init(grant: @escaping Grant, defaults: UserDefaults = .standard, releaseAfter: TimeInterval = 120) {
+    init(
+        grant: @escaping Grant, onSignedOut: @escaping () -> Void = {},
+        defaults: UserDefaults = .standard, releaseAfter: TimeInterval = 120
+    ) {
         self.grant = grant
+        self.onSignedOut = onSignedOut
         self.defaults = defaults
         retention = HADashboardRetention(releaseAfter: releaseAfter)
         path = HADashboard.path(defaults.string(forKey: Self.pathKey) ?? "") ?? ""
@@ -128,6 +134,7 @@ final class HADashboardModel: NSObject, ObservableObject {
                 Log.homeAssistant.notice("dashboard token given\(force ? " (renewed)" : "", privacy: .public)")
                 return HAExternalAuth.tokenAnswer(callback: callback, token: token, expiresIn: expiresIn)
             } catch {
+                if case HAAuthError.signedOut = error { onSignedOut() }
                 Log.homeAssistant.error("dashboard token refused: \(String(describing: error), privacy: .public)")
                 return HAExternalAuth.failure(callback: callback)
             }
