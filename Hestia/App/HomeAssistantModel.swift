@@ -75,12 +75,13 @@ final class HomeAssistantModel: ObservableObject {
         status = .signingIn
         Log.homeAssistant.notice("sign-in started")
         let state = UUID().uuidString
+        let pkce = HAPKCE.make()
         do {
-            let url = HAAuth.authorizeURL(server: server, config: config, state: state)
+            let url = HAAuth.authorizeURL(server: server, config: config, state: state, pkce: pkce)
             let callback = try await web.signIn(at: url, callbackScheme: config.redirectURI.scheme ?? "hestia")
             Log.homeAssistant.notice("login page returned")
             let code = try HAAuth.code(fromCallback: callback, config: config, state: state)
-            try await session.signIn(server: server, code: code)
+            try await session.signIn(server: server, code: code, verifier: pkce.verifier)
             guard try await answersLikeHomeAssistant() else {
                 try? await session.signOut()
                 throw HAAuthError.malformedResponse
