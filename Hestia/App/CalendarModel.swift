@@ -30,7 +30,9 @@ final class CalendarModel: ObservableObject {
     /// Reload this often; nil when the source reports its own changes.
     private var refreshEvery: TimeInterval?
     private let now: () -> Date
-    private var loadedRange: DateInterval?
+    /// The ranges `events` covers: today and tomorrow, and the page being
+    /// browsed (one range when they touch).
+    private var loadedRanges: [DateInterval] = []
     /// The day the last good load was for; a new day reloads.
     private var loadedDay: Date?
     /// The page the Calendar screen shows, loaded next to today and tomorrow.
@@ -110,14 +112,21 @@ final class CalendarModel: ObservableObject {
         guard access == .granted else { return }
         generation += 1
         let mine = generation
-        let range = wantedRange()
+        let ranges = wantedRanges()
         let day = calendar.startOfDay(for: now())
         lastAttempt = now()
         do {
-            let loaded = try await source.events(in: range)
+            var loaded: [CalendarEvent] = []
+            var seen = Set<String>()
+            for range in ranges {
+                // An event spanning both ranges comes back twice; keep one.
+                for event in try await source.events(in: range) where seen.insert(event.id).inserted {
+                    loaded.append(event)
+                }
+            }
             guard mine == generation else { return }
             events = loaded
-            loadedRange = range
+            loadedRanges = ranges
             loadedDay = day
             lastFailed = false
             Log.calendar.notice("loaded \(self.events.count, privacy: .public) events")
@@ -133,24 +142,33 @@ final class CalendarModel: ObservableObject {
     /// Also loads `range` (a Calendar page) until called with nil; reloads
     /// only when it isn't loaded yet.
     func browse(_ range: DateInterval?) async {
+        let wasBrowsing = browsing != nil
         browsing = range
-        guard access == .granted, let range else { return }
-        if let loadedRange, loadedRange.start <= range.start, loadedRange.end >= range.end { return }
+        guard access == .granted else { return }
+        guard let range else {
+            // Back to today and tomorrow, so nothing from the page lingers
+            // (Glance's next event); this also drops a page load in flight.
+            if wasBrowsing { await reload() }
+            return
+        }
+        if loadedRanges.contains(where: { $0.start <= range.start && $0.end >= range.end }) { return }
         await reload()
     }
 
-    /// Today and tomorrow, stretched to cover the page being browsed.
-    private func wantedRange() -> DateInterval {
+    /// Today and tomorrow, and the page being browsed: one range when they
+    /// touch, otherwise two, so a page far from today loads only itself.
+    private func wantedRanges() -> [DateInterval] {
         let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
-        guard let browsing else { return agenda }
-        return DateInterval(start: min(agenda.start, browsing.start), end: max(agenda.end, browsing.end))
+        guard let browsing else { return [agenda] }
+        guard browsing.start <= agenda.end, browsing.end >= agenda.start else { return [agenda, browsing] }
+        return [DateInterval(start: min(agenda.start, browsing.start), end: max(agenda.end, browsing.end))]
     }
 
     /// Forgets what was read, and drops any reload still in flight.
     private func forget() {
         generation += 1
         events = []
-        loadedRange = nil
+        loadedRanges = []
         loadedDay = nil
         lastAttempt = nil
         lastFailed = false

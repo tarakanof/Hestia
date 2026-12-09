@@ -66,7 +66,8 @@ public struct WeekLayout: Equatable, Sendable {
 
             for block in blocks {
                 low = min(low, calendar.component(.hour, from: block.start))
-                let endHour = block.endsAfterDay
+                // Ending at (or after) the next midnight fills the day to 24.
+                let endHour = block.endsAfterDay || block.end >= next
                     ? 24
                     : calendar.component(.hour, from: block.end) + (calendar.component(.minute, from: block.end) > 0 ? 1 : 0)
                 high = max(high, endHour)
@@ -78,6 +79,17 @@ public struct WeekLayout: Equatable, Sendable {
             )
         }
         return WeekLayout(days: days, hours: low...min(high, 24))
+    }
+
+    /// Where `date` falls on `day`'s grid, in clock hours from midnight (0 to
+    /// 24): by the clock, not elapsed time, so the day clocks change still
+    /// lines up with the hour lines.
+    public static func hour(of date: Date, in day: Date, calendar: Calendar) -> Double {
+        let start = calendar.startOfDay(for: day)
+        guard date > start else { return 0 }
+        guard let next = calendar.date(byAdding: .day, value: 1, to: start), date < next else { return 24 }
+        let clock = calendar.dateComponents([.hour, .minute, .second], from: date)
+        return Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60 + Double(clock.second ?? 0) / 3600
     }
 
     /// Groups blocks that overlap, directly or through others, and gives each

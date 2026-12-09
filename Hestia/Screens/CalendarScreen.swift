@@ -277,8 +277,8 @@ private struct WeekPage: View {
             let hours = layout.hours
             let hourHeight = (geometry.size.height - gridTop - 8) / CGFloat(hours.upperBound - hours.lowerBound)
             let y = { (date: Date, day: Date) -> CGFloat in
-                let minutes = date.timeIntervalSince(calendar.date(bySettingHour: hours.lowerBound, minute: 0, second: 0, of: day)!) / 60
-                return gridTop + CGFloat(minutes / 60) * hourHeight
+                let hour = WeekLayout.hour(of: date, in: day, calendar: calendar)
+                return gridTop + CGFloat(hour - Double(hours.lowerBound)) * hourHeight
             }
 
             ZStack(alignment: .topLeading) {
@@ -425,7 +425,7 @@ private struct MonthPage: View {
                     ForEach(Array(layout.weeks.enumerated()), id: \.offset) { _, week in
                         HStack(spacing: 0) {
                             ForEach(week) { cell in
-                                MonthCellView(cell: cell, height: rowHeight)
+                                MonthCellView(cell: cell, height: rowHeight, calendar: calendar)
                                     .frame(maxWidth: .infinity)
                             }
                         }
@@ -440,6 +440,7 @@ private struct MonthPage: View {
 private struct MonthCellView: View {
     let cell: MonthCell
     let height: CGFloat
+    let calendar: Calendar
 
     var body: some View {
         let lineHeight: CGFloat = 16
@@ -464,7 +465,7 @@ private struct MonthCellView: View {
                 } else {
                     HStack(spacing: 4) {
                         Circle().fill(event.color.color).frame(width: 7, height: 7)
-                        Text(event.start.formatted(.dateTime.hour().minute()))
+                        Text(time(of: event))
                             .font(Frame.text(11, weight: .heavy))
                         Text(event.title).font(Frame.text(11, weight: .medium)).lineLimit(1)
                     }
@@ -484,6 +485,15 @@ private struct MonthCellView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Frame.line).frame(width: 1) }
         .overlay(alignment: .bottom) { Rectangle().fill(Frame.line).frame(height: 1) }
         .opacity(cell.inMonth ? 1 : 0.75)
+    }
+
+    /// Its start time; for an event carried over from the day before, "…"
+    /// and the time it ends that day.
+    private func time(of event: CalendarEvent) -> String {
+        let style = Date.FormatStyle.dateTime.hour().minute()
+        guard event.start < cell.day else { return event.start.formatted(style) }
+        let next = calendar.date(byAdding: .day, value: 1, to: cell.day) ?? cell.day
+        return event.end <= next ? "…\(event.end.formatted(style))" : "…"
     }
 }
 

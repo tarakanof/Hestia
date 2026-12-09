@@ -168,6 +168,11 @@ struct WeekLayoutTests {
             event("Gym", day(9, 5, 30), day(9, 6, 30)),
         ], start: start, now: day(8, 9), calendar: monday)
         #expect(wide.hours == 5...23)
+
+        let toMidnight = WeekLayout.make([
+            event("Party", day(12, 23), day(13, 0)),
+        ], start: start, now: day(8, 9), calendar: monday)
+        #expect(toMidnight.hours == 7...24)
     }
 
     @Test func fadesWhatIsOver() {
@@ -177,6 +182,21 @@ struct WeekLayoutTests {
         ], start: start, now: day(8, 14, 35), calendar: monday)
 
         #expect(layout.days[1].blocks.map(\.isOver) == [true, false])
+    }
+
+    @Test func placesTimesByTheClockOnTheDayClocksGoForward() {
+        // 29 March 2026 in Berlin skips 02:00–03:00: 03:00 is only two hours
+        // after midnight, but sits on the 03 line.
+        let berlin = weekCalendar(firstWeekday: 2, zone: "Europe/Berlin")
+        let sunday = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29))!
+        let three = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 3))!
+        let halfFour = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 4, minute: 30))!
+        let monday = berlin.date(from: DateComponents(year: 2026, month: 3, day: 30))!
+
+        #expect(WeekLayout.hour(of: three, in: sunday, calendar: berlin) == 3)
+        #expect(WeekLayout.hour(of: halfFour, in: sunday, calendar: berlin) == 4.5)
+        #expect(WeekLayout.hour(of: monday, in: sunday, calendar: berlin) == 24)
+        #expect(WeekLayout.hour(of: sunday.addingTimeInterval(-60), in: sunday, calendar: berlin) == 0)
     }
 
     @Test func keepsSevenDaysOnTheDayClocksGoForward() {

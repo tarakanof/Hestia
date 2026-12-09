@@ -331,9 +331,27 @@ struct CalendarModelTests {
         )
         await model.start()
 
-        await model.browse(DateInterval(start: at(0, day: 6), end: at(0, day: 13)))
+        await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 6)))
 
-        #expect(source.asked.last == DateInterval(start: at(0), end: at(0, day: 13)))
+        #expect(source.asked.last == DateInterval(start: at(0, day: -1), end: at(0, day: 6)))
+    }
+
+    @Test func loadsAFarPageOnItsOwnHoweverFarItIs() async {
+        // Paging back six months mustn't ask for six months of events.
+        let source = FakeSource()
+        source.events = [swimming()]
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+        let june = DateInterval(start: at(0, day: -190), end: at(0, day: -148))
+
+        await model.browse(june)
+
+        #expect(Array(source.asked.suffix(2)) == [DateInterval(start: at(0), end: at(0, day: 2)), june])
+        #expect(model.events == [swimming()])
+        await model.browse(DateInterval(start: at(0, day: -183), end: at(0, day: -176)))
+        #expect(source.asked.count == 3)
     }
 
     @Test func doesNotReloadForAPageAlreadyLoaded() async {
@@ -354,14 +372,15 @@ struct CalendarModelTests {
         let model = CalendarModel(
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
         )
+        let days = DateInterval(start: at(0), end: at(0, day: 2))
+        let page = DateInterval(start: at(0, day: -30), end: at(0, day: -23))
         await model.start()
-        await model.browse(DateInterval(start: at(0, day: -30), end: at(0, day: -23)))
+        await model.browse(page)
 
+        // Leaving the screen: Glance's "next event" mustn't come from that page.
         await model.browse(nil)
-        await model.reload()
 
-        #expect(source.asked.count == 3)
-        #expect(source.asked.last == DateInterval(start: at(0), end: at(0, day: 2)))
+        #expect(source.asked == [days, days, page, days])
     }
 
     @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
@@ -378,6 +397,10 @@ struct CalendarModelTests {
         time = at(0, 1, day: 1)
         await model.tick()
 
-        #expect(source.asked.count == 3)
+        // The new day's two days, and the page, which no longer touches them.
+        #expect(Array(source.asked.suffix(2)) == [
+            DateInterval(start: at(0, day: 1), end: at(0, day: 3)),
+            DateInterval(start: at(0, day: -7), end: at(0)),
+        ])
     }
 }
