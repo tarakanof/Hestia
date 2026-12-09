@@ -2,25 +2,40 @@ import HestiaKit
 import SwiftUI
 
 /// The Home Assistant screen (Frame theme): big buttons for the entities chosen
-/// in Settings, readable from across the room.
+/// in Settings, readable from across the room, or the HA dashboard.
 struct HomeAssistantScreen: View {
+    enum Mode: String {
+        case buttons, dashboard
+    }
+
     @ObservedObject var homeAssistant: HomeAssistantModel
     @ObservedObject var buttons: HAButtonsModel
+    @ObservedObject var dashboard: HADashboardModel
     let openSettings: () -> Void
+    @AppStorage("ha.screenMode") private var mode = Mode.buttons
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: 20) {
                 Text("Home Assistant").font(Frame.number(64))
                 Spacer()
-                if isSignedIn, !buttons.chosen.ids.isEmpty {
-                    connectionText
+                if isSignedIn {
+                    if mode == .buttons, !buttons.chosen.ids.isEmpty {
+                        connectionText
+                    }
+                    ModeSwitch(mode: $mode)
                 }
             }
             .padding(.bottom, 10)
             FrameRule()
-            content
-                .padding(.top, 20)
+            Group {
+                if mode == .dashboard, isSignedIn, case .signedIn(let server) = homeAssistant.status {
+                    HADashboardView(dashboard: dashboard, server: server)
+                } else {
+                    content
+                }
+            }
+            .padding(.top, 20)
         }
         .padding(.horizontal, 36)
         .padding(.top, 24)
@@ -88,6 +103,40 @@ struct HomeAssistantScreen: View {
         case .refused: return "Home Assistant couldn't do that."
         case nil: return nil
         }
+    }
+}
+
+/// Buttons | Dashboard, like the button bar.
+private struct ModeSwitch: View {
+    @Binding var mode: HomeAssistantScreen.Mode
+
+    var body: some View {
+        HStack(spacing: 0) {
+            item("Buttons", .buttons)
+            item("Dashboard", .dashboard)
+        }
+        .padding(4)
+        .background(Frame.card, in: Capsule())
+        .overlay(Capsule().stroke(Frame.ink, lineWidth: 2))
+    }
+
+    private func item(_ title: LocalizedStringKey, _ value: HomeAssistantScreen.Mode) -> some View {
+        Button {
+            if mode != value {
+                mode = value
+                Log.display.notice("home assistant \(value.rawValue, privacy: .public)")
+            }
+        } label: {
+            Text(title)
+                .font(Frame.text(19))
+                .padding(.horizontal, 20)
+                .frame(minHeight: 48)
+                .foregroundColor(mode == value ? Frame.paper : Frame.ink)
+                .background(mode == value ? Frame.ink : Color.clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(mode == value ? .isSelected : [])
     }
 }
 

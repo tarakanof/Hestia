@@ -1,0 +1,96 @@
+import HestiaKit
+import SwiftUI
+import WebKit
+
+/// The dashboard's web view, with a loading and a retry state over it.
+struct HADashboardView: View {
+    @ObservedObject var dashboard: HADashboardModel
+    let server: HAServer
+
+    var body: some View {
+        ZStack {
+            WebViewHost(webView: dashboard.webView)
+                .opacity(dashboard.load == .loaded ? 1 : 0)
+            switch dashboard.load {
+            case .idle, .loading:
+                VStack(spacing: 16) {
+                    ProgressView().scaleEffect(1.6).tint(Frame.ink)
+                    Text("Opening the dashboard…").font(Frame.serif(28)).foregroundColor(Frame.mute)
+                }
+            case .failed:
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("The dashboard didn't open").font(Frame.serif(44))
+                    Text("Home Assistant didn't answer, or that page doesn't exist. Check the dashboard in Settings › Home Assistant.")
+                        .font(Frame.serif(28)).foregroundColor(Frame.mute)
+                    Button(action: dashboard.retry) {
+                        Label("Try Again", systemImage: "arrow.clockwise")
+                            .font(Frame.text(22))
+                            .padding(.horizontal, 26)
+                            .frame(minHeight: 60)
+                            .foregroundColor(Frame.paper)
+                            .background(Frame.ink, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            case .loaded:
+                EmptyView()
+            }
+        }
+        .onAppear { dashboard.show(server: server) }
+        .onDisappear { dashboard.hide(at: Date()) }
+    }
+}
+
+/// Holds whichever web view the model has now.
+private struct WebViewHost: UIViewRepresentable {
+    let webView: WKWebView?
+
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.backgroundColor = .clear
+        return container
+    }
+
+    func updateUIView(_ container: UIView, context: Context) {
+        guard container.subviews.first !== webView else { return }
+        container.subviews.forEach { $0.removeFromSuperview() }
+        guard let webView else { return }
+        webView.frame = container.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(webView)
+    }
+}
+
+/// Settings › Home Assistant › Dashboard: which dashboard the screen opens.
+struct DashboardPathSection: View {
+    @ObservedObject var dashboard: HADashboardModel
+    var onActivity: () -> Void = {}
+    @State private var text = ""
+    @State private var refused = false
+
+    var body: some View {
+        Section {
+            TextField("Dashboard", text: $text, prompt: Text("Default dashboard"))
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .onSubmit { refused = !dashboard.setPath(text) }
+                .onChange(of: text) { _ in
+                    onActivity()
+                    refused = false
+                }
+            if refused {
+                Text("Use the dashboard's path, like /lovelace/0 or /dashboard-kitchen.").foregroundColor(.red)
+            }
+        } header: {
+            Text("Dashboard")
+        } footer: {
+            Text("The path after the address, as in your browser. Empty opens Home Assistant's default dashboard.")
+        }
+        .onAppear { text = dashboard.path }
+    }
+}

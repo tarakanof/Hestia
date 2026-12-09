@@ -1,0 +1,83 @@
+import Foundation
+import HestiaKit
+import Testing
+@testable import Hestia
+
+private struct Refused: Error {}
+
+@MainActor
+struct HADashboardModelTests {
+    private let server = HAServer("http://192.168.1.10:8123")!
+    private let defaults: UserDefaults = {
+        let name = "HADashboardModelTests-\(UUID().uuidString)"
+        return UserDefaults(suiteName: name)!
+    }()
+
+    private func model(grant: @escaping HADashboardModel.Grant = { _ in ("t1", 1800) }) -> HADashboardModel {
+        HADashboardModel(grant: grant, defaults: defaults, releaseAfter: 120)
+    }
+
+    @Test func answersTheFrontendWithTheToken() async {
+        let renewed = RenewFlag()
+        let model = model(grant: { renew in
+            await renewed.set(renew)
+            return ("t1", 1700)
+        })
+        let script = await model.answer(.getToken(callback: "externalAuthSetToken", force: true))
+        #expect(script == #"externalAuthSetToken(true, {"access_token":"t1","expires_in":1700});"#)
+        #expect(await renewed.value == true)
+    }
+
+    @Test func saysNoWhenThereIsNoToken() async {
+        let model = model(grant: { _ in throw Refused() })
+        #expect(await model.answer(.getToken(callback: "cb", force: false)) == "cb(false);")
+    }
+
+    @Test func theDashboardCannotSignThePanelOut() async {
+        let model = model()
+        #expect(await model.answer(.revoke(callback: "externalAuthRevokeToken")) == "externalAuthRevokeToken(false);")
+    }
+
+    @Test func createsTheWebViewWhenShownAndReleasesItWhenHiddenForAWhile() {
+        let model = model()
+        let start = Date()
+        #expect(model.webView == nil)
+        model.show(server: server)
+        #expect(model.webView != nil)
+        #expect(model.load == .loading)
+        #expect(model.webView?.url?.absoluteString == "http://192.168.1.10:8123/?external_auth=1"
+            || model.webView?.url == nil)
+
+        model.tick(now: start + 600)
+        #expect(model.webView != nil)
+        model.hide(at: start)
+        model.tick(now: start + 119)
+        #expect(model.webView != nil)
+        model.tick(now: start + 120)
+        #expect(model.webView == nil)
+        #expect(model.load == .idle)
+    }
+
+    @Test func showingItAgainKeepsTheSameWebView() {
+        let model = model()
+        model.show(server: server)
+        let first = model.webView
+        model.hide(at: Date())
+        model.show(server: server)
+        #expect(model.webView === first)
+    }
+
+    @Test func keepsATidyDashboardPath() {
+        let model = model()
+        #expect(model.setPath("lovelace/0"))
+        #expect(model.path == "/lovelace/0")
+        #expect(!model.setPath("https://evil.example"))
+        #expect(model.path == "/lovelace/0")
+        #expect(HADashboardModel(grant: { _ in ("", 0) }, defaults: defaults).path == "/lovelace/0")
+    }
+}
+
+private actor RenewFlag {
+    var value: Bool?
+    func set(_ renew: Bool) { value = renew }
+}

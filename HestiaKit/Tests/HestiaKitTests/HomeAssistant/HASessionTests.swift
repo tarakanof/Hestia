@@ -150,6 +150,20 @@ struct HASessionTests {
         #expect(try await s.accessToken() == "a2")
     }
 
+    @Test func grantsTheTokenWithTheTimeItHasLeft() async throws {
+        let (s, transport, _, clock) = try await signedInSession()
+        clock.now += 600
+
+        let grant = try await s.accessGrant(renew: false)
+        #expect(grant.token == "a1")
+        #expect(grant.expiresIn == 1200)
+
+        transport.answer("/auth/token", 200, fresh)
+        let renewed = try await s.accessGrant(renew: true)
+        #expect(renewed.token == "a2")
+        #expect(renewed.expiresIn == 1800)
+    }
+
     @Test func refreshesOnceForCallersWaitingTogether() async throws {
         let (s, transport, _, clock) = try await signedInSession()
         clock.now += 3600

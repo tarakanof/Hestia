@@ -94,6 +94,14 @@ public actor HASession {
         try await refresh()
     }
 
+    /// The access token and how long it has left, for the dashboard's
+    /// frontend; `renew` asks HA for a new one first.
+    public func accessGrant(renew: Bool) async throws -> (token: String, expiresIn: TimeInterval) {
+        let token = try await renew ? refresh() : accessToken()
+        guard let credentials else { throw HAAuthError.signedOut }
+        return (token, credentials.expiresAt.timeIntervalSince(now()))
+    }
+
     /// Sends a request to an API path with the access token; after a 401 it
     /// renews the token once and tries again.
     public func send(path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, HTTPURLResponse) {

@@ -8,6 +8,7 @@ struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
     @ObservedObject var haButtons: HAButtonsModel
+    @ObservedObject var haDashboard: HADashboardModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -65,6 +66,7 @@ struct SettingsSheet: View {
             } footer: {
                 Text("The buttons on the Home Assistant screen.")
             }
+            DashboardPathSection(dashboard: haDashboard, onActivity: onActivity)
         case .signedOut, .signingIn:
             Section {
                 foundServers
