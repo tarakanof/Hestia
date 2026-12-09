@@ -58,6 +58,7 @@ struct RootView: View {
             settingsIdle?.activity(at: Date())
         })
         .onChange(of: homeAssistant.status) { status in
+            if status != .signingIn { haButtons.signInChanged() }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {

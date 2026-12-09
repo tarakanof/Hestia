@@ -125,6 +125,13 @@ final class HAButtonsModel: ObservableObject {
         }
     }
 
+    /// Signed out, or in to another server: nothing of the old one may be
+    /// offered or shown.
+    func signInChanged() {
+        catalog = .idle
+        states = [:]
+    }
+
     func add(_ id: String) {
         guard chosen.add(id) else { return }
         save()

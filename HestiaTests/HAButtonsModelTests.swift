@@ -174,6 +174,15 @@ struct HAButtonsModelTests {
         #expect(model.catalog == .failed)
     }
 
+    @Test func forgetsTheOldServersEntitiesWhenTheSignInChanges() async {
+        await link.set(catalog: .success([kitchen]))
+        let model = HAButtonsModel(link: link, store: store)
+        await model.loadCatalog()
+        model.signInChanged()
+        #expect(model.catalog == .idle)
+        #expect(model.states.isEmpty)
+    }
+
     @Test func everyButtonSymbolExists() {
         let entities = ["light", "switch", "fan", "input_boolean", "scene", "script", "cover", "lock",
                         "sensor", "binary_sensor", "climate", "media_player", "vacuum", "other"]
