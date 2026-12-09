@@ -141,7 +141,9 @@ struct RootView: View {
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
         let level = phase == .active ? panelSettings.brightness(for: model.state) : nil
-        if screenBrightness.set(level) {
+        // A slider being dragged changes the level many times a second: log
+        // only the levels the panel settles on.
+        if screenBrightness.set(level), panelSettings.preview == nil {
             Log.brightness(level)
         }
     }
