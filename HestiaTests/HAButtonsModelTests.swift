@@ -174,6 +174,28 @@ struct HAButtonsModelTests {
         #expect(model.catalog == .failed)
     }
 
+    @Test func reportsEverySignOutItFinds() async {
+        var reported = 0
+        store.ids = ["light.kitchen"]
+        let model = HAButtonsModel(link: link, store: store, onSignedOut: { reported += 1 })
+
+        await link.set(catalog: .failure(.signedOut))
+        await model.loadCatalog()
+        #expect(reported == 1)
+
+        let following = Task { await model.follow() }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live(["light.kitchen": kitchen]))
+        await eventually { model.connection == .live }
+        await link.failCalls(with: .signedOut)
+        await model.tap("light.kitchen")
+        #expect(reported == 2)
+
+        await link.push(.signedOut)
+        await eventually { reported == 3 }
+        following.cancel()
+    }
+
     @Test func forgetsTheOldServersEntitiesWhenTheSignInChanges() async {
         await link.set(catalog: .success([kitchen]))
         let model = HAButtonsModel(link: link, store: store)

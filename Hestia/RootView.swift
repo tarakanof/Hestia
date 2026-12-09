@@ -27,10 +27,13 @@ struct RootView: View {
     init() {
         // One session: the sign-in and the buttons' WebSocket share its tokens.
         let session = HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
-        _homeAssistant = StateObject(wrappedValue: HomeAssistantModel(session: session, web: SystemWebSignIn()))
+        let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
+        _homeAssistant = StateObject(wrappedValue: homeAssistant)
         _haButtons = StateObject(wrappedValue: HAButtonsModel(
             link: HAWebSocketClient(access: session, connector: URLSessionWebSocketConnector(), onEvent: Log.haLink),
-            store: DefaultsButtonStore()
+            store: DefaultsButtonStore(),
+            // HA refused the refresh token: Settings offers the sign-in again.
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
     }
 
