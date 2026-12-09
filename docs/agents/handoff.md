@@ -23,6 +23,57 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 - Device loop: `docs/testing/device-testing.md` and `scripts/device.sh`
   (build, install, stream and collect the iPad's logs; #15)
 
+## Settings (#8 part 1)
+
+Settings gets Brightness (a slider per display state, previewed live), Night
+hours and Timeouts, kept in `PanelSettings` (HestiaKit, UserDefaults key
+`panel.settings`) and applied at once through `DisplayModel.apply` and
+`PanelSettingsModel.brightness(for:)`. Settings PIN › Change PIN (current PIN,
+then the new one twice). Forgotten PIN: deleting and reinstalling Hestia clears
+it (`PinRecovery`, a Keychain install mark; decision in the vault, `2026-12-09-settings-design.md`).
+Areas add their Settings section as one line in `SettingsSheet`'s `Form`, with
+the section in its own file.
+
+- Files: `HestiaKit/Sources/HestiaKit/Settings/PanelSettings.swift`,
+  `DisplayState/` (Glance brightness, `DisplayStateMachine.update`),
+  `Hestia/App/PanelSettingsModel.swift`, `Hestia/App/PinChange.swift`,
+  `Hestia/Screens/PanelSettingsSections.swift`, small edits in `SettingsSheet`,
+  `RootView`, `HestiaApp`, `SettingsLock`, `Keychain`.
+- Tests: `PanelSettingsTests`, `PanelSettingsStoreTests`,
+  `DisplayStateSettingsChangeTests`, `PanelSettingsModelTests`,
+  `DisplaySettingsWiringTests`, `PinChangeTests`, `PinRecoveryTests`.
+- Risks: brightness levels still untried on the iPad (the simulator ignores
+  them); PIN recovery works only once this build has run on the iPad (it sets
+  the Keychain mark that tells a reinstall from an update).
+- Next: EN/RU strings (#8 part 2), Paper and Dial themes (#14).
+
+## Languages (#8 part 2)
+
+Hestia's own text is in String Catalogs with English and Russian:
+`Hestia/Localizable.xcstrings` (plural for "Try again in N minutes") and
+`Hestia/InfoPlist.xcstrings` (permission prompts). Text built outside views
+goes through `String(localized:)`. Dates follow the iPad's language and region.
+How to add a string: `docs/localization.md`; `scripts/l10n-missing.sh` lists
+strings without Russian (exit 1).
+
+- Tests: `LocalizationTests` (formats with an explicit locale, so it passes in
+  either test language).
+- Risks: other threads' new strings stay English until someone adds Russian
+  (`l10n-missing.sh` shows them).
+
+## Themes (#14 part 1)
+
+Settings › Theme switches between Frame (default), Paper and Dial at once
+(`PanelSettings.theme`, `Theme` in HestiaKit). Ambient, Glance (and Active's
+Today) and Night have a view per theme (`Hestia/Screens/Paper/`, `Dial/`,
+`ThemedScreens.swift`); Dial's ring and timelines come from `DialLayout` in
+HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
+(`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
+
+- Follow-ups: Paper and Dial views for the Calendar (Agenda / Week / Month)
+  and Weather screens once those land; weather on Paper / Dial Ambient and
+  Glance (#5); the button bar is still Frame-styled in every theme.
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests
@@ -63,6 +114,46 @@ Hestia as a touch) and closes and locks after 5 quiet minutes. The `client_id` p
 - `Hestia/Screens/` (Frame, Glance, Ambient, Night; ClockView and
   PlaceholderScreen removed), `Hestia/RootView.swift`
 - `HestiaTests/CalendarModelTests.swift`
+
+#22 adds native buttons for chosen Home Assistant entities:
+`HAEntityClient` (behind the small `HAEntityLink` protocol: `states()`,
+`subscribe`, `callService`) runs on the shared `HAWebSocket` from #23.
+`HAEntity.swift` holds states, compressed `subscribe_entities` events, tap
+actions and the 12-button list. Also `HAButtonsModel`, the Home Assistant
+screen (`HomeAssistantScreen`, replacing its `ComingScreen`) and Settings ›
+Home Assistant › Buttons (`HAButtonsSettings`). The socket connects only while
+the screen or Settings needs it. A refused token is expired
+(`HASession.expireAccessToken`, from #33), so the next try renews it; after a
+second refusal in a row the feed stops, since HA bans an address after
+too many failed logins.
+
+## Files changed (#22)
+
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/HAEntityLink.swift`,
+  `HAEntityClient.swift`, `HAEntity.swift`, `HASession.swift`
+  (`expireAccessToken`), their tests
+- `Hestia/App/HAButtonsModel.swift`, `Hestia/App/HomeAssistantModel.swift`
+  (`live(session:transport:)`, `recheck`), `Hestia/Screens/HomeAssistantScreen.swift`,
+  `Hestia/Screens/HAButtonsSettings.swift`, `Hestia/Platform/Log.swift`
+  (`ha-buttons`), `Hestia/RootView.swift`, `Hestia/Screens/SettingsSheet.swift`,
+  `HestiaTests/HAButtonsModelTests.swift`
+
+#10 adds the Home Assistant dashboard on the same screen (Buttons / Dashboard
+switch): `HADashboardModel` loads `?external_auth=1` in a `WKWebView` and answers
+the frontend's `getExternalAuth` with `HASession.accessGrant(for:renew:)`, only for
+the main frame on the signed-in server's origin. `revokeExternalAuth` is refused:
+signing out stays behind the Settings PIN. Main-frame navigation stays on the
+server, new windows are blocked, load errors show **Try Again**, and the web view
+is released 2 minutes after it leaves the screen, or at once when the sign-in
+changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
+
+## Files changed (#10)
+
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/HADashboard.swift`, `HASession.swift`
+  (`accessGrant`), their tests
+- `Hestia/App/HADashboardModel.swift`, `Hestia/Screens/HADashboardView.swift`,
+  `Hestia/Screens/HomeAssistantScreen.swift` (mode switch), `Hestia/RootView.swift`,
+  `Hestia/Screens/SettingsSheet.swift`, `HestiaTests/HADashboardModelTests.swift`
 
 ## Tests run
 
@@ -106,8 +197,6 @@ needs the WeatherKit capability turned on for the app ID first.
   `-simulate-person` (the fake camera showing a person, so Glance),
   `-fake-camera` (frames from `Library/Caches/fake-camera.txt`: `person`,
   `nobody`, `dark`) and `-presence-overlay`; Release builds ignore them.
-- A forgotten Settings PIN has no reset yet: the Keychain keeps it across
-  reinstalls, so only erasing the iPad clears it. Needs a recovery path (#8).
 - Write the repo's review profile, `docs/agents/pr-review.md`.
 
 ## Presence (#7, PR #25)
@@ -145,3 +234,81 @@ interval; a night Glance brightness (#8); presence as an HA occupancy sensor
 
 - `CONTEXT.md` (night hours and timeout rules; family calendars from HA),
   ADR 0008 (supersedes the calendar part of ADR 0005), this handoff.
+
+## HA device (#9 part 2, PR #23)
+
+**Summary.** After sign-in the panel registers as a Home Assistant mobile_app
+device named **Hestia** and reports four sensors: `sensor.hestia_battery_level`,
+`binary_sensor.hestia_charging`, `binary_sensor.hestia_presence` (always off until
+#7) and `sensor.hestia_display_state`. Changes go out after a 5 s throttle, failures
+retry with backoff, and the network coming back re-sends everything. A registration
+deleted in HA (410, or an empty 200 until HA restarts) is made again. Sign Out forgets
+the registration; the device stays in HA. `HAWebSocket` is the shared client for HA's
+WebSocket API (#21, #22). Decisions (no payload encryption, the signed-in address
+only, a stable device ID): `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-device-design.md`.
+
+**Files changed.**
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/`: `HAWebSocket.swift`,
+  `HAWebSocketURLSession.swift`, `JSONValue.swift`, `HAMobileApp.swift`,
+  `HAPanelSensors.swift`, `HAPanelDevice.swift`; their tests and `FakeWebSocket.swift`
+- `Hestia/Platform/PanelDevicePlatform.swift` (Keychain registration and device ID,
+  battery, network watch), `Hestia/App/PanelFeed.swift`
+- `Hestia/App/HomeAssistantModel.swift` (`live()`, device start/forget),
+  `Hestia/App/DisplayModel.swift` (`personSeen`), `Hestia/Platform/Log.swift`
+  (`sensors sent`), `Hestia/RootView.swift`, `Hestia/Screens/SettingsSheet.swift`
+  ("Panel device" row), `HestiaTests/HomeAssistantModelTests.swift`
+
+**Tests run.** See PR #23 and `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-device-tests.md`.
+
+**Risks.**
+- The battery level is untried on hardware (the simulator reports none).
+- Sign Out leaves the device in HA; the owner deletes it there if it should go.
+- Payloads aren't encrypted: on plain HTTP, the home network sees the sensor values
+  (as it already sees the token).
+
+**Next action.** Owner check on the wall iPad (PR #23's steps), then #21 (PR stacked on #23).
+
+**Follow-ups.** Sync enabled/disabled sensors from HA's `get_config` (`entities`).
+
+## HA controls the panel (#21, stacked on PR #23)
+
+**Summary.** Home Assistant sends the panel commands as notifications to
+`notify.mobile_app_hestia`. Hestia receives them over HA's local push channel, a
+WebSocket subscription (`mobile_app/push_notification_channel`) that is open while
+Hestia runs, so no Apple push certificates are needed. The registration sets
+`app_data.push_websocket_channel`. The `message` names the command:
+
+| Command | Effect |
+|---|---|
+| `wake` | Active, on the screen in `data.screen` (today, calendar, weather, dashboard) when given |
+| `sleep` | Ambient |
+| `night` | Night until night hours end |
+| `day` | Ends Night until the next night hours |
+| `brightness` | `data.level` 0–100, held until the display state next changes |
+| `reload` | Does nothing until #10 |
+
+Any other message shows as a 30 s banner (title in caps; text cut to 300
+characters, the title to 80); a tap dismisses it. A command with a bad option is
+dropped (`command ignored: malformed`). Each notification is confirmed. The log
+names the command only, never the banner's text.
+
+**Files changed.**
+- HestiaKit: `HomeAssistant/PanelCommand.swift`, `HomeAssistant/HAPushListener.swift`,
+  `HAPanelDevice.registerAgain()`, `DisplayState` inputs `.wake/.sleep/.startNight/.endNight`
+  and the machine's Night overrides; tests `PanelCommandTests.swift` (with the
+  listener's), `DisplayCommandTests.swift`
+- App: `Hestia/App/PanelControl.swift`, `Hestia/Screens/BannerView.swift`,
+  `DisplayModel.wake(on:)`, `HomeAssistantModel.listen(apply:)`, `RootView.swift`
+  (banner overlay, brightness override), `Log.swift`; `HestiaTests/PanelControlTests.swift`
+
+**Tests run.** See the #21 PR and `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-device-tests.md`.
+
+**Risks.**
+- A banner during Night shows at Night's brightness and may be hard to read.
+- The channel is only open while Hestia runs in the foreground: notifications sent
+  while it is closed are lost (HA falls back to its push service, which Hestia
+  doesn't use).
+
+**Next action.** Owner check on the wall iPad (the #21 PR's steps); `reload` with #10.
+
+**Follow-ups.** Wake the display for a banner if the owner wants it.

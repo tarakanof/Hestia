@@ -12,6 +12,14 @@ public enum DisplayInput: Equatable, Sendable {
     case touch
     /// Time has passed.
     case tick
+    /// Home Assistant asked for Active (like a touch).
+    case wake
+    /// Home Assistant asked to leave Active and Glance: Ambient (or Night).
+    case sleep
+    /// Home Assistant started Night now; it holds until night hours next end.
+    case startNight
+    /// Home Assistant ended Night now; it stays off until night hours next start.
+    case endNight
 }
 
 /// Which states presence (a person seen) may change.

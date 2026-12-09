@@ -1,0 +1,280 @@
+import HestiaKit
+import SwiftUI
+
+/// The Dial theme (design note "Look and themes"): time as a shape. A 24-hour
+/// ring with today's events as arcs; days as timelines; SF Rounded. Night is
+/// a dim red-brown ring and clock.
+struct DialPalette {
+    let background: Color
+    let ink: Color
+    let dim: Color
+    let track: Color
+    let tick: Color
+    let label: Color
+    let now: Color
+    /// Event colours are dimmed at night.
+    let eventOpacity: Double
+
+    static let day = DialPalette(
+        background: Color(red: 0.082, green: 0.090, blue: 0.102),  // #15171A
+        ink: Color(red: 0.910, green: 0.902, blue: 0.882),  // #E8E6E1
+        dim: Color(red: 0.545, green: 0.561, blue: 0.588),  // #8B8F96
+        track: Color(red: 0.141, green: 0.153, blue: 0.173),  // #24272C
+        tick: Color(red: 0.290, green: 0.306, blue: 0.333),  // #4A4E55
+        label: Color(red: 0.420, green: 0.439, blue: 0.471),  // #6B7078
+        now: .white,
+        eventOpacity: 1
+    )
+
+    static let night = DialPalette(
+        background: .black,
+        ink: Color(red: 0.361, green: 0.165, blue: 0.133),  // #5C2A22
+        dim: Color(red: 0.239, green: 0.114, blue: 0.094),  // #3D1D18
+        track: Color(red: 0.078, green: 0.031, blue: 0.027),  // #140807
+        tick: Color(red: 0.165, green: 0.078, blue: 0.067),  // #2A1411
+        label: Color(red: 0.165, green: 0.078, blue: 0.067),
+        now: Color(red: 0.361, green: 0.165, blue: 0.133),
+        eventOpacity: 0.45
+    )
+
+    static func font(_ size: CGFloat, weight: Font.Weight = .light) -> Font {
+        .system(size: size, weight: weight, design: .rounded).monospacedDigit()
+    }
+
+    static func time(_ date: Date) -> String {
+        ClockText.time(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+    }
+
+    /// "Tue 8 Dec", in the iPad's language and region.
+    static func shortDate(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+}
+
+/// The 24-hour ring: midnight at the top, an hour tick each hour, today's
+/// events as arcs and a dot at the current time.
+struct DialRing: View {
+    let now: Date
+    let spans: [DialLayout.Span]
+    let palette: DialPalette
+    var width: CGFloat = 26
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = min(geometry.size.width, geometry.size.height)
+            let radius = size / 2 - 60
+            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            ZStack {
+                Circle().stroke(palette.track, lineWidth: width)
+                    .frame(width: radius * 2, height: radius * 2)
+                ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
+                    Circle()
+                        // A point event still shows as a short mark.
+                        .trim(from: span.start, to: max(span.start + 0.004, span.end - 0.002))
+                        .stroke(span.event.color.color.opacity(palette.eventOpacity), lineWidth: width)
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: radius * 2, height: radius * 2)
+                }
+                ticks(center: center, radius: radius)
+                Circle().fill(palette.now).frame(width: 18, height: 18)
+                    .position(point(center, radius, DialLayout.dayFraction(now, calendar: .autoupdatingCurrent)))
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+    }
+
+    @ViewBuilder private func ticks(center: CGPoint, radius: CGFloat) -> some View {
+        let ticks = DialLayout.hourTicks(on: now, calendar: .autoupdatingCurrent)
+        Path { path in
+            for (hour, fraction) in ticks.enumerated() {
+                path.move(to: point(center, radius + 22, fraction))
+                path.addLine(to: point(center, radius + (hour % 6 == 0 ? 34 : 28), fraction))
+            }
+        }
+        .stroke(palette.tick, lineWidth: 1.5)
+        ForEach([0, 6, 12, 18], id: \.self) { hour in
+            Text(verbatim: "\(hour)")
+                .font(DialPalette.font(14, weight: .regular))
+                .foregroundColor(palette.label)
+                .position(point(center, radius + 50, ticks[hour]))
+        }
+    }
+
+    private func point(_ center: CGPoint, _ radius: CGFloat, _ fraction: Double) -> CGPoint {
+        let angle = fraction * 2 * .pi - .pi / 2
+        return CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+    }
+}
+
+/// Dial Ambient: the ring with today's events, the date and clock inside it.
+/// Weather joins the centre with #5.
+struct DialAmbient: View {
+    let now: Date
+    let today: AgendaDay?
+    let calendar: Calendar
+
+    var body: some View {
+        ZStack {
+            DialRing(now: now, spans: today.map { DialLayout.ring($0, calendar: calendar) } ?? [], palette: .day)
+            VStack(spacing: 8) {
+                Text(DialPalette.shortDate(now)).font(DialPalette.font(22, weight: .regular))
+                    .foregroundColor(DialPalette.day.dim)
+                Text(DialPalette.time(now)).font(DialPalette.font(132)).tracking(-2)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+            }
+            .foregroundColor(DialPalette.day.ink)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DialPalette.day.background.ignoresSafeArea())
+    }
+}
+
+/// Dial Glance: the clock, then today and tomorrow as timelines, one lane per
+/// calendar, with a line at the current time. The temperature curve joins with #5.
+struct DialGlance: View {
+    let now: Date
+    let access: CalendarAccess
+    let days: [AgendaDay]
+    let calendar: Calendar
+    private let hours = 7...23
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                Text(DialPalette.time(now)).font(DialPalette.font(72))
+                Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
+                    .foregroundColor(DialPalette.day.dim)
+            }
+            if access == .denied {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Calendars are off").font(DialPalette.font(30, weight: .regular))
+                    Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
+                        .font(DialPalette.font(17, weight: .regular)).foregroundColor(DialPalette.day.dim)
+                }
+                .padding(.top, 40)
+            } else {
+                if let today = days.first {
+                    label("TODAY", today).padding(.top, 34)
+                    DialTimeline(day: today, hours: hours, calendar: calendar, now: now, height: 230)
+                }
+                Rectangle().fill(DialPalette.day.track).frame(height: 1).padding(.vertical, 18)
+                if days.count > 1 {
+                    label("TOMORROW", days[1])
+                    DialTimeline(day: days[1], hours: hours, calendar: calendar, now: nil, height: 130)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 60)
+        .padding(.top, 30)
+        .foregroundColor(DialPalette.day.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(DialPalette.day.background.ignoresSafeArea())
+    }
+
+    /// "TODAY · RECYCLING DAY": the day and its all-day events.
+    private func label(_ title: LocalizedStringKey, _ day: AgendaDay) -> some View {
+        HStack(spacing: 0) {
+            Text(title)
+            ForEach(day.allDay) { event in
+                Text(" · " + event.title.uppercased()).foregroundColor(event.color.color)
+            }
+        }
+        .font(DialPalette.font(14, weight: .medium))
+        .tracking(1.4)
+        .foregroundColor(DialPalette.day.dim)
+        .lineLimit(1)
+        .padding(.bottom, 10)
+    }
+}
+
+/// One day as a timeline: hour lines every two hours, events as rounded bars
+/// in their calendar's lane, each followed by its time and title.
+struct DialTimeline: View {
+    let day: AgendaDay
+    let hours: ClosedRange<Int>
+    let calendar: Calendar
+    /// The current time, drawn as a line; nil for days other than today.
+    let now: Date?
+    let height: CGFloat
+
+    var body: some View {
+        let layout = DialLayout.timeline(day, hours: hours, calendar: calendar)
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let lane = min(36, (height - 24) / CGFloat(max(1, layout.lanes)))
+            let bar = min(lane - 6, 22)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(stride(from: hours.lowerBound, through: hours.upperBound, by: 2)), id: \.self) { hour in
+                    let x = width * CGFloat(hour - hours.lowerBound) / CGFloat(hours.count - 1)
+                    Rectangle().fill(DialPalette.day.track).frame(width: 1, height: height - 20).offset(x: x)
+                    Text(verbatim: "\(hour)").font(DialPalette.font(12, weight: .regular))
+                        .foregroundColor(DialPalette.day.dim)
+                        .offset(x: x - 6, y: height - 16)
+                }
+                ForEach(Array(layout.spans.enumerated()), id: \.offset) { _, span in
+                    let x = width * span.start
+                    let barWidth = max(10, width * (span.end - span.start) - 2)
+                    let y = 4 + CGFloat(span.lane) * lane
+                    Capsule().fill(span.event.color.color)
+                        .frame(width: barWidth, height: bar)
+                        .offset(x: x, y: y)
+                        .opacity(span.event.end <= (now ?? .distantPast) ? 0.45 : 1)
+                    // The label goes after the bar while there's room up to the
+                    // next bar in its lane; otherwise inside a wide enough bar.
+                    let after = width * span.room - 16
+                    if after >= 60 {
+                        label(span, size: bar)
+                            .foregroundColor(DialPalette.day.ink.opacity(0.85))
+                            .frame(maxWidth: after, alignment: .leading)
+                            .frame(height: bar)
+                            .offset(x: x + barWidth + 8, y: y)
+                    } else if barWidth >= 70 {
+                        label(span, size: bar)
+                            .foregroundColor(DialPalette.day.background)
+                            .frame(maxWidth: barWidth - 16, alignment: .leading)
+                            .frame(height: bar)
+                            .offset(x: x + 8, y: y)
+                    }
+                }
+                if let now, day.day <= now {
+                    let fraction = DialLayout.fraction(of: now, in: day.day, hours: hours, calendar: calendar)
+                    if (0...1).contains(fraction) {
+                        Rectangle().fill(DialPalette.day.now).frame(width: 2, height: height - 16)
+                            .offset(x: width * fraction)
+                    }
+                }
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func label(_ span: DialLayout.Span, size: CGFloat) -> some View {
+        HStack(spacing: 5) {
+            Text(span.event.start.formatted(.dateTime.hour().minute())).opacity(0.6)
+            Text(span.event.title)
+        }
+        .font(DialPalette.font(size >= 18 ? 14 : 12, weight: .regular))
+        .lineLimit(1)
+        .truncationMode(.tail)
+    }
+}
+
+/// Dial Night: the ring without events, dim red-brown, and the clock.
+struct DialNight: View {
+    let now: Date
+
+    var body: some View {
+        ZStack {
+            DialRing(now: now, spans: [], palette: .night, width: 16)
+            VStack(spacing: 10) {
+                Text(DialPalette.time(now)).font(DialPalette.font(120))
+                Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
+                    .foregroundColor(DialPalette.night.dim)
+            }
+            .foregroundColor(DialPalette.night.ink)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+    }
+}

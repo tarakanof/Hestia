@@ -1,13 +1,16 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings, opened from the Settings button in the bar, behind the PIN. For now
-/// only the Home Assistant link; brightness, night hours and the rest come
-/// with #8.
+/// Settings, opened from the Settings button in the bar, behind the PIN. One
+/// section (or group of sections) per area, each in its own file; this sheet
+/// only lists them.
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
     @ObservedObject var presence: PresenceModel
+    @ObservedObject var panel: PanelSettingsModel
+    @ObservedObject var haButtons: HAButtonsModel
+    @ObservedObject var haDashboard: HADashboardModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -20,8 +23,11 @@ struct SettingsSheet: View {
             Group {
                 if lock.stage == .unlocked {
                     Form {
+                        PanelDisplaySections(panel: panel)
+                        ThemeSection(panel: panel)
                         PresenceSection(presence: presence, onActivity: onActivity)
                         homeAssistantSection
+                        PinSection(lock: lock, onActivity: onActivity)
                     }
                 } else {
                     PinEntry(lock: lock, onActivity: onActivity)
@@ -50,6 +56,7 @@ struct SettingsSheet: View {
         case .signedIn(let server):
             Section {
                 LabeledContent("Connected to", value: server.url.absoluteString)
+                LabeledContent("Panel device", value: homeAssistant.deviceStatus.message)
                 Button("Sign Out", role: .destructive) {
                     Task { await homeAssistant.signOut() }
                 }
@@ -59,6 +66,16 @@ struct SettingsSheet: View {
             } footer: {
                 Text(footer)
             }
+            Section {
+                NavigationLink {
+                    HAButtonsSettings(buttons: haButtons, onActivity: onActivity)
+                } label: {
+                    LabeledContent("Buttons", value: "\(haButtons.chosen.ids.count)")
+                }
+            } footer: {
+                Text("The buttons on the Home Assistant screen.")
+            }
+            DashboardPathSection(dashboard: haDashboard, onActivity: onActivity)
         case .signedOut, .signingIn:
             Section {
                 foundServers
@@ -142,7 +159,7 @@ struct SettingsSheet: View {
     }
 
     private var footer: String {
-        "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard."
+        String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard.")
     }
 
     private func signIn() {
@@ -186,7 +203,7 @@ struct PinEntry: View {
         .onAppear { focused = true }
     }
 
-    private var title: String {
+    private var title: LocalizedStringKey {
         switch lock.stage {
         case .choose: "Choose a Settings PIN"
         case .confirm: "Enter the PIN again"
@@ -195,7 +212,11 @@ struct PinEntry: View {
     }
 
     private var hint: String {
-        lock.stage == .choose ? "4 to 8 digits. Anyone at the panel will need it to change settings." : " "
+        switch lock.stage {
+        case .choose: String(localized: "4 to 8 digits. Anyone at the panel will need it to change settings.")
+        case .enter: String(localized: "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad.")
+        case .confirm, .unlocked: " "
+        }
     }
 
     private func submit() {
