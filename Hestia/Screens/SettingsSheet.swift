@@ -8,6 +8,8 @@ struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
     @ObservedObject var panel: PanelSettingsModel
+    @ObservedObject var haButtons: HAButtonsModel
+    @ObservedObject var haDashboard: HADashboardModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -51,6 +53,7 @@ struct SettingsSheet: View {
         case .signedIn(let server):
             Section {
                 LabeledContent("Connected to", value: server.url.absoluteString)
+                LabeledContent("Panel device", value: homeAssistant.deviceStatus.message)
                 Button("Sign Out", role: .destructive) {
                     Task { await homeAssistant.signOut() }
                 }
@@ -60,6 +63,16 @@ struct SettingsSheet: View {
             } footer: {
                 Text(footer)
             }
+            Section {
+                NavigationLink {
+                    HAButtonsSettings(buttons: haButtons, onActivity: onActivity)
+                } label: {
+                    LabeledContent("Buttons", value: "\(haButtons.chosen.ids.count)")
+                }
+            } footer: {
+                Text("The buttons on the Home Assistant screen.")
+            }
+            DashboardPathSection(dashboard: haDashboard, onActivity: onActivity)
         case .signedOut, .signingIn:
             Section {
                 foundServers
@@ -143,7 +156,7 @@ struct SettingsSheet: View {
     }
 
     private var footer: String {
-        String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard.")
+        String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard.")
     }
 
     private func signIn() {

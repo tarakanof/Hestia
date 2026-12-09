@@ -23,6 +23,8 @@ final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today
+    /// The latest presence result, for the HA presence sensor.
+    @Published private(set) var personSeen = false
 
     private var machine: DisplayStateMachine
     private let now: () -> Date
@@ -42,6 +44,7 @@ final class DisplayModel: ObservableObject {
 
     func send(_ input: DisplayInput) {
         machine.handle(input, at: now())
+        if case .presence(let seen) = input, seen != personSeen { personSeen = seen }
         publish(cause: input)
     }
 
@@ -59,6 +62,15 @@ final class DisplayModel: ObservableObject {
             state = machine.state
             if state != .active { screen = .today }
             onChange(change)
+        }
+    }
+
+    /// Home Assistant woke the panel, on a screen when given.
+    func wake(on screen: PanelScreen?) {
+        send(.wake)
+        if let screen, state == .active, self.screen != screen {
+            self.screen = screen
+            Log.display.notice("screen \(screen.rawValue, privacy: .public)")
         }
     }
 

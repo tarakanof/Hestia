@@ -461,12 +461,12 @@
         }
       }
     },
-    "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard." : {
+    "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Необязательно. Hestia входит через страницу входа самого Home Assistant и хранит вход в связке ключей этого iPad. Home Assistant даёт семейные календари, а позже и панель управления."
+            "value" : "Необязательно. Hestia входит через страницу входа самого Home Assistant и хранит вход в связке ключей этого iPad. Home Assistant даёт семейные календари, кнопки и панель управления."
           }
         }
       }

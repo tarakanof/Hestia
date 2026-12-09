@@ -36,3 +36,11 @@ dashboard. Voice, planned for v2, needs the ESPHome native API.
   networking (`Config/Hestia-Info.plist`), and `HAServer` refuses plain HTTP to
   anything but private, link-local and `.local` addresses.
 - v2 adds a second integration path (ESPHome) next to mobile_app.
+- (2026-12-09, #9 part 2) Webhook payloads aren't encrypted
+  (`supports_encryption: false`): HA's encryption is libsodium's secretbox,
+  which Apple's frameworks lack, and the webhook travels the same link as the
+  OAuth tokens. Webhooks go only to the address Hestia signed in to, never to
+  the Home Assistant Link (cloud) addresses HA may return. The registration
+  uses a stable `device_id` kept in the Keychain, so registering again updates
+  the same HA device. Revisit encryption if Hestia ever reports over the
+  internet.

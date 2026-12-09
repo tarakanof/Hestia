@@ -299,6 +299,28 @@ struct DisplayStateSettingsChangeTests {
         #expect(m.state == .night)
     }
 
+    @Test func homeAssistantsNightOutlastsASettingsChangeAndEndsWithTheNewHours() {
+        var m = machine(at: at(20))
+        m.handle(.startNight, at: at(20))
+        m.update(DisplaySettings(nightHours: NightHours(start: .init(hour: 23), end: .init(hour: 6))), at: at(20, 1))
+        #expect(m.state == .night)
+        m.handle(.tick, at: at(5, 59, day: 1))
+        #expect(m.state == .night)
+        m.handle(.tick, at: at(6, day: 1))
+        #expect(m.state == .ambient)
+    }
+
+    @Test func homeAssistantsDayEndsWhenNightHoursMoveAway() {
+        var m = machine(at: at(23, 30))
+        m.handle(.endNight, at: at(23, 30))
+        #expect(m.state == .ambient)
+        m.update(DisplaySettings(nightHours: NightHours(start: .init(hour: 0), end: .init(hour: 6))), at: at(23, 40))
+        #expect(m.state == .ambient)
+        // The new hours start Night on time: HA's day no longer holds it off.
+        m.handle(.tick, at: at(0, day: 1))
+        #expect(m.state == .night)
+    }
+
     @Test func aShorterTouchTimeoutAppliesToTheRunningCountdown() {
         var m = machine(at: at(12))
         m.handle(.touch, at: at(12))

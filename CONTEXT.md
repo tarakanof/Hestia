@@ -21,6 +21,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Their start forces Night from any state; a touch still wakes it to Active.
   Hours changed in Settings that include the time darken the panel at once,
   except in Active, where Night waits for the touch timeout.
+- **Panel commands**: what Home Assistant tells the panel through notifications
+  to its mobile_app device: wake, sleep, night, day, brightness, reload. Any
+  other notification text shows as a **banner** for 30 s. HA's `night` holds
+  Night until night hours end; `day` ends Night until the next night hours.
 - **Timeouts** (default 2 min each): Active ends that long after the last touch.
   Glance ends that long after the later of entering it and the person leaving,
   so Glance is also seen on the way from Active back to Ambient.
