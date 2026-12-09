@@ -37,8 +37,9 @@ extension HASession: HATokenProvider {}
 /// A text WebSocket: `URLSessionWebSocketTask` in the app, a fake in tests.
 public protocol HAWebSocketConnection: Sendable {
     func send(_ text: String) async throws
-    /// The next text message; throws once the connection is closed or lost.
+    /// The next text message; throws once the connection is lost.
     func receive() async throws -> String
+    /// Closes the connection; a `receive` waiting meanwhile must throw.
     func close()
 }
 
@@ -107,6 +108,8 @@ public actor HAWebSocketClient: HAEntityLink {
     private var heard = false
     /// The current connection was closed because nobody used it.
     private var closedUnused = false
+    /// The current connection got past the auth phase.
+    private var signedIn = false
     private var replies: [Int: CheckedContinuation<HAJSON, Error>] = [:]
     private var waiting: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var subscriptions: [UUID: Subscription] = [:]
@@ -208,13 +211,14 @@ public actor HAWebSocketClient: HAEntityLink {
         self.socket = socket
         heard = false
         closedUnused = false
+        signedIn = false
         let timeout = options.commandTimeout
         let interval = options.pingInterval
         let problem = await withTaskGroup(of: HALinkError?.self) { group in
             group.addTask { await self.read(socket, token: token) }
             group.addTask {
                 try? await Task.sleep(nanoseconds: UInt64(timeout * 1e9))
-                return await self.phase == .live || Task.isCancelled ? nil : .timeout
+                return await self.signedIn || Task.isCancelled ? nil : .timeout
             }
             if let interval {
                 group.addTask { await self.keepAlive(socket, every: interval) }
@@ -228,7 +232,7 @@ public actor HAWebSocketClient: HAEntityLink {
             group.cancelAll()
             return first
         }
-        let wasLive = phase == .live
+        let wasLive = signedIn
         self.socket = nil
         for reply in replies.values { reply.resume(throwing: HALinkError.offline) }
         replies = [:]
@@ -249,6 +253,7 @@ public actor HAWebSocketClient: HAEntityLink {
             case .authInvalid: return .refused
             default: return .malformed
             }
+            signedIn = true
             phase = .live
             onEvent(.connected(entities: subscriptions.values.reduce(0) { $0 + $1.entityIDs.count }))
             for (key, _) in waiting { waiting[key]?.resume() }

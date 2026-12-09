@@ -15,16 +15,24 @@ struct RootView: View {
             changes: (.default, EventKitCalendar.changed)
         )
     }()
-    @StateObject private var homeAssistant = HomeAssistantModel(
-        session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
-        web: SystemWebSignIn()
-    )
+    @StateObject private var homeAssistant: HomeAssistantModel
+    @StateObject private var haButtons: HAButtonsModel
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // One session: the sign-in and the buttons' WebSocket share its tokens.
+        let session = HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
+        _homeAssistant = StateObject(wrappedValue: HomeAssistantModel(session: session, web: SystemWebSignIn()))
+        _haButtons = StateObject(wrappedValue: HAButtonsModel(
+            link: HAWebSocketClient(access: session, connector: URLSessionWebSocketConnector(), onEvent: Log.haLink),
+            store: DefaultsButtonStore()
+        ))
+    }
 
     var body: some View {
         ZStack {
@@ -41,7 +49,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, haButtons: haButtons) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -109,10 +117,7 @@ struct RootView: View {
         case .weather:
             ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
         case .dashboard:
-            ComingScreen(
-                title: "Home Assistant",
-                detail: "Coming soon: your Home Assistant dashboard, signed in from Settings."
-            )
+            HomeAssistantScreen(homeAssistant: homeAssistant, buttons: haButtons, openSettings: openSettings)
         }
     }
 

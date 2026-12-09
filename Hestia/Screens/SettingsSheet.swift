@@ -7,6 +7,7 @@ import SwiftUI
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
+    @ObservedObject var haButtons: HAButtonsModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -54,6 +55,15 @@ struct SettingsSheet: View {
                 Text("Home Assistant")
             } footer: {
                 Text(footer)
+            }
+            Section {
+                NavigationLink {
+                    HAButtonsSettings(buttons: haButtons, onActivity: onActivity)
+                } label: {
+                    LabeledContent("Buttons", value: "\(haButtons.chosen.ids.count)")
+                }
+            } footer: {
+                Text("The buttons on the Home Assistant screen.")
             }
         case .signedOut, .signingIn:
             Section {
