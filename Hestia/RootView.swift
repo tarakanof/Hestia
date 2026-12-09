@@ -4,17 +4,15 @@ import SwiftUI
 /// Shows the screen for the current display state.
 struct RootView: View {
     @StateObject private var model = DisplayModel()
-    @StateObject private var calendar: CalendarModel = {
-        if DebugOptions.current.sampleCalendar {
-            return CalendarModel(source: SampleCalendar(), requestAccess: { true })
-        }
-        let source = EventKitCalendar()
-        return CalendarModel(
-            source: source,
-            requestAccess: { await source.requestAccess() },
-            changes: (.default, EventKitCalendar.changed)
-        )
-    }()
+    /// One per app: the HA session is shared by the sign-in, the panel
+    /// device, the calendars, the buttons' WebSocket and the dashboard.
+    private static let transport = URLSessionTransport()
+    private static let calendarSources = CalendarSources(
+        session: DebugOptions.current.sampleHomeAssistant
+            ? SampleHomeAssistant.session()
+            : HASession(store: KeychainCredentialStore(), transport: transport)
+    )
+    @StateObject private var calendar = Self.calendarSources.makeModel()
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
     @StateObject private var haDashboard: HADashboardModel
@@ -34,13 +32,17 @@ struct RootView: View {
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
+    /// Set once the calendar's source is picked at launch.
+    @State private var calendarStarted = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // One session: the sign-in and the buttons' WebSocket share its tokens.
-        let transport = URLSessionTransport()
-        let session = HASession(store: KeychainCredentialStore(), transport: transport)
-        let homeAssistant = HomeAssistantModel.live(session: session, transport: transport)
+        let session = Self.calendarSources.session
+        // The pretend HA of -sample-home-assistant gets no panel device: it
+        // would register at the sample address over the real network.
+        let homeAssistant = DebugOptions.current.sampleHomeAssistant
+            ? HomeAssistantModel(session: session, web: SystemWebSignIn())
+            : HomeAssistantModel.live(session: session, transport: Self.transport)
         _homeAssistant = StateObject(wrappedValue: homeAssistant)
         _haButtons = StateObject(wrappedValue: HAButtonsModel(
             link: HAEntityClient(
@@ -91,9 +93,13 @@ struct RootView: View {
             if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, presence: presence, panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard) {
-                settingsIdle?.activity(at: Date())
-            }
+            SettingsSheet(
+                lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
+                panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard,
+                onActivity: { settingsIdle?.activity(at: Date()) },
+                calendarSources: Self.calendarSources,
+                onCalendarColorChange: { Task { await calendar.reload() } }
+            )
         }
         .background(TouchObserver {
             model.send(.touch)
@@ -107,17 +113,35 @@ struct RootView: View {
             } else {
                 settingsIdle?.signInEnded(at: Date())
             }
+            if Self.calendarSources.select(for: status, in: calendar) {
+                Task { await calendar.start() }
+            }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .task {
             presence.connect(model)
+            // Pick HA or the iPad before the first load, so a panel linked to
+            // HA never asks for the iPad's calendars.
+            await homeAssistant.load()
+            _ = Self.calendarSources.select(for: homeAssistant.status, in: calendar)
+            // HA refused the panel while reading: show it signed out, which
+            // switches the calendar back to the iPad's.
+            let link = homeAssistant
+            calendar.onSignedOut = { Task { await link.recheck() } }
+            calendarStarted = true
             // One permission prompt at a time: the calendar's, then the camera's.
             await calendar.start()
             await presence.start()
         }
+        .task {
+            // Its own loop: a slow HA answer mustn't hold up the display's tick.
+            while !Task.isCancelled {
+                await calendar.tick()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
         .task { await presence.run() }
-        .task { await homeAssistant.load() }
         .task {
             if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
         }
@@ -140,7 +164,6 @@ struct RootView: View {
                 model.send(.tick)
                 haDashboard.tick(now: Date())
                 control.tick()
-                await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -168,8 +191,9 @@ struct RootView: View {
             // Catch up on the time spent away before lighting the screen.
             if phase == .active {
                 model.send(.tick)
-                // Calendar access may have been changed in Settings meanwhile.
-                Task { await calendar.start() }
+                // Calendar access may have been changed in Settings meanwhile,
+                // and HA may have changed while the app was away.
+                if calendarStarted { Task { await calendar.start() } }
                 presence.refreshAccess()
             }
             presence.setInFront(phase == .active)

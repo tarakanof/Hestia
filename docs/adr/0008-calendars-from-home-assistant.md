@@ -41,3 +41,22 @@ The family's calendars are already in Home Assistant as `calendar.*` entities.
   dropped, a malformed response keeps the events already on screen.
 - Docs: <https://developers.home-assistant.io/docs/api/rest>,
   <https://developers.home-assistant.io/docs/core/entity/calendar>.
+
+## Update 2026-12-09 (#18): polling, not the WebSocket
+
+- HA's `calendar/event/subscribe` pushes new events only when the entity's
+  *state* changes (an event starts or ends), or when an integration calls
+  `async_update_event_listeners` after its own edits. An event added in the
+  source calendar (Google, CalDAV) can wait until then, so the subscription
+  alone isn't a reliable live feed
+  (<https://developers.home-assistant.io/docs/core/entity/calendar>).
+- Hestia reads the REST API instead: every 5 minutes, a minute after a failed
+  read, on a new day, when the app comes back to the front, and when HA is
+  signed in. One request lists the calendars, then one per calendar.
+- When one calendar fails but read fine for the same range before, its earlier
+  events stand in, so one broken account in HA doesn't freeze the others.
+- The colour comes from a fixed palette, stable by entity ID and distinct
+  while the palette lasts; Settings › Calendars can pick another per calendar
+  (kept in UserDefaults: entity IDs and palette indexes only).
+- HA 2026.12 sends times with microseconds (`…T15:10:20.237520+00:00`) and
+  `null` for a missing `uid`; both are read.
