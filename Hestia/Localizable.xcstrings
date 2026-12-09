@@ -261,6 +261,26 @@
         }
       }
     },
+    "Dark: the day as a 24-hour ring." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёмная: день как кольцо на 24 часа."
+          }
+        }
+      }
+    },
+    "Dial" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Циферблат"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "ru" : {
@@ -337,6 +357,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Забыли PIN-код? Удалите Hestia и установите заново с Mac, на котором настраивали этот iPad. Это сбросит PIN-код и настройки Hestia."
+          }
+        }
+      }
+    },
+    "Frame" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рамка"
           }
         }
       }
@@ -501,6 +531,26 @@
         }
       }
     },
+    "Paper" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бумага"
+          }
+        }
+      }
+    },
+    "Quiet: a thin serif clock and hairlines." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спокойная: тонкие часы с засечками и тонкие линии."
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "ru" : {
@@ -561,6 +611,26 @@
         }
       }
     },
+    "TODAY" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "СЕГОДНЯ"
+          }
+        }
+      }
+    },
+    "TOMORROW" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ЗАВТРА"
+          }
+        }
+      }
+    },
     "That address didn't answer like Home Assistant." : {
       "localizations" : {
         "ru" : {
@@ -587,6 +657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пока вы двигаете ползунок, экран показывает выбранную яркость."
+          }
+        }
+      }
+    },
+    "Theme" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тема"
           }
         }
       }
@@ -733,6 +813,16 @@
         }
       }
     },
+    "Warm paper, bold numbers and cards." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёплая бумага, крупные цифры и карточки."
+          }
+        }
+      }
+    },
     "Weather" : {
       "localizations" : {
         "ru" : {
@@ -749,6 +839,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неверный PIN-код."
+          }
+        }
+      }
+    },
+    "all day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "весь день"
           }
         }
       }

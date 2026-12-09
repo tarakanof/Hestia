@@ -18,6 +18,7 @@ struct PanelSettingsTests {
         #expect(settings.activeTimeout == 120)
         #expect(settings.glanceTimeout == 120)
         #expect(settings.brightness == .defaults)
+        #expect(settings.theme == .frame)
     }
 
     @Test func feedsTheDisplayStateMachine() {
@@ -62,6 +63,7 @@ struct PanelSettingsStoreTests {
         settings.nightHours = NightHours(start: .init(hour: 22, minute: 15), end: .init(hour: 6, minute: 45))
         settings.activeTimeout = 300
         settings.glanceTimeout = 60
+        settings.theme = .dial
 
         PanelSettingsStore(defaults: scratch.defaults).save(settings)
 
@@ -99,5 +101,17 @@ struct PanelSettingsStoreTests {
 
         #expect(settings.activeTimeout == PanelSettings.timeouts.lowerBound)
         #expect(settings.brightness.night == 1)
+    }
+
+    @Test func anUnknownThemeFallsBackToFrameAndKeepsTheRest() {
+        // A theme a later version added, read by this one.
+        let scratch = ScratchDefaults()
+        let later = #"{"theme": "neon", "activeTimeout": 300}"#
+        scratch.defaults.set(Data(later.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.theme == .frame)
+        #expect(settings.activeTimeout == 300)
     }
 }

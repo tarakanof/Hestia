@@ -33,12 +33,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (Agenda /
   Week / Month), Weather, Dashboard. Picked from the **button bar** along the
   bottom, which Active always shows; it returns to Today whenever Active ends.
+- **Theme**: a whole look for every screen, not only a palette; the themes
+  differ in layout. **Frame** (default: warm paper, thick rules, narrow heavy
+  numbers, cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
+  **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
+  Settings › Theme and applied at once. Ambient, Glance (and Active's Today)
+  and Night have a view per theme; the Calendar and Weather screens get theirs
+  when they land. Layout logic shared by the themes lives in HestiaKit.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
 - **Settings**: a sheet opened from the button bar's Settings button,
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
   leaves Active. Sections: Brightness (one level per display state, previewed
-  live while a slider is dragged), Night hours, Timeouts, Home Assistant and
+  live while a slider is dragged), Night hours, Timeouts, Theme, Home Assistant and
   Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
   HestiaKit, UserDefaults); the PIN stays in the Keychain. Every change applies
   at once. A forgotten PIN: delete Hestia and install it again, which clears

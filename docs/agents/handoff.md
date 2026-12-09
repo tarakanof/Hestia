@@ -61,6 +61,19 @@ strings without Russian (exit 1).
 - Risks: other threads' new strings stay English until someone adds Russian
   (`l10n-missing.sh` shows them).
 
+## Themes (#14 part 1)
+
+Settings › Theme switches between Frame (default), Paper and Dial at once
+(`PanelSettings.theme`, `Theme` in HestiaKit). Ambient, Glance (and Active's
+Today) and Night have a view per theme (`Hestia/Screens/Paper/`, `Dial/`,
+`ThemedScreens.swift`); Dial's ring and timelines come from `DialLayout` in
+HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
+(`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
+
+- Follow-ups: Paper and Dial views for the Calendar (Agenda / Week / Month)
+  and Weather screens once those land; weather on Paper / Dial Ambient and
+  Glance (#5); the button bar is still Frame-styled in every theme.
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests
