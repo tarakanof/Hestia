@@ -141,6 +141,13 @@ struct HASessionTests {
         #expect(store.saved?.expiresAt == clock.now + 1800)
     }
 
+    @Test func givesATokenOnlyForTheSignedInServer() async throws {
+        let (s, _, _, _) = try await signedInSession()
+        #expect(try await s.accessToken(for: testServer) == "a1")
+        let other = try #require(HAServer("http://192.168.1.99:8123"))
+        await #expect(throws: HAAuthError.signedOut) { try await s.accessToken(for: other) }
+    }
+
     @Test func refreshesATokenHomeAssistantRejected() async throws {
         let (s, transport, store, _) = try await signedInSession()
         transport.answer("/auth/token", 200, fresh)

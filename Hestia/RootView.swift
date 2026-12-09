@@ -35,7 +35,10 @@ struct RootView: View {
             link: HAEntityClient(
                 server: { await session.server },
                 makeSocket: { server in
-                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) { try await session.accessToken() }
+                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) {
+                        // Never another server's token, should the sign-in change meanwhile.
+                        try await session.accessToken(for: server)
+                    }
                 },
                 tokenRejected: { await session.expireAccessToken() },
                 onEvent: Log.haLink
