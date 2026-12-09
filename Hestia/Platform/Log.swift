@@ -23,7 +23,7 @@ enum Log {
     /// and services. Never entity IDs or names, never tokens.
     static let haButtons = Logger(subsystem: subsystem, category: "ha-buttons")
 
-    static func haLink(_ event: HAWebSocketClient.Event) {
+    static func haLink(_ event: HAEntityClient.Event) {
         switch event {
         case .connecting: haButtons.notice("link connecting")
         case .connected(let entities): haButtons.notice("link connected, following \(entities, privacy: .public)")
@@ -43,6 +43,14 @@ enum Log {
 
     static func displayChange(_ change: DisplayChange) {
         display.notice("state \(change.from.rawValue, privacy: .public) -> \(change.to.rawValue, privacy: .public) on \(change.cause.logName, privacy: .public)")
+    }
+
+    /// The sensor values HA now has. None is personal beyond the presence
+    /// result, which the display state already shows (AGENTS.md → Security).
+    @Sendable static func sensorsSent(_ readings: PanelReadings) {
+        let level = readings.batteryLevel.map(String.init) ?? "unknown"
+        let charging = readings.charging.map { $0 ? "yes" : "no" } ?? "unknown"
+        homeAssistant.notice("sensors sent: battery \(level, privacy: .public) charging \(charging, privacy: .public) person \(readings.personSeen ? "seen" : "not seen", privacy: .public) display \(readings.display.rawValue, privacy: .public)")
     }
 
     static func brightness(_ level: Double?) {

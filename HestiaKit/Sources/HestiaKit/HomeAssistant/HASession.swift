@@ -88,10 +88,21 @@ public actor HASession {
         return try await refresh()
     }
 
-    /// A new access token, after a server refused the current one (the
-    /// WebSocket's `auth_invalid`).
-    public func renewAccessToken() async throws -> String {
-        try await refresh()
+    /// A valid access token for `server` only: signed out, or signed in to
+    /// another server meanwhile, it throws `signedOut`, so a connection made
+    /// for one server never gets another server's token.
+    public func accessToken(for server: HAServer) async throws -> String {
+        guard self.server == server else { throw HAAuthError.signedOut }
+        let token = try await accessToken()
+        guard self.server == server else { throw HAAuthError.signedOut }
+        return token
+    }
+
+    /// HA refused the access token (a WebSocket `auth_invalid`): the next
+    /// `accessToken()` renews it rather than offering it again. HA counts
+    /// each refusal as a failed login and may ban the address.
+    public func expireAccessToken() {
+        credentials?.expiresAt = .distantPast
     }
 
     /// The access token and how long it has left, for the dashboard page of

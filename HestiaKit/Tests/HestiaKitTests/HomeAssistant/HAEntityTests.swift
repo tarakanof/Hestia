@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func event(_ json: String) throws -> HAJSON {
-    try JSONDecoder().decode(HAJSON.self, from: Data(json.utf8))
+private func event(_ json: String) throws -> JSONValue {
+    try #require(JSONValue(text: json))
 }
 
 struct HAEntityStatesTests {

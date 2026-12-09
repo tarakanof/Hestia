@@ -135,6 +135,17 @@ struct HAButtonsModelTests {
         following.cancel()
     }
 
+    @Test func saysSoWhenHAKeepsRefusingTheSignIn() async {
+        store.ids = ["light.kitchen"]
+        let model = HAButtonsModel(link: link, store: store)
+        let following = Task { await model.follow() }
+        await eventually { await link.subscribed.count == 1 }
+
+        await link.push(.refused)
+        await eventually { model.connection == .refused }
+        following.cancel()
+    }
+
     @Test func signedOutIsItsOwnState() async {
         store.ids = ["light.kitchen"]
         let model = HAButtonsModel(link: link, store: store)
@@ -224,7 +235,7 @@ struct HAButtonsModelTests {
         ("scene.a", "2026-12-01T10:00:00+00:00", "Tap to start"), ("script.a", "on", "Running"),
     ])
     func describesTheState(id: String, state: String, text: String) {
-        let unit: [String: HAJSON] = id.hasPrefix("sensor") ? ["unit_of_measurement": .string("°C")] : [:]
+        let unit: [String: JSONValue] = id.hasPrefix("sensor") ? ["unit_of_measurement": .string("°C")] : [:]
         #expect(HAEntityState(entityID: id, state: state, attributes: unit).stateText == text)
     }
 }

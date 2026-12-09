@@ -18,6 +18,7 @@ struct RootView: View {
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
     @StateObject private var haDashboard: HADashboardModel
+    @StateObject private var panelFeed = PanelFeed()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
@@ -27,11 +28,22 @@ struct RootView: View {
 
     init() {
         // One session: the sign-in and the buttons' WebSocket share its tokens.
-        let session = HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
-        let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
+        let transport = URLSessionTransport()
+        let session = HASession(store: KeychainCredentialStore(), transport: transport)
+        let homeAssistant = HomeAssistantModel.live(session: session, transport: transport)
         _homeAssistant = StateObject(wrappedValue: homeAssistant)
         _haButtons = StateObject(wrappedValue: HAButtonsModel(
-            link: HAWebSocketClient(access: session, connector: URLSessionWebSocketConnector(), onEvent: Log.haLink),
+            link: HAEntityClient(
+                server: { await session.server },
+                makeSocket: { server in
+                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) {
+                        // Never another server's token, should the sign-in change meanwhile.
+                        try await session.accessToken(for: server)
+                    }
+                },
+                tokenRejected: { await session.expireAccessToken() },
+                onEvent: Log.haLink
+            ),
             store: DefaultsButtonStore(),
             // HA refused the refresh token: Settings offers the sign-in again.
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
@@ -78,6 +90,9 @@ struct RootView: View {
         .persistentSystemOverlays(.hidden)
         .task { await calendar.start() }
         .task { await homeAssistant.load() }
+        .task {
+            if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
+        }
         .onAppear {
             if DebugOptions.current.simulatePerson {
                 model.send(.presence(personSeen: true))
