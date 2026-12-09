@@ -31,14 +31,14 @@ struct RootView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch model.state {
-            case .ambient: AmbientScreen(calendar: calendar)
-            case .glance: GlanceScreen(calendar: calendar)
+            case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar)
+            case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar)
             case .active:
                 VStack(spacing: 0) {
                     activeScreen
                     PanelBar(selected: model.screen, show: model.show, openSettings: openSettings)
                 }
-            case .night: NightScreen()
+            case .night: ThemedNight(theme: panelSettings.settings.theme)
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
@@ -112,7 +112,7 @@ struct RootView: View {
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today: GlanceScreen(calendar: calendar)
+        case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar)
         case .calendar:
             ComingScreen(title: "Calendar", detail: "Coming soon: Agenda, Week and Month.")
         case .weather:

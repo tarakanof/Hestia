@@ -1,0 +1,87 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+private func event(
+    _ id: String, _ start: Date, _ end: Date, calendar: String = "mila", allDay: Bool = false
+) -> CalendarEvent {
+    CalendarEvent(
+        id: id, title: id, start: start, end: end, isAllDay: allDay, calendarID: calendar,
+        color: EventColor(red: 0, green: 0, blue: 0)
+    )
+}
+
+private func today(_ events: [CalendarEvent], now: Date = at(12)) -> AgendaDay {
+    Agenda.days(events, now: now, count: 1, calendar: utc)[0]
+}
+
+struct DialLayoutTests {
+    @Test func dayFractionGoesRoundOnceADay() {
+        #expect(DialLayout.dayFraction(at(0), calendar: utc) == 0)
+        #expect(DialLayout.dayFraction(at(6), calendar: utc) == 0.25)
+        #expect(DialLayout.dayFraction(at(18), calendar: utc) == 0.75)
+    }
+
+    @Test func dayFractionFollowsAShortDay() {
+        // 29 March 2026: clocks go forward in Berlin, so the day has 23 hours.
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let noon = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 12))!
+        #expect(abs(DialLayout.dayFraction(noon, calendar: berlin) - 11.0 / 23) < 1e-9)
+    }
+
+    @Test func ringPlacesTimedEventsAndLeavesAllDayOnesOut() {
+        let day = today([
+            event("swim", at(6), at(12)),
+            event("holiday", at(0), at(0, day: 1), allDay: true),
+        ])
+        let ring = DialLayout.ring(day, calendar: utc)
+        #expect(ring.count == 1)
+        #expect(ring[0].start == 0.25)
+        #expect(ring[0].end == 0.5)
+    }
+
+    @Test func ringCutsEventsAtMidnight() {
+        let day = today([event("party", at(21), at(2, day: 1)), event("night", at(22, day: -1), at(3))])
+        let ring = DialLayout.ring(day, calendar: utc)
+        #expect(ring.map(\.start) == [0, 0.875])
+        #expect(ring.map(\.end) == [0.125, 1])
+    }
+
+    @Test func timelineSpansItsHoursAndCutsAtTheEnds() {
+        let day = today([
+            event("early", at(5), at(6)),
+            event("breakfast", at(6), at(9)),
+            event("dentist", at(15), at(16)),
+            event("late", at(22), at(23, 30)),
+        ])
+        let timeline = DialLayout.timeline(day, hours: 7...23, calendar: utc)
+        #expect(timeline.spans.map(\.event.id) == ["breakfast", "dentist", "late"])
+        #expect(timeline.spans[0].start == 0)
+        #expect(timeline.spans[0].end == 2.0 / 16)
+        #expect(timeline.spans[1].start == 0.5)
+        #expect(timeline.spans[2].end == 1)
+    }
+
+    @Test func timelineGivesEachCalendarItsOwnLane() {
+        let day = today([
+            event("school", at(8), at(9), calendar: "dad"),
+            event("dentist", at(10), at(11), calendar: "mila"),
+            event("lunch", at(13), at(14), calendar: "mum"),
+            event("swim", at(16), at(17), calendar: "mila"),
+        ])
+        let timeline = DialLayout.timeline(day, calendar: utc)
+        #expect(timeline.spans.map(\.lane) == [0, 1, 2, 1])
+        #expect(timeline.lanes == 3)
+    }
+
+    @Test func anEmptyDayHasNoLanes() {
+        #expect(DialLayout.timeline(today([]), calendar: utc).lanes == 0)
+    }
+
+    @Test func placesATimeOnTheTimeline() {
+        let day = utc.startOfDay(for: at(12))
+        #expect(DialLayout.fraction(of: at(15), in: day, hours: 7...23, calendar: utc) == 0.5)
+        #expect(DialLayout.fraction(of: at(6), in: day, hours: 7...23, calendar: utc) < 0)
+    }
+}

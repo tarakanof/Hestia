@@ -57,6 +57,9 @@ final class PanelSettingsModel: ObservableObject {
         if old.activeTimeout != new.activeTimeout {
             Log.app.notice("setting active timeout \(Int(new.activeTimeout), privacy: .public)s")
         }
+        if old.theme != new.theme {
+            Log.app.notice("setting theme \(new.theme.rawValue, privacy: .public)")
+        }
         if old.glanceTimeout != new.glanceTimeout {
             Log.app.notice("setting glance timeout \(Int(new.glanceTimeout), privacy: .public)s")
         }

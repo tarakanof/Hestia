@@ -21,6 +21,7 @@ struct SettingsSheet: View {
                 if lock.stage == .unlocked {
                     Form {
                         PanelDisplaySections(panel: panel)
+                        ThemeSection(panel: panel)
                         homeAssistantSection
                         PinSection(lock: lock, onActivity: onActivity)
                     }

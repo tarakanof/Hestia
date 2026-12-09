@@ -12,9 +12,11 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public var activeTimeout: TimeInterval
     /// How long Glance stays after nobody is seen.
     public var glanceTimeout: TimeInterval
+    /// The look of every screen.
+    public var theme: Theme
 
     public static let defaults = PanelSettings(
-        brightness: .defaults, nightHours: .default, activeTimeout: 120, glanceTimeout: 120
+        brightness: .defaults, nightHours: .default, activeTimeout: 120, glanceTimeout: 120, theme: .frame
     )
 
     /// The shortest and longest timeout Settings offers.
@@ -24,12 +26,14 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         brightness: DisplayBrightness,
         nightHours: NightHours,
         activeTimeout: TimeInterval,
-        glanceTimeout: TimeInterval
+        glanceTimeout: TimeInterval,
+        theme: Theme = .frame
     ) {
         self.brightness = brightness
         self.nightHours = nightHours
         self.activeTimeout = activeTimeout
         self.glanceTimeout = glanceTimeout
+        self.theme = theme
     }
 
     /// What the display state machine needs.
@@ -53,7 +57,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case brightness, nightHours, activeTimeout, glanceTimeout
+        case brightness, nightHours, activeTimeout, glanceTimeout, theme
     }
 
     public init(from decoder: Decoder) throws {
@@ -63,6 +67,8 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         nightHours = try values.decodeIfPresent(NightHours.self, forKey: .nightHours) ?? defaults.nightHours
         activeTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .activeTimeout) ?? defaults.activeTimeout
         glanceTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .glanceTimeout) ?? defaults.glanceTimeout
+        // A theme this version doesn't know (from a later one) gives the default.
+        theme = (try? values.decodeIfPresent(Theme.self, forKey: .theme)) ?? defaults.theme
     }
 }
 
