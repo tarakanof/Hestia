@@ -104,6 +104,17 @@ public actor HAPanelDevice {
         kick(now: true)
     }
 
+    /// HA no longer accepts the registration (the push channel's webhook is
+    /// unknown or another user's): make a new one.
+    public func registerAgain() {
+        if registration != nil {
+            self.registration = nil
+            sensorsRegistered = false
+            try? store.clear()
+        }
+        kick(now: true)
+    }
+
     /// Sign Out: stops reporting and forgets the registration. The device
     /// stays in HA (its owner removes it there); signing in again updates it.
     public func forget() throws {

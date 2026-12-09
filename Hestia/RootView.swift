@@ -18,6 +18,7 @@ struct RootView: View {
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
     @StateObject private var panelFeed = PanelFeed()
+    @StateObject private var control = PanelControl()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
@@ -62,6 +63,15 @@ struct RootView: View {
                 }
             case .night: NightScreen()
             }
+            if let banner = control.banner {
+                VStack {
+                    BannerView(banner: banner) {
+                        control.dismissBanner()
+                        model.send(.touch)
+                    }
+                    Spacer()
+                }
+            }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
             SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, haButtons: haButtons) {
@@ -87,6 +97,9 @@ struct RootView: View {
         .task {
             if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
         }
+        .task(id: homeAssistant.status) {
+            await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
+        }
         .onAppear {
             if DebugOptions.current.simulatePerson {
                 model.send(.presence(personSeen: true))
@@ -106,16 +119,19 @@ struct RootView: View {
                     }
                 }
                 model.send(.tick)
+                control.tick()
                 await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
         .onAppear { applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { state in
+            control.displayChanged()
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
             if state != .active { showsSettings = false }
         }
+        .onChange(of: control.brightness) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: scenePhase) { phase in
             Log.app.notice("scene \(String(describing: phase), privacy: .public)")
             // Catch up on the time spent away before lighting the screen.
@@ -155,7 +171,7 @@ struct RootView: View {
 
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
-        let level = phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
+        let level = phase == .active ? (control.brightness ?? DisplayBrightness.defaults.level(for: model.state)) : nil
         if screenBrightness.set(level) {
             Log.brightness(level)
         }
