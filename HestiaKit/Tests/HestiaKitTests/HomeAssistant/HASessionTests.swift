@@ -154,14 +154,20 @@ struct HASessionTests {
         let (s, transport, _, clock) = try await signedInSession()
         clock.now += 600
 
-        let grant = try await s.accessGrant(renew: false)
+        let grant = try await s.accessGrant(for: testServer, renew: false)
         #expect(grant.token == "a1")
         #expect(grant.expiresIn == 1200)
 
         transport.answer("/auth/token", 200, fresh)
-        let renewed = try await s.accessGrant(renew: true)
+        let renewed = try await s.accessGrant(for: testServer, renew: true)
         #expect(renewed.token == "a2")
         #expect(renewed.expiresIn == 1800)
+    }
+
+    @Test func neverGrantsTheTokenToAnotherServersPage() async throws {
+        let (s, _, _, _) = try await signedInSession()
+        let other = try #require(HAServer("http://192.168.1.99:8123"))
+        await #expect(throws: HAAuthError.signedOut) { try await s.accessGrant(for: other, renew: false) }
     }
 
     @Test func refreshesOnceForCallersWaitingTogether() async throws {

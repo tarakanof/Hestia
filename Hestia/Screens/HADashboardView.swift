@@ -89,7 +89,7 @@ struct DashboardPathSection: View {
         } header: {
             Text("Dashboard")
         } footer: {
-            Text("The path after the address, as in your browser. Empty opens Home Assistant's default dashboard.")
+            Text("The path after the address, as in your browser. Empty opens Home Assistant's default dashboard. Anyone at the panel can use the dashboard, so sign Hestia in as a Home Assistant user without admin rights.")
         }
         .onAppear { text = dashboard.path }
     }

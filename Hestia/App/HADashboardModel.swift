@@ -13,7 +13,7 @@ final class HADashboardModel: NSObject, ObservableObject {
     }
 
     /// The token and how long it has left; `HASession.accessGrant` in the app.
-    typealias Grant = @Sendable (_ renew: Bool) async throws -> (token: String, expiresIn: TimeInterval)
+    typealias Grant = @Sendable (_ server: HAServer, _ renew: Bool) async throws -> (token: String, expiresIn: TimeInterval)
 
     @Published private(set) var load = Load.idle
     /// The dashboard's path on the server; empty for HA's default dashboard.
@@ -72,6 +72,14 @@ final class HADashboardModel: NSObject, ObservableObject {
         return true
     }
 
+    /// Hestia signed out, or in to another server: the page goes at once.
+    func signInChanged(to status: HomeAssistantModel.Status) {
+        guard webView != nil else { return }
+        if case .signedIn(let now) = status, now == server { return }
+        if status == .signingIn { return }
+        release(reason: "sign-in changed")
+    }
+
     func release(reason: String) {
         guard let webView else { return }
         webView.stopLoading()
@@ -115,7 +123,8 @@ final class HADashboardModel: NSObject, ObservableObject {
         switch message {
         case .getToken(let callback, let force):
             do {
-                let (token, expiresIn) = try await grant(force)
+                guard let server else { throw HAAuthError.signedOut }
+                let (token, expiresIn) = try await grant(server, force)
                 Log.homeAssistant.notice("dashboard token given\(force ? " (renewed)" : "", privacy: .public)")
                 return HAExternalAuth.tokenAnswer(callback: callback, token: token, expiresIn: expiresIn)
             } catch {

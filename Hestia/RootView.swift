@@ -33,8 +33,8 @@ struct RootView: View {
             link: HAWebSocketClient(access: session, connector: URLSessionWebSocketConnector(), onEvent: Log.haLink),
             store: DefaultsButtonStore()
         ))
-        _haDashboard = StateObject(wrappedValue: HADashboardModel { renew in
-            try await session.accessGrant(renew: renew)
+        _haDashboard = StateObject(wrappedValue: HADashboardModel { server, renew in
+            try await session.accessGrant(for: server, renew: renew)
         })
     }
 
@@ -62,6 +62,7 @@ struct RootView: View {
             settingsIdle?.activity(at: Date())
         })
         .onChange(of: homeAssistant.status) { status in
+            haDashboard.signInChanged(to: status)
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {

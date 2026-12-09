@@ -13,23 +13,26 @@ struct HADashboardModelTests {
         return UserDefaults(suiteName: name)!
     }()
 
-    private func model(grant: @escaping HADashboardModel.Grant = { _ in ("t1", 1800) }) -> HADashboardModel {
+    private func model(grant: @escaping HADashboardModel.Grant = { _, _ in ("t1", 1800) }) -> HADashboardModel {
         HADashboardModel(grant: grant, defaults: defaults, releaseAfter: 120)
     }
 
     @Test func answersTheFrontendWithTheToken() async {
         let renewed = RenewFlag()
-        let model = model(grant: { renew in
+        let model = model(grant: { server, renew in
             await renewed.set(renew)
+            #expect(server == HAServer("http://192.168.1.10:8123"))
             return ("t1", 1700)
         })
+        model.show(server: server)
         let script = await model.answer(.getToken(callback: "externalAuthSetToken", force: true))
         #expect(script == #"externalAuthSetToken(true, {"access_token":"t1","expires_in":1700});"#)
         #expect(await renewed.value == true)
     }
 
     @Test func saysNoWhenThereIsNoToken() async {
-        let model = model(grant: { _ in throw Refused() })
+        let model = model(grant: { _, _ in throw Refused() })
+        model.show(server: server)
         #expect(await model.answer(.getToken(callback: "cb", force: false)) == "cb(false);")
     }
 
@@ -73,7 +76,25 @@ struct HADashboardModelTests {
         #expect(model.path == "/lovelace/0")
         #expect(!model.setPath("https://evil.example"))
         #expect(model.path == "/lovelace/0")
-        #expect(HADashboardModel(grant: { _ in ("", 0) }, defaults: defaults).path == "/lovelace/0")
+        #expect(HADashboardModel(grant: { _, _ in ("", 0) }, defaults: defaults).path == "/lovelace/0")
+    }
+
+    @Test func noPageNoToken() async {
+        let model = model()
+        #expect(await model.answer(.getToken(callback: "cb", force: false)) == "cb(false);")
+    }
+
+    @Test func releasesThePageAtOnceWhenTheSignInChanges() {
+        let model = model()
+        model.show(server: server)
+        model.signInChanged(to: .signedIn(server))
+        #expect(model.webView != nil)
+        model.signInChanged(to: .signedIn(HAServer("http://192.168.1.99:8123")!))
+        #expect(model.webView == nil)
+
+        model.show(server: server)
+        model.signInChanged(to: .signedOut)
+        #expect(model.webView == nil)
     }
 }
 

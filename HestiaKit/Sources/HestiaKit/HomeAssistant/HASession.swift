@@ -94,11 +94,14 @@ public actor HASession {
         try await refresh()
     }
 
-    /// The access token and how long it has left, for the dashboard's
-    /// frontend; `renew` asks HA for a new one first.
-    public func accessGrant(renew: Bool) async throws -> (token: String, expiresIn: TimeInterval) {
+    /// The access token and how long it has left, for the dashboard page of
+    /// `server`; `renew` asks HA for a new one first. Throws `.signedOut` when
+    /// the session belongs to another server, so a page left open after
+    /// signing in elsewhere never gets the new server's token.
+    public func accessGrant(for server: HAServer, renew: Bool) async throws -> (token: String, expiresIn: TimeInterval) {
+        guard self.server == server else { throw HAAuthError.signedOut }
         let token = try await renew ? refresh() : accessToken()
-        guard let credentials else { throw HAAuthError.signedOut }
+        guard let credentials, credentials.server == server else { throw HAAuthError.signedOut }
         return (token, credentials.expiresAt.timeIntervalSince(now()))
     }
 
