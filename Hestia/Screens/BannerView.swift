@@ -26,6 +26,8 @@ struct BannerView: View {
             Spacer(minLength: 0)
         }
         .padding(.trailing, 24)
+        // The rule takes any height it's offered: size the card to its text.
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 820, alignment: .leading)
         .background(Frame.card)
         .overlay(Rectangle().stroke(Frame.ink, lineWidth: 3))
