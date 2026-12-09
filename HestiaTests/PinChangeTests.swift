@@ -95,12 +95,14 @@ struct PinChangeTests {
 private final class Mark: InstallMark {
     var present = false
     var locked = false
+    /// Stops the launch right before the Keychain mark is written.
+    var cutBeforeSet = false
     func exists() throws -> Bool {
         if locked { throw PinVault.Refused() }
         return present
     }
     func set() throws {
-        if locked { throw PinVault.Refused() }
+        if locked || cutBeforeSet { throw PinVault.Refused() }
         present = true
     }
 }
@@ -151,6 +153,22 @@ final class PinRecoveryTests {
         launch(install())
         #expect(vault.pin == "4829")
         #expect(mark.present)
+    }
+
+    @Test func aLaunchCutShortDuringAnUpdateNeverLooksLikeAReinstall() {
+        vault.pin = "4829"
+        let defaults = install()
+        mark.cutBeforeSet = true
+        launch(defaults)
+
+        mark.cutBeforeSet = false
+        launch(defaults)
+        #expect(vault.pin == "4829")
+        #expect(mark.present)
+
+        // Recovery still works once both marks are there.
+        launch(install())
+        #expect(vault.pin == nil)
     }
 
     @Test func waitsWhileTheKeychainIsLocked() {

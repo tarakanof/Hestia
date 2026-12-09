@@ -94,41 +94,50 @@ protocol InstallMark {
 
 /// The way back from a forgotten PIN: delete Hestia and install it again.
 ///
-/// Every launch makes sure both marks exist: `install.seen` in UserDefaults and
-/// `InstallMark` in the Keychain. Deleting Hestia removes the first and keeps
-/// the second, so a launch that finds only the Keychain mark is a reinstall:
-/// it removes the PIN and Settings asks for a new one. Without the Keychain
-/// mark (a first install, or an update from a build before this rule) the PIN
-/// is kept: when in doubt, keep it. On a supervised iPad in Single App Mode
-/// only the Mac that supervises it can delete and reinstall Hestia, so this is
-/// no way in for someone at the panel. Decision: the settings design note
-/// (`2026-12-09-settings-design.md` in the vault).
+/// Hestia keeps two marks: `install.seen` in UserDefaults and `InstallMark` in
+/// the Keychain. Deleting Hestia removes the first and keeps the second, so a
+/// launch that finds only the Keychain mark is a reinstall: it removes the PIN,
+/// and Settings asks for a new one. Without the Keychain mark (a first install,
+/// or an update from a build before this rule) the PIN is kept: when in doubt,
+/// keep it. The UserDefaults mark is always written first, so a launch cut
+/// short between the two writes leaves "seen, not marked", which the next
+/// launch completes; it never looks like a reinstall.
+///
+/// On a supervised iPad in Single App Mode only the Mac that supervises it can
+/// delete and reinstall Hestia, so this is no way in for someone at the panel.
+/// Decision: the settings design note (`2026-12-09-settings-design.md` in the vault).
 enum PinRecovery {
     static let installedKey = "install.seen"
 
     static func atLaunch(store: PinStore, mark: InstallMark, defaults: UserDefaults = .standard) {
-        guard !defaults.bool(forKey: installedKey) else { return }
+        let seen = defaults.bool(forKey: installedKey)
         // The Keychain and UserDefaults unlock together, after the first unlock
         // of the iPad: a locked Keychain means UserDefaults may read empty too.
-        let reinstalled: Bool
+        let marked: Bool
         do {
-            reinstalled = try mark.exists()
+            marked = try mark.exists()
         } catch {
             return
         }
         do {
-            if reinstalled {
+            switch (seen, marked) {
+            case (true, true):
+                return
+            case (false, true):
+                // Reinstalled: Hestia ran here before, its UserDefaults are gone.
                 if try store.load() != nil {
                     try store.delete()
                     Log.app.notice("settings pin cleared: reinstalled")
                 }
-            } else {
+                defaults.set(true, forKey: installedKey)
+            case (false, false):
+                defaults.set(true, forKey: installedKey)
+                try mark.set()
+            case (true, false):
                 try mark.set()
             }
         } catch {
             Log.app.error("install check: keychain error")
-            return
         }
-        defaults.set(true, forKey: installedKey)
     }
 }
