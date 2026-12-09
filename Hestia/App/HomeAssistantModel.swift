@@ -32,7 +32,7 @@ final class HomeAssistantModel: ObservableObject {
         var message: String {
             switch self {
             case .badAddress:
-                "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address."
+                String(localized: "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address.")
             case .refused: String(localized: "Home Assistant didn't accept the sign-in. Try again.")
             case .unreachable: String(localized: "Couldn't reach Home Assistant at that address.")
             case .notHomeAssistant: String(localized: "That address didn't answer like Home Assistant.")

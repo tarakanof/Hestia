@@ -47,7 +47,9 @@ never build a date out of words.
    `variations` instead of `stringUnit`: see `Too many wrong PINs. Try again
    in %lld minutes.` in the catalog.
 3. Run `scripts/l10n-missing.sh`. It extracts every string from the code and
-   lists those without a Russian translation; it must print nothing.
+   lists those without a Russian translation; it must print nothing. It can't
+   see a plain `"…"` literal used as a `String`: that is never extracted, so
+   check step 1 by reading the diff.
 4. Check the screen in Russian: launch with `-AppleLanguages "(ru)"` (Xcode:
    scheme › Run › Arguments), or set the simulator's language.
 

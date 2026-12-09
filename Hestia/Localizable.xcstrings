@@ -723,6 +723,16 @@
         }
       }
     },
+    "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите адрес Home Assistant в домашней сети, например http://192.168.1.10:8123 или http://homeassistant.local:8123, либо адрес https://."
+          }
+        }
+      }
+    },
     "Weather" : {
       "localizations" : {
         "ru" : {
