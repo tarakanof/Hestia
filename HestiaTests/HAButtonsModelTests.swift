@@ -112,6 +112,13 @@ struct HAButtonsModelTests {
 
         await model.tap("light.kitchen")
         #expect(model.problem == .unreachable)
+
+        // The link dropped and came back: the note goes.
+        await link.push(.offline(.unreachable))
+        await eventually { model.connection == .offline }
+        await link.push(.live(["light.kitchen": kitchen]))
+        await eventually { model.connection == .live }
+        #expect(model.problem == nil)
         following.cancel()
     }
 
@@ -156,6 +163,11 @@ struct HAButtonsModelTests {
         let model = HAButtonsModel(link: link, store: store)
         await model.loadCatalog()
         #expect(model.catalog == .loaded([outside, kitchen]))
+
+        // Asked again, it fetches a fresh list (entities added in HA since).
+        await link.set(catalog: .success([kitchen]))
+        await model.loadCatalog()
+        #expect(model.catalog == .loaded([kitchen]))
 
         await link.set(catalog: .failure(.unreachable))
         await model.loadCatalog()

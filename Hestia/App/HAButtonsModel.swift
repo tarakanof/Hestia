@@ -77,6 +77,8 @@ final class HAButtonsModel: ObservableObject {
             case .live(let live):
                 states = live
                 if connection != .live {
+                    // A tap that failed while the link was down is old news.
+                    problem = nil
                     Log.haButtons.notice("buttons live: \(live.count, privacy: .public) of \(self.chosen.ids.count, privacy: .public)")
                 }
                 connection = .live
@@ -110,8 +112,9 @@ final class HAButtonsModel: ObservableObject {
 
     // MARK: Settings
 
+    /// Fetches HA's entity list; an earlier list stays on screen meanwhile.
     func loadCatalog() async {
-        catalog = .loading
+        if case .loaded = catalog {} else { catalog = .loading }
         do {
             let all = try await link.states()
             catalog = .loaded(all)

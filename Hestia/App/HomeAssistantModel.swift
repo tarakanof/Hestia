@@ -60,6 +60,18 @@ final class HomeAssistantModel: ObservableObject {
         if let server = await session.server { status = .signedIn(server) }
     }
 
+    /// Catches up with a sign-out that happened elsewhere: HA refused the
+    /// refresh token while the buttons' WebSocket used the session.
+    func recheck() async {
+        guard status != .signingIn else { return }
+        if let server = await session.server {
+            status = .signedIn(server)
+        } else if status != .signedOut {
+            status = .signedOut
+            Log.homeAssistant.notice("signed out by Home Assistant")
+        }
+    }
+
     func signIn(address: String) async {
         guard let server = HAServer(address) else {
             problem = .badAddress
