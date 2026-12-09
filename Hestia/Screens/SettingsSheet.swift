@@ -150,7 +150,7 @@ struct SettingsSheet: View {
     }
 
     private var footer: String {
-        "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard."
+        "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard."
     }
 
     private func signIn() {

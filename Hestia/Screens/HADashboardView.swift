@@ -70,6 +70,7 @@ struct DashboardPathSection: View {
     var onActivity: () -> Void = {}
     @State private var text = ""
     @State private var refused = false
+    @FocusState private var focused: Bool
 
     var body: some View {
         Section {
@@ -78,7 +79,10 @@ struct DashboardPathSection: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
-                .onSubmit { refused = !dashboard.setPath(text) }
+                .focused($focused)
+                .onSubmit(save)
+                // Kept however the field is left: Return, another field, Done.
+                .onChange(of: focused) { isFocused in if !isFocused { save() } }
                 .onChange(of: text) { _ in
                     onActivity()
                     refused = false
@@ -92,5 +96,11 @@ struct DashboardPathSection: View {
             Text("The path after the address, as in your browser. Empty opens Home Assistant's default dashboard. Anyone at the panel can use the dashboard, so sign Hestia in as a Home Assistant user without admin rights.")
         }
         .onAppear { text = dashboard.path }
+        .onDisappear(perform: save)
+    }
+
+    private func save() {
+        guard text != dashboard.path else { return }
+        refused = !dashboard.setPath(text)
     }
 }
