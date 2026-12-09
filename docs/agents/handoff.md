@@ -132,6 +132,18 @@ HA calendar no longer blanks the others (`N calendars could not be read` in the
 log), HA refusing the refresh token signs the panel out and falls back to the
 iPad, and each new HA link starts with an empty cache.
 
+## Calendar screens (#6 part 2, PR stacked on #26)
+
+The Calendar button opens `Hestia/Screens/CalendarScreen.swift`: Agenda (7 days
+in two columns, empty days left out), Week (time grid, overlapping events side
+by side, all-day row, red line for now) and Month (whole weeks, "+ n more"), in
+the Frame theme (prototype variant D). Arrows or a sideways swipe page through
+weeks and months; Today comes back; the view last used is remembered. Paging
+and layout live in HestiaKit (`Calendar/CalendarPage.swift`,
+`Calendar/WeekLayout.swift`, `Agenda.columns`). `CalendarModel.browse(_:)`
+loads the page on screen on top of today and tomorrow, and drops it when the
+screen closes.
+
 #22 adds native buttons for chosen Home Assistant entities:
 `HAEntityClient` (behind the small `HAEntityLink` protocol: `states()`,
 `subscribe`, `callService`) runs on the shared `HAWebSocket` from #23.

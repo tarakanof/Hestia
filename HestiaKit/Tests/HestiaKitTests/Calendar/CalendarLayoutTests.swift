@@ -1,0 +1,287 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+private let blue = EventColor(red: 0.2, green: 0.4, blue: 0.9)
+
+private func event(_ title: String, _ start: Date, _ end: Date, allDay: Bool = false) -> CalendarEvent {
+    CalendarEvent(id: title, title: title, start: start, end: end, isAllDay: allDay, calendarID: "home", color: blue)
+}
+
+/// Monday-first and Sunday-first calendars in UTC.
+private func weekCalendar(firstWeekday: Int, zone: String = "UTC") -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: zone)!
+    calendar.firstWeekday = firstWeekday
+    return calendar
+}
+
+private let monday = weekCalendar(firstWeekday: 2)
+private let sunday = weekCalendar(firstWeekday: 1)
+
+/// `at()` is Tuesday 8 December 2026, UTC.
+private func day(_ d: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+    at(hour, minute, day: d - 8)
+}
+
+struct CalendarPageTests {
+    @Test func startsTheWeekOnTheLocalesFirstDay() {
+        let now = day(8, 14, 35)
+
+        #expect(CalendarPage.current(.week, now: now, calendar: monday).range(calendar: monday)
+            == DateInterval(start: day(7), end: day(14)))
+        #expect(CalendarPage.current(.week, now: now, calendar: sunday).range(calendar: sunday)
+            == DateInterval(start: day(6), end: day(13)))
+    }
+
+    @Test func coversTheWholeWeeksAroundTheMonth() {
+        // December 2026 starts on a Tuesday and ends on a Thursday.
+        let page = CalendarPage.current(.month, now: day(8, 14), calendar: monday)
+
+        #expect(page.anchor == day(1))
+        #expect(page.range(calendar: monday) == DateInterval(start: day(0), end: day(35)))
+    }
+
+    @Test func showsTheAgendaFromTodayForAWeek() {
+        let page = CalendarPage.current(.agenda, now: day(8, 14, 35), calendar: monday)
+
+        #expect(page.range(calendar: monday) == DateInterval(start: day(8), end: day(15)))
+    }
+
+    @Test func pagesByAWeekOrAMonthAndBack() {
+        let week = CalendarPage.current(.week, now: day(8, 14), calendar: monday)
+        #expect(week.next(calendar: monday).anchor == day(14))
+        #expect(week.previous(calendar: monday).anchor == day(0))
+
+        let month = CalendarPage.current(.month, now: day(8, 14), calendar: monday)
+        #expect(month.next(calendar: monday).anchor == day(32))  // 1 January 2027
+        #expect(month.previous(calendar: monday).anchor == day(-29))  // 1 November
+
+        let agenda = CalendarPage.current(.agenda, now: day(8, 14), calendar: monday)
+        #expect(agenda.next(calendar: monday).anchor == day(15))
+    }
+
+    @Test func knowsWhetherItShowsToday() {
+        let week = CalendarPage.current(.week, now: day(8, 14), calendar: monday)
+
+        #expect(week.contains(day(8, 14), calendar: monday))
+        #expect(!week.next(calendar: monday).contains(day(8, 14), calendar: monday))
+    }
+
+    @Test func switchingModeKeepsThePlaceInTime() {
+        let nextMonth = CalendarPage.current(.month, now: day(8, 14), calendar: monday).next(calendar: monday)
+
+        let week = nextMonth.switched(to: .week, now: day(8, 14), calendar: monday)
+
+        #expect(week.range(calendar: monday).contains(day(32)))
+        // Back on the current month, the week is today's.
+        let current = CalendarPage.current(.month, now: day(8, 14), calendar: monday)
+        #expect(current.switched(to: .week, now: day(8, 14), calendar: monday).anchor == day(7))
+    }
+}
+
+struct WeekLayoutTests {
+    private let start = day(7)
+
+    @Test func putsEachEventInItsDaysColumn() {
+        let layout = WeekLayout.make([
+            event("Dentist", day(8, 10), day(8, 11)),
+            event("Market", day(12, 10), day(12, 12)),
+        ], start: start, now: day(8, 9), calendar: monday)
+
+        #expect(layout.days.map(\.day) == (7...13).map { day($0) })
+        #expect(layout.days[1].isToday)
+        #expect(layout.days[1].blocks.map(\.event.title) == ["Dentist"])
+        #expect(layout.days[5].blocks.map(\.event.title) == ["Market"])
+    }
+
+    @Test func setsOverlappingEventsSideBySide() {
+        let layout = WeekLayout.make([
+            event("Football", day(9, 18), day(9, 19)),
+            event("Parent meeting", day(9, 18, 30), day(9, 19, 30)),
+            event("Choir", day(9, 18, 45), day(9, 20, 15)),
+            event("Late call", day(9, 21), day(9, 22)),
+        ], start: start, now: day(8, 9), calendar: monday)
+
+        let blocks = layout.days[2].blocks
+        let columns = Dictionary(uniqueKeysWithValues: blocks.map { ($0.event.title, ($0.column, $0.columns)) })
+        #expect(columns["Football"]! == (0, 3))
+        #expect(columns["Parent meeting"]! == (1, 3))
+        #expect(columns["Choir"]! == (2, 3))
+        // Not overlapping anything: the full width.
+        #expect(columns["Late call"]! == (0, 1))
+    }
+
+    @Test func reusesAColumnOnceItsEventHasEnded() {
+        let layout = WeekLayout.make([
+            event("Team call", day(10, 9), day(10, 10)),
+            event("Physio", day(10, 9, 30), day(10, 10, 15)),
+            event("Coffee", day(10, 10), day(10, 10, 30)),
+        ], start: start, now: day(8, 9), calendar: monday)
+
+        let columns = Dictionary(uniqueKeysWithValues: layout.days[3].blocks.map { ($0.event.title, ($0.column, $0.columns)) })
+        #expect(columns["Team call"]! == (0, 2))
+        #expect(columns["Physio"]! == (1, 2))
+        #expect(columns["Coffee"]! == (0, 2))
+    }
+
+    @Test func keepsAllDayEventsInTheirOwnRowOnEveryDayTheyCover() {
+        let layout = WeekLayout.make([
+            event("Dad in Berlin", day(9), day(12), allDay: true),
+        ], start: start, now: day(8, 9), calendar: monday)
+
+        #expect(layout.days.map { $0.allDay.map(\.title) } == [[], [], ["Dad in Berlin"], ["Dad in Berlin"], ["Dad in Berlin"], [], []])
+        #expect(layout.days.allSatisfy { $0.blocks.isEmpty })
+    }
+
+    @Test func splitsAnEventAcrossMidnight() {
+        let layout = WeekLayout.make([
+            event("Night train", day(11, 22), day(12, 6, 30)),
+        ], start: start, now: day(8, 9), calendar: monday)
+
+        let friday = layout.days[4].blocks[0]
+        let saturday = layout.days[5].blocks[0]
+        #expect(friday.start == day(11, 22) && friday.end == day(12))
+        #expect(friday.endsAfterDay && !friday.startsBeforeDay)
+        #expect(saturday.start == day(12) && saturday.end == day(12, 6, 30))
+        #expect(saturday.startsBeforeDay)
+        // The grid opens at midnight to show the morning part.
+        #expect(layout.hours.lowerBound == 0)
+    }
+
+    @Test func showsADayCoveredByATimedEventAsAllDay() {
+        let layout = WeekLayout.make([
+            event("Conference", day(8, 9), day(10, 17)),
+        ], start: start, now: day(8, 9), calendar: monday)
+
+        #expect(layout.days[2].allDay.map(\.title) == ["Conference"])
+        #expect(layout.days[2].blocks.isEmpty)
+        #expect(layout.days[1].blocks.map(\.event.title) == ["Conference"])
+        #expect(layout.days[3].blocks.map(\.event.title) == ["Conference"])
+    }
+
+    @Test func opensTheHoursFromSevenToElevenAndWidensForEarlyOrLateEvents() {
+        let plain = WeekLayout.make([event("Lunch", day(8, 12), day(8, 13))], start: start, now: day(8, 9), calendar: monday)
+        #expect(plain.hours == 7...23)
+
+        let wide = WeekLayout.make([
+            event("Gym", day(9, 5, 30), day(9, 6, 30)),
+        ], start: start, now: day(8, 9), calendar: monday)
+        #expect(wide.hours == 5...23)
+
+        let toMidnight = WeekLayout.make([
+            event("Party", day(12, 23), day(13, 0)),
+        ], start: start, now: day(8, 9), calendar: monday)
+        #expect(toMidnight.hours == 7...24)
+    }
+
+    @Test func fadesWhatIsOver() {
+        let layout = WeekLayout.make([
+            event("School run", day(8, 8), day(8, 8, 45)),
+            event("Swimming", day(8, 16, 30), day(8, 17, 30)),
+        ], start: start, now: day(8, 14, 35), calendar: monday)
+
+        #expect(layout.days[1].blocks.map(\.isOver) == [true, false])
+    }
+
+    @Test func placesTimesByTheClockOnTheDayClocksGoForward() {
+        // 29 March 2026 in Berlin skips 02:00–03:00: 03:00 is only two hours
+        // after midnight, but sits on the 03 line.
+        let berlin = weekCalendar(firstWeekday: 2, zone: "Europe/Berlin")
+        let sunday = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29))!
+        let three = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 3))!
+        let halfFour = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 4, minute: 30))!
+        let monday = berlin.date(from: DateComponents(year: 2026, month: 3, day: 30))!
+
+        #expect(WeekLayout.hour(of: three, in: sunday, calendar: berlin) == 3)
+        #expect(WeekLayout.hour(of: halfFour, in: sunday, calendar: berlin) == 4.5)
+        #expect(WeekLayout.hour(of: monday, in: sunday, calendar: berlin) == 24)
+        #expect(WeekLayout.hour(of: sunday.addingTimeInterval(-60), in: sunday, calendar: berlin) == 0)
+    }
+
+    @Test func keepsSevenDaysOnTheDayClocksGoForward() {
+        let berlin = weekCalendar(firstWeekday: 2, zone: "Europe/Berlin")
+        let weekStart = berlin.date(from: DateComponents(year: 2026, month: 3, day: 23))!
+        let sundayLunch = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 12))!
+
+        let layout = WeekLayout.make([
+            event("Lunch", sundayLunch, sundayLunch.addingTimeInterval(3600)),
+        ], start: weekStart, now: weekStart, calendar: berlin)
+
+        #expect(layout.days.count == 7)
+        #expect(layout.days.allSatisfy { berlin.component(.hour, from: $0.day) == 0 })
+        #expect(layout.days[6].blocks.map(\.event.title) == ["Lunch"])
+    }
+}
+
+struct MonthLayoutTests {
+    @Test func laysOutWholeWeeksFromTheLocalesFirstDay() {
+        let layout = MonthLayout.make([], month: day(1), now: day(8, 9), calendar: monday)
+
+        #expect(layout.weeks.count == 5)
+        #expect(layout.weeks.allSatisfy { $0.count == 7 })
+        #expect(layout.weeks[0][0].day == day(0))  // Monday 30 November
+        #expect(!layout.weeks[0][0].inMonth)
+        #expect(layout.weeks[0][1].inMonth)
+        #expect(layout.weeks[1][1].isToday)
+    }
+
+    @Test func listsAllDayEventsFirstThenTimedInOrder() {
+        let layout = MonthLayout.make([
+            event("Swimming", day(8, 16, 30), day(8, 17, 30)),
+            event("School run", day(8, 8), day(8, 8, 45)),
+            event("Recycling day", day(8), day(9), allDay: true),
+            event("Dad in Berlin", day(9), day(12), allDay: true),
+        ], month: day(1), now: day(8, 9), calendar: monday)
+
+        let tuesday = layout.weeks[1][1]
+        #expect(tuesday.events.map(\.title) == ["Recycling day", "School run", "Swimming"])
+        #expect(layout.weeks[1][2].events.map(\.title) == ["Dad in Berlin"])
+        #expect(layout.weeks[1][4].events.map(\.title) == ["Dad in Berlin"])
+        #expect(layout.weeks[1][5].events.isEmpty)
+    }
+
+    @Test func needsSixWeeksForSomeMonths() {
+        // August 2026 starts on a Saturday: six Monday-first rows.
+        let august = monday.date(from: DateComponents(year: 2026, month: 8, day: 1))!
+
+        #expect(MonthLayout.make([], month: august, now: day(8), calendar: monday).weeks.count == 6)
+    }
+}
+
+struct AgendaPageTests {
+    @Test func startsALaterPageOnItsOwnDayAndFadesOnlyWhatIsOver() {
+        let days = Agenda.days([
+            event("Market", day(19, 10), day(19, 12)),
+        ], from: day(15), count: 7, now: day(8, 14), calendar: monday)
+
+        #expect(days.map(\.day) == (15...21).map { day($0) })
+        #expect(days[4].timed.map(\.isOver) == [false])
+    }
+}
+
+struct AgendaColumnsTests {
+    private func agendaDay(_ d: Int, events count: Int) -> AgendaDay {
+        let timed = (0..<count).map { i in
+            AgendaEntry(event: event("e\(d)-\(i)", day(d, 9 + i), day(d, 10 + i)), startsBeforeDay: false, endsAfterDay: false, isOver: false)
+        }
+        return AgendaDay(day: day(d), allDay: [], timed: timed)
+    }
+
+    @Test func splitsTheDaysInOrderSoBothColumnsAreAboutAsLong() {
+        let days = [agendaDay(8, events: 6), agendaDay(9, events: 2), agendaDay(10, events: 1), agendaDay(11, events: 3), agendaDay(12, events: 2)]
+
+        let (left, right) = Agenda.columns(days)
+
+        #expect(left.map(\.day) == [day(8), day(9)])
+        #expect(right.map(\.day) == [day(10), day(11), day(12)])
+    }
+
+    @Test func dropsEmptyDaysButKeepsToday() {
+        let days = [agendaDay(8, events: 0), agendaDay(9, events: 0), agendaDay(10, events: 2)]
+
+        let (left, right) = Agenda.columns(days, keeping: day(8))
+
+        #expect((left + right).map(\.day) == [day(8), day(10)])
+    }
+}
