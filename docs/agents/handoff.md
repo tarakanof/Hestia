@@ -64,6 +64,27 @@ Hestia as a touch) and closes and locks after 5 quiet minutes. The `client_id` p
   PlaceholderScreen removed), `Hestia/RootView.swift`
 - `HestiaTests/CalendarModelTests.swift`
 
+#22 adds native buttons for chosen Home Assistant entities:
+`HestiaKit/Sources/HestiaKit/HomeAssistant/HAWebSocket*.swift` (a WebSocket
+client behind the small `HAEntityLink` protocol: `states()`, `subscribe`,
+`callService`), `HAEntity.swift` (states, compressed `subscribe_entities`
+events, tap actions, the 12-button list), `HAButtonsModel`, the Home Assistant
+screen (`HomeAssistantScreen`, replacing its `ComingScreen`) and Settings ›
+Home Assistant › Buttons (`HAButtonsSettings`). The socket connects only while
+the screen or Settings needs it. Written next to the ha-device thread's
+WebSocket work (#9 part 2 / #21), which wasn't pushed yet: reconcile the two at
+merge (same `HAWebSocket` file prefix).
+
+## Files changed (#22)
+
+- `HestiaKit/Sources/HestiaKit/HomeAssistant/HAJSON.swift`, `HAEntity.swift`,
+  `HAWebSocketMessage.swift`, `HAWebSocketClient.swift`, `HASession.swift`
+  (`renewAccessToken`), their tests
+- `Hestia/App/HAButtonsModel.swift`, `Hestia/Platform/HAWebSocketPlatform.swift`,
+  `Hestia/Screens/HomeAssistantScreen.swift`, `Hestia/Screens/HAButtonsSettings.swift`,
+  `Hestia/Platform/Log.swift` (`ha-buttons`), `Hestia/RootView.swift`,
+  `Hestia/Screens/SettingsSheet.swift`, `HestiaTests/HAButtonsModelTests.swift`
+
 ## Tests run
 
 - #6: `./scripts/check.sh` green (54 HestiaKit, 13 app tests). Simulator: the
