@@ -20,6 +20,14 @@ struct RootView: View {
     @StateObject private var haDashboard: HADashboardModel
     @StateObject private var panelFeed = PanelFeed()
     @StateObject private var control = PanelControl()
+    @StateObject private var presence: PresenceModel = {
+        let debug = DebugOptions.current
+        if debug.fakeCamera {
+            let camera = FakeCamera(fallback: debug.simulatePerson ? "person" : "nobody")
+            return PresenceModel(camera: camera, permission: FakeCameraPermission())
+        }
+        return PresenceModel(camera: FrontCamera(), permission: SystemCameraPermission())
+    }()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @StateObject private var panelSettings = PanelSettingsModel()
     @State private var showsSettings = false
@@ -79,8 +87,11 @@ struct RootView: View {
                 }
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
+        }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, presence: presence, panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -99,18 +110,19 @@ struct RootView: View {
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .task { await calendar.start() }
+        .task {
+            presence.connect(model)
+            // One permission prompt at a time: the calendar's, then the camera's.
+            await calendar.start()
+            await presence.start()
+        }
+        .task { await presence.run() }
         .task { await homeAssistant.load() }
         .task {
             if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
         }
         .task(id: homeAssistant.status) {
             await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
-        }
-        .onAppear {
-            if DebugOptions.current.simulatePerson {
-                model.send(.presence(personSeen: true))
-            }
         }
         .task {
             while !Task.isCancelled {
@@ -144,6 +156,7 @@ struct RootView: View {
         }
         .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { state in
+            presence.displayStateChanged(state)
             control.displayChanged()
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
@@ -157,7 +170,9 @@ struct RootView: View {
                 model.send(.tick)
                 // Calendar access may have been changed in Settings meanwhile.
                 Task { await calendar.start() }
+                presence.refreshAccess()
             }
+            presence.setInFront(phase == .active)
             applyBrightness(in: phase)
         }
     }
@@ -200,6 +215,8 @@ struct RootView: View {
         // only the levels the panel settles on.
         if screenBrightness.set(level), panelSettings.preview == nil {
             Log.brightness(level)
+            // The camera must not take Hestia's own dimming for a person.
+            presence.brightnessChanged()
         }
     }
 }

@@ -19,6 +19,10 @@ enum Log {
     static let calendar = Logger(subsystem: subsystem, category: "calendar")
     /// Sign-in state and error kinds only: never tokens or the server address.
     static let homeAssistant = Logger(subsystem: subsystem, category: "ha")
+    /// Camera access and the presence result (person seen / nobody seen) only:
+    /// never images.
+    static let presence = Logger(subsystem: subsystem, category: "presence")
+
     /// The buttons screen and its WebSocket link: condition, counts, domains
     /// and services. Never entity IDs or names, never tokens.
     static let haButtons = Logger(subsystem: subsystem, category: "ha-buttons")

@@ -7,6 +7,7 @@ import SwiftUI
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
+    @ObservedObject var presence: PresenceModel
     @ObservedObject var panel: PanelSettingsModel
     @ObservedObject var haButtons: HAButtonsModel
     @ObservedObject var haDashboard: HADashboardModel
@@ -24,6 +25,7 @@ struct SettingsSheet: View {
                     Form {
                         PanelDisplaySections(panel: panel)
                         ThemeSection(panel: panel)
+                        PresenceSection(presence: presence, onActivity: onActivity)
                         homeAssistantSection
                         PinSection(lock: lock, onActivity: onActivity)
                     }

@@ -30,6 +30,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   so Glance is also seen on the way from Active back to Ambient.
 - **Presence**: whether a person is in front of the panel, from sampled
   front-camera frames run through Vision person detection, on the device.
+  One frame every few seconds (start the camera, let exposure settle, keep one
+  frame, stop); one frame with a person is "person seen", two in a row without
+  is "nobody seen". Frames too dark to look at count as nobody; frames taken
+  right after Hestia changes the brightness are ignored, so its own dimming
+  never wakes it. Off (turned off in Settings, camera denied or missing):
+  touch only, and Active falls back straight to Ambient. At night the camera
+  is off unless Settings › Presence › **Also at night** is on; then a person
+  seen wakes Night into Glance.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (Agenda /
   Week / Month), Weather, Dashboard. Picked from the **button bar** along the
   bottom, which Active always shows; it returns to Today whenever Active ends.
@@ -45,8 +53,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
   leaves Active. Sections: Brightness (one level per display state, previewed
-  live while a slider is dragged), Night hours, Timeouts, Theme, Home Assistant and
-  Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
+  live while a slider is dragged), Night hours, Timeouts, Theme, Presence, Home Assistant
+  and Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
   HestiaKit, UserDefaults); the PIN stays in the Keychain. Every change applies
   at once. A forgotten PIN: delete Hestia and install it again, which clears
   the PIN and the panel settings (only the supervising Mac can do that on a

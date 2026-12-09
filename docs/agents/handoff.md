@@ -9,7 +9,7 @@ v1 design agreed (2026-12-08) and split into GitHub issues #1 (PRD) and #2–#11
 #3 added the project skeleton and the `cfgutil` device-testing loop.
 #4 adds the display state machine (`HestiaKit/Sources/HestiaKit/DisplayState`),
 the Ambient and Night clocks, placeholder Glance and Active screens, touch input
-and per-state brightness. Presence is never "seen" until #7.
+and per-state brightness. #7 adds presence (see "Presence (#7)" below).
 #15 adds `os.Logger` messages (launch, scene, display state, brightness) and
 `scripts/device.sh`, so agents check the wall iPad through its logs.
 #6 part 1 adds the calendar: `HestiaKit/Sources/HestiaKit/Calendar` (today and
@@ -164,6 +164,8 @@ changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
 
 - `./scripts/check.sh`: HestiaKit and app tests green in the iPad (A16) simulator.
 - Simulator: Ambient → tap → Active → Glance (2 min) → Ambient (2 more min).
+  Since #7 the simulator has no camera, so presence is off and Active falls
+  back straight to Ambient; launch with `-fake-camera` to get Glance.
 - iPad (#15): `scripts/device.sh run` installed the build; `scripts/device.sh
   logs` showed `launch`, `scene active`, `brightness 0.25`, `state ambient ->
   active on touch`, `brightness 0.80`.
@@ -186,15 +188,47 @@ needs the WeatherKit capability turned on for the app ID first.
 
 ## Follow-ups
 
-- #7: with the camera denied, the spec wants Ambient ↔ Active only (no Glance).
 - #8: touches on the system keyboard are in another window and don't restart the
   Active timeout.
 - Optional: connect Xcode's MCP bridge (`xcrun mcpbridge`) to agent sessions.
 - Frame fonts are system stand-ins (compressed SF, New York serif); bundling
   Archivo / Instrument Serif needs a follow-up issue.
-- Debug launch arguments: `-sample-calendar` (fictional events) and
-  `-simulate-person` (start in Glance); Release builds ignore them.
+- Debug launch arguments: `-sample-calendar` (fictional events),
+  `-simulate-person` (the fake camera showing a person, so Glance),
+  `-fake-camera` (frames from `Library/Caches/fake-camera.txt`: `person`,
+  `nobody`, `dark`) and `-presence-overlay`; Release builds ignore them.
 - Write the repo's review profile, `docs/agents/pr-review.md`.
+
+## Presence (#7, PR #25)
+
+Summary: `HestiaKit/Sources/HestiaKit/Presence` (`PresencePolicy`: interval per
+display state, darkness skip, debounce, brightness guard; `PresenceMonitor`:
+the loop) and `DisplaySettings.presence` (`off` → touch only, Active back to
+Ambient; `dayAndNight` → a person seen wakes Night into Glance). App:
+`FrontCamera` (one frame per round, Vision body then face), `PresenceModel`
+(permission after the calendar prompt, switches in `UserDefaults`),
+Settings › Presence, `FakeCamera` for the simulator.
+
+Files changed: `HestiaKit/Sources/HestiaKit/Presence/`, `DisplayState/`, their
+tests; `Hestia/App/PresenceModel.swift`, `Hestia/Platform/FrontCamera.swift`,
+`FakeCamera.swift`, `MemoryFootprint.swift`, `Log.swift`,
+`Hestia/Screens/PresenceSection.swift`, `SettingsSheet.swift`,
+`Hestia/RootView.swift`, `Hestia/App/DisplayModel.swift`, `DebugOptions.swift`;
+`HestiaTests/PresenceModelTests.swift`, `AppConfigurationTests.swift`; `CONTEXT.md`.
+
+Tests run: see PR #25.
+
+Risks: thresholds (3 s interval, darkness 0.06, body confidence 0.5) untried
+on the iPad; camera duty about 1 s in 4 (heat, memory: a summary line with
+the memory footprint is logged every 10 minutes); Glance at night (opt-in)
+uses the Active brightness.
+
+Next action: the owner's iPad check in PR #25, then tune the defaults from
+the log.
+
+Follow-ups: move the switches into #8's `PanelSettings` and add the sample
+interval; a night Glance brightness (#8); presence as an HA occupancy sensor
+(#9 part 2).
 
 ## Docs updated
 

@@ -50,6 +50,10 @@ final class DisplayModel: ObservableObject {
 
     /// Settings changed: they apply now, without a restart.
     func apply(_ settings: DisplaySettings) {
+        // Presence comes from PresenceModel (its switches and the camera
+        // permission), not from the panel settings.
+        var settings = settings
+        settings.presence = machine.settings.presence
         guard settings != machine.settings else { return }
         machine.update(settings, at: now())
         publish(cause: .tick)
@@ -63,6 +67,16 @@ final class DisplayModel: ObservableObject {
             if state != .active { screen = .today }
             onChange(change)
         }
+    }
+
+    /// What presence may change: off (touch only), by day, or also at night.
+    var presence: DisplayPresence { machine.settings.presence }
+
+    func setPresence(_ presence: DisplayPresence) {
+        guard presence != machine.settings.presence else { return }
+        machine.settings.presence = presence
+        // Applies now, not with the next tick.
+        send(.tick)
     }
 
     /// Home Assistant woke the panel, on a screen when given.

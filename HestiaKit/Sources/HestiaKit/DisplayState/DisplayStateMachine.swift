@@ -102,9 +102,16 @@ public struct DisplayStateMachine: Sendable {
         }
         wasNight = isNight
 
+        let presence = settings.presence
+        // A person seen counts only while presence is on.
+        let personPresent = personPresent && presence != .off
+        let wakesNight = isNight && presence == .dayAndNight
+
         if state == .active, now.timeIntervalSince(countdownStart) >= settings.touchTimeout {
-            if isNight {
+            if isNight, !(wakesNight && personPresent) {
                 state = .night
+            } else if presence == .off {
+                state = .ambient
             } else {
                 state = .glance
                 // Counted from when Active expired, even if this input is late.
@@ -116,9 +123,10 @@ public struct DisplayStateMachine: Sendable {
         }
         if state == .glance, !personPresent,
            now.timeIntervalSince(countdownStart) >= settings.personTimeout {
-            state = .ambient
+            state = isNight ? .night : .ambient
         }
-        if state == .ambient, personPresent {
+        if state == .ambient || (state == .night && wakesNight), personPresent {
+            if state == .night { countdownStart = now }
             state = .glance
         }
     }

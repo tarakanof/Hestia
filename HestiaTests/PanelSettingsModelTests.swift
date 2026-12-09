@@ -79,4 +79,15 @@ struct DisplaySettingsWiringTests {
         model.send(.tick)
         #expect(model.state == .night)
     }
+
+    /// Presence comes from its own switches and the camera permission; saving
+    /// other settings must not turn it back on.
+    @Test func savedSettingsKeepThePresenceSwitch() {
+        let model = DisplayModel()
+        model.setPresence(.off)
+        var settings = PanelSettings.defaults
+        settings.activeTimeout = 30
+        model.apply(settings.display)
+        #expect(model.presence == .off)
+    }
 }
