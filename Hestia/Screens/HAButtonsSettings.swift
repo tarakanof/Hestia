@@ -34,17 +34,13 @@ struct HAButtonsSettings: View {
         }
         .navigationTitle("Buttons")
         .toolbar { EditButton() }
-        .task { await loadIfNeeded() }
+        // Fresh each time, so entities added in HA since can be picked.
+        .task { await buttons.loadCatalog() }
     }
 
     private func entity(_ id: String) -> HAEntityState? {
         guard case .loaded(let all) = buttons.catalog else { return nil }
         return all.first { $0.entityID == id }
-    }
-
-    private func loadIfNeeded() async {
-        if case .loaded = buttons.catalog { return }
-        await buttons.loadCatalog()
     }
 }
 
@@ -94,6 +90,7 @@ struct HAEntityPicker: View {
         }
         .searchable(text: $query, prompt: "Search by name")
         .onChange(of: query) { _ in onActivity() }
+        .refreshable { await buttons.loadCatalog() }
         .navigationTitle("Add Buttons")
         .task {
             if case .loaded = buttons.catalog { return }

@@ -282,6 +282,16 @@ struct HAWebSocketClientTests {
         #expect(connector.count == 0)
     }
 
+    @Test func aLaterSubscriptionAlsoHearsItIsSignedOut() async throws {
+        let access = FakeAccess()
+        await access.signOut()
+        let client = makeClient(access, FakeConnector())
+        var first = await client.subscribe(["light.kitchen"]).makeAsyncIterator()
+        #expect(await first.next() == .signedOut)
+        var second = await client.subscribe(["light.kitchen"]).makeAsyncIterator()
+        #expect(await second.next() == .signedOut)
+    }
+
     @Test func aCommandFailsAtOnceWhileTheConnectionIsDown() async throws {
         let connector = FakeConnector()
         let gate = Mailbox<Void>()

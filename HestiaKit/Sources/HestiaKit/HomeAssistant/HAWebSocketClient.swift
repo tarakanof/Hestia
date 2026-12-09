@@ -175,6 +175,8 @@ public actor HAWebSocketClient: HAEntityLink {
     private func run() async {
         var tries = 0
         var renew = false
+        // Checks the sign-in afresh, and tells everyone again if it's still gone.
+        if phase == .signedOut { phase = .idle }
         while users > 0 {
             guard let server = await access.server else { return stopSignedOut() }
             enter(.connecting)

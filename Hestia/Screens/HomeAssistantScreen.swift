@@ -28,6 +28,10 @@ struct HomeAssistantScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
+        // The link found the panel signed out: Settings should say so too.
+        .onChange(of: buttons.connection) { connection in
+            if connection == .signedOut { Task { await homeAssistant.recheck() } }
+        }
         // A new choice, or a new sign-in, starts a new subscription.
         .task(id: FollowKey(signedIn: isSignedIn, ids: buttons.chosen.ids)) {
             guard isSignedIn, !buttons.chosen.ids.isEmpty else { return }
