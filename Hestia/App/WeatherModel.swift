@@ -40,7 +40,7 @@ enum WeatherProblem: Equatable {
 
     var message: String {
         switch self {
-        case .notAllowed: "Apple Weather isn't set up for this build of Hestia yet."
+        case .notAllowed: "Not set up for this build of Hestia yet (WeatherKit is off for its App ID)."
         case .noLocation: "Type a city below, or sign in to Home Assistant, so Apple Weather knows where the panel is."
         case .noEntity: "Home Assistant has no weather entity. Add a weather integration in Home Assistant."
         case .signedOut: "Sign in to Home Assistant to use its weather."
