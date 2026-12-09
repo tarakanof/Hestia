@@ -323,4 +323,61 @@ struct CalendarModelTests {
 
         #expect(model.events.isEmpty)
     }
+
+    @Test func loadsThePageTheCalendarScreenShowsAsWell() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        await model.browse(DateInterval(start: at(0, day: 6), end: at(0, day: 13)))
+
+        #expect(source.asked.last == DateInterval(start: at(0), end: at(0, day: 13)))
+    }
+
+    @Test func doesNotReloadForAPageAlreadyLoaded() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+        await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 6)))
+
+        await model.browse(DateInterval(start: at(0), end: at(0, day: 5)))
+
+        #expect(source.asked.count == 2)
+    }
+
+    @Test func goesBackToTodayAndTomorrowOnceBrowsingStops() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+        await model.browse(DateInterval(start: at(0, day: -30), end: at(0, day: -23)))
+
+        await model.browse(nil)
+        await model.reload()
+
+        #expect(source.asked.count == 3)
+        #expect(source.asked.last == DateInterval(start: at(0), end: at(0, day: 2)))
+    }
+
+    @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
+        let source = FakeSource()
+        var time = at(23, 59)
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { time }
+        )
+        await model.start()
+        await model.browse(DateInterval(start: at(0, day: -7), end: at(0)))
+
+        await model.tick()  // same day, even though the loaded range starts a week ago
+        #expect(source.asked.count == 2)
+        time = at(0, 1, day: 1)
+        await model.tick()
+
+        #expect(source.asked.count == 3)
+    }
 }

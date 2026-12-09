@@ -60,9 +60,16 @@ public enum Agenda {
     public static func days(
         _ events: [CalendarEvent], now: Date, count: Int, calendar: Calendar
     ) -> [AgendaDay] {
-        let today = calendar.startOfDay(for: now)
+        days(events, from: now, count: count, now: now, calendar: calendar)
+    }
+
+    /// `count` days from the day `from` falls on; `now` decides what is over.
+    public static func days(
+        _ events: [CalendarEvent], from: Date, count: Int, now: Date, calendar: Calendar
+    ) -> [AgendaDay] {
+        let first = calendar.startOfDay(for: from)
         return (0..<count).map { offset in
-            let start = calendar.date(byAdding: .day, value: offset, to: today)!
+            let start = calendar.date(byAdding: .day, value: offset, to: first)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
             let interval = DateInterval(start: start, end: end)
             let onDay = events.filter { $0.overlaps(interval) }

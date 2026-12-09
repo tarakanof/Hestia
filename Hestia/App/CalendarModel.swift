@@ -31,6 +31,10 @@ final class CalendarModel: ObservableObject {
     private var refreshEvery: TimeInterval?
     private let now: () -> Date
     private var loadedRange: DateInterval?
+    /// The day the last good load was for; a new day reloads.
+    private var loadedDay: Date?
+    /// The page the Calendar screen shows, loaded next to today and tomorrow.
+    private var browsing: DateInterval?
     private var lastAttempt: Date?
     private var lastFailed = false
     private var observer: ObserverToken?
@@ -94,7 +98,7 @@ final class CalendarModel: ObservableObject {
         guard access == .granted else { return }
         // After a failure, wait a minute whatever is due, new day included.
         if lastFailed, let lastAttempt, now().timeIntervalSince(lastAttempt) < Self.retryAfter { return }
-        if let loadedRange, !calendar.isDate(loadedRange.start, inSameDayAs: now()) {
+        if let loadedDay, !calendar.isDate(loadedDay, inSameDayAs: now()) {
             await reload()
         } else if let refreshEvery, let lastAttempt,
                   now().timeIntervalSince(lastAttempt) >= (lastFailed ? Self.retryAfter : refreshEvery) {
@@ -106,13 +110,15 @@ final class CalendarModel: ObservableObject {
         guard access == .granted else { return }
         generation += 1
         let mine = generation
-        let range = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
+        let range = wantedRange()
+        let day = calendar.startOfDay(for: now())
         lastAttempt = now()
         do {
             let loaded = try await source.events(in: range)
             guard mine == generation else { return }
             events = loaded
             loadedRange = range
+            loadedDay = day
             lastFailed = false
             Log.calendar.notice("loaded \(self.events.count, privacy: .public) events")
         } catch {
@@ -124,11 +130,28 @@ final class CalendarModel: ObservableObject {
         }
     }
 
+    /// Also loads `range` (a Calendar page) until called with nil; reloads
+    /// only when it isn't loaded yet.
+    func browse(_ range: DateInterval?) async {
+        browsing = range
+        guard access == .granted, let range else { return }
+        if let loadedRange, loadedRange.start <= range.start, loadedRange.end >= range.end { return }
+        await reload()
+    }
+
+    /// Today and tomorrow, stretched to cover the page being browsed.
+    private func wantedRange() -> DateInterval {
+        let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
+        guard let browsing else { return agenda }
+        return DateInterval(start: min(agenda.start, browsing.start), end: max(agenda.end, browsing.end))
+    }
+
     /// Forgets what was read, and drops any reload still in flight.
     private func forget() {
         generation += 1
         events = []
         loadedRange = nil
+        loadedDay = nil
         lastAttempt = nil
         lastFailed = false
     }

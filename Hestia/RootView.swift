@@ -120,8 +120,7 @@ struct RootView: View {
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
         case .today: GlanceScreen(calendar: calendar)
-        case .calendar:
-            ComingScreen(title: "Calendar", detail: "Coming soon: Agenda, Week and Month.")
+        case .calendar: CalendarScreen(calendar: calendar)
         case .weather:
             ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
         case .dashboard:
