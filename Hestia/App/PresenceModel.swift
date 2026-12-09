@@ -135,7 +135,8 @@ final class PresenceModel: ObservableObject {
 
     private func sampled(_ sample: PresenceSample) {
         lastSample = sample
-        Log.presence.debug("frame \(sample.observation?.logName ?? "failed", privacy: .public) in \(sample.duration, format: .fixed(precision: 2), privacy: .public) s")
+        let ignored = sample.decision == .ignored ? " (ignored)" : ""
+        Log.presence.debug("frame \(sample.observation?.logName ?? "failed", privacy: .public)\(ignored, privacy: .public) in \(sample.duration, format: .fixed(precision: 2), privacy: .public) s")
         if let line = summary.add(sample) {
             Log.presence.notice("\(line, privacy: .public)")
         }
