@@ -16,6 +16,7 @@ struct RootView: View {
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
     @StateObject private var haDashboard: HADashboardModel
+    @StateObject private var weather: WeatherModel
     @StateObject private var panelFeed = PanelFeed()
     @StateObject private var control = PanelControl()
     @StateObject private var presence: PresenceModel = {
@@ -64,14 +65,15 @@ struct RootView: View {
             grant: { server, renew in try await session.accessGrant(for: server, renew: renew) },
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
+        _weather = StateObject(wrappedValue: WeatherModel.live(session: session))
     }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch model.state {
-            case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar)
-            case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar)
+            case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+            case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
             case .active:
                 VStack(spacing: 0) {
                     activeScreen
@@ -96,6 +98,7 @@ struct RootView: View {
             SettingsSheet(
                 lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
                 panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard,
+                weather: weather,
                 onActivity: { settingsIdle?.activity(at: Date()) },
                 calendarSources: Self.calendarSources,
                 onCalendarColorChange: { Task { await calendar.reload() } }
@@ -116,6 +119,9 @@ struct RootView: View {
             if Self.calendarSources.select(for: status, in: calendar) {
                 Task { await calendar.start() }
             }
+        }
+        .onChange(of: homeAssistant.status) { status in
+            if status != .signingIn { Task { await weather.signInChanged() } }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
@@ -164,6 +170,7 @@ struct RootView: View {
                 model.send(.tick)
                 haDashboard.tick(now: Date())
                 control.tick()
+                Task { await weather.tick() }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -203,10 +210,9 @@ struct RootView: View {
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar)
+        case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
         case .calendar: CalendarScreen(calendar: calendar)
-        case .weather:
-            ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
+        case .weather: WeatherScreen(weather: weather)
         case .dashboard:
             HomeAssistantScreen(
                 homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings

@@ -115,6 +115,41 @@ Hestia as a touch) and closes and locks after 5 quiet minutes. The `client_id` p
   PlaceholderScreen removed), `Hestia/RootView.swift`
 - `HestiaTests/CalendarModelTests.swift`
 
+## Weather (#5)
+
+#5 adds weather on Ambient (the serif note, temperature, condition, high/low),
+Glance (temperature, the next six hours with rain shaded, "Next days" bars) and
+the Weather screen behind the Weather button (now, 24 hours, the week).
+
+- `HestiaKit/Sources/HestiaKit/Weather/`: the model (`WeatherReport`, conditions
+  in Celsius), `WeatherNote` ("Coat. Rain from 18:00."), `WeatherRefresh` (every
+  20 min, retry after 5 min, stale mark after 40 min, dropped after a day),
+  `WeatherSourceChoice` (Automatic = Home Assistant when signed in, else Apple
+  Weather), `WeatherText`, and `HAWeatherSource` (entity state + the
+  `weather.get_forecasts` action with `return_response`; home location from
+  `/api/config`; fails closed).
+- App: `WeatherModel` (refresh, fallback, cache in Application Support,
+  settings in UserDefaults `weather.settings`), `AppleWeather` (WeatherKit),
+  `CityFinder` (forward geocoding, no location permission), Settings › Weather
+  (source, HA entity, city). Debug: `-sample-weather`.
+- WeatherKit: `Config/Hestia.entitlements` adds `com.apple.developer.weatherkit`.
+  Apple Weather also needs the WeatherKit App Service on the App ID (owner, in
+  the developer portal); until then Automatic uses Home Assistant's weather.
+- Apple Weather's mark shows wherever its data does; its legal page opens from
+  the Weather screen ("Other data sources") in an in-app Safari view.
+
+Files changed (#5): `HestiaKit/Sources/HestiaKit/Weather/`, its tests,
+`Hestia/App/WeatherModel.swift`, `WeatherWiring.swift`, `DebugOptions.swift`,
+`Hestia/Platform/AppleWeather.swift`, `WeatherNames.swift`, `CityFinder.swift`,
+`Log.swift`, `Hestia/Screens/Weather*.swift`, `AmbientScreen.swift`,
+`GlanceScreen.swift`, `SettingsSheet.swift`, `RootView.swift`,
+`Config/Hestia.entitlements`, `Hestia.xcodeproj/project.pbxproj`,
+`HestiaTests/WeatherModelTests.swift`.
+
+Follow-ups (#5): move `weather.settings` into #8's `PanelSettings`; the legal
+page's Safari view lets someone browse the web from the panel (Single App Mode
+still keeps them in Hestia); the Night screen shows no weather yet.
+
 ## Calendar from Home Assistant (#18, PR stacked on #20)
 
 `HestiaKit/Sources/HestiaKit/HomeAssistant/HACalendarAPI.swift` (strict parsing
@@ -190,6 +225,10 @@ changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
   calendar prompt, the empty state, sample data (`-sample-calendar
   -simulate-person`), and an event added in the Calendar app appearing in Hestia
   without a relaunch.
+- #5: `./scripts/check.sh` green (150 HestiaKit with 2 live ones skipped, 50
+  app tests). Simulator: sample weather on Ambient, Glance and the Weather
+  screen; the throwaway Home Assistant's demo weather; the Apple Weather
+  problem line while WeatherKit is off for the App ID.
 
 - `./scripts/check.sh`: HestiaKit and app tests green in the iPad (A16) simulator.
 - Simulator: Ambient → tap → Active → Glance (2 min) → Ambient (2 more min).

@@ -1,10 +1,11 @@
 import HestiaKit
 import SwiftUI
 
-/// Someone is in front of the panel: the clock, the next event, and today's
-/// and tomorrow's agenda (Frame theme). Weather joins the top row with #5.
+/// Someone is in front of the panel: the clock and the weather, the next
+/// event, today's and tomorrow's agenda, and the coming days (Frame theme).
 struct GlanceScreen: View {
     @ObservedObject var calendar: CalendarModel
+    @ObservedObject var weather: WeatherModel
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -16,7 +17,9 @@ struct GlanceScreen: View {
                     count: CalendarModel.dayCount, calendar: calendar.calendar
                 ),
                 next: Agenda.next(calendar.events, now: context.date),
-                calendar: calendar.calendar
+                calendar: calendar.calendar,
+                weather: weather.shown(at: context.date),
+                weatherAge: weather.age(at: context.date)
             )
         }
     }
@@ -29,6 +32,8 @@ struct GlanceContent: View {
     let days: [AgendaDay]
     let next: CalendarEvent?
     let calendar: Calendar
+    var weather: WeatherReport?
+    var weatherAge: WeatherRefresh.Age?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,14 +55,20 @@ struct GlanceContent: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if days.count > 1 {
-                    AgendaSection(
-                        label: String(localized: "Tomorrow"), day: days[1], maxRows: 11, showsEmpty: access != .denied
-                    )
-                        .padding(18)
-                        .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
-                        .frame(width: 330, alignment: .top)
+                VStack(spacing: 14) {
+                    if let weather {
+                        NextDaysCard(report: weather, now: now)
+                    }
+                    if days.count > 1 {
+                        AgendaSection(
+                            label: String(localized: "Tomorrow"), day: days[1], maxRows: weather == nil ? 11 : 4,
+                            showsEmpty: access != .denied
+                        )
+                            .padding(18)
+                            .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
+                    }
                 }
+                .frame(width: 330, alignment: .top)
             }
             .padding(.top, 20)
             Spacer(minLength: 0)
@@ -70,11 +81,18 @@ struct GlanceContent: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(ClockText.time(now, locale: .autoupdatingCurrent, timeZone: calendar.timeZone))
-                .font(Frame.number(150))
-                .lineLimit(1)
-            FrameDateLine(date: now, size: 17)
+        HStack(alignment: .top, spacing: 32) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ClockText.time(now, locale: .autoupdatingCurrent, timeZone: calendar.timeZone))
+                    .font(Frame.number(150))
+                    .lineLimit(1)
+                FrameDateLine(date: now, size: 17)
+            }
+            if let weather {
+                GlanceWeather(report: weather, now: now, age: weatherAge)
+                Spacer(minLength: 0)
+                WeatherNoteView(note: WeatherNote(weather, now: now), size: 34)
+            }
         }
     }
 }
@@ -229,7 +247,7 @@ struct AccessOffCard: View {
 #Preview("Glance") {
     GlanceContent(
         now: .now, access: .granted, days: GlanceSample.days, next: GlanceSample.next,
-        calendar: .autoupdatingCurrent
+        calendar: .autoupdatingCurrent, weather: SampleWeather.report(now: .now)
     )
 }
 

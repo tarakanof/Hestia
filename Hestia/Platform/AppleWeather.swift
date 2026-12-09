@@ -1,0 +1,90 @@
+import CoreLocation
+import Foundation
+import HestiaKit
+import WeatherKit
+
+/// Weather from Apple's WeatherKit for a fixed location. Needs the WeatherKit
+/// capability and App Service on the App ID (Apple developer portal), and the
+/// `com.apple.developer.weatherkit` entitlement (`Config/Hestia.entitlements`).
+struct AppleWeather: HestiaWeatherSource {
+    /// Where the panel is: a city chosen in Settings, or Home Assistant's home.
+    let location: @Sendable () async throws -> WeatherLocation
+    var now: @Sendable () -> Date = { Date() }
+
+    func report() async throws -> WeatherReport {
+        let place = try await location()
+        let service = WeatherService.shared
+        let (current, hourly, daily) = try await service.weather(
+            for: CLLocation(latitude: place.latitude, longitude: place.longitude),
+            including: .current, .hourly, .daily
+        )
+        let attribution = try? await service.attribution
+        return WeatherReport(
+            now: WeatherNow(
+                temperature: current.temperature.celsius,
+                condition: HestiaWeatherCondition(current.condition),
+                feelsLike: current.apparentTemperature.celsius,
+                isDaylight: current.isDaylight
+            ),
+            hours: hourly.forecast.map {
+                HourForecast(
+                    date: $0.date, temperature: $0.temperature.celsius,
+                    condition: HestiaWeatherCondition($0.condition),
+                    precipitationChance: $0.precipitationChance, isDaylight: $0.isDaylight
+                )
+            },
+            days: daily.forecast.map {
+                DayForecast(
+                    date: $0.date, high: $0.highTemperature.celsius, low: $0.lowTemperature.celsius,
+                    condition: HestiaWeatherCondition($0.condition),
+                    precipitationChance: $0.precipitationChance,
+                    sunrise: $0.sun.sunrise, sunset: $0.sun.sunset
+                )
+            },
+            provider: .apple,
+            fetchedAt: now(),
+            attribution: HestiaWeatherAttribution(
+                text: attribution?.serviceName ?? "Apple Weather",
+                markLight: attribution?.combinedMarkLightURL,
+                markDark: attribution?.combinedMarkDarkURL,
+                legalPage: attribution?.legalPageURL ?? URL(string: "https://weatherkit.apple.com/legal-attribution.html")
+            )
+        )
+    }
+}
+
+/// Why Apple Weather said no, in the kinds Settings explains.
+enum AppleWeatherFailure {
+    /// The App ID lacks WeatherKit (portal step), or the build isn't signed for it.
+    static func isNotAllowed(_ error: Error) -> Bool {
+        if let error = error as? WeatherKit.WeatherError, case .permissionDenied = error { return true }
+        // Before the App Service is on, WeatherKit's auth daemon fails with
+        // WDSJWTAuthenticatorServiceListener errors instead.
+        let text = String(describing: error)
+        return text.contains("WDSJWTAuthenticator") || text.contains("authenticat")
+    }
+}
+
+private extension Measurement where UnitType == UnitTemperature {
+    var celsius: Double { converted(to: .celsius).value }
+}
+
+extension HestiaWeatherCondition {
+    init(_ condition: WeatherKit.WeatherCondition) {
+        switch condition {
+        case .clear, .mostlyClear, .hot, .frigid: self = .clear
+        case .partlyCloudy: self = .partlyCloudy
+        case .mostlyCloudy, .cloudy: self = .cloudy
+        case .foggy, .haze, .smoky, .blowingDust: self = .fog
+        case .windy, .breezy: self = .windy
+        case .drizzle, .freezingDrizzle: self = .drizzle
+        case .rain, .sunShowers, .freezingRain: self = .rain
+        case .heavyRain, .tropicalStorm, .hurricane: self = .heavyRain
+        case .thunderstorms, .isolatedThunderstorms, .scatteredThunderstorms, .strongStorms: self = .thunderstorm
+        case .snow, .heavySnow, .flurries, .sunFlurries, .blizzard, .blowingSnow: self = .snow
+        case .sleet, .wintryMix: self = .sleet
+        case .hail: self = .hail
+        @unknown default: self = .unknown
+        }
+    }
+}

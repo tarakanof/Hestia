@@ -5,10 +5,12 @@ import SwiftUI
 struct ThemedAmbient: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
+    /// Shown by Frame; Paper and Dial have no weather yet.
+    let weather: WeatherModel
 
     var body: some View {
         switch theme {
-        case .frame: AmbientScreen(calendar: calendar)
+        case .frame: AmbientScreen(calendar: calendar, weather: weather)
         case .paper, .dial:
             TimelineView(.everyMinute) { context in
                 if theme == .paper {
@@ -32,10 +34,12 @@ struct ThemedAmbient: View {
 struct ThemedGlance: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
+    /// Shown by Frame; Paper and Dial have no weather yet.
+    let weather: WeatherModel
 
     var body: some View {
         switch theme {
-        case .frame: GlanceScreen(calendar: calendar)
+        case .frame: GlanceScreen(calendar: calendar, weather: weather)
         case .paper, .dial:
             TimelineView(.everyMinute) { context in
                 let days = Agenda.days(

@@ -11,6 +11,8 @@ struct SettingsSheet: View {
     @ObservedObject var panel: PanelSettingsModel
     @ObservedObject var haButtons: HAButtonsModel
     @ObservedObject var haDashboard: HADashboardModel
+    /// Its own section observes it.
+    let weather: WeatherModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     /// Calendar colours (#18), shown while signed in to Home Assistant.
@@ -36,6 +38,9 @@ struct SettingsSheet: View {
                                 onChange: onCalendarColorChange
                             )
                         }
+                        WeatherSettingsSection(
+                            weather: weather, session: signedInSession, onActivity: onActivity
+                        )
                         PinSection(lock: lock, onActivity: onActivity)
                     }
                 } else {
@@ -169,6 +174,11 @@ struct SettingsSheet: View {
 
     private var footer: String {
         String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard.")
+    }
+
+    private var signedInSession: HASession? {
+        if case .signedIn = homeAssistant.status { return homeAssistant.session }
+        return nil
     }
 
     private func signIn() {

@@ -1,0 +1,306 @@
+import HestiaKit
+import SafariServices
+import SwiftUI
+
+/// Frame colours for weather (design note "Look and themes").
+extension Frame {
+    static let rain = Color(red: 0.243, green: 0.435, blue: 0.961)  // #3E6FF5
+    static let rainFill = Color(red: 0.863, green: 0.902, blue: 0.984)  // #DCE6FB
+    static let hairline = Color(red: 0.863, green: 0.835, blue: 0.784)  // #DCD5C8
+    static let cold = Color(red: 0.357, green: 0.553, blue: 0.937)  // #5B8DEF
+    static let warm = Color(red: 0.933, green: 0.604, blue: 0.302)  // #EE9A4D
+}
+
+extension WeatherCondition {
+    func symbol(daylight: Bool? = nil) -> String {
+        let night = daylight == false
+        switch self {
+        case .clear: return night ? "moon.stars" : "sun.max"
+        case .partlyCloudy: return night ? "cloud.moon" : "cloud.sun"
+        case .cloudy, .unknown: return "cloud"
+        case .fog: return "cloud.fog"
+        case .windy: return "wind"
+        case .lightning: return "cloud.bolt"
+        case .drizzle: return "cloud.drizzle"
+        case .rain: return "cloud.rain"
+        case .heavyRain: return "cloud.heavyrain"
+        case .thunderstorm: return "cloud.bolt.rain"
+        case .snow: return "cloud.snow"
+        case .sleet: return "cloud.sleet"
+        case .hail: return "cloud.hail"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .clear: "Clear"
+        case .partlyCloudy: "Partly cloudy"
+        case .cloudy: "Cloudy"
+        case .fog: "Fog"
+        case .windy: "Windy"
+        case .lightning: "Lightning"
+        case .drizzle: "Drizzle"
+        case .rain: "Rain"
+        case .heavyRain: "Heavy rain"
+        case .thunderstorm: "Thunderstorm"
+        case .snow: "Snow"
+        case .sleet: "Sleet"
+        case .hail: "Hail"
+        case .unknown: "—"
+        }
+    }
+}
+
+/// Degrees in the region's unit.
+func degrees(_ celsius: Double) -> String {
+    WeatherText.temperature(celsius, locale: .autoupdatingCurrent)
+}
+
+func hourText(_ date: Date) -> String {
+    date.formatted(.dateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))
+}
+
+extension WeatherNote {
+    /// "Coat." and "Rain from 18:00.", each on its own line.
+    var lines: [String] {
+        var lines: [String] = []
+        switch wear {
+        case .warmCoat: lines.append("Warm coat.")
+        case .coat: lines.append("Coat.")
+        case .jacket: lines.append("Jacket.")
+        case nil: break
+        }
+        func name(_ kind: Precipitation) -> String { kind == .snow ? "Snow" : "Rain" }
+        switch sky {
+        case .from(let kind, let date): lines.append("\(name(kind)) from \(hourText(date)).")
+        case .until(let kind, let date): lines.append("\(name(kind)) until \(hourText(date)).")
+        case .continues(let kind): lines.append("\(name(kind)) for hours.")
+        case .dry: lines.append("No rain ahead.")
+        case nil: break
+        }
+        return lines
+    }
+}
+
+/// The serif note, right-aligned: "Coat." in italic over "Rain from 18:00.".
+struct WeatherNoteView: View {
+    let note: WeatherNote
+    var size: CGFloat = 46
+
+    var body: some View {
+        let lines = note.lines
+        VStack(alignment: .trailing, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                Text(line)
+                    .font(index == 0 && lines.count > 1 ? Frame.serif(size).italic() : Frame.serif(size))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .multilineTextAlignment(.trailing)
+    }
+}
+
+/// "PARTLY CLOUDY" with its symbol.
+struct ConditionLabel: View {
+    let condition: WeatherCondition
+    var daylight: Bool?
+    var size: CGFloat = 18
+
+    var body: some View {
+        HStack(spacing: size * 0.4) {
+            Image(systemName: condition.symbol(daylight: daylight))
+            Text(condition.title.uppercased()).tracking(size * 0.06)
+        }
+        .font(Frame.caps(size))
+    }
+}
+
+/// "High 9° · Low 2° · Feels 4°"
+func highLowText(today: DayForecast?, feelsLike: Double?) -> String {
+    var parts: [String] = []
+    if let today {
+        parts.append("High \(degrees(today.high))")
+        if let low = today.low { parts.append("Low \(degrees(low))") }
+    }
+    if let feelsLike { parts.append("Feels \(degrees(feelsLike))") }
+    return parts.joined(separator: " · ")
+}
+
+/// "Updated 45 min ago", shown once the weather is stale.
+struct WeatherAgeMark: View {
+    let age: WeatherRefresh.Age?
+    var size: CGFloat = 14
+    /// Also say "Updated just now" while fresh (the Weather screen).
+    var always = false
+
+    var body: some View {
+        if let text {
+            Label(text, systemImage: "arrow.clockwise")
+                .font(Frame.caps(size))
+                .foregroundColor(Frame.mute)
+        }
+    }
+
+    private var text: String? {
+        switch age {
+        case .fresh: always ? "Updated just now" : nil
+        case .minutes(let n): "Updated \(n) min ago"
+        case .hours(let n): n == 1 ? "Updated 1 hour ago" : "Updated \(n) hours ago"
+        case .days(let n): n == 1 ? "Updated 1 day ago" : "Updated \(n) days ago"
+        case nil: nil
+        }
+    }
+}
+
+/// The source's credit. Apple Weather's mark is required wherever its data
+/// shows; its legal link goes on the Weather screen.
+struct WeatherAttributionView: View {
+    let report: WeatherReport
+    var showsLegalLink = false
+    @State private var showsLegal = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if report.provider == .apple {
+                appleMark
+                if showsLegalLink, report.attribution?.legalPage != nil {
+                    Button("Other data sources") { showsLegal = true }
+                        .font(Frame.text(13, weight: .medium))
+                        .foregroundColor(Frame.mute)
+                        .underline()
+                }
+            } else if let text = report.attribution?.text {
+                Text(text).font(Frame.text(12, weight: .regular)).foregroundColor(Frame.mute).lineLimit(1)
+            }
+        }
+        .sheet(isPresented: $showsLegal) {
+            if let url = report.attribution?.legalPage { LegalPage(url: url) }
+        }
+    }
+
+    @ViewBuilder private var appleMark: some View {
+        let fallback = Text("\u{F8FF} Weather").font(Frame.text(14, weight: .semibold)).foregroundColor(Frame.mute)
+        if let url = report.attribution?.markLight {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFit().frame(height: 14)
+                } else {
+                    fallback
+                }
+            }
+            .accessibilityLabel("Apple Weather")
+        } else {
+            fallback
+        }
+    }
+}
+
+/// Apple Weather's legal attribution page, inside Hestia.
+private struct LegalPage: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewControllerHost {
+        SFSafariViewControllerHost(url: url)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewControllerHost, context: Context) {}
+}
+
+final class SFSafariViewControllerHost: SFSafariViewController {
+    init(url: URL) {
+        let configuration = SFSafariViewController.Configuration()
+        configuration.entersReaderIfAvailable = false
+        super.init(url: url, configuration: configuration)
+        dismissButtonStyle = .close
+    }
+}
+
+/// Hours side by side: time, symbol, temperature; rain hours shaded.
+struct HourlyStrip: View {
+    let hours: [HourForecast]
+    var width: CGFloat = 64
+    var showsChance = false
+    /// Text and symbol sizes grow by this (the Weather screen uses 1.4).
+    var scale: CGFloat = 1
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(hours, id: \.date) { hour in
+                let wet = hour.precipitation != nil
+                VStack(spacing: 4 * scale) {
+                    Text(hourText(hour.date)).font(Frame.caps(12 * scale))
+                    Image(systemName: hour.condition.symbol(daylight: hour.isDaylight))
+                        .font(.system(size: 20 * scale))
+                        .foregroundColor(wet ? Frame.rain : Frame.ink)
+                        .frame(height: 24 * scale)
+                    Text(degrees(hour.temperature)).font(Frame.caps(15 * scale))
+                    if showsChance {
+                        Text(hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" } ?? " ")
+                            .font(Frame.text(12 * scale, weight: .semibold))
+                            .foregroundColor(wet ? Frame.rain : Frame.mute)
+                    }
+                }
+                .padding(.vertical, 5 * scale)
+                .frame(width: width)
+                .background(wet ? Frame.rainFill : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+}
+
+/// One day: name, symbol, low, a bar on the week's scale, high.
+struct DayBarRow: View {
+    let day: DayForecast
+    let range: ClosedRange<Double>
+    let isToday: Bool
+    var size: CGFloat = 16
+    var showsChance = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(isToday ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated)))
+                .font(Frame.text(size))
+                .frame(width: size * 3.4, alignment: .leading)
+            Image(systemName: day.condition.symbol())
+                .font(.system(size: size + 3))
+                .foregroundColor(day.condition.precipitation != nil ? Frame.rain : Frame.ink)
+                .frame(width: size * 1.8)
+            if showsChance {
+                Text(day.precipitationChance.map { $0 >= 0.2 ? "\(Int(($0 * 100).rounded()))%" : "" } ?? "")
+                    .font(Frame.text(size - 3, weight: .semibold))
+                    .foregroundColor(Frame.rain)
+                    .frame(width: size * 2.6, alignment: .leading)
+            }
+            Text(day.low.map(degrees) ?? "")
+                .font(Frame.caps(size - 1)).foregroundColor(Frame.mute)
+                .frame(width: size * 2.4, alignment: .trailing)
+            TemperatureBar(low: day.low ?? day.high, high: day.high, range: range)
+            Text(degrees(day.high))
+                .font(Frame.caps(size - 1))
+                .frame(width: size * 2.4, alignment: .leading)
+        }
+    }
+}
+
+struct TemperatureBar: View {
+    let low: Double
+    let high: Double
+    let range: ClosedRange<Double>
+
+    var body: some View {
+        GeometryReader { geometry in
+            let span = max(range.upperBound - range.lowerBound, 1)
+            let start = (low - range.lowerBound) / span * geometry.size.width
+            let end = (high - range.lowerBound) / span * geometry.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Frame.fill)
+                Capsule()
+                    .fill(LinearGradient(colors: [Frame.cold, Frame.warm], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(end - start, 6))
+                    .offset(x: start)
+            }
+        }
+        .frame(height: 6)
+    }
+}
