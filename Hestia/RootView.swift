@@ -19,6 +19,14 @@ struct RootView: View {
         session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
         web: SystemWebSignIn()
     )
+    @StateObject private var presence: PresenceModel = {
+        let debug = DebugOptions.current
+        if debug.fakeCamera {
+            let camera = FakeCamera(fallback: debug.simulatePerson ? "person" : "nobody")
+            return PresenceModel(camera: camera, permission: FakeCameraPermission())
+        }
+        return PresenceModel(camera: FrontCamera(), permission: SystemCameraPermission())
+    }()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
@@ -40,8 +48,11 @@ struct RootView: View {
             case .night: NightScreen()
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
+        }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, presence: presence) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -58,13 +69,14 @@ struct RootView: View {
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .task { await calendar.start() }
-        .task { await homeAssistant.load() }
-        .onAppear {
-            if DebugOptions.current.simulatePerson {
-                model.send(.presence(personSeen: true))
-            }
+        .task {
+            presence.connect(model)
+            // One permission prompt at a time: the calendar's, then the camera's.
+            await calendar.start()
+            await presence.start()
         }
+        .task { await presence.run() }
+        .task { await homeAssistant.load() }
         .task {
             while !Task.isCancelled {
                 // Typing and HA's login page are other windows whose touches
@@ -85,6 +97,7 @@ struct RootView: View {
         }
         .onAppear { applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { state in
+            presence.displayStateChanged(state)
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
             if state != .active { showsSettings = false }
@@ -96,7 +109,9 @@ struct RootView: View {
                 model.send(.tick)
                 // Calendar access may have been changed in Settings meanwhile.
                 Task { await calendar.start() }
+                presence.refreshAccess()
             }
+            presence.setInFront(phase == .active)
             applyBrightness(in: phase)
         }
     }
@@ -134,6 +149,8 @@ struct RootView: View {
         let level = phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
         if screenBrightness.set(level) {
             Log.brightness(level)
+            // The camera must not take Hestia's own dimming for a person.
+            presence.brightnessChanged()
         }
     }
 }

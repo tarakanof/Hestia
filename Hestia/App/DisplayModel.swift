@@ -51,6 +51,16 @@ final class DisplayModel: ObservableObject {
         }
     }
 
+    /// What presence may change: off (touch only), by day, or also at night.
+    var presence: DisplayPresence { machine.settings.presence }
+
+    func setPresence(_ presence: DisplayPresence) {
+        guard presence != machine.settings.presence else { return }
+        machine.settings.presence = presence
+        // Applies now, not with the next tick.
+        send(.tick)
+    }
+
     /// A button in the bar was pressed: that is a touch, and opens its screen.
     func show(_ screen: PanelScreen) {
         send(.touch)

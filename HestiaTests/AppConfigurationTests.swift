@@ -22,6 +22,11 @@ struct AppConfigurationTests {
         #expect(info["UIStatusBarHidden"] as? Bool == true)
     }
 
+    @Test func explainsTheCameraBeforeAskingForIt() {
+        let text = info["NSCameraUsageDescription"] as? String ?? ""
+        #expect(text.contains("never stored or sent"))
+    }
+
     @Test func minimumOSIsiPadOS16() {
         #expect(info["MinimumOSVersion"] as? String == "16.0")
     }

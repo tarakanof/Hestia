@@ -7,6 +7,7 @@ import SwiftUI
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
+    @ObservedObject var presence: PresenceModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +19,10 @@ struct SettingsSheet: View {
         NavigationStack {
             Group {
                 if lock.stage == .unlocked {
-                    Form { homeAssistantSection }
+                    Form {
+                        PresenceSection(presence: presence, onActivity: onActivity)
+                        homeAssistantSection
+                    }
                 } else {
                     PinEntry(lock: lock, onActivity: onActivity)
                 }
