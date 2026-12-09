@@ -106,6 +106,13 @@ struct WeatherNoteTests {
         #expect(WeatherNote(weather, now: at(14)).sky == .from(.rain, at(16)))
     }
 
+    @Test func trustsAClearSkyOverAChanceOfRain() {
+        // Some Home Assistant integrations (the demo) pair "sunny" with a high chance.
+        let weather = report(hours: hours([.clear, .clear], chance: 0.9))
+
+        #expect(WeatherNote(weather, now: at(14)).sky == .dry)
+    }
+
     @Test func saysWhenRainStopsWhileItRains() {
         let weather = report(
             now: WeatherNow(temperature: 4, condition: .rain),

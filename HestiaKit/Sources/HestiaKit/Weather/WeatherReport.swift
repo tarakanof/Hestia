@@ -78,10 +78,11 @@ public struct HourForecast: Codable, Equatable, Sendable {
         self.isDaylight = isDaylight
     }
 
-    /// Rain or snow is expected: the sky says so, or the chance is at least even.
+    /// Rain or snow is expected: the sky says so, or the chance is at least even
+    /// under a sky that isn't clear (a clear sky wins over the chance).
     public var precipitation: Precipitation? {
         if let kind = condition.precipitation { return kind }
-        guard let chance = precipitationChance, chance >= 0.5 else { return nil }
+        guard condition != .clear, let chance = precipitationChance, chance >= 0.5 else { return nil }
         return temperature <= 0 ? .snow : .rain
     }
 }
