@@ -1,0 +1,197 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+struct PanelCommandTests {
+    @Test(arguments: [
+        (#"{"message":"wake"}"#, PanelCommand.wake(nil)),
+        (#"{"message":"wake","data":{"screen":"calendar"}}"#, .wake(.calendar)),
+        (#"{"message":" sleep\n"}"#, .sleep),
+        (#"{"message":"night","title":"ignored"}"#, .night),
+        (#"{"message":"day","data":null}"#, .day),
+        (#"{"message":"brightness","data":{"level":40}}"#, .brightness(0.4)),
+        (#"{"message":"brightness","data":{"level":0}}"#, .brightness(0)),
+        (#"{"message":"reload","data":{"other":"kept out"}}"#, .reload),
+        (#"{"message":"Dinner is ready","title":"Kitchen"}"#, .banner(title: "Kitchen", message: "Dinner is ready")),
+        (#"{"message":"Wake","hass_confirm_id":"x"}"#, .banner(title: nil, message: "Wake")),
+    ])
+    func readsCommands(json: String, expected: PanelCommand) {
+        #expect(PanelCommand(event: JSONValue(text: json)!) == expected)
+    }
+
+    @Test(arguments: [
+        #"{"title":"no message"}"#,
+        #"{"message":42}"#,
+        #"{"message":"   "}"#,
+        #"{"message":"wake","data":{"screen":"settings"}}"#,
+        #"{"message":"wake","data":{"screen":3}}"#,
+        #"{"message":"wake","data":"calendar"}"#,
+        #"{"message":"brightness"}"#,
+        #"{"message":"brightness","data":{"level":101}}"#,
+        #"{"message":"brightness","data":{"level":-1}}"#,
+        #"{"message":"brightness","data":{"level":"50"}}"#,
+        #"{"message":"hello","title":["x"]}"#,
+        "[]",
+    ])
+    func dropsMalformedOnes(json: String) {
+        #expect(PanelCommand(event: JSONValue(text: json)!) == nil)
+    }
+
+    @Test func bannerTextIsPlainAndShort() {
+        let long = String(repeating: "a", count: 400)
+        guard case .banner(let title, let message)? = PanelCommand(
+            event: ["message": .string("Line\u{0}one\n\ttwo  " + long), "title": "  T\u{7}itle "]
+        ) else {
+            Issue.record("not a banner")
+            return
+        }
+        #expect(title == "T itle")
+        #expect(message.hasPrefix("Line one two aaa"))
+        #expect(message.count == PanelCommand.messageLimit)
+        #expect(message.hasSuffix("…"))
+    }
+
+    @Test func logNameNeverHoldsTheText() {
+        #expect(PanelCommand.banner(title: "Secret", message: "Door code 1234").logName == "banner")
+        #expect(PanelCommand.wake(.weather).logName == "wake weather")
+    }
+}
+
+/// Events the listener reports, in order.
+private final class Events: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [HAPushListener.Event] = []
+    func append(_ event: HAPushListener.Event) { lock.withLock { items.append(event) } }
+    var all: [HAPushListener.Event] { lock.withLock { items } }
+}
+
+private final class Sleeps: @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var backoffs: [TimeInterval] = []
+    func record(_ seconds: TimeInterval) { lock.withLock { backoffs.append(seconds) } }
+    var all: [TimeInterval] { lock.withLock { backoffs } }
+}
+
+private let home = HAServer("http://192.168.1.10:8123")!
+
+struct HAPushListenerTests {
+    /// Heartbeats wait for real (long, so never); backoffs return at once.
+    private func listener(_ fake: FakeHAServer, sleeps: Sleeps, registration: HARegistration? = HARegistration(server: home, webhookID: "hook1")) -> HAPushListener {
+        HAPushListener(
+            registration: { registration },
+            makeSocket: { HAWebSocket(server: $0, connector: fake, token: { "a1" }) },
+            heartbeat: 3600,
+            sleep: { seconds in
+                if seconds == 3600 {
+                    try await Task.sleep(nanoseconds: 3_600_000_000_000)
+                } else {
+                    sleeps.record(seconds)
+                    try await Task.sleep(nanoseconds: 1_000_000)
+                }
+            }
+        )
+    }
+
+    private func eventually(_ condition: () -> Bool) async throws {
+        for _ in 0..<400 {
+            if condition() { return }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        Issue.record("condition never held")
+    }
+
+    @Test func opensTheChannelAndDeliversCommands() async throws {
+        let fake = FakeHAServer()
+        let events = Events()
+        let running = Task { await listener(fake, sleeps: Sleeps()).run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all == [.connected] }
+        let subscribe = try #require(fake.latest?.sentMessages.last)
+        #expect(subscribe["type"] == "mobile_app/push_notification_channel")
+        #expect(subscribe["webhook_id"] == "hook1")
+        #expect(subscribe["support_confirm"] == true)
+
+        let id = try #require(subscribe["id"])
+        fake.latest?.push(["id": id, "type": "event", "event": ["message": "wake", "data": ["screen": "weather"]]])
+        fake.latest?.push(["id": id, "type": "event", "event": ["message": "brightness", "data": ["level": "high"]]])
+        fake.latest?.push(["id": id, "type": "event", "event": ["message": "Hello", "title": "Hi"]])
+        try await eventually { events.all.count == 4 }
+        #expect(events.all == [.connected, .command(.wake(.weather)), .ignored, .command(.banner(title: "Hi", message: "Hello"))])
+    }
+
+    @Test func confirmsEachNotification() async throws {
+        let fake = FakeHAServer()
+        let events = Events()
+        let running = Task { await listener(fake, sleeps: Sleeps()).run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all == [.connected] }
+        let id = try #require(fake.latest?.sentMessages.last?["id"])
+        fake.latest?.push(["id": id, "type": "event", "event": ["message": "sleep", "hass_confirm_id": "c1"]])
+        try await eventually {
+            fake.latest?.sentMessages.contains {
+                $0["type"] == "mobile_app/push_notification_confirm" && $0["confirm_id"] == "c1" && $0["webhook_id"] == "hook1"
+            } ?? false
+        }
+        try await eventually { events.all.last == .command(.sleep) }
+    }
+
+    @Test func subscribesAgainAfterTheConnectionDrops() async throws {
+        let fake = FakeHAServer()
+        let events = Events()
+        let sleeps = Sleeps()
+        let running = Task { await listener(fake, sleeps: sleeps).run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all == [.connected] }
+        fake.latest?.drop()
+        try await eventually { events.all == [.connected, .dropped, .connected] }
+        #expect(fake.connectionCount == 2)
+        #expect(sleeps.all == [1])
+    }
+
+    @Test func backsOffWhileHAIsUnreachable() async throws {
+        let fake = FakeHAServer()
+        fake.refuseConnections(3)
+        let events = Events()
+        let sleeps = Sleeps()
+        let running = Task { await listener(fake, sleeps: sleeps).run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all.last == .connected }
+        #expect(events.all == [.dropped, .dropped, .dropped, .connected])
+        #expect(sleeps.all == [1, 2, 4])
+    }
+
+    @Test func anUnknownWebhookAsksForANewRegistration() async throws {
+        let fake = FakeHAServer()
+        fake.answer = { message, connection in
+            if message["type"] == "mobile_app/push_notification_channel" {
+                return [["id": message["id"] ?? nil, "type": "result", "success": false,
+                         "error": ["code": "not_found", "message": "Webhook ID not found"]]]
+            }
+            return FakeHAServer.standard(message, connection)
+        }
+        let events = Events()
+        let running = Task { await listener(fake, sleeps: Sleeps()).run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all.first == .rejected }
+    }
+
+    @Test func waitsWhileThereIsNoRegistration() async throws {
+        let fake = FakeHAServer()
+        let sleeps = Sleeps()
+        let running = Task { await listener(fake, sleeps: sleeps, registration: nil).run { _ in } }
+        try await eventually { sleeps.all.count >= 2 }
+        running.cancel()
+        #expect(fake.connectionCount == 0)
+    }
+
+    @Test func stoppingClosesTheSocket() async throws {
+        let fake = FakeHAServer()
+        let events = Events()
+        let running = Task { await listener(fake, sleeps: Sleeps()).run { events.append($0) } }
+        try await eventually { events.all == [.connected] }
+        running.cancel()
+        await running.value
+        #expect(fake.latest?.isClosed == true)
+        #expect(events.all == [.connected])
+    }
+}
