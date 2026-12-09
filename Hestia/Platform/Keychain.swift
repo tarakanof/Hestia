@@ -72,6 +72,27 @@ struct KeychainPinStore: PinStore {
     func create(_ pin: String) throws {
         try item.add(Data(pin.utf8))
     }
+
+    func replace(_ pin: String) throws {
+        try item.write(Data(pin.utf8))
+    }
+
+    func delete() throws {
+        try item.delete()
+    }
+}
+
+/// Hestia ran on this iPad (`PinRecovery`). Holds no secret.
+struct KeychainInstallMark: InstallMark {
+    private let item = KeychainItem(account: "install.mark")
+
+    func exists() throws -> Bool {
+        try item.read() != nil
+    }
+
+    func set() throws {
+        try item.write(Data("1".utf8))
+    }
 }
 
 /// The wrong-PIN count and lock, in UserDefaults: not secret, and it must

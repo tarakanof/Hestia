@@ -48,7 +48,7 @@ struct GlanceContent: View {
                     }
                     if let today = days.first {
                         AgendaSection(
-                            label: "Today", day: today, maxRows: next == nil ? 9 : 6,
+                            label: String(localized: "Today"), day: today, maxRows: next == nil ? 9 : 6,
                             showsEmpty: access != .denied
                         )
                     }
@@ -61,7 +61,7 @@ struct GlanceContent: View {
                     }
                     if days.count > 1 {
                         AgendaSection(
-                            label: "Tomorrow", day: days[1], maxRows: weather == nil ? 11 : 4,
+                            label: String(localized: "Tomorrow"), day: days[1], maxRows: weather == nil ? 11 : 4,
                             showsEmpty: access != .denied
                         )
                             .padding(18)
@@ -123,9 +123,9 @@ struct NextEventCard: View {
     private var whenText: String {
         let time = Date.FormatStyle.dateTime.hour().minute()
         switch when {
-        case .now(let until): return "Now · until \(until.formatted(time))"
-        case .today(let at): return "Today · \(at.formatted(time))"
-        case .tomorrow(let at): return "Tomorrow · \(at.formatted(time))"
+        case .now(let until): return String(localized: "Now · until \(until.formatted(time))")
+        case .today(let at): return String(localized: "Today · \(at.formatted(time))")
+        case .tomorrow(let at): return String(localized: "Tomorrow · \(at.formatted(time))")
         case .later(let at): return at.formatted(.dateTime.weekday(.wide).day().month().hour().minute())
         }
     }
@@ -218,12 +218,12 @@ struct AgendaRow: View {
 
     private var timeText: String {
         switch row {
-        case .allDay: return "ALL DAY"
+        case .allDay: return String(localized: "ALL DAY")
         case .timed(let e):
             switch e.time {
             case .starts(let start): return start.formatted(.dateTime.hour().minute())
             case .ends(let end): return "…" + end.formatted(.dateTime.hour().minute())
-            case .allDay: return "ALL DAY"
+            case .allDay: return String(localized: "ALL DAY")
             }
         }
     }
@@ -254,32 +254,9 @@ struct AccessOffCard: View {
 /// Fictional events for previews and screenshots.
 enum GlanceSample {
     static let calendar = Calendar.autoupdatingCurrent
-
     static var events: [CalendarEvent] {
-        let today = calendar.startOfDay(for: .now)
-        func at(_ hour: Int, _ minute: Int = 0, day: Int = 0) -> Date {
-            calendar.date(byAdding: .minute, value: (day * 24 + hour) * 60 + minute, to: today)!
-        }
-        let mila = EventColor(red: 0.055, green: 0.624, blue: 0.431)
-        let mum = EventColor(red: 0.871, green: 0.247, blue: 0.482)
-        let dad = EventColor(red: 0.243, green: 0.435, blue: 0.961)
-        let family = EventColor(red: 0.486, green: 0.302, blue: 1)
-        func e(_ t: String, _ s: Date, _ end: Date, _ who: String, _ c: EventColor, allDay: Bool = false) -> CalendarEvent {
-            CalendarEvent(id: t + "\(s)", title: t, start: s, end: end, isAllDay: allDay, calendarID: who, calendarTitle: who, color: c)
-        }
-        return [
-            e("Recycling day", at(0), at(0, day: 1), "Family", family, allDay: true),
-            e("School run", at(8), at(8, 45), "Dad", dad),
-            e("Dentist", at(10), at(11), "Mila", mila),
-            e("Lunch with Anna", at(13), at(14), "Mum", mum),
-            e("Swimming", at(16, 30), at(17, 30), "Mila", mila),
-            e("Dinner at the Petrovs", at(19), at(21), "Family", family),
-            e("Dad in Berlin", at(0, day: 1), at(0, day: 2), "Dad", dad, allDay: true),
-            e("Piano lesson", at(9, day: 1), at(9, 45, day: 1), "Mila", mila),
-            e("Parent meeting", at(18, 30, day: 1), at(19, 30, day: 1), "Mum", mum),
-        ]
+        SampleEvents.events(in: Agenda.range(now: .now, count: 2, calendar: calendar))
     }
-
     static var days: [AgendaDay] { Agenda.days(events, now: .now, count: 2, calendar: calendar) }
     static var next: CalendarEvent? { Agenda.next(events, now: .now) }
 }

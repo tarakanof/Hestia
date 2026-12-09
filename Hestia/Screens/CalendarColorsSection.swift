@@ -1,0 +1,74 @@
+import HestiaKit
+import SwiftUI
+
+/// Settings › Calendars: Home Assistant's calendars with their colours. Each
+/// starts with one from the palette; tapping a swatch keeps that one.
+struct CalendarColorsSection: View {
+    let source: HomeAssistantCalendar
+    @ObservedObject var colors: CalendarColorChoices
+    /// A colour changed: reload so the screens show it.
+    var onChange: () -> Void = {}
+    @State private var calendars: [HACalendar]?
+    @State private var unreachable = false
+
+    var body: some View {
+        Section {
+            if let calendars {
+                if calendars.isEmpty {
+                    Text(unreachable ? "Home Assistant can't be reached right now." : "Home Assistant has no calendars yet.")
+                        .foregroundColor(.secondary)
+                }
+                let assigned = CalendarPalette.assign(calendars.map(\.entityID), chosen: colors.chosen)
+                ForEach(calendars, id: \.entityID) { calendar in
+                    row(calendar, selected: assigned[calendar.entityID] ?? 0)
+                }
+                let picked = calendars.map(\.entityID).filter { colors.chosen[$0] != nil }
+                if !picked.isEmpty {
+                    Button("Use Automatic Colours") {
+                        for id in picked { colors.choose(nil, for: id) }
+                        onChange()
+                    }
+                }
+            } else {
+                ProgressView()
+            }
+        } header: {
+            Text("Calendars")
+        } footer: {
+            Text("Calendars come from Home Assistant. Each gets a colour; tap another to change it.")
+        }
+        .task {
+            // Fresh from HA; the last load's list when HA can't be reached.
+            if let listed = try? await source.listCalendars() {
+                calendars = listed
+            } else {
+                calendars = await source.calendars
+                unreachable = true
+            }
+        }
+    }
+
+    private func row(_ calendar: HACalendar, selected: Int) -> some View {
+        HStack(spacing: 10) {
+            Text(calendar.name).lineLimit(1)
+            Spacer(minLength: 12)
+            ForEach(CalendarPalette.swatches.indices, id: \.self) { index in
+                let swatch = CalendarPalette.swatches[index]
+                Button {
+                    colors.choose(index, for: calendar.entityID)
+                    onChange()
+                } label: {
+                    Circle()
+                        .fill(swatch.color.color)
+                        .frame(width: 30, height: 30)
+                        .overlay(Circle().stroke(Color.primary, lineWidth: index == selected ? 3 : 0).padding(-4))
+                        .padding(4)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(swatch.name))
+                .accessibilityAddTraits(index == selected ? .isSelected : [])
+            }
+        }
+    }
+}

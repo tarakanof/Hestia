@@ -27,7 +27,7 @@ public enum HAWeather {
     public static func entities(fromStates data: Data) throws -> [HAWeatherEntity] {
         struct State: Decodable {
             var entity_id: String
-            var attributes: [String: JSONValue]?
+            var attributes: [String: LooseJSONValue]?
         }
         guard let states = try? JSONDecoder().decode([State].self, from: data) else { throw WeatherError.malformed }
         return states
@@ -48,7 +48,7 @@ public enum HAWeather {
     static func current(fromState data: Data) throws -> Current {
         struct State: Decodable {
             var state: String
-            var attributes: [String: JSONValue]
+            var attributes: [String: LooseJSONValue]
         }
         guard let entity = try? JSONDecoder().decode(State.self, from: data),
               !["unavailable", "unknown"].contains(entity.state),
@@ -262,7 +262,7 @@ public struct HAWeatherSource: WeatherSource {
 }
 
 /// Just enough JSON to read loosely typed attributes.
-enum JSONValue: Decodable {
+enum LooseJSONValue: Decodable {
     case string(String)
     case number(Double)
     case other

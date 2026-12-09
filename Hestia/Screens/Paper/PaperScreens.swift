@@ -1,0 +1,197 @@
+import HestiaKit
+import SwiftUI
+
+/// The Paper theme (design note "Look and themes"): quiet editorial. A thin
+/// serif clock on paper, hairlines, thin colour marks; New York and SF.
+enum Paper {
+    static let paper = Color(red: 0.953, green: 0.937, blue: 0.906)  // #F3EFE7
+    static let ink = Color(red: 0.114, green: 0.106, blue: 0.094)  // #1D1B18
+    static let mute = Color(red: 0.478, green: 0.447, blue: 0.408)  // #7A7268
+    static let rule = Color(red: 0.847, green: 0.820, blue: 0.769)  // #D8D1C4
+    static let hairline = Color(red: 0.878, green: 0.851, blue: 0.800)  // #E0D9CC
+    static let nightClock = Color(red: 0.231, green: 0.184, blue: 0.145)  // #3B2F25
+    static let nightText = Color(red: 0.173, green: 0.141, blue: 0.114)  // #2C241D
+
+    static func serif(_ size: CGFloat, weight: Font.Weight = .light) -> Font {
+        .system(size: size, weight: weight, design: .serif).monospacedDigit()
+    }
+
+    static func text(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
+    }
+
+    static func time(_ date: Date) -> String {
+        ClockText.time(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+    }
+
+    /// "Tuesday, 8 December", in the iPad's language and region.
+    static func longDate(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+}
+
+/// Paper Ambient: the date, a large thin serif clock, a hairline, then what's
+/// next. Weather joins the bottom row with #5.
+struct PaperAmbient: View {
+    let now: Date
+    let next: CalendarEvent?
+    let calendar: Calendar
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
+            Text(Paper.time(now))
+                .font(Paper.serif(300))
+                .tracking(-8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            Rectangle().fill(Paper.rule).frame(height: 1)
+            HStack(alignment: .top, spacing: 28) {
+                if let next {
+                    Circle().fill(next.color.color).frame(width: 14, height: 14).padding(.top, 14)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(next.title).font(Paper.serif(44, weight: .regular)).lineLimit(1)
+                        Text(PaperWhen.text(Agenda.when(next, now: now, calendar: calendar), calendar: next.calendarTitle))
+                            .font(Paper.text(20)).foregroundColor(Paper.mute)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(height: 150, alignment: .top)
+            .padding(.top, 30)
+        }
+        .padding(.horizontal, 72)
+        .padding(.top, 60)
+        .foregroundColor(Paper.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Paper.paper.ignoresSafeArea())
+    }
+}
+
+/// Paper Glance: clock and date over a hairline, then Today and Tomorrow side
+/// by side as quiet lists. The hourly forecast joins the bottom with #5.
+struct PaperGlance: View {
+    let now: Date
+    let access: CalendarAccess
+    let days: [AgendaDay]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Paper.time(now)).font(Paper.serif(64))
+                Spacer()
+                Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
+            }
+            Rectangle().fill(Paper.rule).frame(height: 1).padding(.top, 14)
+            if access == .denied {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Calendars are off").font(Paper.serif(34, weight: .regular))
+                    Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
+                        .font(Paper.text(18)).foregroundColor(Paper.mute)
+                }
+                .padding(.top, 28)
+            } else {
+                HStack(alignment: .top, spacing: 56) {
+                    if let today = days.first {
+                        PaperDayList(title: "Today", day: today)
+                    }
+                    if days.count > 1 {
+                        PaperDayList(title: "Tomorrow", day: days[1])
+                    }
+                }
+                .padding(.top, 28)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 56)
+        .padding(.top, 36)
+        .foregroundColor(Paper.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Paper.paper.ignoresSafeArea())
+    }
+}
+
+private struct PaperDayList: View {
+    let title: LocalizedStringKey
+    let day: AgendaDay
+    private let maxRows = 9
+
+    var body: some View {
+        let rows = day.allDay.map { ($0, nil as AgendaEntry?) } + day.timed.map { ($0.event, $0 as AgendaEntry?) }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(Paper.serif(34, weight: .regular)).padding(.bottom, 14)
+            if rows.isEmpty {
+                Text("Nothing planned").font(Paper.text(20)).foregroundColor(Paper.mute)
+                    .padding(.top, 10)
+            }
+            ForEach(rows.prefix(maxRows), id: \.0.id) { event, entry in
+                VStack(spacing: 0) {
+                    Rectangle().fill(Paper.hairline).frame(height: 1)
+                    HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        Text(PaperWhen.row(entry))
+                            .font(Paper.text(19).monospacedDigit())
+                            .foregroundColor(Paper.mute)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: 92, alignment: .leading)
+                        Circle().fill(event.color.color).frame(width: 10, height: 10)
+                        Text(event.title).font(Paper.text(22)).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(event.calendarTitle).font(Paper.text(16)).foregroundColor(Paper.mute).lineLimit(1)
+                    }
+                    .padding(.vertical, 11)
+                    .opacity(entry?.isOver == true ? 0.4 : 1)
+                }
+            }
+            if rows.count > maxRows {
+                Text("+ \(rows.count - maxRows) more").font(Paper.text(15)).foregroundColor(Paper.mute)
+                    .padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Paper Night: black, a dim serif clock in the middle and the date under it.
+struct PaperNight: View {
+    let now: Date
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text(Paper.time(now))
+                .font(Paper.serif(200))
+                .tracking(-4)
+                .foregroundColor(Paper.nightClock)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Text(Paper.longDate(now)).font(Paper.text(20)).foregroundColor(Paper.nightText)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+    }
+}
+
+/// Paper's words for times: lower-case and plain.
+enum PaperWhen {
+    static func row(_ entry: AgendaEntry?) -> String {
+        guard let entry else { return String(localized: "all day") }
+        let time = Date.FormatStyle.dateTime.hour().minute()
+        switch entry.time {
+        case .starts(let start): return start.formatted(time)
+        case .ends(let end): return "…" + end.formatted(time)
+        case .allDay: return String(localized: "all day")
+        }
+    }
+
+    static func text(_ when: AgendaWhen, calendar title: String) -> String {
+        let time = Date.FormatStyle.dateTime.hour().minute()
+        let when: String = switch when {
+        case .now(let until): String(localized: "Now, until \(until.formatted(time))")
+        case .today(let at): at.formatted(time)
+        case .tomorrow(let at): String(localized: "Tomorrow \(at.formatted(time))")
+        case .later(let at): at.formatted(.dateTime.weekday().day().hour().minute())
+        }
+        return [when, title].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}

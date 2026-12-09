@@ -7,21 +7,38 @@ enum CalendarAccess: Equatable {
 }
 
 /// Loads the events the agenda shows (today and tomorrow) and keeps them
-/// current: on calendar changes and when a new day starts. Events stay on the
-/// iPad; only counts are logged.
+/// current: on calendar changes, when a new day starts, and on a schedule for
+/// a source that asks for one (Home Assistant). Events stay on the iPad; only
+/// counts are logged.
 @MainActor
 final class CalendarModel: ObservableObject {
     @Published private(set) var access: CalendarAccess = .unknown
     @Published private(set) var events: [CalendarEvent] = []
+    /// Home Assistant no longer accepts the panel (it refused the refresh
+    /// token): the HA link should check itself, so the panel falls back to
+    /// the iPad's calendars.
+    var onSignedOut: (() -> Void)?
 
     /// Days the agenda shows, from today.
     static let dayCount = 2
+    /// After a failed read, try again this soon.
+    static let retryAfter: TimeInterval = 60
 
     let calendar: Calendar
-    private let source: CalendarSource
-    private let requestAccess: () async -> Bool
+    private var source: CalendarSource
+    private var requestAccess: () async -> Bool
+    /// Reload this often; nil when the source reports its own changes.
+    private var refreshEvery: TimeInterval?
     private let now: () -> Date
-    private var loadedRange: DateInterval?
+    /// The ranges `events` covers: today and tomorrow, and the page being
+    /// browsed (one range when they touch).
+    private var loadedRanges: [DateInterval] = []
+    /// The day the last good load was for; a new day reloads.
+    private var loadedDay: Date?
+    /// The page the Calendar screen shows, loaded next to today and tomorrow.
+    private var browsing: DateInterval?
+    private var lastAttempt: Date?
+    private var lastFailed = false
     private var observer: ObserverToken?
     private var pendingReload: Task<Void, Never>?
     /// Counts reloads started; only the latest one may publish what it read,
@@ -33,10 +50,12 @@ final class CalendarModel: ObservableObject {
         requestAccess: @escaping () async -> Bool,
         calendar: Calendar = .autoupdatingCurrent,
         now: @escaping () -> Date = { Date() },
-        changes: (center: NotificationCenter, name: Notification.Name)? = nil
+        changes: (center: NotificationCenter, name: Notification.Name)? = nil,
+        refreshEvery: TimeInterval? = nil
     ) {
         self.source = source
         self.requestAccess = requestAccess
+        self.refreshEvery = refreshEvery
         self.calendar = calendar
         self.now = now
         if let changes {
@@ -52,6 +71,16 @@ final class CalendarModel: ObservableObject {
         }
     }
 
+    /// Reads from another source from now on (Home Assistant signed in or
+    /// out). Forgets the old source's events; call `start()` next.
+    func use(source: CalendarSource, requestAccess: @escaping () async -> Bool, refreshEvery: TimeInterval?) {
+        self.source = source
+        self.requestAccess = requestAccess
+        self.refreshEvery = refreshEvery
+        forget()
+        access = .unknown
+    }
+
     /// Asks for access (iPadOS prompts only the first time), then loads. Run again
     /// whenever the app comes back, so a change made in Settings takes effect.
     func start() async {
@@ -61,17 +90,20 @@ final class CalendarModel: ObservableObject {
         if granted {
             await reload()
         } else {
-            // Forget what was read, and drop any reload still in flight.
-            generation += 1
-            events = []
-            loadedRange = nil
+            forget()
         }
     }
 
-    /// Reloads when the day has changed since the last load.
+    /// Reloads when the day has changed since the last load, and when the
+    /// source's refresh (or a retry after a failure) is due.
     func tick() async {
-        guard access == .granted, let loadedRange else { return }
-        if !calendar.isDate(loadedRange.start, inSameDayAs: now()) {
+        guard access == .granted else { return }
+        // After a failure, wait a minute whatever is due, new day included.
+        if lastFailed, let lastAttempt, now().timeIntervalSince(lastAttempt) < Self.retryAfter { return }
+        if let loadedDay, !calendar.isDate(loadedDay, inSameDayAs: now()) {
+            await reload()
+        } else if let refreshEvery, let lastAttempt,
+                  now().timeIntervalSince(lastAttempt) >= (lastFailed ? Self.retryAfter : refreshEvery) {
             await reload()
         }
     }
@@ -80,17 +112,76 @@ final class CalendarModel: ObservableObject {
         guard access == .granted else { return }
         generation += 1
         let mine = generation
-        let range = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
+        let ranges = wantedRanges()
+        let day = calendar.startOfDay(for: now())
+        lastAttempt = now()
         do {
-            let loaded = try await source.events(in: range)
+            var loaded: [CalendarEvent] = []
+            var seen = Set<String>()
+            for range in ranges {
+                // An event spanning both ranges comes back twice; keep one.
+                for event in try await source.events(in: range) where seen.insert(event.id).inserted {
+                    loaded.append(event)
+                }
+            }
             guard mine == generation else { return }
             events = loaded
-            loadedRange = range
+            loadedRanges = ranges
+            loadedDay = day
+            lastFailed = false
             Log.calendar.notice("loaded \(self.events.count, privacy: .public) events")
         } catch {
             guard mine == generation else { return }
-            // Keep what is on screen; the next change or day retries.
-            Log.calendar.error("loading events failed")
+            // Keep what is on screen; the next change, retry or day tries again.
+            lastFailed = true
+            Log.calendar.error("loading events failed: \(Self.kind(of: error), privacy: .public)")
+            if (error as? HAAuthError) == .signedOut { onSignedOut?() }
+        }
+    }
+
+    /// Also loads `range` (a Calendar page) until called with nil; reloads
+    /// only when it isn't loaded yet.
+    func browse(_ range: DateInterval?) async {
+        let wasBrowsing = browsing != nil
+        browsing = range
+        guard access == .granted else { return }
+        guard let range else {
+            // Back to today and tomorrow, so nothing from the page lingers
+            // (Glance's next event); this also drops a page load in flight.
+            if wasBrowsing { await reload() }
+            return
+        }
+        if loadedRanges.contains(where: { $0.start <= range.start && $0.end >= range.end }) { return }
+        await reload()
+    }
+
+    /// Today and tomorrow, and the page being browsed: one range when they
+    /// touch, otherwise two, so a page far from today loads only itself.
+    private func wantedRanges() -> [DateInterval] {
+        let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
+        guard let browsing else { return [agenda] }
+        guard browsing.start <= agenda.end, browsing.end >= agenda.start else { return [agenda, browsing] }
+        return [DateInterval(start: min(agenda.start, browsing.start), end: max(agenda.end, browsing.end))]
+    }
+
+    /// Forgets what was read, and drops any reload still in flight.
+    private func forget() {
+        generation += 1
+        events = []
+        loadedRanges = []
+        loadedDay = nil
+        lastAttempt = nil
+        lastFailed = false
+    }
+
+    /// What went wrong, without any calendar data: safe to log.
+    static func kind(of error: Error) -> String {
+        switch error {
+        case HAAuthError.server(let status): "status \(status)"
+        case HAAuthError.malformedResponse: "malformed answer"
+        case HAAuthError.signedOut: "signed out"
+        case let error as URLError: "network \(error.code.rawValue)"
+        default: "other"
         }
     }
 

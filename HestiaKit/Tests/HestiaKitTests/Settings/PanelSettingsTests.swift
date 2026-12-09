@@ -1,0 +1,117 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+/// A private UserDefaults domain per test, removed afterwards.
+private final class ScratchDefaults {
+    let name = "hestia.tests.\(UUID().uuidString)"
+    let defaults: UserDefaults
+
+    init() { defaults = UserDefaults(suiteName: name)! }
+    deinit { defaults.removePersistentDomain(forName: name) }
+}
+
+struct PanelSettingsTests {
+    @Test func defaultsMatchTheDesign() {
+        let settings = PanelSettings.defaults
+        #expect(settings.nightHours == NightHours(start: .init(hour: 23), end: .init(hour: 7)))
+        #expect(settings.activeTimeout == 120)
+        #expect(settings.glanceTimeout == 120)
+        #expect(settings.brightness == .defaults)
+        #expect(settings.theme == .frame)
+    }
+
+    @Test func feedsTheDisplayStateMachine() {
+        var settings = PanelSettings.defaults
+        settings.activeTimeout = 300
+        settings.glanceTimeout = 60
+        settings.nightHours = NightHours(start: .init(hour: 22, minute: 30), end: .init(hour: 6))
+
+        #expect(settings.display == DisplaySettings(
+            nightHours: settings.nightHours, personTimeout: 60, touchTimeout: 300
+        ))
+    }
+
+    @Test func keepsValuesInRange() {
+        var settings = PanelSettings.defaults
+        settings.brightness = DisplayBrightness(active: 1.4, glance: -0.2, ambient: .nan, night: 0.5)
+        settings.activeTimeout = 1
+        settings.glanceTimeout = 1_000_000
+        settings.nightHours = NightHours(start: .init(hour: 25, minute: -3), end: .init(hour: 6, minute: 75))
+
+        let valid = settings.validated()
+
+        #expect(valid.brightness == DisplayBrightness(
+            active: 1, glance: 0, ambient: DisplayBrightness.defaults.ambient, night: 0.5
+        ))
+        #expect(valid.activeTimeout == PanelSettings.timeouts.lowerBound)
+        #expect(valid.glanceTimeout == PanelSettings.timeouts.upperBound)
+        #expect(valid.nightHours == NightHours(start: .init(hour: 23, minute: 0), end: .init(hour: 6, minute: 59)))
+    }
+}
+
+struct PanelSettingsStoreTests {
+    @Test func givesTheDefaultsWhenNothingIsSaved() {
+        let scratch = ScratchDefaults()
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load() == .defaults)
+    }
+
+    @Test func roundTripsEverySetting() {
+        let scratch = ScratchDefaults()
+        var settings = PanelSettings.defaults
+        settings.brightness = DisplayBrightness(active: 0.9, glance: 0.6, ambient: 0.3, night: 0.02)
+        settings.nightHours = NightHours(start: .init(hour: 22, minute: 15), end: .init(hour: 6, minute: 45))
+        settings.activeTimeout = 300
+        settings.glanceTimeout = 60
+        settings.theme = .dial
+
+        PanelSettingsStore(defaults: scratch.defaults).save(settings)
+
+        // A new store, as after a relaunch.
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load() == settings)
+    }
+
+    @Test func fallsBackToTheDefaultsForUnreadableData() {
+        let scratch = ScratchDefaults()
+        scratch.defaults.set(Data("not json".utf8), forKey: PanelSettingsStore.key)
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load() == .defaults)
+    }
+
+    @Test func keepsTheDefaultForAnythingMissing() throws {
+        // Settings saved before a field existed, or by another version.
+        let scratch = ScratchDefaults()
+        let older = #"{"activeTimeout": 300, "brightness": {"active": 0.5}}"#
+        scratch.defaults.set(Data(older.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.activeTimeout == 300)
+        #expect(settings.brightness.active == 0.5)
+        #expect(settings.brightness.night == DisplayBrightness.defaults.night)
+        #expect(settings.glanceTimeout == PanelSettings.defaults.glanceTimeout)
+        #expect(settings.nightHours == .default)
+    }
+
+    @Test func correctsOutOfRangeValuesWhenLoading() {
+        let scratch = ScratchDefaults()
+        let edited = #"{"activeTimeout": -5, "brightness": {"night": 7}}"#
+        scratch.defaults.set(Data(edited.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.activeTimeout == PanelSettings.timeouts.lowerBound)
+        #expect(settings.brightness.night == 1)
+    }
+
+    @Test func anUnknownThemeFallsBackToFrameAndKeepsTheRest() {
+        // A theme a later version added, read by this one.
+        let scratch = ScratchDefaults()
+        let later = #"{"theme": "neon", "activeTimeout": 300}"#
+        scratch.defaults.set(Data(later.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.theme == .frame)
+        #expect(settings.activeTimeout == 300)
+    }
+}

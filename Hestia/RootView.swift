@@ -4,30 +4,67 @@ import SwiftUI
 /// Shows the screen for the current display state.
 struct RootView: View {
     @StateObject private var model = DisplayModel()
-    @StateObject private var calendar: CalendarModel = {
-        if DebugOptions.current.sampleCalendar {
-            return CalendarModel(source: SampleCalendar(), requestAccess: { true })
-        }
-        let source = EventKitCalendar()
-        return CalendarModel(
-            source: source,
-            requestAccess: { await source.requestAccess() },
-            changes: (.default, EventKitCalendar.changed)
-        )
-    }()
+    /// One per app: the HA session is shared by the sign-in, the panel
+    /// device, the calendars, the buttons' WebSocket and the dashboard.
+    private static let transport = URLSessionTransport()
+    private static let calendarSources = CalendarSources(
+        session: DebugOptions.current.sampleHomeAssistant
+            ? SampleHomeAssistant.session()
+            : HASession(store: KeychainCredentialStore(), transport: transport)
+    )
+    @StateObject private var calendar = Self.calendarSources.makeModel()
     @StateObject private var homeAssistant: HomeAssistantModel
+    @StateObject private var haButtons: HAButtonsModel
+    @StateObject private var haDashboard: HADashboardModel
     @StateObject private var weather: WeatherModel
+    @StateObject private var panelFeed = PanelFeed()
+    @StateObject private var control = PanelControl()
+    @StateObject private var presence: PresenceModel = {
+        let debug = DebugOptions.current
+        if debug.fakeCamera {
+            let camera = FakeCamera(fallback: debug.simulatePerson ? "person" : "nobody")
+            return PresenceModel(camera: camera, permission: FakeCameraPermission())
+        }
+        return PresenceModel(camera: FrontCamera(), permission: SystemCameraPermission())
+    }()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
+    @StateObject private var panelSettings = PanelSettingsModel()
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
+    /// Set once the calendar's source is picked at launch.
+    @State private var calendarStarted = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // One Home Assistant session, shared by the sign-in and the weather.
-        let session = HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
-        _homeAssistant = StateObject(wrappedValue: HomeAssistantModel(session: session, web: SystemWebSignIn()))
+        let session = Self.calendarSources.session
+        // The pretend HA of -sample-home-assistant gets no panel device: it
+        // would register at the sample address over the real network.
+        let homeAssistant = DebugOptions.current.sampleHomeAssistant
+            ? HomeAssistantModel(session: session, web: SystemWebSignIn())
+            : HomeAssistantModel.live(session: session, transport: Self.transport)
+        _homeAssistant = StateObject(wrappedValue: homeAssistant)
+        _haButtons = StateObject(wrappedValue: HAButtonsModel(
+            link: HAEntityClient(
+                server: { await session.server },
+                makeSocket: { server in
+                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) {
+                        // Never another server's token, should the sign-in change meanwhile.
+                        try await session.accessToken(for: server)
+                    }
+                },
+                tokenRejected: { await session.expireAccessToken() },
+                onEvent: Log.haLink
+            ),
+            store: DefaultsButtonStore(),
+            // HA refused the refresh token: Settings offers the sign-in again.
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
+        _haDashboard = StateObject(wrappedValue: HADashboardModel(
+            grant: { server, renew in try await session.accessGrant(for: server, renew: renew) },
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
         _weather = StateObject(wrappedValue: WeatherModel.live(session: session))
     }
 
@@ -35,30 +72,52 @@ struct RootView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch model.state {
-            case .ambient: AmbientScreen(calendar: calendar, weather: weather)
-            case .glance: GlanceScreen(calendar: calendar, weather: weather)
+            case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+            case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
             case .active:
                 VStack(spacing: 0) {
                     activeScreen
                     PanelBar(selected: model.screen, show: model.show, openSettings: openSettings)
                 }
-            case .night: NightScreen()
+            case .night: ThemedNight(theme: panelSettings.settings.theme)
+            }
+            if let banner = control.banner {
+                VStack {
+                    BannerView(banner: banner) {
+                        control.dismissBanner()
+                        model.send(.touch)
+                    }
+                    Spacer()
+                }
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
+        }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, weather: weather) {
-                settingsIdle?.activity(at: Date())
-            }
+            SettingsSheet(
+                lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
+                panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard,
+                weather: weather,
+                onActivity: { settingsIdle?.activity(at: Date()) },
+                calendarSources: Self.calendarSources,
+                onCalendarColorChange: { Task { await calendar.reload() } }
+            )
         }
         .background(TouchObserver {
             model.send(.touch)
             settingsIdle?.activity(at: Date())
         })
         .onChange(of: homeAssistant.status) { status in
+            haDashboard.signInChanged(to: status)
+            if status != .signingIn { haButtons.signInChanged() }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {
                 settingsIdle?.signInEnded(at: Date())
+            }
+            if Self.calendarSources.select(for: status, in: calendar) {
+                Task { await calendar.start() }
             }
         }
         .onChange(of: homeAssistant.status) { status in
@@ -66,12 +125,34 @@ struct RootView: View {
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .task { await calendar.start() }
-        .task { await homeAssistant.load() }
-        .onAppear {
-            if DebugOptions.current.simulatePerson {
-                model.send(.presence(personSeen: true))
+        .task {
+            presence.connect(model)
+            // Pick HA or the iPad before the first load, so a panel linked to
+            // HA never asks for the iPad's calendars.
+            await homeAssistant.load()
+            _ = Self.calendarSources.select(for: homeAssistant.status, in: calendar)
+            // HA refused the panel while reading: show it signed out, which
+            // switches the calendar back to the iPad's.
+            let link = homeAssistant
+            calendar.onSignedOut = { Task { await link.recheck() } }
+            calendarStarted = true
+            // One permission prompt at a time: the calendar's, then the camera's.
+            await calendar.start()
+            await presence.start()
+        }
+        .task {
+            // Its own loop: a slow HA answer mustn't hold up the display's tick.
+            while !Task.isCancelled {
+                await calendar.tick()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
+        }
+        .task { await presence.run() }
+        .task {
+            if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
+        }
+        .task(id: homeAssistant.status) {
+            await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
         }
         .task {
             while !Task.isCancelled {
@@ -87,39 +168,54 @@ struct RootView: View {
                     }
                 }
                 model.send(.tick)
-                await calendar.tick()
+                haDashboard.tick(now: Date())
+                control.tick()
                 Task { await weather.tick() }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
-        .onAppear { applyBrightness(in: scenePhase) }
+        .onAppear {
+            model.apply(panelSettings.settings.display)
+            applyBrightness(in: scenePhase)
+        }
+        .onChange(of: panelSettings.settings) { settings in
+            // A brightness saved in Settings replaces Home Assistant's.
+            control.displayChanged()
+            model.apply(settings.display)
+            applyBrightness(in: scenePhase)
+        }
+        .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: model.state) { state in
+            presence.displayStateChanged(state)
+            control.displayChanged()
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
             if state != .active { showsSettings = false }
         }
+        .onChange(of: control.brightness) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: scenePhase) { phase in
             Log.app.notice("scene \(String(describing: phase), privacy: .public)")
             // Catch up on the time spent away before lighting the screen.
             if phase == .active {
                 model.send(.tick)
-                // Calendar access may have been changed in Settings meanwhile.
-                Task { await calendar.start() }
+                // Calendar access may have been changed in Settings meanwhile,
+                // and HA may have changed while the app was away.
+                if calendarStarted { Task { await calendar.start() } }
+                presence.refreshAccess()
             }
+            presence.setInFront(phase == .active)
             applyBrightness(in: phase)
         }
     }
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today: GlanceScreen(calendar: calendar, weather: weather)
-        case .calendar:
-            ComingScreen(title: "Calendar", detail: "Coming soon: Agenda, Week and Month.")
+        case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+        case .calendar: CalendarScreen(calendar: calendar)
         case .weather: WeatherScreen(weather: weather)
         case .dashboard:
-            ComingScreen(
-                title: "Home Assistant",
-                detail: "Coming soon: your Home Assistant dashboard, signed in from Settings."
+            HomeAssistantScreen(
+                homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings
             )
         }
     }
@@ -139,9 +235,17 @@ struct RootView: View {
 
     private func applyBrightness(in phase: ScenePhase) {
         // Hands the brightness back while Hestia isn't in front.
-        let level = phase == .active ? DisplayBrightness.defaults.level(for: model.state) : nil
-        if screenBrightness.set(level) {
+        // A slider being dragged in Settings wins; otherwise Home Assistant's
+        // brightness holds until the state changes, then the setting's.
+        let level: Double? = phase != .active ? nil
+            : panelSettings.preview != nil ? panelSettings.brightness(for: model.state)
+            : (control.brightness ?? panelSettings.brightness(for: model.state))
+        // A slider being dragged changes the level many times a second: log
+        // only the levels the panel settles on.
+        if screenBrightness.set(level), panelSettings.preview == nil {
             Log.brightness(level)
+            // The camera must not take Hestia's own dimming for a person.
+            presence.brightnessChanged()
         }
     }
 }

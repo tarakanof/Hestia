@@ -26,6 +26,21 @@ struct DisplayModelTests {
         #expect(model.state == .ambient)
     }
 
+    @Test func publishesTheLatestPresenceResult() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let time = Date(timeIntervalSince1970: 1_796_731_200)
+        let model = DisplayModel(calendar: calendar, now: { time })
+        #expect(!model.personSeen)
+        model.send(.presence(personSeen: true))
+        #expect(model.personSeen)
+        #expect(model.state == .glance)
+        // Nobody seen: Glance stays for its timeout, the sensor turns off now.
+        model.send(.presence(personSeen: false))
+        #expect(!model.personSeen)
+        #expect(model.state == .glance)
+    }
+
     @Test func opensAScreenFromTheButtonsAndReturnsToTodayWhenActiveEnds() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
