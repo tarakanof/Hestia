@@ -8,6 +8,7 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [String: [(Int, String)]] = [:]
     private(set) var paths: [String] = []
+    private(set) var forms: [String: [String: String]] = [:]
 
     func answer(_ path: String, _ status: Int, _ body: String) {
         lock.withLock { answers[path, default: []].append((status, body)) }
@@ -15,8 +16,15 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.path } ?? ""
+        var form: [String: String] = [:]
+        if let body = request.httpBody {
+            var parts = URLComponents()
+            parts.percentEncodedQuery = String(decoding: body, as: UTF8.self)
+            for item in parts.queryItems ?? [] { form[item.name] = item.value }
+        }
         let next = lock.withLock { () -> (Int, String)? in
             paths.append(path)
+            forms[path] = form
             guard var queue = answers[path], !queue.isEmpty else { return nil }
             let first = queue.removeFirst()
             answers[path] = queue
@@ -81,6 +89,21 @@ struct HomeAssistantModelTests {
         #expect(model.problem == nil)
         #expect(page.opened.first?.absoluteString.hasPrefix("http://192.168.0.36:8123/auth/authorize?") == true)
         #expect(store.saved?.refreshToken == "r1")
+    }
+
+    @Test func provesWithPKCEThatTheCodeIsItsOwn() async throws {
+        let model = model()
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+
+        await model.signIn(address: "192.168.0.36:8123")
+
+        let opened = try #require(page.opened.first)
+        let query = URLComponents(url: opened, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let challenge = query.first { $0.name == "code_challenge" }?.value
+        #expect(query.first { $0.name == "code_challenge_method" }?.value == "S256")
+        let verifier = try #require(transport.forms["/auth/token"]?["code_verifier"])
+        #expect(HAPKCE(verifier: verifier).challenge == challenge)
     }
 
     @Test func signsInToAServerFoundOnTheNetwork() async {
