@@ -15,7 +15,8 @@ struct RootView: View {
             changes: (.default, EventKitCalendar.changed)
         )
     }()
-    @StateObject private var homeAssistant = HomeAssistantModel.live()
+    @StateObject private var homeAssistant: HomeAssistantModel
+    @StateObject private var haButtons: HAButtonsModel
     @StateObject private var panelFeed = PanelFeed()
     @StateObject private var control = PanelControl()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
@@ -24,6 +25,30 @@ struct RootView: View {
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // One session: the sign-in and the buttons' WebSocket share its tokens.
+        let transport = URLSessionTransport()
+        let session = HASession(store: KeychainCredentialStore(), transport: transport)
+        let homeAssistant = HomeAssistantModel.live(session: session, transport: transport)
+        _homeAssistant = StateObject(wrappedValue: homeAssistant)
+        _haButtons = StateObject(wrappedValue: HAButtonsModel(
+            link: HAEntityClient(
+                server: { await session.server },
+                makeSocket: { server in
+                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) {
+                        // Never another server's token, should the sign-in change meanwhile.
+                        try await session.accessToken(for: server)
+                    }
+                },
+                tokenRejected: { await session.expireAccessToken() },
+                onEvent: Log.haLink
+            ),
+            store: DefaultsButtonStore(),
+            // HA refused the refresh token: Settings offers the sign-in again.
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
+    }
 
     var body: some View {
         ZStack {
@@ -49,7 +74,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, haButtons: haButtons) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -58,6 +83,7 @@ struct RootView: View {
             settingsIdle?.activity(at: Date())
         })
         .onChange(of: homeAssistant.status) { status in
+            if status != .signingIn { haButtons.signInChanged() }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {
@@ -126,10 +152,7 @@ struct RootView: View {
         case .weather:
             ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
         case .dashboard:
-            ComingScreen(
-                title: "Home Assistant",
-                detail: "Coming soon: your Home Assistant dashboard, signed in from Settings."
-            )
+            HomeAssistantScreen(homeAssistant: homeAssistant, buttons: haButtons, openSettings: openSettings)
         }
     }
 

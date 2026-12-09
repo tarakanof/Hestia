@@ -75,6 +75,18 @@ final class HomeAssistantModel: ObservableObject {
         }
     }
 
+    /// Catches up with a sign-out that happened elsewhere: HA refused the
+    /// refresh token while the buttons' WebSocket used the session.
+    func recheck() async {
+        guard status != .signingIn else { return }
+        if let server = await session.server {
+            status = .signedIn(server)
+        } else if status != .signedOut {
+            status = .signedOut
+            Log.homeAssistant.notice("signed out by Home Assistant")
+        }
+    }
+
     func signIn(address: String) async {
         guard let server = HAServer(address) else {
             problem = .badAddress
@@ -183,9 +195,8 @@ final class HomeAssistantModel: ObservableObject {
 
 extension HomeAssistantModel {
     /// The app's Home Assistant link: Keychain stores, URLSession, the login sheet.
-    static func live() -> HomeAssistantModel {
-        let transport = URLSessionTransport()
-        let session = HASession(store: KeychainCredentialStore(), transport: transport)
+    /// - Parameter session: shared with the Home Assistant screen's WebSocket.
+    static func live(session: HASession, transport: URLSessionTransport) -> HomeAssistantModel {
         let box = WeakBox()
         let device = PanelDeviceInfo.current().map { info in HAPanelDevice(
             session: session,

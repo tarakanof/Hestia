@@ -108,6 +108,21 @@ struct HomeAssistantModelTests {
         #expect(HAPKCE(verifier: verifier).challenge == challenge)
     }
 
+    @Test func noticesWhenTheSessionWasSignedOutElsewhere() async throws {
+        let server = try #require(HAServer("http://192.168.0.36:8123"))
+        store.saved = HACredentials(server: server, refreshToken: "r1", accessToken: "a1", expiresAt: Date() + 600)
+        let model = model()
+        await model.load()
+        #expect(model.status == .signedIn(server))
+
+        // HA refused the refresh token while the WebSocket used it.
+        transport.answer("/auth/token", 400, #"{"error":"invalid_grant"}"#)
+        await model.session.expireAccessToken()
+        _ = try? await model.session.accessToken()
+        await model.recheck()
+        #expect(model.status == .signedOut)
+    }
+
     @Test func signsInToAServerFoundOnTheNetwork() async {
         let model = model()
         transport.answer("/auth/token", 200, tokens)

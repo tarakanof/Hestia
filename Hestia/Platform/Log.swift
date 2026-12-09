@@ -19,6 +19,19 @@ enum Log {
     static let calendar = Logger(subsystem: subsystem, category: "calendar")
     /// Sign-in state and error kinds only: never tokens or the server address.
     static let homeAssistant = Logger(subsystem: subsystem, category: "ha")
+    /// The buttons screen and its WebSocket link: condition, counts, domains
+    /// and services. Never entity IDs or names, never tokens.
+    static let haButtons = Logger(subsystem: subsystem, category: "ha-buttons")
+
+    static func haLink(_ event: HAEntityClient.Event) {
+        switch event {
+        case .connecting: haButtons.notice("link connecting")
+        case .connected(let entities): haButtons.notice("link connected, following \(entities, privacy: .public)")
+        case .offline(let problem): haButtons.error("link offline: \(String(describing: problem), privacy: .public)")
+        case .signedOut: haButtons.notice("link signed out")
+        case .closed: haButtons.notice("link closed")
+        }
+    }
 
     static func launch() {
         let info = Bundle.main.infoDictionary ?? [:]
