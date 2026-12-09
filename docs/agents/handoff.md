@@ -105,6 +105,10 @@ still keeps them in Hestia); the Night screen shows no weather yet.
   calendar prompt, the empty state, sample data (`-sample-calendar
   -simulate-person`), and an event added in the Calendar app appearing in Hestia
   without a relaunch.
+- #5: `./scripts/check.sh` green (150 HestiaKit with 2 live ones skipped, 50
+  app tests). Simulator: sample weather on Ambient, Glance and the Weather
+  screen; the throwaway Home Assistant's demo weather; the Apple Weather
+  problem line while WeatherKit is off for the App ID.
 
 - `./scripts/check.sh`: HestiaKit and app tests green in the iPad (A16) simulator.
 - Simulator: Ambient → tap → Active → Glance (2 min) → Ambient (2 more min).
