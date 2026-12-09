@@ -173,17 +173,18 @@ final class WeatherModel: ObservableObject {
 
     /// Changes a setting, keeps it, and fetches again from the right source.
     func update(_ change: (inout WeatherSettings) -> Void) async {
-        var changed = settings
+        let old = settings
+        var changed = old
         change(&changed)
-        guard changed != settings else { return }
+        guard changed != old else { return }
         settings = changed
         settingsStore.save(changed)
-        if let report, !Self.stillValid(report, from: settings, after: changed) {
+        if let report, !Self.stillValid(report, from: old, after: changed) {
             // Weather for another source, place or entity: not what was asked for.
             self.report = nil
             cache.clear()
         }
-        Log.weather.notice("source set to \(changed.choice.rawValue, privacy: .public)")
+        Log.weather.notice("settings changed, source \(changed.choice.rawValue, privacy: .public)")
         await refresh()
     }
 
