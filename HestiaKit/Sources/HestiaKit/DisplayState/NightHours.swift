@@ -26,6 +26,15 @@ public struct NightHours: Equatable, Sendable {
         self.end = end
     }
 
+    /// The first `end` after `date` (strictly after).
+    public func nextEnd(after date: Date, calendar: Calendar) -> Date? {
+        calendar.nextDate(
+            after: date,
+            matching: DateComponents(hour: end.hour, minute: end.minute, second: 0),
+            matchingPolicy: .nextTime
+        )
+    }
+
     public func contains(_ date: Date, calendar: Calendar) -> Bool {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         let now = TimeOfDay(hour: parts.hour ?? 0, minute: parts.minute ?? 0).minutesSinceMidnight

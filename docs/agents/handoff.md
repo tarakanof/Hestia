@@ -146,3 +146,46 @@ only, a stable device ID): `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-devic
 **Next action.** Owner check on the wall iPad (PR #23's steps), then #21 (PR stacked on #23).
 
 **Follow-ups.** Sync enabled/disabled sensors from HA's `get_config` (`entities`).
+
+## HA controls the panel (#21, stacked on PR #23)
+
+**Summary.** Home Assistant sends the panel commands as notifications to
+`notify.mobile_app_hestia`. Hestia receives them over HA's local push channel, a
+WebSocket subscription (`mobile_app/push_notification_channel`) that is open while
+Hestia runs, so no Apple push certificates are needed. The registration sets
+`app_data.push_websocket_channel`. The `message` names the command:
+
+| Command | Effect |
+|---|---|
+| `wake` | Active, on the screen in `data.screen` (today, calendar, weather, dashboard) when given |
+| `sleep` | Ambient |
+| `night` | Night until night hours end |
+| `day` | Ends Night until the next night hours |
+| `brightness` | `data.level` 0–100, held until the display state next changes |
+| `reload` | Does nothing until #10 |
+
+Any other message shows as a 30 s banner (title in caps; text cut to 300
+characters, the title to 80); a tap dismisses it. A command with a bad option is
+dropped (`command ignored: malformed`). Each notification is confirmed. The log
+names the command only, never the banner's text.
+
+**Files changed.**
+- HestiaKit: `HomeAssistant/PanelCommand.swift`, `HomeAssistant/HAPushListener.swift`,
+  `HAPanelDevice.registerAgain()`, `DisplayState` inputs `.wake/.sleep/.startNight/.endNight`
+  and the machine's Night overrides; tests `PanelCommandTests.swift` (with the
+  listener's), `DisplayCommandTests.swift`
+- App: `Hestia/App/PanelControl.swift`, `Hestia/Screens/BannerView.swift`,
+  `DisplayModel.wake(on:)`, `HomeAssistantModel.listen(apply:)`, `RootView.swift`
+  (banner overlay, brightness override), `Log.swift`; `HestiaTests/PanelControlTests.swift`
+
+**Tests run.** See the #21 PR and `~/Obsidian/Personal/Hestia/Specs/2026-12-09-ha-device-tests.md`.
+
+**Risks.**
+- A banner during Night shows at Night's brightness and may be hard to read.
+- The channel is only open while Hestia runs in the foreground: notifications sent
+  while it is closed are lost (HA falls back to its push service, which Hestia
+  doesn't use).
+
+**Next action.** Owner check on the wall iPad (the #21 PR's steps); `reload` with #10.
+
+**Follow-ups.** Wake the display for a banner if the owner wants it.

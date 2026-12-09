@@ -54,6 +54,15 @@ final class DisplayModel: ObservableObject {
         }
     }
 
+    /// Home Assistant woke the panel, on a screen when given.
+    func wake(on screen: PanelScreen?) {
+        send(.wake)
+        if let screen, state == .active, self.screen != screen {
+            self.screen = screen
+            Log.display.notice("screen \(screen.rawValue, privacy: .public)")
+        }
+    }
+
     /// A button in the bar was pressed: that is a touch, and opens its screen.
     func show(_ screen: PanelScreen) {
         send(.touch)

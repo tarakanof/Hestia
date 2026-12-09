@@ -51,13 +51,19 @@ final class HomeAssistantModel: ObservableObject {
     /// Registers the panel with HA and reports its sensors; nil in tests that
     /// don't need it.
     let device: HAPanelDevice?
+    /// HA's commands over the local push channel (#21).
+    let listener: HAPushListener?
     private let web: WebSignIn
     private let config: HAAuthConfig
 
-    init(session: HASession, web: WebSignIn, device: HAPanelDevice? = nil, config: HAAuthConfig = .hestia) {
+    init(
+        session: HASession, web: WebSignIn, device: HAPanelDevice? = nil,
+        listener: HAPushListener? = nil, config: HAAuthConfig = .hestia
+    ) {
         self.session = session
         self.web = web
         self.device = device
+        self.listener = listener
         self.config = config
     }
 
@@ -127,6 +133,29 @@ final class HomeAssistantModel: ObservableObject {
         }
     }
 
+    /// Receives HA's commands while signed in; run it in a task that ends when
+    /// the sign-in changes. A reconnect re-sends the sensors; a webhook HA
+    /// rejects is registered again.
+    func listen(apply: @escaping @MainActor @Sendable (PanelCommand) -> Void) async {
+        guard case .signedIn = status, let listener, let device else { return }
+        await listener.run { event in
+            switch event {
+            case .connected:
+                Log.homeAssistant.notice("push channel open")
+                await device.resend()
+            case .command(let command):
+                await apply(command)
+            case .ignored:
+                Log.homeAssistant.notice("command ignored: malformed")
+            case .rejected:
+                Log.homeAssistant.error("push channel refused the webhook: registering again")
+                await device.registerAgain()
+            case .dropped:
+                Log.homeAssistant.notice("push channel closed")
+            }
+        }
+    }
+
     /// `GET /api/` answers `{"message": "API running."}` with a valid token.
     private func answersLikeHomeAssistant() async throws -> Bool {
         let (data, http) = try await session.send(path: "/api/")
@@ -163,13 +192,22 @@ extension HomeAssistantModel {
             transport: transport,
             store: KeychainRegistrationStore(),
             info: info,
+            localPush: true,
             onStatus: { status in
                 Log.homeAssistant.notice("device \(status.logName, privacy: .public)")
                 Task { @MainActor in box.model?.deviceStatus = status }
             },
             onSent: Log.sensorsSent
         ) }
-        let model = HomeAssistantModel(session: session, web: SystemWebSignIn(), device: device)
+        let connector = URLSessionWebSocketConnector()
+        let listener = device.map { device in
+            HAPushListener(
+                registration: { await device.currentRegistration },
+                makeSocket: { HAWebSocket(server: $0, connector: connector, token: { try await session.accessToken() }) },
+                tokenRejected: { await session.expireAccessToken() }
+            )
+        }
+        let model = HomeAssistantModel(session: session, web: SystemWebSignIn(), device: device, listener: listener)
         box.model = model
         return model
     }
