@@ -113,7 +113,8 @@ Anything you need to confirm on the device gets a `Log` message at `.notice`
 2. Slice into PR-sized vertical slices.
 3. Implement test-first: one test -> minimal code -> repeat (`tdd`).
 4. `./scripts/check.sh` green.
-5. Review step: the `pr-review` skill (or `/code-review high` when it can't run).
+5. Review step: the `pr-review` skill; its profile is `docs/agents/pr-review.md`
+   (`/code-review high` when the skill can't run).
 6. Update `docs/agents/handoff.md` and the issue before merge.
 7. End of session: leave the repo restartable.
 

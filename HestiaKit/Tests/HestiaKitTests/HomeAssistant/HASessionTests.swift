@@ -84,7 +84,7 @@ private func signedInSession() async throws -> (HASession, FakeTransport, Memory
     let clock = Clock()
     let s = session(transport, store, clock)
     transport.answer("/auth/token", 200, signedIn)
-    try await s.signIn(server: testServer, code: "abc123")
+    try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
     return (s, transport, store, clock)
 }
 
@@ -105,7 +105,7 @@ struct HASessionTests {
         transport.answer("/auth/token", 200, fresh)
 
         await #expect(throws: HAAuthError.malformedResponse) {
-            try await s.signIn(server: testServer, code: "abc123")
+            try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
         }
         #expect(store.saved == nil)
     }
@@ -139,6 +139,43 @@ struct HASessionTests {
         #expect(store.saved?.refreshToken == "r1")
         #expect(store.saved?.accessToken == "a2")
         #expect(store.saved?.expiresAt == clock.now + 1800)
+    }
+
+    @Test func givesATokenOnlyForTheSignedInServer() async throws {
+        let (s, _, _, _) = try await signedInSession()
+        #expect(try await s.accessToken(for: testServer) == "a1")
+        let other = try #require(HAServer("http://192.168.1.99:8123"))
+        await #expect(throws: HAAuthError.signedOut) { try await s.accessToken(for: other) }
+    }
+
+    @Test func refreshesATokenHomeAssistantRejected() async throws {
+        let (s, transport, store, _) = try await signedInSession()
+        transport.answer("/auth/token", 200, fresh)
+
+        await s.expireAccessToken()
+
+        #expect(try await s.accessToken() == "a2")
+        #expect(store.saved?.accessToken == "a2")
+    }
+
+    @Test func grantsTheTokenWithTheTimeItHasLeft() async throws {
+        let (s, transport, _, clock) = try await signedInSession()
+        clock.now += 600
+
+        let grant = try await s.accessGrant(for: testServer, renew: false)
+        #expect(grant.token == "a1")
+        #expect(grant.expiresIn == 1200)
+
+        transport.answer("/auth/token", 200, fresh)
+        let renewed = try await s.accessGrant(for: testServer, renew: true)
+        #expect(renewed.token == "a2")
+        #expect(renewed.expiresIn == 1800)
+    }
+
+    @Test func neverGrantsTheTokenToAnotherServersPage() async throws {
+        let (s, _, _, _) = try await signedInSession()
+        let other = try #require(HAServer("http://192.168.1.99:8123"))
+        await #expect(throws: HAAuthError.signedOut) { try await s.accessGrant(for: other, renew: false) }
     }
 
     @Test func refreshesOnceForCallersWaitingTogether() async throws {
@@ -180,7 +217,7 @@ struct HASessionTests {
         transport.answer("/auth/revoke", 200, "")
 
         await #expect(throws: HAAuthError.storage) {
-            try await s.signIn(server: testServer, code: "abc123")
+            try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
         }
         #expect(transport.sent(to: "/auth/revoke").count == 1)
         #expect(await s.server == nil)
@@ -217,7 +254,7 @@ struct HASessionTests {
         let store = StuckStore()
         let s = HASession(store: store, transport: transport, config: testConfig)
         transport.answer("/auth/token", 200, signedIn)
-        try await s.signIn(server: testServer, code: "abc123")
+        try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
 
         await #expect(throws: HAAuthError.storage) { try await s.signOut() }
 

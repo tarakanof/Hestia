@@ -1,0 +1,194 @@
+import Foundation
+
+/// One Home Assistant entity as a button shows it: its state and attributes.
+public struct HAEntityState: Equatable, Sendable, Identifiable {
+    public let entityID: String
+    public var state: String
+    public var attributes: [String: JSONValue]
+
+    public init(entityID: String, state: String, attributes: [String: JSONValue] = [:]) {
+        self.entityID = entityID
+        self.state = state
+        self.attributes = attributes
+    }
+
+    public var id: String { entityID }
+
+    /// `light` for `light.kitchen`.
+    public var domain: String {
+        String(entityID.prefix { $0 != "." })
+    }
+
+    /// The friendly name, or the entity ID when it has none.
+    public var name: String {
+        if let name = attributes["friendly_name"]?.string?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+            return name
+        }
+        return entityID
+    }
+
+    public var unit: String? { attributes["unit_of_measurement"]?.string }
+    public var deviceClass: String? { attributes["device_class"]?.string }
+
+    public var isAvailable: Bool { state != "unavailable" && state != "unknown" }
+
+    static let toggled: Set = ["light", "switch", "fan", "input_boolean"]
+
+    /// Whether the button shows as switched on (or open, or running).
+    public var isOn: Bool {
+        switch domain {
+        case _ where Self.toggled.contains(domain), "script": state == "on"
+        case "cover": state == "open" || state == "opening"
+        default: false
+        }
+    }
+
+    /// What a tap does, or nil when the button only shows the state.
+    public var tapAction: HAServiceCall? {
+        guard isAvailable else { return nil }
+        let service: String
+        switch domain {
+        case _ where Self.toggled.contains(domain): service = "toggle"
+        case "scene", "script": service = "turn_on"
+        case "cover": service = isOn ? "close_cover" : "open_cover"
+        default: return nil
+        }
+        return HAServiceCall(domain: domain, service: service, entityID: entityID)
+    }
+
+    /// `domain.object_id`, lower-case letters, digits and underscores.
+    public static func isValidID(_ id: String) -> Bool {
+        let parts = id.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return false }
+        return parts.allSatisfy { part in
+            !part.isEmpty && part.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_") }
+        }
+    }
+
+    /// The `get_states` result: every entity, or `.malformed`.
+    static func list(from json: JSONValue) throws -> [HAEntityState] {
+        guard let items = json.array else { throw HALinkError.malformed }
+        return try items.map { item in
+            guard let id = item["entity_id"]?.string, isValidID(id),
+                  let state = item["state"]?.string,
+                  let attributes = item["attributes"]?.object
+            else { throw HALinkError.malformed }
+            return HAEntityState(entityID: id, state: state, attributes: attributes)
+        }
+    }
+}
+
+/// The entities one `subscribe_entities` follows, kept up to date from its
+/// compressed events: `a` adds whole states, `c` changes (`+` sets the state and
+/// attributes, `-` removes attributes), `r` removes entities.
+public struct HAEntityStates: Equatable, Sendable {
+    public private(set) var all: [String: HAEntityState] = [:]
+
+    public init() {}
+
+    /// Applies one event, all or nothing: a malformed event changes nothing.
+    public mutating func apply(_ event: JSONValue) throws {
+        guard let event = event.object else { throw HALinkError.malformed }
+        var next = all
+        if let added = event["a"] {
+            for (id, compressed) in try Self.entities(added) {
+                guard let state = compressed["s"]?.string else { throw HALinkError.malformed }
+                next[id] = HAEntityState(entityID: id, state: state, attributes: try Self.attributes(compressed["a"]))
+            }
+        }
+        if let changed = event["c"] {
+            for (id, diff) in try Self.entities(changed) {
+                var entity = next[id]
+                if let plus = diff["+"] {
+                    guard plus.object != nil else { throw HALinkError.malformed }
+                    if let state = plus["s"] {
+                        guard let state = state.string else { throw HALinkError.malformed }
+                        entity?.state = state
+                    }
+                    for (key, value) in try Self.attributes(plus["a"]) { entity?.attributes[key] = value }
+                }
+                if let minus = diff["-"] {
+                    guard minus.object != nil else { throw HALinkError.malformed }
+                    if let removed = minus["a"] {
+                        guard let keys = removed.array?.compactMap(\.string), keys.count == removed.array?.count
+                        else { throw HALinkError.malformed }
+                        for key in keys { entity?.attributes[key] = nil }
+                    }
+                }
+                // A change for an entity never added is ignored.
+                if let entity { next[id] = entity }
+            }
+        }
+        if let removed = event["r"] {
+            guard let ids = removed.array?.compactMap(\.string), ids.count == removed.array?.count,
+                  ids.allSatisfy(HAEntityState.isValidID)
+            else { throw HALinkError.malformed }
+            for id in ids { next[id] = nil }
+        }
+        all = next
+    }
+
+    private static func entities(_ json: JSONValue) throws -> [(String, JSONValue)] {
+        guard let object = json.object else { throw HALinkError.malformed }
+        return try object.map { id, value in
+            guard HAEntityState.isValidID(id), value.object != nil else { throw HALinkError.malformed }
+            return (id, value)
+        }
+    }
+
+    private static func attributes(_ json: JSONValue?) throws -> [String: JSONValue] {
+        guard let json else { return [:] }
+        guard let object = json.object else { throw HALinkError.malformed }
+        return object
+    }
+}
+
+/// The entities chosen for the Home Assistant screen, in order: up to 12,
+/// entity IDs only.
+public struct HAButtonList: Equatable, Sendable {
+    public static let limit = 12
+
+    public private(set) var ids: [String] = []
+
+    /// Keeps the well-formed IDs, each once, up to the limit.
+    public init(ids: [String] = []) {
+        for id in ids { add(id) }
+    }
+
+    public var isFull: Bool { ids.count >= Self.limit }
+
+    @discardableResult
+    public mutating func add(_ id: String) -> Bool {
+        guard !isFull, HAEntityState.isValidID(id), !ids.contains(id) else { return false }
+        ids.append(id)
+        return true
+    }
+
+    public mutating func remove(_ id: String) {
+        ids.removeAll { $0 == id }
+    }
+
+    public mutating func remove(at offsets: IndexSet) {
+        ids = ids.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+    }
+
+    /// Moves the rows at `offsets` to before the row at `destination`, as a
+    /// SwiftUI list reorders.
+    public mutating func move(from offsets: IndexSet, to destination: Int) {
+        let moving = offsets.filter { $0 < ids.count }.map { ids[$0] }
+        var rest = ids.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+        let index = destination - offsets.filter { $0 < destination }.count
+        rest.insert(contentsOf: moving, at: max(0, min(index, rest.count)))
+        ids = rest
+    }
+
+    /// The entities whose name or ID contains `query`, sorted by name.
+    public static func search(_ entities: [HAEntityState], for query: String) -> [HAEntityState] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        let found = query.isEmpty ? entities : entities.filter {
+            $0.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                || $0.entityID.range(of: query, options: .caseInsensitive) != nil
+        }
+        return found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
