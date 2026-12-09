@@ -5,8 +5,8 @@ import SwiftUI
 struct HestiaApp: App {
     init() {
         Log.launch()
-        // Before Settings reads the PIN: a fresh install clears a forgotten one.
-        PinRecovery.atLaunch(store: KeychainPinStore())
+        // Before Settings reads the PIN: a reinstall clears a forgotten one.
+        PinRecovery.atLaunch(store: KeychainPinStore(), mark: KeychainInstallMark())
     }
 
     var body: some Scene {

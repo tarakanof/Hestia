@@ -92,64 +92,91 @@ struct PinChangeTests {
     }
 }
 
+private final class Mark: InstallMark {
+    var present = false
+    var locked = false
+    func exists() throws -> Bool {
+        if locked { throw PinVault.Refused() }
+        return present
+    }
+    func set() throws {
+        if locked { throw PinVault.Refused() }
+        present = true
+    }
+}
+
 /// The forgotten-PIN recovery: deleting Hestia and installing it again clears
 /// the PIN (the Keychain outlives the app; UserDefaults don't).
 @MainActor
-struct PinRecoveryTests {
+final class PinRecoveryTests {
     private let vault = PinVault()
-    private let scratch = "hestia.tests.\(UUID().uuidString)"
-    private let defaults: UserDefaults
+    private let mark = Mark()
+    private var domains: [String] = []
 
-    init() { defaults = UserDefaults(suiteName: scratch)! }
-
-    private func run() {
-        PinRecovery.atLaunch(store: vault, defaults: defaults)
+    deinit {
+        for name in domains { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
     }
 
-    @Test func aFreshInstallClearsAPinLeftInTheKeychain() {
+    /// A new install's UserDefaults: empty.
+    private func install() -> UserDefaults {
+        let name = "hestia.tests.\(UUID().uuidString)"
+        domains.append(name)
+        return UserDefaults(suiteName: name)!
+    }
+
+    private func launch(_ defaults: UserDefaults) {
+        PinRecovery.atLaunch(store: vault, mark: mark, defaults: defaults)
+    }
+
+    @Test func aReinstallClearsThePin() {
+        launch(install())
         vault.pin = "4829"
-        run()
+
+        launch(install())
+
         #expect(vault.pin == nil)
-        defaults.removePersistentDomain(forName: scratch)
     }
 
     @Test func laterLaunchesKeepThePin() {
-        run()
+        let defaults = install()
+        launch(defaults)
         vault.pin = "4829"
-        run()
+        launch(defaults)
         #expect(vault.pin == "4829")
-        defaults.removePersistentDomain(forName: scratch)
     }
 
     @Test func anUpdateFromABuildBeforeRecoveryKeepsThePin() {
-        // That build kept the wrong-try count in UserDefaults once the PIN was used.
-        defaults.set(Data(), forKey: DefaultsPinAttempts.key)
+        // That build left a PIN but no mark in the Keychain or UserDefaults.
         vault.pin = "4829"
-        run()
+        launch(install())
         #expect(vault.pin == "4829")
-        defaults.removePersistentDomain(forName: scratch)
+        #expect(mark.present)
     }
 
     @Test func waitsWhileTheKeychainIsLocked() {
         // Before the first unlock after a restart, UserDefaults may read empty too.
+        launch(install())
         vault.pin = "4829"
-        vault.failsToRead = true
-        run()
-        vault.failsToRead = false
+        let defaults = install()
+        mark.locked = true
+        launch(defaults)
+        mark.locked = false
         #expect(vault.pin == "4829")
 
-        run()
+        launch(defaults)
         #expect(vault.pin == nil)
-        defaults.removePersistentDomain(forName: scratch)
     }
 
     @Test func triesAgainWhenThePinCannotBeRemoved() {
+        launch(install())
         vault.pin = "4829"
+        let defaults = install()
         vault.failsToDelete = true
-        run()
+        launch(defaults)
+        #expect(vault.pin == "4829")
+
         vault.failsToDelete = false
-        run()
+        launch(defaults)
         #expect(vault.pin == nil)
-        defaults.removePersistentDomain(forName: scratch)
     }
 }

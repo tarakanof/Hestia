@@ -84,38 +84,50 @@ final class PinChange: ObservableObject {
     }
 }
 
+/// A mark in the Keychain that Hestia ran on this iPad. Unlike UserDefaults,
+/// the Keychain outlives deleting the app.
+protocol InstallMark {
+    /// Throws when the Keychain can't be read (before the first unlock).
+    func exists() throws -> Bool
+    func set() throws
+}
+
 /// The way back from a forgotten PIN: delete Hestia and install it again.
 ///
-/// The Keychain keeps the PIN when Hestia is deleted, but UserDefaults go
-/// with the app. So the first launch with empty UserDefaults removes the PIN
-/// and Settings asks for a new one. On a supervised iPad in Single App Mode
+/// Every launch makes sure both marks exist: `install.seen` in UserDefaults and
+/// `InstallMark` in the Keychain. Deleting Hestia removes the first and keeps
+/// the second, so a launch that finds only the Keychain mark is a reinstall:
+/// it removes the PIN and Settings asks for a new one. Without the Keychain
+/// mark (a first install, or an update from a build before this rule) the PIN
+/// is kept: when in doubt, keep it. On a supervised iPad in Single App Mode
 /// only the Mac that supervises it can delete and reinstall Hestia, so this is
 /// no way in for someone at the panel. Decision: the settings design note
 /// (`2026-12-09-settings-design.md` in the vault).
 enum PinRecovery {
-    /// Set on the first launch of an install.
     static let installedKey = "install.seen"
 
-    static func atLaunch(store: PinStore, defaults: UserDefaults = .standard) {
+    static func atLaunch(store: PinStore, mark: InstallMark, defaults: UserDefaults = .standard) {
         guard !defaults.bool(forKey: installedKey) else { return }
         // The Keychain and UserDefaults unlock together, after the first unlock
         // of the iPad: a locked Keychain means UserDefaults may read empty too.
-        let pin: String?
+        let reinstalled: Bool
         do {
-            pin = try store.load()
+            reinstalled = try mark.exists()
         } catch {
             return
         }
-        // A build from before this rule leaves the wrong-try count behind once
-        // the PIN has been used: that is an update, not a fresh install.
-        if pin != nil, defaults.object(forKey: DefaultsPinAttempts.key) == nil {
-            do {
-                try store.delete()
-                Log.app.notice("settings pin cleared: fresh install")
-            } catch {
-                Log.app.error("settings pin not cleared: keychain error")
-                return
+        do {
+            if reinstalled {
+                if try store.load() != nil {
+                    try store.delete()
+                    Log.app.notice("settings pin cleared: reinstalled")
+                }
+            } else {
+                try mark.set()
             }
+        } catch {
+            Log.app.error("install check: keychain error")
+            return
         }
         defaults.set(true, forKey: installedKey)
     }

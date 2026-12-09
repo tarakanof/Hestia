@@ -30,7 +30,7 @@ hours and Timeouts, kept in `PanelSettings` (HestiaKit, UserDefaults key
 `panel.settings`) and applied at once through `DisplayModel.apply` and
 `PanelSettingsModel.brightness(for:)`. Settings PIN › Change PIN (current PIN,
 then the new one twice). Forgotten PIN: deleting and reinstalling Hestia clears
-it (`PinRecovery`; decision in the vault, `2026-12-09-settings-design.md`).
+it (`PinRecovery`, a Keychain install mark; decision in the vault, `2026-12-09-settings-design.md`).
 Areas add their Settings section as one line in `SettingsSheet`'s `Form`, with
 the section in its own file.
 
@@ -43,8 +43,8 @@ the section in its own file.
   `DisplayStateSettingsChangeTests`, `PanelSettingsModelTests`,
   `DisplaySettingsWiringTests`, `PinChangeTests`, `PinRecoveryTests`.
 - Risks: brightness levels still untried on the iPad (the simulator ignores
-  them); the first launch of this build clears a PIN that was chosen but never
-  entered since (#19 left no trace of it in UserDefaults).
+  them); PIN recovery works only once this build has run on the iPad (it sets
+  the Keychain mark that tells a reinstall from an update).
 - Next: EN/RU strings (#8 part 2), Paper and Dial themes (#14).
 
 ## Files changed (#4)
