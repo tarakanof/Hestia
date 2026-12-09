@@ -460,6 +460,8 @@ private final class StatusLog: @unchecked Sendable {
         await rig.device.idle()
         #expect(rig.ha.registrationRequests.count == 1)
         #expect(await rig.device.status == .reporting)
+        // Signed out, nothing was sent: no throttle wait after signing in.
+        #expect(rig.clock.sleeps.isEmpty)
     }
 
     @Test func resendRegistersEverySensorAgain() async throws {

@@ -167,6 +167,8 @@ public actor HAPanelDevice {
                 backoff.reset()
                 retriedGone = false
             } catch Stop.signedOut {
+                // Nothing was sent: the first send after signing in goes out at once.
+                lastAttempt = nil
                 status = .off
                 break
             } catch HAMobileAppError.gone where !retriedGone {

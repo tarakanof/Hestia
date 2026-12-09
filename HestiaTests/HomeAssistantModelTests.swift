@@ -17,7 +17,9 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.path } ?? ""
         var form: [String: String] = [:]
-        if let body = request.httpBody {
+        // Only OAuth's form posts; the mobile_app calls send JSON.
+        if let body = request.httpBody,
+           request.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded" {
             var parts = URLComponents()
             parts.percentEncodedQuery = String(decoding: body, as: UTF8.self)
             for item in parts.queryItems ?? [] { form[item.name] = item.value }

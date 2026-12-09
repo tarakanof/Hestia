@@ -23,13 +23,19 @@ final class PanelFeed: ObservableObject {
         defer { network.stop() }
         let readings = display.$state
             .combineLatest(display.$personSeen, battery.$reading)
-            .map { state, personSeen, battery in
-                PanelReadings(batteryLevel: battery.level, charging: battery.charging, personSeen: personSeen, display: state)
-            }
+            // Not on the main actor: `.values` asks for each value from a
+            // cooperative thread, where a main-actor closure traps.
+            .map(Self.readings)
             .removeDuplicates()
             .values
         for await reading in readings {
             await device.report(reading)
         }
+    }
+
+    nonisolated static func readings(
+        _ state: DisplayState, _ personSeen: Bool, _ battery: BatteryMonitor.Reading
+    ) -> PanelReadings {
+        PanelReadings(batteryLevel: battery.level, charging: battery.charging, personSeen: personSeen, display: state)
     }
 }
