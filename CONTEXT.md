@@ -27,6 +27,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Screen**: a full-screen view in Active: Calendar (Agenda / Week / Month),
   Weather, Dashboard, Settings.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
+- **Settings**: a sheet opened by holding the top-right corner for 2 seconds,
+  behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
+  then a lock from 1 to 15 minutes). It closes and locks when the display
+  leaves Active. For now only the Home Assistant link; the other settings come
+  with #8.
 - **Family calendars**: Home Assistant's `calendar.*` entities, read over the
   HA link (ADR 0008). Without HA, Hestia shows the iPad's own calendars
   (EventKit). No family member's account is added to the iPad.

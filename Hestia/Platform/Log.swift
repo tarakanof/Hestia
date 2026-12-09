@@ -17,6 +17,8 @@ enum Log {
     static let display = Logger(subsystem: subsystem, category: "display")
     /// Access and counts only: never titles or other event data.
     static let calendar = Logger(subsystem: subsystem, category: "calendar")
+    /// Sign-in state and error kinds only: never tokens or the server address.
+    static let homeAssistant = Logger(subsystem: subsystem, category: "ha")
 
     static func launch() {
         let info = Bundle.main.infoDictionary ?? [:]

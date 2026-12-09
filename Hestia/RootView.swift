@@ -15,6 +15,14 @@ struct RootView: View {
             changes: (.default, EventKitCalendar.changed)
         )
     }()
+    @StateObject private var homeAssistant = HomeAssistantModel(
+        session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
+        web: SystemWebSignIn()
+    )
+    @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
+    @State private var showsSettings = false
+    /// While Settings is open, its own activity decides when it closes.
+    @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -30,10 +38,33 @@ struct RootView: View {
             case .night: NightScreen()
             }
         }
-        .background(TouchObserver { model.send(.touch) })
+        .overlay(alignment: .topTrailing) {
+            SettingsCorner {
+                settingsIdle = SettingsIdle(openedAt: Date())
+                showsSettings = true
+                Log.app.notice("settings opened")
+            }
+        }
+        .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+                settingsIdle?.activity(at: Date())
+            }
+        }
+        .background(TouchObserver {
+            model.send(.touch)
+            settingsIdle?.activity(at: Date())
+        })
+        .onChange(of: homeAssistant.status) { status in
+            if status == .signingIn {
+                settingsIdle?.signInStarted(at: Date())
+            } else {
+                settingsIdle?.signInEnded(at: Date())
+            }
+        }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .task { await calendar.start() }
+        .task { await homeAssistant.load() }
         .onAppear {
             if DebugOptions.current.simulatePerson {
                 model.send(.presence(personSeen: true))
@@ -41,13 +72,28 @@ struct RootView: View {
         }
         .task {
             while !Task.isCancelled {
+                // Typing and HA's login page are other windows whose touches
+                // Hestia never sees, so while Settings is open its own activity
+                // keeps the panel awake, and closes (locks) it when it runs out.
+                if showsSettings, let idle = settingsIdle {
+                    switch idle.decide(now: Date()) {
+                    case .keepAwake: model.send(.touch)
+                    case .close:
+                        showsSettings = false
+                        Log.app.notice("settings closed: unused")
+                    }
+                }
                 model.send(.tick)
                 await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
         .onAppear { applyBrightness(in: scenePhase) }
-        .onChange(of: model.state) { _ in applyBrightness(in: scenePhase) }
+        .onChange(of: model.state) { state in
+            applyBrightness(in: scenePhase)
+            // Nobody touched the panel for a while: close Settings, which locks it.
+            if state != .active { showsSettings = false }
+        }
         .onChange(of: scenePhase) { phase in
             Log.app.notice("scene \(String(describing: phase), privacy: .public)")
             // Catch up on the time spent away before lighting the screen.
@@ -58,6 +104,12 @@ struct RootView: View {
             }
             applyBrightness(in: phase)
         }
+    }
+
+    private func closedSettings() {
+        Log.app.notice("settings closed")
+        settingsIdle = nil
+        settingsLock.relock()
     }
 
     private func applyBrightness(in phase: ScenePhase) {

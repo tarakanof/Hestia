@@ -28,4 +28,11 @@ dashboard. Voice, planned for v2, needs the ESPHome native API.
 - Uses documented HA APIs: <https://developers.home-assistant.io/docs/api/native-app-integration>,
   <https://developers.home-assistant.io/docs/auth_api>,
   <https://developers.home-assistant.io/docs/frontend/external-authentication>.
+- The `client_id` page is `https://tarakanof.github.io/Hestia/`, served from the
+  `gh-pages` branch (one `index.html` with
+  `<link rel="redirect_uri" href="hestia://auth-callback">`). Changing the repo
+  name or owner breaks sign-in until the page and `HAAuthConfig.hestia` move too.
+- HA usually runs at a plain-HTTP LAN address, so the app allows local
+  networking (`Config/Hestia-Info.plist`), and `HAServer` refuses plain HTTP to
+  anything but private, link-local and `.local` addresses.
 - v2 adds a second integration path (ESPHome) next to mobile_app.
