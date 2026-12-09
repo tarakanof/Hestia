@@ -47,6 +47,20 @@ the section in its own file.
   the Keychain mark that tells a reinstall from an update).
 - Next: EN/RU strings (#8 part 2), Paper and Dial themes (#14).
 
+## Languages (#8 part 2)
+
+Hestia's own text is in String Catalogs with English and Russian:
+`Hestia/Localizable.xcstrings` (plural for "Try again in N minutes") and
+`Hestia/InfoPlist.xcstrings` (permission prompts). Text built outside views
+goes through `String(localized:)`. Dates follow the iPad's language and region.
+How to add a string: `docs/localization.md`; `scripts/l10n-missing.sh` lists
+strings without Russian (exit 1).
+
+- Tests: `LocalizationTests` (formats with an explicit locale, so it passes in
+  either test language).
+- Risks: other threads' new strings stay English until someone adds Russian
+  (`l10n-missing.sh` shows them).
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests

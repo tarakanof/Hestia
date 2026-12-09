@@ -35,12 +35,12 @@ final class PinChange: ObservableObject {
             do {
                 pin = try store.load()
             } catch {
-                message = "Couldn't read the PIN on this iPad. Try again in a moment."
+                message = String(localized: "Couldn't read the PIN on this iPad. Try again in a moment.")
                 return
             }
             guard let pin else {
                 // No PIN to change: Settings asks to choose one when it opens next.
-                message = "Couldn't read the PIN on this iPad. Try again in a moment."
+                message = String(localized: "Couldn't read the PIN on this iPad. Try again in a moment.")
                 return
             }
             var guardian = attempts.load() ?? PinGuard()
@@ -50,7 +50,7 @@ final class PinChange: ObservableObject {
             case .accepted:
                 stage = .new
             case .wrong:
-                message = "Wrong PIN."
+                message = String(localized: "Wrong PIN.")
                 Log.app.notice("settings pin wrong")
             case .lockedOut(let until):
                 message = SettingsLock.lockedOutMessage(until: until, now: now())
@@ -58,7 +58,7 @@ final class PinChange: ObservableObject {
             }
         case .new:
             guard PinRules.isValid(entry) else {
-                message = "Use 4 to 8 digits."
+                message = String(localized: "Use 4 to 8 digits.")
                 return
             }
             chosen = entry
@@ -67,7 +67,7 @@ final class PinChange: ObservableObject {
             defer { chosen = nil }
             guard entry == chosen else {
                 stage = .new
-                message = "The PINs didn't match. Choose a PIN again."
+                message = String(localized: "The PINs didn't match. Choose a PIN again.")
                 return
             }
             do {
@@ -76,7 +76,7 @@ final class PinChange: ObservableObject {
                 Log.app.notice("settings pin changed")
             } catch {
                 stage = .new
-                message = "Couldn't save the PIN on this iPad. Try again."
+                message = String(localized: "Couldn't save the PIN on this iPad. Try again.")
             }
         case .done:
             break

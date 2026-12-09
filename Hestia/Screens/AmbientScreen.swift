@@ -60,9 +60,9 @@ struct UpNext: View {
     private var timeText: String {
         let time = Date.FormatStyle.dateTime.hour().minute()
         switch when {
-        case .now(let until): return "Now, until \(until.formatted(time))"
+        case .now(let until): return String(localized: "Now, until \(until.formatted(time))")
         case .today(let at): return at.formatted(time)
-        case .tomorrow(let at): return "Tomorrow \(at.formatted(time))"
+        case .tomorrow(let at): return String(localized: "Tomorrow \(at.formatted(time))")
         case .later(let at): return at.formatted(.dateTime.weekday().day().hour().minute())
         }
     }
