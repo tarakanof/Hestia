@@ -23,6 +23,8 @@ final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today
+    /// The latest presence result, for the HA presence sensor.
+    @Published private(set) var personSeen = false
 
     private var machine: DisplayStateMachine
     private let now: () -> Date
@@ -42,12 +44,47 @@ final class DisplayModel: ObservableObject {
 
     func send(_ input: DisplayInput) {
         machine.handle(input, at: now())
+        if case .presence(let seen) = input, seen != personSeen { personSeen = seen }
+        publish(cause: input)
+    }
+
+    /// Settings changed: they apply now, without a restart.
+    func apply(_ settings: DisplaySettings) {
+        // Presence comes from PresenceModel (its switches and the camera
+        // permission), not from the panel settings.
+        var settings = settings
+        settings.presence = machine.settings.presence
+        guard settings != machine.settings else { return }
+        machine.update(settings, at: now())
+        publish(cause: .tick)
+    }
+
+    private func publish(cause: DisplayInput) {
         // Publish changes only, so the once-a-second tick doesn't redraw.
         if state != machine.state {
-            let change = DisplayChange(from: state, to: machine.state, cause: input)
+            let change = DisplayChange(from: state, to: machine.state, cause: cause)
             state = machine.state
             if state != .active { screen = .today }
             onChange(change)
+        }
+    }
+
+    /// What presence may change: off (touch only), by day, or also at night.
+    var presence: DisplayPresence { machine.settings.presence }
+
+    func setPresence(_ presence: DisplayPresence) {
+        guard presence != machine.settings.presence else { return }
+        machine.settings.presence = presence
+        // Applies now, not with the next tick.
+        send(.tick)
+    }
+
+    /// Home Assistant woke the panel, on a screen when given.
+    func wake(on screen: PanelScreen?) {
+        send(.wake)
+        if let screen, state == .active, self.screen != screen {
+            self.screen = screen
+            Log.display.notice("screen \(screen.rawValue, privacy: .public)")
         }
     }
 

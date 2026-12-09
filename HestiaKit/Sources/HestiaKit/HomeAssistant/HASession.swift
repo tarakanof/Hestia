@@ -58,8 +58,8 @@ public actor HASession {
     public var server: HAServer? { credentials?.server }
 
     /// Swaps the login page's code for tokens and keeps them.
-    public func signIn(server: HAServer, code: String) async throws {
-        let request = HAAuth.tokenRequest(server: server, grant: .code(code), config: config)
+    public func signIn(server: HAServer, code: String, verifier: String) async throws {
+        let request = HAAuth.tokenRequest(server: server, grant: .code(code, verifier: verifier), config: config)
         let (data, http) = try await transport.data(for: request)
         let tokens = try HAAuth.tokens(from: data, response: http, now: now())
         guard let refreshToken = tokens.refreshToken else { throw HAAuthError.malformedResponse }
@@ -86,6 +86,34 @@ public actor HASession {
             return credentials.accessToken
         }
         return try await refresh()
+    }
+
+    /// A valid access token for `server` only: signed out, or signed in to
+    /// another server meanwhile, it throws `signedOut`, so a connection made
+    /// for one server never gets another server's token.
+    public func accessToken(for server: HAServer) async throws -> String {
+        guard self.server == server else { throw HAAuthError.signedOut }
+        let token = try await accessToken()
+        guard self.server == server else { throw HAAuthError.signedOut }
+        return token
+    }
+
+    /// HA refused the access token (a WebSocket `auth_invalid`): the next
+    /// `accessToken()` renews it rather than offering it again. HA counts
+    /// each refusal as a failed login and may ban the address.
+    public func expireAccessToken() {
+        credentials?.expiresAt = .distantPast
+    }
+
+    /// The access token and how long it has left, for the dashboard page of
+    /// `server`; `renew` asks HA for a new one first. Throws `.signedOut` when
+    /// the session belongs to another server, so a page left open after
+    /// signing in elsewhere never gets the new server's token.
+    public func accessGrant(for server: HAServer, renew: Bool) async throws -> (token: String, expiresIn: TimeInterval) {
+        guard self.server == server else { throw HAAuthError.signedOut }
+        let token = try await renew ? refresh() : accessToken()
+        guard let credentials, credentials.server == server else { throw HAAuthError.signedOut }
+        return (token, credentials.expiresAt.timeIntervalSince(now()))
     }
 
     /// Sends a request to an API path with the access token; after a 401 it

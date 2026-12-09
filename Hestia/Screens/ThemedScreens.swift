@@ -1,0 +1,100 @@
+import HestiaKit
+import SwiftUI
+
+/// Ambient in the chosen theme.
+struct ThemedAmbient: View {
+    let theme: Theme
+    @ObservedObject var calendar: CalendarModel
+
+    var body: some View {
+        switch theme {
+        case .frame: AmbientScreen(calendar: calendar)
+        case .paper, .dial:
+            TimelineView(.everyMinute) { context in
+                if theme == .paper {
+                    PaperAmbient(
+                        now: context.date, next: Agenda.next(calendar.events, now: context.date),
+                        calendar: calendar.calendar
+                    )
+                } else {
+                    DialAmbient(
+                        now: context.date,
+                        today: Agenda.days(calendar.events, now: context.date, count: 1, calendar: calendar.calendar).first,
+                        calendar: calendar.calendar
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// Glance (and Active's Today) in the chosen theme.
+struct ThemedGlance: View {
+    let theme: Theme
+    @ObservedObject var calendar: CalendarModel
+
+    var body: some View {
+        switch theme {
+        case .frame: GlanceScreen(calendar: calendar)
+        case .paper, .dial:
+            TimelineView(.everyMinute) { context in
+                let days = Agenda.days(
+                    calendar.events, now: context.date, count: CalendarModel.dayCount, calendar: calendar.calendar
+                )
+                if theme == .paper {
+                    PaperGlance(now: context.date, access: calendar.access, days: days)
+                } else {
+                    DialGlance(now: context.date, access: calendar.access, days: days, calendar: calendar.calendar)
+                }
+            }
+        }
+    }
+}
+
+/// Night in the chosen theme.
+struct ThemedNight: View {
+    let theme: Theme
+
+    var body: some View {
+        switch theme {
+        case .frame: NightScreen()
+        case .paper: TimelineView(.everyMinute) { PaperNight(now: $0.date) }
+        case .dial: TimelineView(.everyMinute) { DialNight(now: $0.date) }
+        }
+    }
+}
+
+#Preview("Paper Ambient") {
+    PaperAmbient(now: Date.now, next: Agenda.next(GlanceSample.events, now: Date.now), calendar: .current)
+}
+
+#Preview("Paper Glance") {
+    PaperGlance(
+        now: Date.now, access: .granted,
+        days: Agenda.days(GlanceSample.events, now: Date.now, count: 2, calendar: .current)
+    )
+}
+
+#Preview("Paper Night") {
+    PaperNight(now: Date.now)
+}
+
+#Preview("Dial Ambient") {
+    DialAmbient(
+        now: Date.now,
+        today: Agenda.days(GlanceSample.events, now: Date.now, count: 1, calendar: .current).first,
+        calendar: .current
+    )
+}
+
+#Preview("Dial Glance") {
+    DialGlance(
+        now: Date.now, access: .granted,
+        days: Agenda.days(GlanceSample.events, now: Date.now, count: 2, calendar: .current),
+        calendar: .current
+    )
+}
+
+#Preview("Dial Night") {
+    DialNight(now: Date.now)
+}
