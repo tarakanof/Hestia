@@ -9,7 +9,15 @@ public struct DisplayStateMachine: Sendable {
 
     private let calendar: Calendar
     private var personPresent = false
-    private var wasNightHours: Bool
+    /// Whether Night was due at the previous input, overrides included.
+    private var wasNight: Bool
+    /// Night started by HA (`startNight`) until `overridesEnd`.
+    private var forcedNight = false
+    /// Night hours ended early by HA (`endNight`) until `overridesEnd`.
+    private var dayOverride = false
+    /// When HA's overrides lapse: the end of night hours next after the
+    /// command. A time, not an edge, so it holds when no input saw the morning.
+    private var overridesEnd: Date?
     /// Start of the running timeout. In Active: the last touch. In Glance: the
     /// later of entering Glance and the person leaving.
     private var countdownStart: Date
@@ -17,8 +25,8 @@ public struct DisplayStateMachine: Sendable {
     public init(settings: DisplaySettings, calendar: Calendar, now: Date) {
         self.settings = settings
         self.calendar = calendar
-        wasNightHours = settings.nightHours.contains(now, calendar: calendar)
-        state = wasNightHours ? .night : .ambient
+        wasNight = settings.nightHours.contains(now, calendar: calendar)
+        state = wasNight ? .night : .ambient
         countdownStart = now
     }
 
@@ -28,9 +36,24 @@ public struct DisplayStateMachine: Sendable {
         switch input {
         case .tick:
             return
-        case .touch:
+        case .touch, .wake:
             state = .active
             countdownStart = now
+        case .sleep:
+            state = wasNight ? .night : .ambient
+            advance(to: now)
+        case .startNight:
+            forcedNight = true
+            dayOverride = false
+            overridesEnd = settings.nightHours.nextEnd(after: now, calendar: calendar)
+            wasNight = true
+            state = .night
+        case .endNight:
+            forcedNight = false
+            dayOverride = settings.nightHours.contains(now, calendar: calendar)
+            overridesEnd = dayOverride ? settings.nightHours.nextEnd(after: now, calendar: calendar) : nil
+            if state == .night { state = .ambient }
+            advance(to: now)
         case .presence(let personSeen):
             if state == .glance, personPresent, !personSeen {
                 countdownStart = now
@@ -45,14 +68,21 @@ public struct DisplayStateMachine: Sendable {
         countdownStart = min(countdownStart, now)
 
         let isNightHours = settings.nightHours.contains(now, calendar: calendar)
-        // Only the start of night hours forces Night, so a touch can still wake it.
-        if isNightHours, !wasNightHours {
+        // The end of night hours ends HA's overrides too.
+        if let end = overridesEnd, now >= end {
+            forcedNight = false
+            dayOverride = false
+            overridesEnd = nil
+        }
+        let isNight = (isNightHours && !dayOverride) || forcedNight
+        // Only the start of Night forces it, so a touch can still wake it.
+        if isNight, !wasNight {
             state = .night
         }
-        wasNightHours = isNightHours
+        wasNight = isNight
 
         if state == .active, now.timeIntervalSince(countdownStart) >= settings.touchTimeout {
-            if isNightHours {
+            if isNight {
                 state = .night
             } else {
                 state = .glance
@@ -60,7 +90,7 @@ public struct DisplayStateMachine: Sendable {
                 countdownStart += settings.touchTimeout
             }
         }
-        if state == .night, !isNightHours {
+        if state == .night, !isNight {
             state = .ambient
         }
         if state == .glance, !personPresent,

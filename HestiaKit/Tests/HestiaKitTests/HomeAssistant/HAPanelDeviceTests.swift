@@ -492,6 +492,17 @@ private final class StatusLog: @unchecked Sendable {
         #expect(await rig.device.status == .reporting)
     }
 
+    @Test func registerAgainMakesANewRegistration() async throws {
+        let rig = Rig()
+        await rig.device.report(ambient)
+        await rig.device.idle()
+        await rig.device.registerAgain()
+        await rig.device.idle()
+        #expect(rig.ha.registrationRequests.count == 2)
+        #expect(rig.registrations.saved?.webhookID == "hook2")
+        #expect(await rig.device.status == .reporting)
+    }
+
     @Test func forgetClearsTheRegistrationAndStops() async throws {
         let rig = Rig()
         await rig.device.report(ambient)
