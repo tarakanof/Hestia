@@ -60,7 +60,11 @@ the HA client sends sensor updates when inputs change.
 - **EventKit**: read-only access to calendars kept on the iPad itself; data stays
   on the iPad.
 - **WeatherKit**: Apple's weather service, authenticated by the app's
-  entitlement; results cached on the iPad.
+  entitlement (and the WeatherKit App Service on the App ID); results cached on
+  the iPad. Location: a city typed in Settings, or Home Assistant's home
+  location; never the iPad's own location.
+- **Weather source**: Automatic (Home Assistant's `weather.*` entity when signed
+  in, else Apple Weather), Apple Weather, or Home Assistant; set in Settings.
 - **Home Assistant** (optional): OAuth sign-in, mobile_app webhook for sensors,
   calendar events (REST and WebSocket), web view with external auth. Tokens
   live in the Keychain.

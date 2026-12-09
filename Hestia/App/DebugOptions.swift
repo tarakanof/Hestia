@@ -6,9 +6,11 @@ import HestiaKit
 ///
 /// - `-simulate-person`: a person is seen at launch, so Glance shows.
 /// - `-sample-calendar`: fictional events instead of the iPad's calendars.
+/// - `-sample-weather`: fictional weather (rain from 18:00) instead of a real source.
 struct DebugOptions {
     var simulatePerson = false
     var sampleCalendar = false
+    var sampleWeather = false
 
     static let current = DebugOptions(arguments: ProcessInfo.processInfo.arguments)
 
@@ -16,6 +18,7 @@ struct DebugOptions {
         #if DEBUG
         simulatePerson = arguments.contains("-simulate-person")
         sampleCalendar = arguments.contains("-sample-calendar")
+        sampleWeather = arguments.contains("-sample-weather")
         #endif
     }
 }
@@ -25,4 +28,68 @@ struct SampleCalendar: CalendarSource {
     func events(in interval: DateInterval) async throws -> [CalendarEvent] {
         await GlanceSample.events.filter { $0.start < interval.end && $0.end > interval.start }
     }
+}
+
+/// Fictional weather for previews and screenshots: a cold, partly cloudy
+/// afternoon with rain from 18:00 to 20:00, and a week ahead.
+struct SampleWeather: WeatherSource {
+    func report() async throws -> WeatherReport { Self.report(now: Date()) }
+
+    static func report(now: Date, calendar: Calendar = .autoupdatingCurrent) -> WeatherReport {
+        let today = calendar.startOfDay(for: now)
+        let thisHour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        func at(_ hour: Int, day: Int = 0) -> Date {
+            calendar.date(byAdding: .hour, value: day * 24 + hour, to: today)!
+        }
+        let hours = (0..<24).map { offset -> HourForecast in
+            let date = calendar.date(byAdding: .hour, value: offset, to: thisHour)!
+            let hour = calendar.component(.hour, from: date)
+            // Coldest before dawn, warmest at 14:00.
+            let temperature = 4.5 - 3.5 * cos(Double(hour - 3) / 24 * 2 * .pi)
+            let rain = date >= at(18) && date < at(20)
+            let daylight = (8..<17).contains(hour)
+            return HourForecast(
+                date: date, temperature: temperature,
+                condition: rain ? .rain : (daylight ? (hour < 13 ? .partlyCloudy : .cloudy) : .clear),
+                precipitationChance: rain ? 0.8 : 0.1, isDaylight: daylight
+            )
+        }
+        let week: [(Double, Double, WeatherCondition, Double)] = [
+            (9, 2, .rain, 0.8), (7, 1, .rain, 0.6), (5, -1, .cloudy, 0.2), (4, -2, .clear, 0),
+            (6, 0, .clear, 0), (8, 3, .partlyCloudy, 0.1), (10, 4, .rain, 0.7), (9, 3, .cloudy, 0.3),
+            (7, 2, .snow, 0.5), (6, 1, .partlyCloudy, 0.1),
+        ]
+        let days = week.enumerated().map { day, entry in
+            DayForecast(
+                date: at(0, day: day), high: entry.0, low: entry.1, condition: entry.2,
+                precipitationChance: entry.3,
+                sunrise: calendar.date(byAdding: .minute, value: 7 * 60 + 21, to: at(0, day: day)),
+                sunset: calendar.date(byAdding: .minute, value: 16 * 60 + 2, to: at(0, day: day))
+            )
+        }
+        return WeatherReport(
+            now: WeatherNow(temperature: 6, condition: .partlyCloudy, feelsLike: 4, isDaylight: true),
+            hours: hours, days: days, provider: .sample, fetchedAt: now,
+            attribution: WeatherAttribution(text: "Sample weather")
+        )
+    }
+}
+
+extension WeatherModel {
+    /// Sample weather only, for previews and `-sample-weather`.
+    static var preview: WeatherModel {
+        WeatherModel(
+            makeSource: { _, _ in SampleWeather() },
+            isSignedIn: { false },
+            settingsStore: DefaultsWeatherSettings(),
+            cache: SampleWeatherCache(),
+            plan: { _, _ in [.sample] }
+        )
+    }
+}
+
+/// Starts with sample weather and keeps nothing.
+private struct SampleWeatherCache: WeatherCache {
+    func load() -> WeatherReport? { SampleWeather.report(now: Date()) }
+    func save(_ report: WeatherReport) {}
 }

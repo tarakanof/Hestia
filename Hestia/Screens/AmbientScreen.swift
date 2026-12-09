@@ -1,17 +1,26 @@
 import HestiaKit
 import SwiftUI
 
-/// The clock seen from across the room (Frame theme): date line, a thick rule,
-/// the clock filling the width, a thick rule, then the next event. Weather joins
-/// the bottom row with #5.
+/// The clock seen from across the room (Frame theme): date line and the
+/// weather note, a thick rule, the clock filling the width, a thick rule, then
+/// the weather and the next event.
 struct AmbientScreen: View {
     @ObservedObject var calendar: CalendarModel
+    @ObservedObject var weather: WeatherModel
 
     var body: some View {
         TimelineView(.everyMinute) { context in
+            let report = weather.shown(at: context.date)
             VStack(alignment: .leading, spacing: 0) {
-                FrameDateLine(date: context.date, size: 22)
-                    .padding(.bottom, 22)
+                HStack(alignment: .top) {
+                    FrameDateLine(date: context.date, size: 22)
+                        .padding(.top, 12)
+                    Spacer()
+                    if let report {
+                        WeatherNoteView(note: WeatherNote(report, now: context.date), size: 46)
+                    }
+                }
+                .padding(.bottom, 22)
                 FrameRule()
                 Text(ClockText.time(
                     context.date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent
@@ -22,12 +31,15 @@ struct AmbientScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 FrameRule()
                 HStack(alignment: .top) {
+                    if let report {
+                        AmbientWeather(report: report, now: context.date, age: weather.age(at: context.date))
+                    }
                     Spacer()
                     if let next = Agenda.next(calendar.events, now: context.date) {
                         UpNext(event: next, when: Agenda.when(next, now: context.date, calendar: calendar.calendar))
                     }
                 }
-                .frame(height: 120, alignment: .top)
+                .frame(height: 150, alignment: .top)
                 .padding(.top, 24)
             }
             .padding(.horizontal, 60)
@@ -69,5 +81,8 @@ struct UpNext: View {
 }
 
 #Preview("Ambient") {
-    AmbientScreen(calendar: CalendarModel(source: SampleCalendar(), requestAccess: { true }))
+    AmbientScreen(
+        calendar: CalendarModel(source: SampleCalendar(), requestAccess: { true }),
+        weather: .preview
+    )
 }

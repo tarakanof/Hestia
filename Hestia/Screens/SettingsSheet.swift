@@ -7,6 +7,8 @@ import SwiftUI
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
+    /// Its own section observes it.
+    let weather: WeatherModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +20,12 @@ struct SettingsSheet: View {
         NavigationStack {
             Group {
                 if lock.stage == .unlocked {
-                    Form { homeAssistantSection }
+                    Form {
+                        homeAssistantSection
+                        WeatherSettingsSection(
+                            weather: weather, session: signedInSession, onActivity: onActivity
+                        )
+                    }
                 } else {
                     PinEntry(lock: lock, onActivity: onActivity)
                 }
@@ -139,6 +146,11 @@ struct SettingsSheet: View {
 
     private var footer: String {
         "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars and, later, the dashboard."
+    }
+
+    private var signedInSession: HASession? {
+        if case .signedIn = homeAssistant.status { return homeAssistant.session }
+        return nil
     }
 
     private func signIn() {

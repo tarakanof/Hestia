@@ -15,10 +15,8 @@ struct RootView: View {
             changes: (.default, EventKitCalendar.changed)
         )
     }()
-    @StateObject private var homeAssistant = HomeAssistantModel(
-        session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
-        web: SystemWebSignIn()
-    )
+    @StateObject private var homeAssistant: HomeAssistantModel
+    @StateObject private var weather: WeatherModel
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
@@ -26,12 +24,19 @@ struct RootView: View {
     @State private var screenBrightness = ScreenBrightness()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // One Home Assistant session, shared by the sign-in and the weather.
+        let session = HASession(store: KeychainCredentialStore(), transport: URLSessionTransport())
+        _homeAssistant = StateObject(wrappedValue: HomeAssistantModel(session: session, web: SystemWebSignIn()))
+        _weather = StateObject(wrappedValue: WeatherModel.live(session: session))
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch model.state {
-            case .ambient: AmbientScreen(calendar: calendar)
-            case .glance: GlanceScreen(calendar: calendar)
+            case .ambient: AmbientScreen(calendar: calendar, weather: weather)
+            case .glance: GlanceScreen(calendar: calendar, weather: weather)
             case .active:
                 VStack(spacing: 0) {
                     activeScreen
@@ -41,7 +46,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
+            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant, weather: weather) {
                 settingsIdle?.activity(at: Date())
             }
         }
@@ -55,6 +60,9 @@ struct RootView: View {
             } else {
                 settingsIdle?.signInEnded(at: Date())
             }
+        }
+        .onChange(of: homeAssistant.status) { status in
+            if status != .signingIn { Task { await weather.signInChanged() } }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
@@ -80,6 +88,7 @@ struct RootView: View {
                 }
                 model.send(.tick)
                 await calendar.tick()
+                Task { await weather.tick() }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -103,11 +112,10 @@ struct RootView: View {
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today: GlanceScreen(calendar: calendar)
+        case .today: GlanceScreen(calendar: calendar, weather: weather)
         case .calendar:
             ComingScreen(title: "Calendar", detail: "Coming soon: Agenda, Week and Month.")
-        case .weather:
-            ComingScreen(title: "Weather", detail: "Coming soon: now, today by the hour, and the week.")
+        case .weather: WeatherScreen(weather: weather)
         case .dashboard:
             ComingScreen(
                 title: "Home Assistant",

@@ -1,0 +1,225 @@
+import Foundation
+import HestiaKit
+
+/// A city typed in Settings, found by the geocoder.
+struct WeatherCity: Codable, Equatable {
+    var name: String
+    var location: WeatherLocation
+}
+
+/// Weather settings: not secret, kept in UserDefaults.
+struct WeatherSettings: Codable, Equatable {
+    var choice: WeatherSourceChoice = .automatic
+    /// Where Apple Weather looks; nil means Home Assistant's home location.
+    var city: WeatherCity?
+    /// The Home Assistant entity; nil means the first one HA has.
+    var entity: String?
+}
+
+protocol WeatherSettingsStore {
+    func load() -> WeatherSettings
+    func save(_ settings: WeatherSettings)
+}
+
+/// Keeps the last report across launches.
+protocol WeatherCache {
+    func load() -> WeatherReport?
+    func save(_ report: WeatherReport)
+}
+
+/// Why a source gave no weather, as Settings explains it.
+enum WeatherProblem: Equatable {
+    /// Apple Weather isn't turned on for Hestia's App ID yet.
+    case notAllowed
+    case noLocation
+    case noEntity
+    case signedOut
+    case unreachable
+    case malformed
+
+    var message: String {
+        switch self {
+        case .notAllowed: "Apple Weather isn't set up for this build of Hestia yet."
+        case .noLocation: "Type a city below, or sign in to Home Assistant, so Apple Weather knows where the panel is."
+        case .noEntity: "Home Assistant has no weather entity. Add a weather integration in Home Assistant."
+        case .signedOut: "Sign in to Home Assistant to use its weather."
+        case .unreachable: "Couldn't reach the weather service."
+        case .malformed: "The weather service answered with something unexpected."
+        }
+    }
+
+    var logName: String { String(describing: self) }
+}
+
+/// Fetches the weather every 20 minutes from the chosen source, keeps the last
+/// report (also across launches) and says what went wrong. Weather is not
+/// personal; the location and city are never logged.
+@MainActor
+final class WeatherModel: ObservableObject {
+    @Published private(set) var report: WeatherReport?
+    @Published private(set) var settings: WeatherSettings
+    @Published private(set) var problems: [WeatherProvider: WeatherProblem] = [:]
+    @Published private(set) var isLoading = false
+
+    let policy = WeatherRefresh()
+    private let makeSource: (WeatherProvider, WeatherSettings) -> WeatherSource
+    private let isSignedIn: () async -> Bool
+    private let plan: (WeatherSourceChoice, Bool) -> [WeatherProvider]
+    private let settingsStore: WeatherSettingsStore
+    private let cache: WeatherCache
+    private let now: () -> Date
+    private var lastAttempt: Date?
+    /// Whether Home Assistant was signed in when the sources were last chosen.
+    private var signedInAtRefresh: Bool?
+    /// Only the latest refresh may publish, so a slow old one can't win.
+    private var generation = 0
+
+    init(
+        makeSource: @escaping (WeatherProvider, WeatherSettings) -> WeatherSource,
+        isSignedIn: @escaping () async -> Bool,
+        settingsStore: WeatherSettingsStore,
+        cache: WeatherCache,
+        plan: @escaping (WeatherSourceChoice, Bool) -> [WeatherProvider] = { $0.order(signedIn: $1) },
+        now: @escaping () -> Date = { Date() }
+    ) {
+        self.makeSource = makeSource
+        self.isSignedIn = isSignedIn
+        self.plan = plan
+        self.settingsStore = settingsStore
+        self.cache = cache
+        self.now = now
+        let settings = settingsStore.load()
+        self.settings = settings
+        report = cache.load().flatMap { Self.allowed($0, by: settings.choice) ? $0 : nil }
+    }
+
+    /// The report to show now: nil when there is none or it's over a day old.
+    func shown(at date: Date) -> WeatherReport? {
+        guard let report, policy.isUsable(fetchedAt: report.fetchedAt, now: date) else { return nil }
+        return report
+    }
+
+    func age(at date: Date) -> WeatherRefresh.Age? {
+        report.map { policy.age(of: $0.fetchedAt, now: date) }
+    }
+
+    /// Called every second; fetches when the policy says it's time.
+    func tick() async {
+        guard !isLoading,
+              policy.isDue(fetchedAt: report?.fetchedAt, lastAttempt: lastAttempt, now: now())
+        else { return }
+        await refresh()
+    }
+
+    /// Tries the sources in order and keeps the first report.
+    func refresh() async {
+        generation += 1
+        let mine = generation
+        lastAttempt = now()
+        isLoading = true
+        defer { if mine == generation { isLoading = false } }
+
+        let settings = settings
+        let signedIn = await isSignedIn()
+        signedInAtRefresh = signedIn
+        let order = plan(settings.choice, signedIn)
+        var problems: [WeatherProvider: WeatherProblem] = [:]
+        if order.isEmpty { problems[.homeAssistant] = .signedOut }
+        for provider in order {
+            do {
+                let fresh = try await makeSource(provider, settings).report()
+                guard mine == generation else { return }
+                report = fresh
+                self.problems = problems
+                cache.save(fresh)
+                Log.weather.notice(
+                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours, \(fresh.days.count, privacy: .public) days"
+                )
+                return
+            } catch {
+                let problem = Self.problem(for: error)
+                problems[provider] = problem
+                Log.weather.error("\(provider.rawValue, privacy: .public) failed: \(problem.logName, privacy: .public)")
+            }
+        }
+        guard mine == generation else { return }
+        // Keep what is on screen; the policy retries in a few minutes.
+        self.problems = problems
+    }
+
+    /// Changes a setting, keeps it, and fetches again from the right source.
+    func update(_ change: (inout WeatherSettings) -> Void) async {
+        var changed = settings
+        change(&changed)
+        guard changed != settings else { return }
+        settings = changed
+        settingsStore.save(changed)
+        if let report, !Self.allowed(report, by: changed.choice) { self.report = nil }
+        Log.weather.notice("source set to \(changed.choice.rawValue, privacy: .public)")
+        await refresh()
+    }
+
+    /// Home Assistant's sign-in status changed: fetch again when that changes
+    /// which sources apply.
+    func signInChanged() async {
+        guard await isSignedIn() != signedInAtRefresh else { return }
+        await refresh()
+    }
+
+    private static func allowed(_ report: WeatherReport, by choice: WeatherSourceChoice) -> Bool {
+        switch (choice, report.provider) {
+        case (.automatic, _), (_, .sample): true
+        case (.apple, .apple), (.homeAssistant, .homeAssistant): true
+        default: false
+        }
+    }
+
+    private static func problem(for error: Error) -> WeatherProblem {
+        if let error = error as? WeatherError {
+            switch error {
+            case .noLocation: return .noLocation
+            case .noEntity: return .noEntity
+            case .signedOut: return .signedOut
+            case .malformed: return .malformed
+            case .server: return .unreachable
+            }
+        }
+        if let error = error as? HAAuthError, error == .signedOut { return .signedOut }
+        if error is URLError { return .unreachable }
+        if AppleWeatherFailure.isNotAllowed(error) { return .notAllowed }
+        return .unreachable
+    }
+}
+
+/// Settings in UserDefaults.
+struct DefaultsWeatherSettings: WeatherSettingsStore {
+    private let key = "weather.settings"
+
+    func load() -> WeatherSettings {
+        UserDefaults.standard.data(forKey: key)
+            .flatMap { try? JSONDecoder().decode(WeatherSettings.self, from: $0) } ?? WeatherSettings()
+    }
+
+    func save(_ settings: WeatherSettings) {
+        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: key) }
+    }
+}
+
+/// The last report as a JSON file in Application Support.
+struct FileWeatherCache: WeatherCache {
+    private var url: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("weather.json")
+    }
+
+    func load() -> WeatherReport? {
+        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(WeatherReport.self, from: data)
+    }
+
+    func save(_ report: WeatherReport) {
+        guard let url, let data = try? JSONEncoder().encode(report) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
