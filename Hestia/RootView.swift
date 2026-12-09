@@ -4,26 +4,19 @@ import SwiftUI
 /// Shows the screen for the current display state.
 struct RootView: View {
     @StateObject private var model = DisplayModel()
-    @StateObject private var calendar: CalendarModel = {
-        if DebugOptions.current.sampleCalendar {
-            return CalendarModel(source: SampleCalendar(), requestAccess: { true })
-        }
-        let source = EventKitCalendar()
-        return CalendarModel(
-            source: source,
-            requestAccess: { await source.requestAccess() },
-            changes: (.default, EventKitCalendar.changed)
-        )
-    }()
+    /// One per app: the HA session and the calendar sources share it.
+    private static let calendarSources = CalendarSources()
+    @StateObject private var calendar = Self.calendarSources.makeModel()
     @StateObject private var homeAssistant = HomeAssistantModel(
-        session: HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()),
-        web: SystemWebSignIn()
+        session: Self.calendarSources.session, web: SystemWebSignIn()
     )
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @State private var showsSettings = false
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
+    /// Set once the calendar's source is picked at launch.
+    @State private var calendarStarted = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -41,9 +34,12 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(lock: settingsLock, homeAssistant: homeAssistant) {
-                settingsIdle?.activity(at: Date())
-            }
+            SettingsSheet(
+                lock: settingsLock, homeAssistant: homeAssistant,
+                onActivity: { settingsIdle?.activity(at: Date()) },
+                calendarSources: Self.calendarSources,
+                onCalendarColorChange: { Task { await calendar.reload() } }
+            )
         }
         .background(TouchObserver {
             model.send(.touch)
@@ -55,11 +51,27 @@ struct RootView: View {
             } else {
                 settingsIdle?.signInEnded(at: Date())
             }
+            if Self.calendarSources.select(for: status, in: calendar) {
+                Task { await calendar.start() }
+            }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .task { await calendar.start() }
-        .task { await homeAssistant.load() }
+        .task {
+            // Pick HA or the iPad before the first load, so a panel linked to
+            // HA never asks for the iPad's calendars.
+            await homeAssistant.load()
+            _ = Self.calendarSources.select(for: homeAssistant.status, in: calendar)
+            calendarStarted = true
+            await calendar.start()
+        }
+        .task {
+            // Its own loop: a slow HA answer mustn't hold up the display's tick.
+            while !Task.isCancelled {
+                await calendar.tick()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
         .onAppear {
             if DebugOptions.current.simulatePerson {
                 model.send(.presence(personSeen: true))
@@ -79,7 +91,6 @@ struct RootView: View {
                     }
                 }
                 model.send(.tick)
-                await calendar.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -94,8 +105,9 @@ struct RootView: View {
             // Catch up on the time spent away before lighting the screen.
             if phase == .active {
                 model.send(.tick)
-                // Calendar access may have been changed in Settings meanwhile.
-                Task { await calendar.start() }
+                // Calendar access may have been changed in Settings meanwhile,
+                // and HA may have changed while the app was away.
+                if calendarStarted { Task { await calendar.start() } }
             }
             applyBrightness(in: phase)
         }

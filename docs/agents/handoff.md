@@ -64,6 +64,20 @@ Hestia as a touch) and closes and locks after 5 quiet minutes. The `client_id` p
   PlaceholderScreen removed), `Hestia/RootView.swift`
 - `HestiaTests/CalendarModelTests.swift`
 
+## Calendar from Home Assistant (#18, PR stacked on #20)
+
+`HestiaKit/Sources/HestiaKit/HomeAssistant/HACalendarAPI.swift` (strict parsing
+of `/api/calendars` and `/api/calendars/<id>`), `HomeAssistantCalendar` (a
+`CalendarSource` over the signed-in `HASession`), `Calendar/CalendarPalette.swift`
+(colour per calendar). In the app, `CalendarSources` picks HA while signed in and
+EventKit otherwise, before the first load (no iPad calendar prompt on a panel
+linked to HA); `CalendarModel` polls HA every 5 minutes (1 minute after a
+failure) on its own loop. Settings › Calendars picks colours. Debug launch
+argument `-sample-home-assistant` signs in to a pretend HA that serves the
+sample family as HA JSON. Live check against the test HA: signed in as
+`hestia-panel`, `loaded 2 events` from the demo calendars. Polling instead of
+the WebSocket: ADR 0008, update 2026-12-09.
+
 ## Tests run
 
 - #6: `./scripts/check.sh` green (54 HestiaKit, 13 app tests). Simulator: the

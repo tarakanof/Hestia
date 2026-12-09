@@ -9,6 +9,9 @@ struct SettingsSheet: View {
     @ObservedObject var homeAssistant: HomeAssistantModel
     /// Typing counts as using Settings (the keyboard's taps never reach Hestia).
     var onActivity: () -> Void = {}
+    /// Calendar colours (#18), shown while signed in to Home Assistant.
+    var calendarSources: CalendarSources?
+    var onCalendarColorChange: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @FocusState private var addressFocused: Bool
@@ -18,7 +21,15 @@ struct SettingsSheet: View {
         NavigationStack {
             Group {
                 if lock.stage == .unlocked {
-                    Form { homeAssistantSection }
+                    Form {
+                        homeAssistantSection
+                        if case .signedIn = homeAssistant.status, let calendarSources {
+                            CalendarColorsSection(
+                                source: calendarSources.homeAssistant, colors: calendarSources.colors,
+                                onChange: onCalendarColorChange
+                            )
+                        }
+                    }
                 } else {
                     PinEntry(lock: lock, onActivity: onActivity)
                 }
