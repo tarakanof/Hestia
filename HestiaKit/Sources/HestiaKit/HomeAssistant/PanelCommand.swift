@@ -33,6 +33,8 @@ public enum PanelCommand: Equatable, Sendable {
     /// Longest banner text kept; HA's notifications are short.
     static let messageLimit = 300
     static let titleLimit = 80
+    /// LRE, RLE, PDF, LRO, RLO and LRI, RLI, FSI, PDI.
+    static let bidiControls: Set<UInt32> = [0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069]
 
     /// Reads a push notification event (`{message, title?, data?}`). Nil when
     /// any field is malformed: a command with a bad option is dropped, not
@@ -90,8 +92,18 @@ public enum PanelCommand: Equatable, Sendable {
     /// Plain text: control characters become spaces, runs of space shrink,
     /// and it is cut to `limit`. Nil when nothing is left.
     static func clean(_ text: String, limit: Int) -> String? {
-        let scalars = text.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : Character($0) }
-        let spaced = String(scalars).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var kept = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            // Control characters (Cc) become spaces. Format characters (Cf) stay,
+            // since emoji need the joiner and tags, except the bidi embeddings,
+            // overrides and isolates, which could reorder the text on screen.
+            if scalar.properties.generalCategory == .control {
+                kept.append(" ")
+            } else if !Self.bidiControls.contains(scalar.value) {
+                kept.append(scalar)
+            }
+        }
+        let spaced = String(kept).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !spaced.isEmpty else { return nil }
         guard spaced.count > limit else { return spaced }
         return String(spaced.prefix(limit - 1)) + "…"

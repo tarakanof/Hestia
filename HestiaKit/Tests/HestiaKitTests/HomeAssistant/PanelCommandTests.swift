@@ -51,6 +51,18 @@ struct PanelCommandTests {
         #expect(message.hasSuffix("…"))
     }
 
+    @Test(arguments: [
+        ("👨\u{200D}🍳 Dinner", "👨\u{200D}🍳 Dinner"),
+        ("👩\u{200D}👩\u{200D}👧 home", "👩\u{200D}👩\u{200D}👧 home"),
+        ("🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F} flag", "🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F} flag"),
+        ("❤\u{FE0F} you", "❤\u{FE0F} you"),
+        ("open \u{202E}txt.exe\u{202C} now", "open txt.exe now"),
+        ("a\u{2066}b\u{2069}c", "abc"),
+    ])
+    func bannerTextKeepsFormatCharactersButNotBidiOverrides(text: String, expected: String) {
+        #expect(PanelCommand(event: ["message": .string(text)]) == .banner(title: nil, message: expected))
+    }
+
     @Test func logNameNeverHoldsTheText() {
         #expect(PanelCommand.banner(title: "Secret", message: "Door code 1234").logName == "banner")
         #expect(PanelCommand.wake(.weather).logName == "wake weather")
