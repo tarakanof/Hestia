@@ -131,3 +131,54 @@ struct DialLayoutTests {
         #expect(room["school"] == 12.0 / 16)
     }
 }
+
+struct DialMonthRingTests {
+    @Test func splitsADaysRingIntoOneSegmentPerEventWithAGapAfterEach() {
+        let segments = DialLayout.segments(count: 4, gap: 0.02)
+
+        #expect(segments.count == 4)
+        #expect(segments[0] == DialLayout.Segment(start: 0, end: 0.23))
+        #expect(abs(segments[3].start - 0.75) < 1e-9)
+        #expect(abs(segments[3].end - 0.98) < 1e-9)
+    }
+
+    @Test func oneEventClosesTheRingAndAnEmptyDayHasNone() {
+        #expect(DialLayout.segments(count: 1, gap: 0.02) == [DialLayout.Segment(start: 0, end: 1)])
+        #expect(DialLayout.segments(count: 0, gap: 0.02).isEmpty)
+    }
+
+    @Test func capsTheSegmentsSoEachStaysVisible() {
+        #expect(DialLayout.segments(count: 20, gap: 0.02).count == DialLayout.maxSegments)
+    }
+}
+
+struct DialTimelineLabelTests {
+    @Test func marksTheSecondDayOfAnOvernightEventAsContinued() {
+        let train = event("train", at(22), at(6, 30, day: 1))
+        let first = Agenda.days([train], now: at(12), count: 2, calendar: utc)[0]
+        let second = Agenda.days([train], now: at(12), count: 2, calendar: utc)[1]
+
+        let evening = DialLayout.timeline(first, hours: 0...24, calendar: utc).spans[0]
+        let morning = DialLayout.timeline(second, hours: 0...24, calendar: utc).spans[0]
+
+        #expect(!evening.startsBeforeDay && evening.endsAfterDay)
+        #expect(morning.startsBeforeDay && !morning.endsAfterDay)
+    }
+}
+
+struct DialLaneTests {
+    @Test func capsLanesAndBarsWhenThereIsRoom() {
+        let lanes = DialLayout.lanes(height: 230, count: 2)
+        #expect(lanes.pitch == 36)
+        #expect(lanes.bar == 22)
+    }
+
+    @Test func keepsEveryBarVisibleWhenManyCalendarsShareARow() {
+        for count in [1, 4, 8, 12, 30] {
+            let lanes = DialLayout.lanes(height: 60, count: count)
+            #expect(lanes.bar > 0)
+            #expect(lanes.bar <= lanes.pitch)
+            #expect(lanes.pitch * Double(count) <= 60)
+        }
+    }
+}

@@ -70,9 +70,34 @@ Today) and Night have a view per theme (`Hestia/Screens/Paper/`, `Dial/`,
 HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
 (`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
 
-- Follow-ups: Paper and Dial views for the Calendar (Agenda / Week / Month)
-  and Weather screens once those land; weather on Paper / Dial Ambient and
-  Glance (#5); the button bar is still Frame-styled in every theme.
+- Follow-ups: Paper and Dial views for the Weather screen; weather on Paper /
+  Dial Ambient and Glance (#5); the button bar is still Frame-styled in every
+  theme.
+
+## Themed Calendar (#14 part 2, PR #35)
+
+**Summary.** The Calendar screen (Agenda / Week / Month) follows the theme.
+`CalendarScreen` hands one `CalendarShown` to `ThemedCalendar`, which picks
+`CalendarContent` (Frame), `PaperCalendar` or `DialCalendar`; swipe paging is
+shared. Dial's Agenda and Week are stacked day timelines; its Month is rings,
+one segment per event. HestiaKit adds `Agenda.shown`, `CalendarLegend.entries`,
+`DialLayout.segments` and `DialLayout.lanes`. Design note:
+`~/Obsidian/Personal/Hestia/Specs/2026-12-13-themed-calendar-design.md`.
+
+**Files changed.** `Hestia/Screens/CalendarScreen.swift`, `Paper/PaperCalendar.swift`,
+`Dial/DialCalendar.swift`, `Dial/DialScreens.swift` (timeline labels, lanes),
+`RootView.swift`, `HestiaKit/.../Calendar/CalendarLegend.swift`, `WeekLayout.swift`,
+`Themes/DialLayout.swift`, tests, `Localizable.xcstrings` (Russian for the
+calendar screen), `CONTEXT.md`.
+
+**Tests run.** `./scripts/check.sh` green (414 HestiaKit, 139 app tests);
+snapshots of every calendar page in every theme, English and Russian. Not
+looked at on the wall iPad (optional steps in PR #35).
+
+**Risks.** `ImageRenderer` can't draw a `ScrollView`, so snapshots turn the
+Agenda's scrolling off (`calendarScrolls`); a scroll bug wouldn't show there.
+Building the app re-syncs the String Catalogs with every string missing
+Russian: revert that churn before committing.
 
 ## Files changed (#4)
 
@@ -246,13 +271,20 @@ changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
   relaunch Hestia after a reinstall or restart in a first try (#11); keep it off
   while developing.
 - HA OAuth `client_id` needs a public page (GitHub Pages) with the redirect link (#9).
-- WeatherKit capability not added yet; comes with #5.
+- Apple Weather needs the WeatherKit App Service on the App ID (owner, developer
+  portal); until then Automatic uses Home Assistant's weather.
 
 ## Next action
 
-Sign in to the real HA on the wall iPad (#9 part 1 check), then #9 part 2
-(mobile_app registration and sensors) and #18 (calendars from HA). Weather (#5)
-needs the WeatherKit capability turned on for the app ID first.
+State on 2026-12-13: v1's PRs are all merged. The real-HA sign-in on the wall
+iPad passed (as the non-admin user `hestia-panel`): device registered, four
+sensors in HA, push channel open, HA weather and calendars loaded. Next, in
+order: settle the open questions in
+`~/Obsidian/Personal/Hestia/Specs/2026-12-13-family-and-motion-design.md`,
+then #37 (to-do lists; the owner creates per-person Local To-do lists first),
+#38 (family members), #39 (chores), #36 (animations). #11 (setup guide) has a
+started branch `feat/11-kiosk-setup`. About 60 strings still lack Russian
+(`scripts/l10n-missing.sh`).
 
 ## Follow-ups
 

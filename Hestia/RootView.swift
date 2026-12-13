@@ -211,7 +211,7 @@ struct RootView: View {
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
         case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
-        case .calendar: CalendarScreen(calendar: calendar)
+        case .calendar: CalendarScreen(calendar: calendar, theme: panelSettings.settings.theme)
         case .weather: WeatherScreen(weather: weather)
         case .dashboard:
             HomeAssistantScreen(

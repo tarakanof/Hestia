@@ -15,6 +15,11 @@ public enum DialLayout {
         /// Timelines: the room after the span for its label, up to the next
         /// span in its lane or the end of the timeline. 0 on the ring.
         public var room: Double
+        /// The event began on an earlier day (the second day of a night train),
+        /// so its own start time is not this day's.
+        public var startsBeforeDay = false
+        /// The event goes on past this day's midnight.
+        public var endsAfterDay = false
     }
 
     /// Where `date` falls in its day: 0 at midnight, 1 at the next midnight
@@ -71,6 +76,37 @@ public enum DialLayout {
         return date.timeIntervalSince(from) / to.timeIntervalSince(from)
     }
 
+    /// How far apart a timeline's lanes are and how tall each bar is, for
+    /// `count` lanes in `height` points: at most 36 apart and 22 tall, and
+    /// always a visible bar however many calendars share the row.
+    public static func lanes(height: Double, count: Int) -> (pitch: Double, bar: Double) {
+        let pitch = min(36, max(0, height) / Double(max(1, count)))
+        return (pitch, min(22, pitch - min(6, pitch * 0.3)))
+    }
+
+    /// A part of a Month cell's ring: fractions of the way round, from the top.
+    public struct Segment: Equatable, Sendable {
+        public var start: Double
+        public var end: Double
+    }
+
+    /// More events than this still draw this many segments, so each stays
+    /// long enough to see.
+    public static let maxSegments = 8
+
+    /// A Month cell's ring split into one equal segment per event (up to
+    /// `maxSegments`), each followed by a `gap`; a single event closes the ring.
+    public static func segments(count: Int, gap: Double) -> [Segment] {
+        let count = min(count, maxSegments)
+        guard count > 0 else { return [] }
+        guard count > 1 else { return [Segment(start: 0, end: 1)] }
+        let length = 1 / Double(count)
+        return (0..<count).map { index in
+            let start = Double(index) * length
+            return Segment(start: start, end: start + length - gap)
+        }
+    }
+
     private static func wallClock(_ hour: Int, on day: Date, calendar: Calendar) -> Date {
         calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day)
             ?? calendar.date(byAdding: .hour, value: hour, to: day)!
@@ -103,7 +139,9 @@ public enum DialLayout {
                 start: start.timeIntervalSince(from) / length,
                 end: end.timeIntervalSince(from) / length,
                 lane: lane,
-                room: 0
+                room: 0,
+                startsBeforeDay: entry.startsBeforeDay,
+                endsAfterDay: entry.endsAfterDay
             )
         }
     }
