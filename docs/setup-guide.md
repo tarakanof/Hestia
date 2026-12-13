@@ -101,7 +101,7 @@ TestFlight builds are not set up, so Hestia is installed from the Mac.
 
 ## Part 4. iPad settings and first run
 
-1. Open **Settings › Display & Brightness › **Auto-Lock** and choose **Never**.
+1. Open **Settings › Display & Brightness › Auto-Lock** and choose **Never**.
    You see **Auto-Lock** show **Never**.
 2. Plug the iPad into its charger and hold it in landscape. You see the
    charging sign by the battery.
