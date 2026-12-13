@@ -71,6 +71,16 @@
         }
       }
     },
+    "Agenda" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Список"
+          }
+        }
+      }
+    },
     "Allow Hestia in Settings › Privacy & Security › Calendars." : {
       "localizations" : {
         "ru" : {
@@ -441,6 +451,36 @@
         }
       }
     },
+    "Month" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Месяц"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вперёд"
+          }
+        }
+      }
+    },
+    "Next 7 days" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ближайшие 7 дней"
+          }
+        }
+      }
+    },
     "Night" : {
       "localizations" : {
         "ru" : {
@@ -467,6 +507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ничего не запланировано"
+          }
+        }
+      }
+    },
+    "Nothing planned these seven days" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На эти семь дней ничего не запланировано"
           }
         }
       }
@@ -537,6 +587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Бумага"
+          }
+        }
+      }
+    },
+    "Previous" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
           }
         }
       }
@@ -829,6 +889,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Погода"
+          }
+        }
+      }
+    },
+    "Week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неделя"
+          }
+        }
+      }
+    },
+    "Week %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неделя %lld"
+          }
+        }
+      }
+    },
+    "Week %lld · This week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неделя %lld · Эта неделя"
           }
         }
       }

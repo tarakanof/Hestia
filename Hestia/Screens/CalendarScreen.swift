@@ -1,11 +1,12 @@
 import HestiaKit
 import SwiftUI
 
-/// The Calendar screen (#6): Agenda, Week and Month in the Frame theme. Read
+/// The Calendar screen (#6): Agenda, Week and Month in the chosen theme. Read
 /// only. Pages with the arrows or a swipe; Today comes back to the page with
 /// today on it. The view last used is remembered.
 struct CalendarScreen: View {
     @ObservedObject var calendar: CalendarModel
+    let theme: Theme
     @AppStorage("calendar.mode") private var modeName = CalendarMode.agenda.rawValue
     @State private var page: CalendarPage?
 
@@ -13,7 +14,7 @@ struct CalendarScreen: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
-            CalendarContent(
+            ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: calendar.events, access: calendar.access,
                 calendar: calendar.calendar,
                 select: { mode in
@@ -24,7 +25,7 @@ struct CalendarScreen: View {
                     show(step > 0 ? shown.next(calendar: calendar.calendar) : shown.previous(calendar: calendar.calendar))
                 },
                 today: { show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar)) }
-            )
+            ))
         }
         .task(id: page) {
             let shown = page ?? CalendarPage.current(mode, now: Date(), calendar: calendar.calendar)
@@ -43,8 +44,9 @@ struct CalendarScreen: View {
     }
 }
 
-/// The screen for given data, so previews feed it directly.
-struct CalendarContent: View {
+/// What every theme's Calendar page shows, and what its controls do, so
+/// previews and snapshots feed the pages directly.
+struct CalendarShown {
     let page: CalendarPage
     let now: Date
     let events: [CalendarEvent]
@@ -54,83 +56,15 @@ struct CalendarContent: View {
     var move: (Int) -> Void = { _ in }
     var today: () -> Void = {}
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CalendarHeader(page: page, now: now, calendar: calendar, select: select, move: move, today: today)
-            FrameRule().padding(.top, 12)
-            Group {
-                if access == .denied {
-                    AccessOffCard().frame(maxWidth: 560).padding(.top, 24)
-                    Spacer(minLength: 0)
-                } else {
-                    switch page.mode {
-                    case .agenda: AgendaPage(page: page, now: now, events: events, calendar: calendar)
-                    case .week: WeekPage(page: page, now: now, events: events, calendar: calendar)
-                    case .month: MonthPage(page: page, now: now, events: events, calendar: calendar)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            CalendarLegend(events: events, range: page.range(calendar: calendar))
-        }
-        .padding(.horizontal, 32)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Frame.paper.ignoresSafeArea())
-        .foregroundColor(Frame.ink)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 40).onEnded { drag in
-                let dx = drag.translation.width
-                guard abs(dx) > 80, abs(dx) > abs(drag.translation.height) * 1.5 else { return }
-                move(dx < 0 ? 1 : -1)
-            }
-        )
-    }
-}
+    var range: DateInterval { page.range(calendar: calendar) }
 
-// MARK: - Header
+    /// The page shows today, so Today has nothing to come back to.
+    var isCurrent: Bool { page.contains(now, calendar: calendar) }
 
-private struct CalendarHeader: View {
-    let page: CalendarPage
-    let now: Date
-    let calendar: Calendar
-    let select: (CalendarMode) -> Void
-    let move: (Int) -> Void
-    let today: () -> Void
+    var legend: [CalendarLegend.Entry] { CalendarLegend.entries(events, in: range) }
 
-    var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text(title)
-                    .font(Frame.serif(50))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(subtitle.uppercased())
-                    .font(Frame.caps(13)).tracking(1)
-                    .foregroundColor(Frame.mute)
-                    .lineLimit(1)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            RoundButton(symbol: "chevron.left", label: "Previous") { move(-1) }
-            RoundButton(symbol: "chevron.right", label: "Next") { move(1) }
-            CapsuleButton(title: "Today", selected: false, action: today)
-                .opacity(page.contains(now, calendar: calendar) ? 0.35 : 1)
-                .disabled(page.contains(now, calendar: calendar))
-            HStack(spacing: 6) {
-                ForEach(CalendarMode.allCases, id: \.self) { mode in
-                    CapsuleButton(title: mode.title, selected: mode == page.mode) { select(mode) }
-                }
-            }
-            .padding(.leading, 8)
-        }
-    }
-
-    private var range: DateInterval { page.range(calendar: calendar) }
-
-    private var title: String {
+    /// "December", "7 – 13 December".
+    var title: String {
         switch page.mode {
         case .agenda, .month:
             return page.anchor.formatted(.dateTime.month(.wide))
@@ -144,17 +78,151 @@ private struct CalendarHeader: View {
         }
     }
 
-    private var subtitle: String {
+    /// "2026", "Week 50 · This week", "Next 7 days".
+    var subtitle: String {
         let week = calendar.component(.weekOfYear, from: page.anchor)
         switch page.mode {
         case .month:
             return page.anchor.formatted(.dateTime.year())
         case .week:
-            return page.contains(now, calendar: calendar) ? "Week \(week) · This week" : "Week \(week)"
+            return isCurrent ? String(localized: "Week \(week) · This week") : String(localized: "Week \(week)")
         case .agenda:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
             let span = "\(page.anchor.formatted(.dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))"
-            return page.contains(now, calendar: calendar) ? "Next 7 days" : span
+            return isCurrent ? String(localized: "Next 7 days") : span
+        }
+    }
+
+    /// "Today", "Tomorrow", then weekdays.
+    func dayName(_ day: Date) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+        if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow") }
+        return day.formatted(.dateTime.weekday(.wide))
+    }
+}
+
+/// The Calendar page in the chosen theme.
+struct ThemedCalendar: View {
+    let theme: Theme
+    let shown: CalendarShown
+
+    var body: some View {
+        switch theme {
+        case .frame: CalendarContent(shown: shown)
+        case .paper: PaperCalendar(shown: shown)
+        case .dial: DialCalendar(shown: shown)
+        }
+    }
+}
+
+/// The Agenda pages scroll when their days don't fit. Snapshots turn it off:
+/// `ImageRenderer` draws nothing inside a `ScrollView`.
+struct CalendarScroll<Content: View>: View {
+    @Environment(\.calendarScrolls) private var scrolls
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if scrolls {
+            ScrollView(.vertical, showsIndicators: false) { content }
+        } else {
+            // Drawn over the space it's given, so a long agenda is cut off
+            // at the bottom instead of pushing the header out.
+            Color.clear
+                .overlay(alignment: .top) { content.fixedSize(horizontal: false, vertical: true) }
+                .clipped()
+        }
+    }
+}
+
+private struct CalendarScrollsKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var calendarScrolls: Bool {
+        get { self[CalendarScrollsKey.self] }
+        set { self[CalendarScrollsKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// A sideways swipe pages back or forward.
+    func calendarSwipe(_ move: @escaping (Int) -> Void) -> some View {
+        contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 40).onEnded { drag in
+                    let dx = drag.translation.width
+                    guard abs(dx) > 80, abs(dx) > abs(drag.translation.height) * 1.5 else { return }
+                    move(dx < 0 ? 1 : -1)
+                }
+            )
+    }
+}
+
+/// The Calendar page in the Frame theme.
+struct CalendarContent: View {
+    let shown: CalendarShown
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CalendarHeader(shown: shown)
+            FrameRule().padding(.top, 12)
+            Group {
+                if shown.access == .denied {
+                    AccessOffCard().frame(maxWidth: 560).padding(.top, 24)
+                    Spacer(minLength: 0)
+                } else {
+                    switch shown.page.mode {
+                    case .agenda: AgendaPage(shown: shown)
+                    case .week: WeekPage(page: shown.page, now: shown.now, events: shown.events, calendar: shown.calendar)
+                    case .month: MonthPage(page: shown.page, now: shown.now, events: shown.events, calendar: shown.calendar)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            FrameLegend(entries: shown.legend)
+        }
+        .padding(.horizontal, 32)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Frame.paper.ignoresSafeArea())
+        .foregroundColor(Frame.ink)
+        .calendarSwipe(shown.move)
+    }
+}
+
+// MARK: - Header
+
+private struct CalendarHeader: View {
+    let shown: CalendarShown
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Text(shown.title)
+                    .font(Frame.serif(50))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(shown.subtitle.uppercased())
+                    .font(Frame.caps(13)).tracking(1)
+                    .foregroundColor(Frame.mute)
+                    .lineLimit(1)
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 8)
+            RoundButton(symbol: "chevron.left", label: "Previous") { shown.move(-1) }
+            RoundButton(symbol: "chevron.right", label: "Next") { shown.move(1) }
+            CapsuleButton(title: "Today", selected: false, action: shown.today)
+                .opacity(shown.isCurrent ? 0.35 : 1)
+                .disabled(shown.isCurrent)
+            HStack(spacing: 6) {
+                ForEach(CalendarMode.allCases, id: \.self) { mode in
+                    CapsuleButton(title: mode.title, selected: mode == shown.page.mode) { shown.select(mode) }
+                }
+            }
+            .padding(.leading, 8)
         }
     }
 }
@@ -213,20 +281,17 @@ extension CalendarMode {
 /// A week of days from the page's first day, in two columns; days without
 /// events are left out except today.
 private struct AgendaPage: View {
-    let page: CalendarPage
-    let now: Date
-    let events: [CalendarEvent]
-    let calendar: Calendar
+    let shown: CalendarShown
 
     var body: some View {
-        let days = Agenda.days(events, from: page.anchor, count: 7, now: now, calendar: calendar)
-        let (left, right) = Agenda.columns(days, keeping: calendar.startOfDay(for: now))
+        let days = Agenda.days(shown.events, from: shown.page.anchor, count: 7, now: shown.now, calendar: shown.calendar)
+        let (left, right) = Agenda.columns(days, keeping: shown.calendar.startOfDay(for: shown.now))
         if left.isEmpty && right.isEmpty {
             Text("Nothing planned these seven days")
                 .font(Frame.serif(30)).foregroundColor(Frame.mute)
                 .padding(.top, 24)
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
+            CalendarScroll {
                 HStack(alignment: .top, spacing: 40) {
                     column(left)
                     column(right)
@@ -239,17 +304,10 @@ private struct AgendaPage: View {
     private func column(_ days: [AgendaDay]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(days, id: \.day) { day in
-                AgendaSection(label: label(day.day), day: day, maxRows: 9)
+                AgendaSection(label: shown.dayName(day.day), day: day, maxRows: 9)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private func label(_ day: Date) -> String {
-        if calendar.isDate(day, inSameDayAs: now) { return "Today" }
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
-        if calendar.isDate(day, inSameDayAs: tomorrow) { return "Tomorrow" }
-        return day.formatted(.dateTime.weekday(.wide))
     }
 }
 
@@ -500,22 +558,16 @@ private struct MonthCellView: View {
 // MARK: - Legend
 
 /// One swatch per calendar on the page: whose colour is whose.
-private struct CalendarLegend: View {
-    let events: [CalendarEvent]
-    let range: DateInterval
+private struct FrameLegend: View {
+    let entries: [CalendarLegend.Entry]
 
     var body: some View {
-        let calendars = Dictionary(
-            events.filter { $0.start < range.end && $0.end > range.start && !$0.calendarTitle.isEmpty }
-                .map { ($0.calendarTitle, $0.color) },
-            uniquingKeysWith: { first, _ in first }
-        )
         HStack(spacing: 18) {
             Spacer(minLength: 0)
-            ForEach(calendars.keys.sorted(), id: \.self) { name in
+            ForEach(entries, id: \.title) { entry in
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3).fill(calendars[name]!.color).frame(width: 11, height: 11)
-                    Text(name.uppercased()).font(Frame.caps(12)).lineLimit(1)
+                    RoundedRectangle(cornerRadius: 3).fill(entry.color.color).frame(width: 11, height: 11)
+                    Text(entry.title.uppercased()).font(Frame.caps(12)).lineLimit(1)
                 }
             }
         }
@@ -525,12 +577,22 @@ private struct CalendarLegend: View {
 }
 
 #Preview("Week") {
-    CalendarContent(
-        page: CalendarPage.current(.week, now: .now, calendar: .autoupdatingCurrent),
-        now: .now,
-        events: SampleEvents.events(in: DateInterval(start: .now.addingTimeInterval(-8 * 86_400), duration: 16 * 86_400)),
-        access: .granted, calendar: .autoupdatingCurrent
-    )
+    CalendarContent(shown: CalendarSample.shown(.week))
+}
+
+/// The sample family's calendar for previews and snapshots.
+enum CalendarSample {
+    static func shown(
+        _ mode: CalendarMode, now: Date = .now, access: CalendarAccess = .granted,
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> CalendarShown {
+        let page = CalendarPage.current(mode, now: now, calendar: calendar)
+        return CalendarShown(
+            page: page, now: now,
+            events: SampleEvents.events(in: page.range(calendar: calendar), now: now, calendar: calendar),
+            access: access, calendar: calendar
+        )
+    }
 }
 
 private extension Frame {

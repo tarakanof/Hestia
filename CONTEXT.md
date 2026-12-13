@@ -45,9 +45,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   differ in layout. **Frame** (default: warm paper, thick rules, narrow heavy
   numbers, cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
-  Settings › Theme and applied at once. Ambient, Glance (and Active's Today)
-  and Night have a view per theme; the Calendar and Weather screens get theirs
-  when they land. Layout logic shared by the themes lives in HestiaKit.
+  Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
+  Night and the Calendar screen (Agenda / Week / Month) have a view per theme;
+  the Weather screen and the button bar are still Frame's in every theme.
+  Layout logic shared by the themes lives in HestiaKit.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
 - **Settings**: a sheet opened from the button bar's Settings button,
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,

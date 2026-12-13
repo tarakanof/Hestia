@@ -131,3 +131,23 @@ struct DialLayoutTests {
         #expect(room["school"] == 12.0 / 16)
     }
 }
+
+struct DialMonthRingTests {
+    @Test func splitsADaysRingIntoOneSegmentPerEventWithAGapAfterEach() {
+        let segments = DialLayout.segments(count: 4, gap: 0.02)
+
+        #expect(segments.count == 4)
+        #expect(segments[0] == DialLayout.Segment(start: 0, end: 0.23))
+        #expect(abs(segments[3].start - 0.75) < 1e-9)
+        #expect(abs(segments[3].end - 0.98) < 1e-9)
+    }
+
+    @Test func oneEventClosesTheRingAndAnEmptyDayHasNone() {
+        #expect(DialLayout.segments(count: 1, gap: 0.02) == [DialLayout.Segment(start: 0, end: 1)])
+        #expect(DialLayout.segments(count: 0, gap: 0.02).isEmpty)
+    }
+
+    @Test func capsTheSegmentsSoEachStaysVisible() {
+        #expect(DialLayout.segments(count: 20, gap: 0.02).count == DialLayout.maxSegments)
+    }
+}

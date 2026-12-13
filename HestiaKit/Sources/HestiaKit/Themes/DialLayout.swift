@@ -71,6 +71,29 @@ public enum DialLayout {
         return date.timeIntervalSince(from) / to.timeIntervalSince(from)
     }
 
+    /// A part of a Month cell's ring: fractions of the way round, from the top.
+    public struct Segment: Equatable, Sendable {
+        public var start: Double
+        public var end: Double
+    }
+
+    /// More events than this still draw this many segments, so each stays
+    /// long enough to see.
+    public static let maxSegments = 8
+
+    /// A Month cell's ring split into one equal segment per event (up to
+    /// `maxSegments`), each followed by a `gap`; a single event closes the ring.
+    public static func segments(count: Int, gap: Double) -> [Segment] {
+        let count = min(count, maxSegments)
+        guard count > 0 else { return [] }
+        guard count > 1 else { return [Segment(start: 0, end: 1)] }
+        let length = 1 / Double(count)
+        return (0..<count).map { index in
+            let start = Double(index) * length
+            return Segment(start: start, end: start + length - gap)
+        }
+    }
+
     private static func wallClock(_ hour: Int, on day: Date, calendar: Calendar) -> Date {
         calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day)
             ?? calendar.date(byAdding: .hour, value: hour, to: day)!
