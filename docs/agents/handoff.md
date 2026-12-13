@@ -125,7 +125,7 @@ at on the wall iPad; the digit roll may stutter there.
 **Next action.** Owner check on the wall iPad (the #36 PR's steps).
 
 **Follow-ups.** A ticked to-do strikes through and fades: with #37. Frame's
-Week header wraps its mode buttons at 1024 pt (filed as an issue).
+Week header wraps its mode buttons at 1024 pt (#44).
 
 ## Russian catch-up (#40)
 
