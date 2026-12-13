@@ -99,6 +99,22 @@ Agenda's scrolling off (`calendarScrolls`); a scroll bug wouldn't show there.
 Building the app re-syncs the String Catalogs with every string missing
 Russian: revert that churn before committing.
 
+## Russian catch-up (#40)
+
+**Summary.** Russian for every string merged without it, including text built
+as a plain `String` (weather words, ages, problems, HA button states), which
+`l10n-missing.sh` can't see; it now goes through `String(localized:)`. Both
+String Catalogs are synced, so a build no longer churns them.
+
+**Files changed.** `Hestia/Localizable.xcstrings`, `InfoPlist.xcstrings`,
+`Hestia/Screens/Weather*.swift` and a few other views and models,
+`HestiaTests/LocalizationTests.swift`, `docs/localization.md`.
+
+**Tests run.** `./scripts/check.sh`, `scripts/l10n-missing.sh`; Glance, Weather,
+Home Assistant and Settings looked at in Russian in the simulator.
+
+**Risks.** A new plain `String` literal still slips past the script.
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests

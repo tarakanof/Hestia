@@ -208,7 +208,7 @@ private struct PaperWeek: View {
                     ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.offset) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
-                        Text(isLast ? "+ \(more + 1) more" : event.title)
+                        Text(isLast ? String(localized: "+ \(more + 1) more") : event.title)
                             .font(Paper.text(11, weight: .medium))
                             .foregroundColor(isLast ? Paper.mute : event.color.color)
                             .lineLimit(1)
@@ -260,7 +260,7 @@ private struct PaperBlock: View {
 
     var body: some View {
         let color = block.event.color.color
-        (Text(start).fontWeight(.semibold) + Text(" ") + Text(block.event.title))
+        (Text(start).fontWeight(.semibold) + Text(verbatim: " ") + Text(block.event.title))
             .font(Paper.text(12).monospacedDigit())
             .lineLimit(height > 40 ? 3 : 1)
             .padding(.leading, 8)

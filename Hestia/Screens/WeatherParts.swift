@@ -33,19 +33,19 @@ extension WeatherCondition {
 
     var title: String {
         switch self {
-        case .clear: "Clear"
-        case .partlyCloudy: "Partly cloudy"
-        case .cloudy: "Cloudy"
-        case .fog: "Fog"
-        case .windy: "Windy"
-        case .lightning: "Lightning"
-        case .drizzle: "Drizzle"
-        case .rain: "Rain"
-        case .heavyRain: "Heavy rain"
-        case .thunderstorm: "Thunderstorm"
-        case .snow: "Snow"
-        case .sleet: "Sleet"
-        case .hail: "Hail"
+        case .clear: String(localized: "Clear")
+        case .partlyCloudy: String(localized: "Partly cloudy")
+        case .cloudy: String(localized: "Cloudy")
+        case .fog: String(localized: "Fog")
+        case .windy: String(localized: "Windy")
+        case .lightning: String(localized: "Lightning")
+        case .drizzle: String(localized: "Drizzle")
+        case .rain: String(localized: "Rain")
+        case .heavyRain: String(localized: "Heavy rain")
+        case .thunderstorm: String(localized: "Thunderstorm")
+        case .snow: String(localized: "Snow")
+        case .sleet: String(localized: "Sleet")
+        case .hail: String(localized: "Hail")
         case .unknown: "—"
         }
     }
@@ -65,17 +65,22 @@ extension WeatherNote {
     var lines: [String] {
         var lines: [String] = []
         switch wear {
-        case .warmCoat: lines.append("Warm coat.")
-        case .coat: lines.append("Coat.")
-        case .jacket: lines.append("Jacket.")
+        case .warmCoat: lines.append(String(localized: "Warm coat."))
+        case .coat: lines.append(String(localized: "Coat."))
+        case .jacket: lines.append(String(localized: "Jacket."))
         case nil: break
         }
-        func name(_ kind: Precipitation) -> String { kind == .snow ? "Snow" : "Rain" }
+        // Whole sentences: Russian can't be built from a word and a time.
         switch sky {
-        case .from(let kind, let date): lines.append("\(name(kind)) from \(hourText(date)).")
-        case .until(let kind, let date): lines.append("\(name(kind)) until \(hourText(date)).")
-        case .continues(let kind): lines.append("\(name(kind)) for hours.")
-        case .dry: lines.append("No rain ahead.")
+        case .from(let kind, let date):
+            let time = hourText(date)
+            lines.append(kind == .snow ? String(localized: "Snow from \(time).") : String(localized: "Rain from \(time)."))
+        case .until(let kind, let date):
+            let time = hourText(date)
+            lines.append(kind == .snow ? String(localized: "Snow until \(time).") : String(localized: "Rain until \(time)."))
+        case .continues(let kind):
+            lines.append(kind == .snow ? String(localized: "Snow for hours.") : String(localized: "Rain for hours."))
+        case .dry: lines.append(String(localized: "No rain ahead."))
         case nil: break
         }
         return lines
@@ -120,10 +125,10 @@ struct ConditionLabel: View {
 func highLowText(today: DayForecast?, feelsLike: Double?) -> String {
     var parts: [String] = []
     if let today {
-        parts.append("High \(degrees(today.high))")
-        if let low = today.low { parts.append("Low \(degrees(low))") }
+        parts.append(String(localized: "High \(degrees(today.high))"))
+        if let low = today.low { parts.append(String(localized: "Low \(degrees(low))")) }
     }
-    if let feelsLike { parts.append("Feels \(degrees(feelsLike))") }
+    if let feelsLike { parts.append(String(localized: "Feels \(degrees(feelsLike))")) }
     return parts.joined(separator: " · ")
 }
 
@@ -144,10 +149,10 @@ struct WeatherAgeMark: View {
 
     private var text: String? {
         switch age {
-        case .fresh: always ? "Updated just now" : nil
-        case .minutes(let n): "Updated \(n) min ago"
-        case .hours(let n): n == 1 ? "Updated 1 hour ago" : "Updated \(n) hours ago"
-        case .days(let n): n == 1 ? "Updated 1 day ago" : "Updated \(n) days ago"
+        case .fresh: always ? String(localized: "Updated just now") : nil
+        case .minutes(let n): String(localized: "Updated \(n) min ago")
+        case .hours(let n): n == 1 ? String(localized: "Updated 1 hour ago") : String(localized: "Updated \(n) hours ago")
+        case .days(let n): n == 1 ? String(localized: "Updated 1 day ago") : String(localized: "Updated \(n) days ago")
         case nil: nil
         }
     }
@@ -180,7 +185,7 @@ struct WeatherAttributionView: View {
     }
 
     @ViewBuilder private var appleMark: some View {
-        let fallback = Text("\u{F8FF} Weather").font(Frame.text(14, weight: .semibold)).foregroundColor(Frame.mute)
+        let fallback = Text(verbatim: "\u{F8FF} Weather").font(Frame.text(14, weight: .semibold)).foregroundColor(Frame.mute)
         if let url = report.attribution?.markLight {
             AsyncImage(url: url) { phase in
                 if let image = phase.image {
@@ -236,7 +241,7 @@ struct HourlyStrip: View {
                         .frame(height: 24 * scale)
                     Text(degrees(hour.temperature)).font(Frame.caps(15 * scale))
                     if showsChance {
-                        Text(hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" } ?? " ")
+                        Text(verbatim: hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" } ?? " ")
                             .font(Frame.text(12 * scale, weight: .semibold))
                             .foregroundColor(wet ? Frame.rain : Frame.mute)
                     }
@@ -259,15 +264,18 @@ struct DayBarRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(isToday ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated)))
+            Text(isToday ? String(localized: "Today") : day.date.formatted(.dateTime.weekday(.abbreviated)))
                 .font(Frame.text(size))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(width: size * 3.4, alignment: .leading)
             Image(systemName: day.condition.symbol())
                 .font(.system(size: size + 3))
                 .foregroundColor(day.condition.precipitation != nil ? Frame.rain : Frame.ink)
                 .frame(width: size * 1.8)
             if showsChance {
-                Text(day.precipitationChance.map { $0 >= 0.2 ? "\(Int(($0 * 100).rounded()))%" : "" } ?? "")
+                Text(verbatim: day.precipitationChance.map { $0 >= 0.2 ? "\(Int(($0 * 100).rounded()))%" : "" } ?? "")
                     .font(Frame.text(size - 3, weight: .semibold))
                     .foregroundColor(Frame.rain)
                     .frame(width: size * 2.6, alignment: .leading)

@@ -66,9 +66,26 @@ struct CalendarColorsSection: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(swatch.name))
+                .accessibilityLabel(Text(swatch.localizedName))
                 .accessibilityAddTraits(index == selected ? .isSelected : [])
             }
+        }
+    }
+}
+
+extension CalendarPalette.Swatch {
+    /// The colour's name for VoiceOver; HestiaKit keeps it in English.
+    var localizedName: String {
+        switch name {
+        case "Blue": String(localized: "Blue")
+        case "Pink": String(localized: "Pink")
+        case "Green": String(localized: "Green")
+        case "Violet": String(localized: "Violet")
+        case "Orange": String(localized: "Orange")
+        case "Teal": String(localized: "Teal")
+        case "Brown": String(localized: "Brown")
+        case "Slate": String(localized: "Slate")
+        default: name
         }
     }
 }

@@ -200,7 +200,7 @@ private struct EntityButton: View {
                     .font(Frame.text(24))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
-                Text(entity?.stateText ?? "Not in Home Assistant")
+                Text(entity?.stateText ?? String(localized: "Not in Home Assistant"))
                     .font(Frame.serif(22))
                     .foregroundColor(on ? Frame.paper.opacity(0.75) : Frame.mute)
                     .lineLimit(1)
@@ -215,7 +215,7 @@ private struct EntityButton: View {
         .buttonStyle(.plain)
         .disabled(!tappable || pending)
         .opacity(live ? 1 : 0.4)
-        .accessibilityValue(Text(entity?.stateText ?? "Not in Home Assistant"))
+        .accessibilityValue(Text(entity?.stateText ?? String(localized: "Not in Home Assistant")))
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20, style: .continuous) }

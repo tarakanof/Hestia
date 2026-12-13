@@ -65,7 +65,7 @@ struct WeatherSettingsSection: View {
             }
         } else {
             if session != nil {
-                LabeledContent("Location", value: "Home Assistant's home")
+                LabeledContent("Location", value: String(localized: "Home Assistant's home"))
             }
             HStack {
                 TextField("City", text: $cityText, prompt: Text("City, like Belgrade"))
@@ -88,7 +88,7 @@ struct WeatherSettingsSection: View {
     }
 
     private var footer: String {
-        "Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather. Apple Weather needs to know where the panel is: Home Assistant's home location, or a city typed here. Hestia never asks for the iPad's location."
+        String(localized: "Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather. Apple Weather needs to know where the panel is: Home Assistant's home location, or a city typed here. Hestia never asks for the iPad's location.")
     }
 
     private var choice: Binding<WeatherSourceChoice> {
@@ -125,7 +125,7 @@ struct WeatherSettingsSection: View {
                 Log.weather.notice("city set")
                 await weather.update { $0.city = found }
             } else {
-                cityProblem = "Couldn't find that city. Check the spelling, or add the country."
+                cityProblem = String(localized: "Couldn't find that city. Check the spelling, or add the country.")
                 Log.weather.notice("city not found")
             }
         }
@@ -141,10 +141,10 @@ struct WeatherSettingsSection: View {
 
     private func ageText(_ age: WeatherRefresh.Age?) -> String? {
         switch age {
-        case .fresh: "up to date"
-        case .minutes(let n): "updated \(n) min ago"
-        case .hours(let n): "updated \(n) h ago"
-        case .days(let n): "updated \(n) d ago"
+        case .fresh: String(localized: "up to date")
+        case .minutes(let n): String(localized: "updated \(n) min ago")
+        case .hours(let n): String(localized: "updated \(n) h ago")
+        case .days(let n): String(localized: "updated \(n) d ago")
         case nil: nil
         }
     }

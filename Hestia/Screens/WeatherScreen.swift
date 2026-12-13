@@ -78,7 +78,7 @@ struct WeatherContent: View {
                     Spacer(minLength: 0)
                 }
                 FrameRule().padding(.top, 8)
-                sectionLabel("Today by the hour", detail: now.formatted(.dateTime.day().month(.wide)))
+                sectionLabel(String(localized: "Today by the hour"), detail: now.formatted(.dateTime.day().month(.wide)))
                     .padding(.top, 18)
                 let hours = report.hours(from: now, count: 24)
                 if hours.isEmpty {
