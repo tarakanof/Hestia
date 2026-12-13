@@ -34,6 +34,18 @@ struct LocalizationTests {
         #expect(String(format: format, locale: Locale(identifier: "en_GB"), minutes) == "Too many wrong PINs. Try again in \(ending)")
     }
 
+    /// Text built outside views: the extractor only sees it through
+    /// `String(localized:)`, so `l10n-missing.sh` can't catch a lost one.
+    @Test(arguments: [
+        "Partly cloudy", "Thunderstorm", "Warm coat.", "Rain from %@.", "No rain ahead.", "High %@",
+        "Updated %lld min ago", "up to date", "Home Assistant's home", "Couldn't reach the weather service.",
+        "Not registered", "This iPad's front camera isn't available to Hestia.", "Not in Home Assistant",
+        "Today by the hour", "Blue",
+    ])
+    func russianTranslatesTextBuiltOutsideViews(key: String) throws {
+        #expect(try bundle("ru").localizedString(forKey: key, value: nil, table: nil) != key)
+    }
+
     @Test func permissionPromptsHaveRussian() throws {
         let ru = try bundle("ru")
         let camera = ru.localizedString(forKey: "NSCameraUsageDescription", value: nil, table: "InfoPlist")

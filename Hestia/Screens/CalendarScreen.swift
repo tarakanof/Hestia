@@ -373,7 +373,7 @@ private struct WeekPage: View {
                     ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.offset) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
-                        Text(isLast ? "+ \(more + 1) more" : event.title)
+                        Text(isLast ? String(localized: "+ \(more + 1) more") : event.title)
                             .font(Frame.text(11, weight: .heavy))
                             .foregroundColor(isLast ? Frame.ink : .white)
                             .lineLimit(1)
