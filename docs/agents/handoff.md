@@ -274,6 +274,15 @@ changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
 - Apple Weather needs the WeatherKit App Service on the App ID (owner, developer
   portal); until then Automatic uses Home Assistant's weather.
 
+## Setup guide (#11)
+
+`docs/setup-guide.md` (spare iPad → locked panel) and `scripts/kiosk.sh`
+(supervise, Wi-Fi, Single App Mode, restart). Tests run: `bash -n`, `kiosk.sh
+help` and `status`; CI runs `check.sh`. Risks: Single App Mode failed to
+relaunch Hestia after a restart on 2026-12-08 and has not been retried; the
+Apple Configurator window path and the battery automation are untried.
+Next action: the owner's restart test (guide, Part 6), then close #11.
+
 ## Next action
 
 State on 2026-12-13: v1's PRs are all merged. The real-HA sign-in on the wall
