@@ -37,6 +37,8 @@ final class CalendarModel: ObservableObject {
     private var loadedDay: Date?
     /// The page the Calendar screen shows, loaded next to today and tomorrow.
     private var browsing: DateInterval?
+    /// The screen that asked for `browsing`.
+    private var browser: UUID?
     private var lastAttempt: Date?
     private var lastFailed = false
     private var observer: ObserverToken?
@@ -140,8 +142,14 @@ final class CalendarModel: ObservableObject {
     }
 
     /// Also loads `range` (a Calendar page) until called with nil; reloads
-    /// only when it isn't loaded yet.
-    func browse(_ range: DateInterval?) async {
+    /// only when it isn't loaded yet. `screen` names the caller: a screen
+    /// still fading out can't drop the page the one replacing it asked for.
+    func browse(_ range: DateInterval?, by screen: UUID? = nil) async {
+        if range != nil {
+            browser = screen
+        } else if screen != browser {
+            return
+        }
         let wasBrowsing = browsing != nil
         browsing = range
         guard access == .granted else { return }

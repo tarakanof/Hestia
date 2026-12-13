@@ -9,6 +9,8 @@ struct CalendarScreen: View {
     let theme: Theme
     @AppStorage("calendar.mode") private var modeName = CalendarMode.agenda.rawValue
     @State private var page: CalendarPage?
+    @State private var direction = PageDirection()
+    @State private var screenID = UUID()
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -17,28 +19,31 @@ struct CalendarScreen: View {
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: calendar.events, access: calendar.access,
                 calendar: calendar.calendar,
+                direction: direction,
                 select: { mode in
-                    modeName = mode.rawValue
-                    show(shown.switched(to: mode, now: now, calendar: calendar.calendar))
+                    show(shown.switched(to: mode, now: now, calendar: calendar.calendar), from: shown)
                 },
                 move: { step in
-                    show(step > 0 ? shown.next(calendar: calendar.calendar) : shown.previous(calendar: calendar.calendar))
+                    let next = step > 0 ? shown.next(calendar: calendar.calendar) : shown.previous(calendar: calendar.calendar)
+                    show(next, from: shown)
                 },
-                today: { show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar)) }
+                today: { show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar), from: shown) }
             ))
         }
         .task(id: page) {
             let shown = page ?? CalendarPage.current(mode, now: Date(), calendar: calendar.calendar)
-            await calendar.browse(shown.range(calendar: calendar.calendar))
+            await calendar.browse(shown.range(calendar: calendar.calendar), by: screenID)
         }
         .onDisappear {
-            Task { await calendar.browse(nil) }
+            Task { await calendar.browse(nil, by: screenID) }
         }
     }
 
     private var mode: CalendarMode { CalendarMode(rawValue: modeName) ?? .agenda }
 
-    private func show(_ next: CalendarPage) {
+    private func show(_ next: CalendarPage, from current: CalendarPage) {
+        direction.change = current.change(to: next)
+        modeName = next.mode.rawValue
         page = next
         Log.calendar.notice("page \(next.mode.rawValue, privacy: .public)")
     }
@@ -52,6 +57,8 @@ struct CalendarShown {
     let events: [CalendarEvent]
     let access: CalendarAccess
     let calendar: Calendar
+    /// How this page replaced the last one.
+    var direction = PageDirection()
     var select: (CalendarMode) -> Void = { _ in }
     var move: (Int) -> Void = { _ in }
     var today: () -> Void = {}
@@ -116,6 +123,26 @@ struct ThemedCalendar: View {
     }
 }
 
+/// The part of a theme's page that changes with paging: a new page slides or
+/// fades in, the header above it stays put.
+struct CalendarPages<Content: View>: View {
+    let shown: CalendarShown
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .liveAnimation(shown.events)
+                .transition(Motion.page(shown.direction, reduceMotion: reduceMotion))
+                .id(shown.page)
+        }
+        .clipped()
+        .animation(.easeInOut(duration: Motion.tab), value: shown.page)
+    }
+}
+
 /// The Agenda pages scroll when their days don't fit. Snapshots turn it off:
 /// `ImageRenderer` draws nothing inside a `ScrollView`.
 struct CalendarScroll<Content: View>: View {
@@ -168,7 +195,7 @@ struct CalendarContent: View {
         VStack(alignment: .leading, spacing: 0) {
             CalendarHeader(shown: shown)
             FrameRule().padding(.top, 12)
-            Group {
+            CalendarPages(shown: shown) {
                 if shown.access == .denied {
                     AccessOffCard().frame(maxWidth: 560).padding(.top, 24)
                     Spacer(minLength: 0)
@@ -180,7 +207,6 @@ struct CalendarContent: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             FrameLegend(entries: shown.legend)
         }
         .padding(.horizontal, 32)
@@ -370,7 +396,7 @@ private struct WeekPage: View {
                 ForEach(Array(layout.days.enumerated()), id: \.offset) { index, day in
                     let left = gutter + CGFloat(index) * width
                     dayLabel(day).frame(width: width - 1, height: headerHeight).offset(x: left + 1)
-                    ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.offset) { row, event in
+                    ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.element.id) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
                         Text(isLast ? "+ \(more + 1) more" : event.title)
@@ -398,7 +424,9 @@ private struct WeekPage: View {
                     if top >= gridTop && top <= geometry.size.height {
                         let left = gutter + CGFloat(todayIndex) * width
                         Rectangle().fill(Frame.alert).frame(width: width, height: 2).offset(x: left, y: top - 1)
+                            .liveAnimation(now)
                         Circle().fill(Frame.alert).frame(width: 9, height: 9).offset(x: left - 4.5, y: top - 4.5)
+                            .liveAnimation(now)
                     }
                 }
                 Rectangle().fill(Frame.ink).frame(height: 2)

@@ -9,6 +9,10 @@ struct ThemedAmbient: View {
     let weather: WeatherModel
 
     var body: some View {
+        content.liveAnimation(calendar.events)
+    }
+
+    @ViewBuilder private var content: some View {
         switch theme {
         case .frame: AmbientScreen(calendar: calendar, weather: weather)
         case .paper, .dial:
@@ -38,6 +42,10 @@ struct ThemedGlance: View {
     let weather: WeatherModel
 
     var body: some View {
+        content.liveAnimation(calendar.events)
+    }
+
+    @ViewBuilder private var content: some View {
         switch theme {
         case .frame: GlanceScreen(calendar: calendar, weather: weather)
         case .paper, .dial:

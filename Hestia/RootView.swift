@@ -70,17 +70,9 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            switch model.state {
-            case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
-            case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
-            case .active:
-                VStack(spacing: 0) {
-                    activeScreen
-                    PanelBar(selected: model.screen, show: model.show, openSettings: openSettings)
-                }
-            case .night: ThemedNight(theme: panelSettings.settings.theme)
-            }
+            stateScreen
+                .transition(.opacity)
+                .id(model.state)
             if let banner = control.banner {
                 VStack {
                     BannerView(banner: banner) {
@@ -89,8 +81,12 @@ struct RootView: View {
                     }
                     Spacer()
                 }
+                // Above a screen that is still fading out.
+                .zIndex(1)
             }
         }
+        .background(backdrop.ignoresSafeArea())
+        .animation(.easeInOut(duration: Motion.screen(to: model.state)), value: model.state)
         .overlay(alignment: .bottomLeading) {
             if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
         }
@@ -205,6 +201,29 @@ struct RootView: View {
             }
             presence.setInFront(phase == .active)
             applyBrightness(in: phase)
+        }
+    }
+
+    private var backdrop: Color {
+        Motion.backdrop(model.state, screen: model.screen, theme: panelSettings.settings.theme)
+    }
+
+    @ViewBuilder private var stateScreen: some View {
+        switch model.state {
+        case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+        case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+        case .active:
+            VStack(spacing: 0) {
+                ZStack {
+                    activeScreen
+                        .transition(.opacity)
+                        .id(model.screen)
+                }
+                .background(backdrop)
+                .animation(.easeInOut(duration: Motion.tab), value: model.screen)
+                PanelBar(selected: model.screen, show: model.show, openSettings: openSettings)
+            }
+        case .night: ThemedNight(theme: panelSettings.settings.theme)
         }
     }
 
