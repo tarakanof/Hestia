@@ -193,7 +193,9 @@ struct CalendarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CalendarHeader(shown: shown)
+            // Room for the subtitle under the title, so the buttons stay put
+            // whichever way the title is laid out.
+            CalendarHeader(shown: shown).frame(height: 76)
             FrameRule().padding(.top, 12)
             CalendarPages(shown: shown) {
                 if shown.access == .denied {
@@ -250,9 +252,6 @@ struct CalendarHeader: View {
             }
             .padding(.leading, 8)
         }
-        // Room for the subtitle under the title, so the buttons stay put
-        // whichever way the title is laid out.
-        .frame(height: 76)
     }
 
     private var title: some View {
