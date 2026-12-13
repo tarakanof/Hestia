@@ -201,6 +201,16 @@
         }
       }
     },
+    "Connecting to Home Assistant…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключение к Home Assistant…"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "ru" : {
@@ -407,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home Assistant ответил ошибкой. Попробуйте позже."
+          }
+        }
+      }
+    },
+    "Home Assistant can't be reached. Trying again…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant недоступен. Пробуем снова…"
           }
         }
       }
@@ -647,6 +667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Войти в %@"
+          }
+        }
+      }
+    },
+    "Sign in to Home Assistant again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите в Home Assistant ещё раз."
           }
         }
       }
