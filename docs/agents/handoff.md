@@ -113,13 +113,13 @@ the theme screens, `CalendarPage.change(to:)` (HestiaKit), `CalendarModel.browse
 and `HADashboardModel.show/hide(by:)` (a screen fading out can't undo what the
 new one asked for), tests, `CONTEXT.md`.
 
-**Tests run.** `./scripts/check.sh` green (417 HestiaKit, 144 app tests);
+**Tests run.** `./scripts/check.sh` green (417 HestiaKit, 147 app tests);
 simulator recordings of paging, tabs, Ambient → Active and Reduce Motion. Idle
 CPU between minutes matches `main`; the minute's digit roll adds about 0.6 s of
 CPU on the simulator.
 
 **Risks.** SwiftUI keeps the transition a view was inserted with, so the page
-direction is a reference read while the pages move (`PageDirection`). Not looked
+direction is a reference each page reads while it moves (`PageDirection`). Not looked
 at on the wall iPad; the digit roll may stutter there.
 
 **Next action.** Owner check on the wall iPad (the #36 PR's steps).
