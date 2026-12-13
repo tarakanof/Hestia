@@ -42,7 +42,7 @@ struct CalendarScreen: View {
     private var mode: CalendarMode { CalendarMode(rawValue: modeName) ?? .agenda }
 
     private func show(_ next: CalendarPage, from current: CalendarPage) {
-        direction.change = current.change(to: next)
+        direction.turn(from: current, to: next)
         modeName = next.mode.rawValue
         page = next
         Log.calendar.notice("page \(next.mode.rawValue, privacy: .public)")
@@ -135,7 +135,7 @@ struct CalendarPages<Content: View>: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .liveAnimation(shown.events)
-                .transition(Motion.page(shown.direction, reduceMotion: reduceMotion))
+                .transition(Motion.page(shown.page, shown.direction, reduceMotion: reduceMotion))
                 .id(shown.page)
         }
         .clipped()

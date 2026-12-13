@@ -35,9 +35,11 @@ enum Motion {
     }
 
     /// A Calendar page slides the way the dates run; another view fades.
-    @MainActor static func page(_ direction: PageDirection, reduceMotion: Bool) -> AnyTransition {
+    @MainActor static func page(
+        _ page: CalendarPage, _ direction: PageDirection, reduceMotion: Bool
+    ) -> AnyTransition {
         func move(_ away: CGFloat, leaving: Bool) -> PageMove {
-            PageMove(away: away, leaving: leaving, direction: direction, reduceMotion: reduceMotion)
+            PageMove(away: away, page: page, leaving: leaving, direction: direction, reduceMotion: reduceMotion)
         }
         return .asymmetric(
             insertion: .modifier(active: move(1, leaving: false), identity: move(0, leaving: false)),
@@ -46,16 +48,29 @@ enum Motion {
     }
 }
 
-/// How the page on its way in replaces the one leaving. A reference, read
-/// while they move: SwiftUI keeps the transition a page was drawn with, so a
-/// value would still send it the way of the turn before.
+/// The last few turns of the Calendar page. A reference, read while the pages
+/// move: SwiftUI keeps the transition a page was drawn with, so a value would
+/// still send it the way of the turn before. Each page looks up its own turn,
+/// so turning back doesn't flip one that is still sliding away.
 final class PageDirection {
-    var change = CalendarPage.Change.crossfade
+    private var turns: [(from: CalendarPage, to: CalendarPage)] = []
+
+    func turn(from current: CalendarPage, to next: CalendarPage) {
+        // Far more than can be on their way within one slide.
+        turns = turns.suffix(7) + [(current, next)]
+    }
+
+    /// The latest turn that took `page` off the screen, or brought it on.
+    func change(of page: CalendarPage, leaving: Bool) -> CalendarPage.Change {
+        guard let turn = turns.last(where: { (leaving ? $0.from : $0.to) == page }) else { return .crossfade }
+        return turn.from.change(to: turn.to)
+    }
 }
 
 private struct PageMove: ViewModifier, Animatable {
     /// 0 in place, 1 gone.
     var away: CGFloat
+    let page: CalendarPage
     let leaving: Bool
     let direction: PageDirection
     let reduceMotion: Bool
@@ -66,7 +81,7 @@ private struct PageMove: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let side = Motion.side(of: direction.change, reduceMotion: reduceMotion)
+        let side = Motion.side(of: direction.change(of: page, leaving: leaving), reduceMotion: reduceMotion)
         content
             .modifier(PageOffset(widths: (leaving ? -side : side) * away))
             .opacity(side == 0 ? 1 - away : 1)

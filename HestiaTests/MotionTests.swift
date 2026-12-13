@@ -19,3 +19,23 @@ struct MotionTests {
         #expect(Motion.screen(to: .night) > Motion.screen(to: .ambient))
     }
 }
+
+struct PageDirectionTests {
+    private let first = CalendarPage(mode: .month, anchor: Date(timeIntervalSince1970: 0))
+    private let second = CalendarPage(mode: .month, anchor: Date(timeIntervalSince1970: 31 * 86400))
+
+    @Test func aTurnBackLeavesThePageAlreadySlidingAwayOnItsWay() {
+        let direction = PageDirection()
+
+        direction.turn(from: first, to: second)
+        direction.turn(from: second, to: first)
+
+        #expect(direction.change(of: first, leaving: true) == .forward)
+        #expect(direction.change(of: second, leaving: true) == .backward)
+        #expect(direction.change(of: first, leaving: false) == .backward)
+    }
+
+    @Test func aPageNobodyTurnedToFades() {
+        #expect(PageDirection().change(of: first, leaving: false) == .crossfade)
+    }
+}
