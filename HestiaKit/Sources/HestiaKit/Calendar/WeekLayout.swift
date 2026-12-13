@@ -170,7 +170,7 @@ extension Agenda {
     /// the longer column shortest (a day counts its label and its events).
     /// Days without events are left out, except `keeping` (usually today).
     public static func columns(_ days: [AgendaDay], keeping: Date? = nil) -> ([AgendaDay], [AgendaDay]) {
-        let shown = days.filter { !$0.allDay.isEmpty || !$0.timed.isEmpty || $0.day == keeping }
+        let shown = shown(days, keeping: keeping)
         let rows = shown.map { 1 + max(1, $0.allDay.count + $0.timed.count) }
         let total = rows.reduce(0, +)
         var best = 0
@@ -185,5 +185,11 @@ extension Agenda {
             }
         }
         return (Array(shown[..<best]), Array(shown[best...]))
+    }
+
+    /// The days the Agenda view lists: those with events, and `keeping`
+    /// (usually today) even when it has none.
+    public static func shown(_ days: [AgendaDay], keeping: Date? = nil) -> [AgendaDay] {
+        days.filter { !$0.allDay.isEmpty || !$0.timed.isEmpty || $0.day == keeping }
     }
 }

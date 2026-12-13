@@ -197,20 +197,26 @@ struct DialTimeline: View {
     /// The current time, drawn as a line; nil for days other than today.
     let now: Date?
     let height: CGFloat
+    /// Hour numbers under the lines; stacked timelines show them on the last.
+    var labels = true
 
     var body: some View {
         let layout = DialLayout.timeline(day, hours: hours, calendar: calendar)
+        let lineHeight = labels ? height - 20 : height
         GeometryReader { geometry in
             let width = geometry.size.width
-            let lane = min(36, (height - 24) / CGFloat(max(1, layout.lanes)))
-            let bar = min(lane - 6, 22)
+            let lanes = DialLayout.lanes(height: lineHeight - 4, count: layout.lanes)
+            let lane = CGFloat(lanes.pitch)
+            let bar = CGFloat(lanes.bar)
             ZStack(alignment: .topLeading) {
                 ForEach(Array(stride(from: hours.lowerBound, through: hours.upperBound, by: 2)), id: \.self) { hour in
                     let x = width * CGFloat(hour - hours.lowerBound) / CGFloat(hours.count - 1)
-                    Rectangle().fill(DialPalette.day.track).frame(width: 1, height: height - 20).offset(x: x)
-                    Text(verbatim: "\(hour)").font(DialPalette.font(12, weight: .regular))
-                        .foregroundColor(DialPalette.day.dim)
-                        .offset(x: x - 6, y: height - 16)
+                    Rectangle().fill(DialPalette.day.track).frame(width: 1, height: lineHeight).offset(x: x)
+                    if labels {
+                        Text(verbatim: "\(hour)").font(DialPalette.font(12, weight: .regular))
+                            .foregroundColor(DialPalette.day.dim)
+                            .offset(x: x - 6, y: height - 16)
+                    }
                 }
                 ForEach(Array(layout.spans.enumerated()), id: \.offset) { _, span in
                     let x = width * span.start
@@ -240,7 +246,7 @@ struct DialTimeline: View {
                 if let now, day.day <= now {
                     let fraction = DialLayout.fraction(of: now, in: day.day, hours: hours, calendar: calendar)
                     if (0...1).contains(fraction) {
-                        Rectangle().fill(DialPalette.day.now).frame(width: 2, height: height - 16)
+                        Rectangle().fill(DialPalette.day.now).frame(width: 2, height: labels ? height - 16 : height)
                             .offset(x: width * fraction)
                     }
                 }
@@ -251,12 +257,20 @@ struct DialTimeline: View {
 
     private func label(_ span: DialLayout.Span, size: CGFloat) -> some View {
         HStack(spacing: 5) {
-            Text(span.event.start.formatted(.dateTime.hour().minute())).opacity(0.6)
+            Text(time(of: span)).opacity(0.6)
             Text(span.event.title)
         }
         .font(DialPalette.font(size >= 18 ? 14 : 12, weight: .regular))
         .lineLimit(1)
         .truncationMode(.tail)
+    }
+
+    /// Its start; on a later day of an event that began earlier, "…" and the
+    /// time it ends that day.
+    private func time(of span: DialLayout.Span) -> String {
+        let style = Date.FormatStyle.dateTime.hour().minute()
+        guard span.startsBeforeDay else { return span.event.start.formatted(style) }
+        return span.endsAfterDay ? "…" : "…" + span.event.end.formatted(style)
     }
 }
 
