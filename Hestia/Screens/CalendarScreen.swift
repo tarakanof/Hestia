@@ -221,22 +221,22 @@ struct CalendarContent: View {
 
 // MARK: - Header
 
-private struct CalendarHeader: View {
+struct CalendarHeader: View {
     let shown: CalendarShown
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text(shown.title)
-                    .font(Frame.serif(50))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(shown.subtitle.uppercased())
-                    .font(Frame.caps(13)).tracking(1)
-                    .foregroundColor(Frame.mute)
-                    .lineLimit(1)
+            // The buttons keep their size; the title gives way (#44).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    title
+                    subtitle
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    title.minimumScaleFactor(0.5)
+                    subtitle.minimumScaleFactor(0.8)
+                }
             }
-            .layoutPriority(1)
             Spacer(minLength: 8)
             RoundButton(symbol: "chevron.left", label: "Previous") { shown.move(-1) }
             RoundButton(symbol: "chevron.right", label: "Next") { shown.move(1) }
@@ -250,6 +250,22 @@ private struct CalendarHeader: View {
             }
             .padding(.leading, 8)
         }
+        // Room for the subtitle under the title, so the buttons stay put
+        // whichever way the title is laid out.
+        .frame(height: 76)
+    }
+
+    private var title: some View {
+        Text(shown.title)
+            .font(Frame.serif(50))
+            .lineLimit(1)
+    }
+
+    private var subtitle: some View {
+        Text(shown.subtitle.uppercased())
+            .font(Frame.caps(13)).tracking(1)
+            .foregroundColor(Frame.mute)
+            .lineLimit(1)
     }
 }
 
@@ -263,6 +279,8 @@ private struct CapsuleButton: View {
             Text(title)
                 .font(Frame.caps(14)).tracking(0.8)
                 .textCase(.uppercase)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
                 .foregroundColor(selected ? Frame.paper : Frame.ink)
