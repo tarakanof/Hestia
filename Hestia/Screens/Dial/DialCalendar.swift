@@ -10,7 +10,7 @@ struct DialCalendar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             DialCalendarHeader(shown: shown)
-            Group {
+            CalendarPages(shown: shown) {
                 if shown.access == .denied {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Calendars are off").font(DialPalette.font(30, weight: .regular))
@@ -26,7 +26,6 @@ struct DialCalendar: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             DialLegend(entries: shown.legend)
         }
         .padding(.horizontal, 36)

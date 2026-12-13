@@ -83,7 +83,9 @@ struct GlanceContent: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 32) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(ClockText.time(now, locale: .autoupdatingCurrent, timeZone: calendar.timeZone))
+                let time = ClockText.time(now, locale: .autoupdatingCurrent, timeZone: calendar.timeZone)
+                Text(time)
+                    .rollingDigits(time)
                     .font(Frame.number(150))
                     .lineLimit(1)
                 FrameDateLine(date: now, size: 17)

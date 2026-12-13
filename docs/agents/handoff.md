@@ -99,6 +99,34 @@ Agenda's scrolling off (`calendarScrolls`); a scroll bug wouldn't show there.
 Building the app re-syncs the String Catalogs with every string missing
 Russian: revert that churn before committing.
 
+## Motion (#36)
+
+**Summary.** Display states cross-fade (0.6 s, into Night 1.5 s), the button
+bar's screens and Agenda / Week / Month cross-fade, Calendar pages slide the way
+the dates run, clock digits roll, the line for now glides and new events fade
+in. Reduce Motion turns slides into fades and switches the live details off.
+The rules are in `Hestia/Screens/Motion.swift`; the themes share
+`CalendarPages`.
+
+**Files changed.** `Motion.swift`, `RootView.swift`, `CalendarScreen.swift` and
+the theme screens, `CalendarPage.change(to:)` (HestiaKit), `CalendarModel.browse(_:by:)`
+and `HADashboardModel.show/hide(by:)` (a screen fading out can't undo what the
+new one asked for), tests, `CONTEXT.md`.
+
+**Tests run.** `./scripts/check.sh` green (417 HestiaKit, 147 app tests);
+simulator recordings of paging, tabs, Ambient → Active and Reduce Motion. Idle
+CPU between minutes matches `main`; the minute's digit roll adds about 0.6 s of
+CPU on the simulator.
+
+**Risks.** SwiftUI keeps the transition a view was inserted with, so the page
+direction is a reference each page reads while it moves (`PageDirection`). Not looked
+at on the wall iPad; the digit roll may stutter there.
+
+**Next action.** Owner check on the wall iPad (the #36 PR's steps).
+
+**Follow-ups.** A ticked to-do strikes through and fades: with #37. Frame's
+Week header wraps its mode buttons at 1024 pt (#44).
+
 ## Russian catch-up (#40)
 
 **Summary.** Russian for every string merged without it, including text built

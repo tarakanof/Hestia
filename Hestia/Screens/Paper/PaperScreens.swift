@@ -43,6 +43,7 @@ struct PaperAmbient: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
             Text(Paper.time(now))
+                .rollingDigits(Paper.time(now))
                 .font(Paper.serif(300))
                 .tracking(-8)
                 .lineLimit(1)
@@ -81,7 +82,7 @@ struct PaperGlance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Paper.time(now)).font(Paper.serif(64))
+                Text(Paper.time(now)).rollingDigits(Paper.time(now)).font(Paper.serif(64))
                 Spacer()
                 Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
             }
@@ -162,6 +163,7 @@ struct PaperNight: View {
     var body: some View {
         VStack(spacing: 18) {
             Text(Paper.time(now))
+                .rollingDigits(Paper.time(now))
                 .font(Paper.serif(200))
                 .tracking(-4)
                 .foregroundColor(Paper.nightClock)

@@ -70,6 +70,23 @@ struct HADashboardModelTests {
         #expect(model.webView === first)
     }
 
+    @Test func aLeavingScreenDoesNotHideTheDashboardTheNewOneShows() {
+        // A cross-fade removes the old screen after the new one has appeared.
+        let model = model()
+        let start = Date()
+        let (old, new) = (UUID(), UUID())
+        model.show(server: server, by: old)
+        model.show(server: server, by: new)
+
+        model.hide(at: start, by: old)
+        model.tick(now: start + 600)
+        #expect(model.webView != nil)
+
+        model.hide(at: start, by: new)
+        model.tick(now: start + 600)
+        #expect(model.webView == nil)
+    }
+
     @Test func keepsATidyDashboardPath() {
         let model = model()
         #expect(model.setPath("lovelace/0"))

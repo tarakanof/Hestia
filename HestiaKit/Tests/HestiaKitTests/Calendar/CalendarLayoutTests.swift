@@ -80,6 +80,24 @@ struct CalendarPageTests {
     }
 }
 
+struct CalendarPageChangeTests {
+    private let week = CalendarPage.current(.week, now: day(8, 14), calendar: monday)
+
+    @Test func goesTheWayTheDatesRun() {
+        #expect(week.change(to: week.next(calendar: monday)) == .forward)
+        #expect(week.change(to: week.previous(calendar: monday)) == .backward)
+    }
+
+    @Test func crossFadesAnotherView() {
+        // Month starts earlier than the week, but it isn't a page back.
+        #expect(week.change(to: week.switched(to: .month, now: day(8, 14), calendar: monday)) == .crossfade)
+    }
+
+    @Test func crossFadesThePageAlreadyShown() {
+        #expect(week.change(to: week) == .crossfade)
+    }
+}
+
 struct WeekLayoutTests {
     private let start = day(7)
 

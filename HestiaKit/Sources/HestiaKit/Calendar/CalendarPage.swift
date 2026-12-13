@@ -7,7 +7,7 @@ public enum CalendarMode: String, CaseIterable, Sendable {
 
 /// One page of the Calendar screen: which view, and where it starts. Weeks
 /// start on the locale's first weekday (`Calendar.firstWeekday`).
-public struct CalendarPage: Equatable, Sendable {
+public struct CalendarPage: Hashable, Sendable {
     public var mode: CalendarMode
     /// The first day shown: today for the agenda, the week's first day, or the
     /// month's first day.
@@ -21,6 +21,19 @@ public struct CalendarPage: Equatable, Sendable {
     /// The page with today on it.
     public static func current(_ mode: CalendarMode, now: Date, calendar: Calendar) -> CalendarPage {
         CalendarPage(mode: mode, anchor: start(of: mode, containing: now, calendar: calendar))
+    }
+
+    /// How `next` replaces this page on screen.
+    public enum Change: Equatable, Sendable {
+        /// A later or an earlier page of the same view.
+        case forward, backward
+        /// Another view.
+        case crossfade
+    }
+
+    public func change(to next: CalendarPage) -> Change {
+        guard next.mode == mode, next.anchor != anchor else { return .crossfade }
+        return next.anchor > anchor ? .forward : .backward
     }
 
     public func next(calendar: Calendar) -> CalendarPage { moved(1, calendar) }

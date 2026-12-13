@@ -383,6 +383,25 @@ struct CalendarModelTests {
         #expect(source.asked == [days, days, page, days])
     }
 
+    @Test func aLeavingCalendarScreenKeepsTheNewOnesPage() async {
+        // A cross-fade removes the old screen after the new one has appeared.
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let page = DateInterval(start: at(0, day: -30), end: at(0, day: -23))
+        let (old, new) = (UUID(), UUID())
+        await model.start()
+        await model.browse(page, by: old)
+        await model.browse(page, by: new)
+
+        await model.browse(nil, by: old)
+        #expect(source.asked.count == 3)
+
+        await model.browse(nil, by: new)
+        #expect(source.asked.last == DateInterval(start: at(0), end: at(0, day: 2)))
+    }
+
     @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
         let source = FakeSource()
         var time = at(23, 59)

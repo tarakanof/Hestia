@@ -6,6 +6,7 @@ import WebKit
 struct HADashboardView: View {
     @ObservedObject var dashboard: HADashboardModel
     let server: HAServer
+    @State private var viewID = UUID()
 
     var body: some View {
         ZStack {
@@ -39,8 +40,8 @@ struct HADashboardView: View {
                 EmptyView()
             }
         }
-        .onAppear { dashboard.show(server: server) }
-        .onDisappear { dashboard.hide(at: Date()) }
+        .onAppear { dashboard.show(server: server, by: viewID) }
+        .onDisappear { dashboard.hide(at: Date(), by: viewID) }
     }
 }
 

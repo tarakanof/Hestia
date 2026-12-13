@@ -67,7 +67,7 @@ struct DialRing: View {
             ZStack {
                 Circle().stroke(palette.track, lineWidth: width)
                     .frame(width: radius * 2, height: radius * 2)
-                ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
+                ForEach(spans, id: \.event.id) { span in
                     Circle()
                         // A point event still shows as a short mark.
                         .trim(from: span.start, to: max(span.start + 0.004, span.end - 0.002))
@@ -78,6 +78,7 @@ struct DialRing: View {
                 ticks(center: center, radius: radius)
                 Circle().fill(palette.now).frame(width: 18, height: 18)
                     .position(point(center, radius, DialLayout.dayFraction(now, calendar: .autoupdatingCurrent)))
+                    .liveAnimation(now)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
@@ -119,7 +120,7 @@ struct DialAmbient: View {
             VStack(spacing: 8) {
                 Text(DialPalette.shortDate(now)).font(DialPalette.font(22, weight: .regular))
                     .foregroundColor(DialPalette.day.dim)
-                Text(DialPalette.time(now)).font(DialPalette.font(132)).tracking(-2)
+                Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(132)).tracking(-2)
                     .lineLimit(1).minimumScaleFactor(0.5)
             }
             .foregroundColor(DialPalette.day.ink)
@@ -141,7 +142,7 @@ struct DialGlance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 18) {
-                Text(DialPalette.time(now)).font(DialPalette.font(72))
+                Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(72))
                 Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
                     .foregroundColor(DialPalette.day.dim)
             }
@@ -218,7 +219,7 @@ struct DialTimeline: View {
                             .offset(x: x - 6, y: height - 16)
                     }
                 }
-                ForEach(Array(layout.spans.enumerated()), id: \.offset) { _, span in
+                ForEach(layout.spans, id: \.event.id) { span in
                     let x = width * span.start
                     let barWidth = max(10, width * (span.end - span.start) - 2)
                     let y = 4 + CGFloat(span.lane) * lane
@@ -248,6 +249,7 @@ struct DialTimeline: View {
                     if (0...1).contains(fraction) {
                         Rectangle().fill(DialPalette.day.now).frame(width: 2, height: labels ? height - 16 : height)
                             .offset(x: width * fraction)
+                            .liveAnimation(now)
                     }
                 }
             }
@@ -282,7 +284,7 @@ struct DialNight: View {
         ZStack {
             DialRing(now: now, spans: [], palette: .night, width: 16)
             VStack(spacing: 10) {
-                Text(DialPalette.time(now)).font(DialPalette.font(120))
+                Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(120))
                 Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
                     .foregroundColor(DialPalette.night.dim)
             }

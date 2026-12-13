@@ -6,10 +6,10 @@ import SwiftUI
 struct NightScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
+            let time = ClockText.time(context.date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
             VStack(alignment: .leading, spacing: 10) {
-                Text(ClockText.time(
-                    context.date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent
-                ))
+                Text(time)
+                .rollingDigits(time)
                 .font(Frame.number(260))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

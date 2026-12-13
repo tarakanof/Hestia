@@ -10,7 +10,7 @@ struct PaperCalendar: View {
         VStack(alignment: .leading, spacing: 0) {
             PaperCalendarHeader(shown: shown)
             Rectangle().fill(Paper.rule).frame(height: 1).padding(.top, 10)
-            Group {
+            CalendarPages(shown: shown) {
                 if shown.access == .denied {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Calendars are off").font(Paper.serif(34, weight: .regular))
@@ -26,7 +26,6 @@ struct PaperCalendar: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             PaperLegend(entries: shown.legend)
         }
         .padding(.horizontal, 48)
@@ -205,7 +204,7 @@ private struct PaperWeek: View {
                 ForEach(Array(layout.days.enumerated()), id: \.offset) { index, day in
                     let left = gutter + CGFloat(index) * width
                     dayLabel(day).frame(width: width, height: headerHeight).offset(x: left)
-                    ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.offset) { row, event in
+                    ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.element.id) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
                         Text(isLast ? String(localized: "+ \(more + 1) more") : event.title)
@@ -231,6 +230,7 @@ private struct PaperWeek: View {
                     if top >= gridTop && top <= geometry.size.height {
                         Rectangle().fill(Paper.accent).frame(width: width, height: 2)
                             .offset(x: gutter + CGFloat(todayIndex) * width, y: top - 1)
+                            .liveAnimation(shown.now)
                     }
                 }
             }
