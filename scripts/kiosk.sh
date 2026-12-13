@@ -23,9 +23,9 @@ usage: scripts/kiosk.sh <command>
   identity              create the supervision identity (once per Mac)
   supervise --erase     ERASE the attached iPad, then supervise it and skip
                         Setup Assistant (needs Find My iPad off)
-  wifi <ssid> <password-file>
-                        install a Wi-Fi profile; the password is read from the
-                        file and never printed
+  wifi <ssid> [password-file]
+                        install a Wi-Fi profile; asks for the password (or
+                        reads it from the file) and never prints it
   lock                  Single App Mode: the iPad runs only Hestia
   unlock                remove Single App Mode (maintenance)
   restart               restart the iPad
@@ -100,12 +100,23 @@ cmd_supervise() {
 }
 
 cmd_wifi() {
-  local ssid="${1:?wifi needs <ssid> <password-file>}" pwfile="${2:?wifi needs <password-file>}"
-  [ -f "$pwfile" ] || die "no password file at $pwfile"
+  local ssid="${1:?wifi needs <ssid>}" pwfile="${2:-}" password=""
+  if [ -n "$pwfile" ]; then
+    [ -f "$pwfile" ] || die "no password file at $pwfile"
+    password="$(cat "$pwfile")"
+  else
+    IFS= read -rsp "Wi-Fi password: " password || die "no password"
+    echo >&2
+  fi
+  [ -n "$password" ] || die "the password is empty"
   need_identity # before the password is written to the profile
   mkdir -p "$OUT"
-  local profile="$OUT/wifi.mobileconfig" id
+  local id
+  profile="$OUT/wifi.mobileconfig" # global: the exit trap reads it
   id="$(bundle_id)"
+  # The profile holds the password: remove it however this ends.
+  trap 'rm -f "$profile"' EXIT
+  trap 'exit 130' INT TERM HUP
   (
     umask 077
     cat >"$profile" <<EOF
@@ -119,7 +130,7 @@ cmd_wifi() {
     <key>PayloadVersion</key><integer>1</integer>
     <key>SSID_STR</key><string>$(printf '%s' "$ssid" | xml_escape)</string>
     <key>EncryptionType</key><string>Any</string>
-    <key>Password</key><string>$(xml_escape <"$pwfile" | tr -d '\n')</string>
+    <key>Password</key><string>$(printf '%s' "$password" | xml_escape | tr -d '\n')</string>
     <key>AutoJoin</key><true/>
   </dict></array>
   <key>PayloadDisplayName</key><string>Hestia Wi-Fi</string>
@@ -130,10 +141,7 @@ cmd_wifi() {
 </dict></plist>
 EOF
   )
-  local rc=0
-  cfg install-profile "$profile" || rc=$?
-  rm -f "$profile" # holds the password
-  [ "$rc" = 0 ] || die "installing the Wi-Fi profile failed"
+  cfg install-profile "$profile" || die "installing the Wi-Fi profile failed"
 }
 
 cmd_lock() {

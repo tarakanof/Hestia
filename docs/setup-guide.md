@@ -35,7 +35,8 @@ Hestia needs no Apple ID on the iPad.
    You see your team in the list.
 6. Install **Apple Configurator** from the Mac App Store and open it once.
    You see its empty device window.
-7. Run `brew install jq`. The scripts need it.
+7. Run `brew install jq`; the scripts need it. Then `jq --version` prints a
+   version.
 
 ## Part 2. Supervise the iPad
 
@@ -44,7 +45,8 @@ Hestia needs no Apple ID on the iPad.
 
 1. On the iPad, open **Settings › [your name] › Find My › Find My iPad** and
    turn it off. You see the switch off.
-2. Connect the iPad to the Mac by USB. Unplug other iPhones and iPads.
+2. Connect the iPad to the Mac by USB and unplug other iPhones and iPads.
+   You see the iPad in Apple Configurator, or the question in the next step.
 3. If the iPad asks **Trust This Computer?**, tap **Trust** and enter the
    passcode. The iPad shows in Apple Configurator.
 
@@ -59,9 +61,9 @@ Then supervise it one of two ways.
    progress for several minutes, then `"isSupervised": true`.
 3. If the iPad still shows a setup screen, press the Home button. You see the
    Home Screen.
-4. Put your Wi-Fi password alone in a file, for example `~/hestia-wifi.txt`.
-5. Run `scripts/kiosk.sh wifi "<network name>" ~/hestia-wifi.txt`, then delete
-   the file. On the iPad, **Settings › Wi-Fi** shows your network connected.
+4. Run `scripts/kiosk.sh wifi "<network name>"`. You see `Wi-Fi password:`.
+5. Type the password and press Return (nothing shows as you type). On the iPad,
+   **Settings › Wi-Fi** shows your network connected.
 
 ### With the Apple Configurator window (not yet tried with this guide)
 
@@ -99,8 +101,10 @@ TestFlight builds are not set up, so Hestia is installed from the Mac.
 
 ## Part 4. iPad settings and first run
 
-1. Open **Settings › Display & Brightness › Auto-Lock** and choose **Never**.
-2. Plug the iPad into its charger and hold it in landscape.
+1. Open **Settings › Display & Brightness › **Auto-Lock** and choose **Never**.
+   You see **Auto-Lock** show **Never**.
+2. Plug the iPad into its charger and hold it in landscape. You see the
+   charging sign by the battery.
 3. Tap the **Hestia** icon. You see the clock.
 4. Hestia asks for the calendar. Tap **OK** to show calendars kept on this iPad.
    If you will use Home Assistant calendars, either answer works.
@@ -122,7 +126,8 @@ This is also where the family calendars come from. Do it before Part 6.
    devices on your local network, tap **OK**.
 3. Sign in as the panel user. You see **Connected to** with your address, and
    **Panel device** below it.
-4. Under **Calendars**, pick a colour per calendar if you like.
+4. Under **Calendars**, pick a colour per calendar if you like. You see the
+   colour next to the calendar's name.
 5. Tap **Done**, then **Calendar**. You see the family's events.
 6. In Home Assistant, open **Settings › Devices & services › Mobile App**. You
    see a device named **Hestia**.
@@ -134,7 +139,7 @@ supervised iPad. Without supervision, use [Guided Access](#guided-access-instead
 
 Stay next to the iPad with the USB cable in.
 
-1. Open Hestia on the iPad.
+1. Open Hestia on the iPad. You see the clock.
 2. On the Mac, run `scripts/kiosk.sh lock`. You see Hestia stay in front, and
    the Home button does nothing.
    (Configurator window: **Actions › Advanced › Start Single App Mode…**, choose
@@ -168,8 +173,9 @@ cut someone may have to start it again.
 1. Open **Settings › Accessibility › Guided Access** and turn it on. You see
    **Passcode Settings** below.
 2. Tap **Passcode Settings › Set Guided Access Passcode** and enter a passcode
-   twice.
-3. Tap **Display Auto-Lock** and choose **Never**.
+   twice. You return to **Passcode Settings**.
+3. Go back, tap **Display Auto-Lock** and choose **Never**. You see **Never**
+   next to it.
 4. Open Hestia and triple-click the Home button (the top button on an iPad
    without one). You see the Guided Access screen.
 5. Tap **Start**. You see Hestia, and the Home button does nothing.
@@ -186,32 +192,42 @@ Hestia's battery sensor.
    entity ID of **Battery Level**, usually `sensor.hestia_battery_level`.
 3. Open **Settings › Automations & scenes › Create automation**, then **⋮ › Edit
    in YAML**.
-4. Paste this, change `switch.hestia_plug` to your plug, and save:
+4. Paste this, change `switch.hestia_plug` to your plug (four places), and save:
 
    ```yaml
    alias: Hestia battery 30-80
    mode: restart
    triggers:
-     - trigger: numeric_state
-       entity_id: sensor.hestia_battery_level
-       below: 30
-       id: low
-     - trigger: numeric_state
-       entity_id: sensor.hestia_battery_level
-       above: 80
-       id: high
-     # No news for 3 hours (Hestia closed or iPad off the network): charge.
+     # Every new level. It is compared as it is, so a panel already above 80
+     # is switched off too.
      - trigger: state
        entity_id: sensor.hestia_battery_level
-       to:
-       for: { hours: 3 }
-       id: stale
+       id: level
+     - trigger: time_pattern
+       minutes: "/30"
+       id: check
    actions:
-     - action: "switch.turn_{{ 'off' if trigger.id == 'high' else 'on' }}"
-       target:
-         entity_id: switch.hestia_plug
+     - choose:
+         - conditions: "{{ trigger.id == 'level' and states('sensor.hestia_battery_level') | int(0) >= 80 }}"
+           sequence:
+             - action: switch.turn_off
+               target: { entity_id: switch.hestia_plug }
+         - conditions: "{{ trigger.id == 'level' and states('sensor.hestia_battery_level') | int(100) <= 30 }}"
+           sequence:
+             - action: switch.turn_on
+               target: { entity_id: switch.hestia_plug }
+         # No news for 3 hours (Hestia closed or iPad off the network): switch
+         # over, so the iPad is never left draining, or charging, for good.
+         - conditions: >
+             {{ trigger.id == 'check'
+                and now() - states.sensor.hestia_battery_level.last_updated > timedelta(hours=3)
+                and now() - states.switch.hestia_plug.last_changed > timedelta(hours=3) }}
+           sequence:
+             - action: switch.toggle
+               target: { entity_id: switch.hestia_plug }
    ```
 
+   You see **Hestia battery 30-80** in the **Automations** list.
 5. Unplug the USB cable (it charges the iPad too). After a day, open the
    history of `sensor.hestia_battery_level`. You see it move between about 30%
    and 80%.
