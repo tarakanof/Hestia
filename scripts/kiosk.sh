@@ -28,6 +28,7 @@ usage: scripts/kiosk.sh <command>
                         file and never printed
   lock                  Single App Mode: the iPad runs only Hestia
   unlock                remove Single App Mode (maintenance)
+  restart               restart the iPad
   status                supervised, activation, installed profiles
 EOF
 }
@@ -51,6 +52,14 @@ bundle_id() {
     Config/Local.xcconfig Config/Base.xcconfig 2>/dev/null | head -1 || true)"
   [ -n "$prefix" ] || die "HESTIA_BUNDLE_ID_PREFIX not found in Config/"
   echo "$prefix.hestia"
+}
+
+# erase must never pick the wrong device, or several of them.
+need_one_device() {
+  command -v jq >/dev/null || die "needs jq"
+  local n
+  n="$({ "$CFG" --format JSON list || true; } | jq '.Output | del(.Errors) | length')"
+  [ "$n" = 1 ] || die "connect exactly one device by USB (found ${n:-none})"
 }
 
 new_uuid() { uuidgen; }
@@ -80,6 +89,7 @@ cmd_identity() {
 cmd_supervise() {
   [ "${1:-}" = "--erase" ] || die "supervise erases the iPad; pass --erase to confirm"
   need_identity
+  need_one_device
   echo "Erasing the iPad…" >&2
   "$CFG" erase
   echo "Waiting for the iPad to come back (several minutes)…" >&2
@@ -92,6 +102,7 @@ cmd_supervise() {
 cmd_wifi() {
   local ssid="${1:?wifi needs <ssid> <password-file>}" pwfile="${2:?wifi needs <password-file>}"
   [ -f "$pwfile" ] || die "no password file at $pwfile"
+  need_identity # before the password is written to the profile
   mkdir -p "$OUT"
   local profile="$OUT/wifi.mobileconfig" id
   id="$(bundle_id)"
@@ -157,6 +168,10 @@ cmd_unlock() {
   cfg remove-profile "$(bundle_id).applock"
 }
 
+cmd_restart() {
+  cfg restart
+}
+
 cmd_status() {
   # cfgutil get exits 1 on a supervised iPad even when it answers.
   { "$CFG" --format JSON get isSupervised activationState passcodeProtected || true; } \
@@ -169,6 +184,7 @@ case "${1:-}" in
   wifi) shift; cmd_wifi "$@" ;;
   lock) shift; cmd_lock ;;
   unlock) shift; cmd_unlock ;;
+  restart) shift; cmd_restart ;;
   status) shift; cmd_status ;;
   -h | --help | help | "") usage ;;
   *) usage >&2; exit 2 ;;
