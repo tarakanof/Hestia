@@ -380,3 +380,39 @@ names the command only, never the banner's text.
 **Next action.** Owner check on the wall iPad (the #21 PR's steps); `reload` with #10.
 
 **Follow-ups.** Wake the display for a banner if the owner wants it.
+
+## To-do lists from Home Assistant (#37)
+
+**Summary.** `HAToDoLink` (`HAToDoAPI.swift`) reads HA's `todo` entities over
+the same `HAEntityClient` and WebSocket as the buttons: `todo/item/list`,
+`todo/item/subscribe` (a live feed of a list's items) and the
+`todo.update_item` action by item UID, to tick an item done (`completed`) or
+open it again (`needs_action`). Parsing is all or nothing (uid, summary, a
+known status, no repeated uid). `HAEntityClient`'s follow loop is now generic
+(`HAFeed<Value>`, `HAEventReader`); `HAEntityFeed` is `HAFeed` of entity
+states. HA refusing a subscription (a missing list) retries with backoff but
+doesn't hold up taps and ticks. The app's `ToDoModel` keeps each followed
+list's items, ticks optimistically and rolls back when HA refuses or the tick
+doesn't reach it. Settings › Home Assistant › To-do Lists shows HA's lists and
+a live, tickable view of each (the place to check it until the person page,
+#38). Logs (`ha-todo`): counts, statuses and HA error codes only.
+
+**Files changed.**
+- HestiaKit: `HomeAssistant/HAToDoAPI.swift` (new), `HAEntityClient.swift`
+  (generic follow), `HAEntityLink.swift` (`HAFeed`, `HAServiceCall.data`),
+  `HAEntity.swift` (`HAEventReader`); tests `HAToDoTests.swift`, `FakeWebSocket.swift` (`all`)
+- App: `Hestia/App/ToDoModel.swift`, `Hestia/Screens/ToDoListsSettings.swift`,
+  `RootView.swift` (one link for buttons and to-dos), `SettingsSheet.swift`,
+  `Log.swift` (`ha-todo`), `Localizable.xcstrings`; `HestiaTests/ToDoModelTests.swift`
+
+**Tests run.** `./scripts/check.sh`; live check against the owner's HA in the #37 PR.
+
+**Risks.**
+- A tick HA confirmed stays shown until HA's next update of that list; an
+  integration that never pushes updates would leave it shown as ticked even if
+  HA changed it back meanwhile.
+- No recurring chores: Local To-do has none (design note, open question 2).
+
+**Next action.** The person page shows a member's list (#38); chores (#39).
+
+**Follow-ups.** Per-person lists (Даша…) once the owner creates them in HA.

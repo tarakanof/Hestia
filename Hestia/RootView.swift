@@ -15,6 +15,7 @@ struct RootView: View {
     @StateObject private var calendar = Self.calendarSources.makeModel()
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
+    @StateObject private var toDo: ToDoModel
     @StateObject private var haDashboard: HADashboardModel
     @StateObject private var weather: WeatherModel
     @StateObject private var panelFeed = PanelFeed()
@@ -45,20 +46,26 @@ struct RootView: View {
             ? HomeAssistantModel(session: session, web: SystemWebSignIn())
             : HomeAssistantModel.live(session: session, transport: Self.transport)
         _homeAssistant = StateObject(wrappedValue: homeAssistant)
+        // One WebSocket link for the buttons and the to-do lists.
+        let link = HAEntityClient(
+            server: { await session.server },
+            makeSocket: { server in
+                HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) {
+                    // Never another server's token, should the sign-in change meanwhile.
+                    try await session.accessToken(for: server)
+                }
+            },
+            tokenRejected: { await session.expireAccessToken() },
+            onEvent: Log.haLink
+        )
         _haButtons = StateObject(wrappedValue: HAButtonsModel(
-            link: HAEntityClient(
-                server: { await session.server },
-                makeSocket: { server in
-                    HAWebSocket(server: server, connector: URLSessionWebSocketConnector()) {
-                        // Never another server's token, should the sign-in change meanwhile.
-                        try await session.accessToken(for: server)
-                    }
-                },
-                tokenRejected: { await session.expireAccessToken() },
-                onEvent: Log.haLink
-            ),
+            link: link,
             store: DefaultsButtonStore(),
             // HA refused the refresh token: Settings offers the sign-in again.
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
+        _toDo = StateObject(wrappedValue: ToDoModel(
+            link: link,
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
         _haDashboard = StateObject(wrappedValue: HADashboardModel(
@@ -97,7 +104,7 @@ struct RootView: View {
         .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
             SettingsSheet(
                 lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
-                panel: panelSettings, haButtons: haButtons, haDashboard: haDashboard,
+                panel: panelSettings, haButtons: haButtons, toDo: toDo, haDashboard: haDashboard,
                 weather: weather,
                 onActivity: { settingsIdle?.activity(at: Date()) },
                 calendarSources: Self.calendarSources,
@@ -110,7 +117,10 @@ struct RootView: View {
         })
         .onChange(of: homeAssistant.status) { status in
             haDashboard.signInChanged(to: status)
-            if status != .signingIn { haButtons.signInChanged() }
+            if status != .signingIn {
+                haButtons.signInChanged()
+                toDo.signInChanged()
+            }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {

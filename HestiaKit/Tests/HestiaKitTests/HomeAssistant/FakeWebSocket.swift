@@ -16,6 +16,7 @@ final class FakeHAServer: WebSocketConnector, @unchecked Sendable {
 
     var connectionCount: Int { lock.withLock { connections.count } }
     var latest: FakeConnection? { lock.withLock { connections.last } }
+    var all: [FakeConnection] { lock.withLock { connections } }
 
     /// The next `count` connection attempts fail, like an unreachable server.
     func refuseConnections(_ count: Int) {

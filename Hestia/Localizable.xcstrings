@@ -421,12 +421,52 @@
         }
       }
     },
+    "Home Assistant didn't accept the tick." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant не принял отметку."
+          }
+        }
+      }
+    },
+    "Home Assistant has no such list, or the panel may not read it." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Home Assistant нет такого списка, или панели нельзя его читать."
+          }
+        }
+      }
+    },
+    "Home Assistant has no to-do lists." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Home Assistant нет списков дел."
+          }
+        }
+      }
+    },
     "Home Assistant on this network" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home Assistant в этой сети"
+          }
+        }
+      }
+    },
+    "Home Assistant's to-do lists. Anyone at the panel can tick items done." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Списки дел из Home Assistant. Отмечать дела может любой у панели."
           }
         }
       }
@@ -457,6 +497,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ночные часы"
+          }
+        }
+      }
+    },
+    "Nothing on this list." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этом списке ничего нет."
           }
         }
       }
@@ -661,6 +711,16 @@
         }
       }
     },
+    "The tick didn't reach Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметка не дошла до Home Assistant."
+          }
+        }
+      }
+    },
     "Theme" : {
       "localizations" : {
         "ru" : {
@@ -677,6 +737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тайм-ауты"
+          }
+        }
+      }
+    },
+    "To-do Lists" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Списки дел"
           }
         }
       }

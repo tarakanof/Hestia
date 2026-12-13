@@ -192,3 +192,19 @@ public struct HAButtonList: Equatable, Sendable {
         return found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
+
+/// Turns a subscription's events into the updates its feed shows. One reader
+/// lives as long as one connection's subscription.
+protocol HAEventReader {
+    associatedtype Value: Equatable & Sendable
+    init()
+    /// The update after this event; throws when the event is malformed.
+    mutating func read(_ event: JSONValue) throws -> Value
+}
+
+extension HAEntityStates: HAEventReader {
+    mutating func read(_ event: JSONValue) throws -> [String: HAEntityState] {
+        try apply(event)
+        return all
+    }
+}
