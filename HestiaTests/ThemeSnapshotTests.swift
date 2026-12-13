@@ -18,6 +18,11 @@ struct ThemeSnapshotTests {
         Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)!
     }
 
+    /// A week whose title names two months, the longest the header has (#44).
+    private static var acrossMonths: Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 30, hour: 14, minute: 35))!
+    }
+
     private static func days(_ count: Int) -> [AgendaDay] {
         Agenda.days(GlanceSample.events, now: now, count: count, calendar: .current)
     }
@@ -25,7 +30,7 @@ struct ThemeSnapshotTests {
     nonisolated static let names = [
         "frame-glance", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
-        "frame-agenda", "frame-week", "frame-month", "paper-agenda", "paper-week", "paper-month",
+        "frame-agenda", "frame-week", "frame-week-across-months", "frame-month", "paper-agenda", "paper-week", "paper-month",
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
     ]
 
@@ -52,6 +57,9 @@ struct ThemeSnapshotTests {
         ("dial-glance-calendars-off", AnyView(DialGlance(now: now, access: .denied, days: days(2), calendar: .current))),
         ("frame-agenda", calendar(.frame, .agenda)),
         ("frame-week", calendar(.frame, .week)),
+        ("frame-week-across-months", AnyView(
+            ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
+        )),
         ("frame-month", calendar(.frame, .month)),
         ("paper-agenda", calendar(.paper, .agenda)),
         ("paper-week", calendar(.paper, .week)),

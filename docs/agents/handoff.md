@@ -124,8 +124,23 @@ at on the wall iPad; the digit roll may stutter there.
 
 **Next action.** Owner check on the wall iPad (the #36 PR's steps).
 
-**Follow-ups.** A ticked to-do strikes through and fades: with #37. Frame's
-Week header wraps its mode buttons at 1024 pt (#44).
+**Follow-ups.** A ticked to-do strikes through and fades: with #37.
+
+## Frame Week header (#44)
+
+**Summary.** The mode buttons keep one line each. When the title and subtitle
+don't fit side by side, the subtitle goes under the title, which scales down;
+the header has a fixed height so the buttons stay put.
+
+**Files changed.** `Hestia/Screens/CalendarScreen.swift`,
+`HestiaTests/CalendarHeaderTests.swift`, `HestiaTests/ThemeSnapshotTests.swift`
+(`frame-week-across-months`).
+
+**Tests run.** `./scripts/check.sh` green; snapshots looked at in en and ru.
+
+**Risks.** The Frame week and Russian agenda grids are a little shorter. Not
+looked at on the wall iPad. **Next action.** None. **Follow-ups.** None.
+**Docs updated.** This file.
 
 ## Russian catch-up (#40)
 
