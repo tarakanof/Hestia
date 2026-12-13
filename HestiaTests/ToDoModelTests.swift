@@ -214,9 +214,14 @@ struct ToDoModelTests {
 
     @Test func aListThatGoesMissingDropsItsItems() async {
         let (model, following) = await liveModel()
+        await link.failTicks(with: .failed(code: "not_found"))
+        await model.toggle("u1", in: "todo.family")
+        #expect(model.problem(in: "todo.family") == .refused)
+
         await link.push(.offline(.failed(code: "not_found")), to: "todo.family")
         await eventually { model.connection(of: "todo.family") == .missing }
         #expect(model.items(in: "todo.family").isEmpty)
+        #expect(model.problem(in: "todo.family") == nil)
         following.cancel()
     }
 

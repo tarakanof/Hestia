@@ -112,6 +112,8 @@ final class ToDoModel: ObservableObject {
                 // Deleted, or no longer readable: its old items must not show.
                 lists[list] = ListState(items: [], connection: .missing)
                 ticks[list] = nil
+                // The list's own condition speaks now, not an older tick's.
+                problems[list] = nil
                 Log.toDo.error("list not followed: \(code, privacy: .public)")
             case .offline:
                 lists[list, default: ListState()].connection = .offline
