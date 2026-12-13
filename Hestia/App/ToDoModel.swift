@@ -43,9 +43,13 @@ final class ToDoModel: ObservableObject {
     @Published private var lists: [String: ListState] = [:]
     /// Ticks by list, then item UID, shown over HA's items.
     @Published private var ticks: [String: [String: Tick]] = [:]
-    @Published private(set) var problem: Problem?
+    /// The last tick that failed, by list.
+    @Published private var problems: [String: Problem] = [:]
     /// HA's to-do lists, for Settings.
     @Published private(set) var catalog = Catalog.idle
+    /// Which sign-in the model's data belongs to: `signInChanged` moves it on,
+    /// so work started under an earlier one never publishes.
+    private var generation = 0
 
     private let link: HAToDoLink
     /// The link found the panel signed out: Settings must catch up.
@@ -67,6 +71,12 @@ final class ToDoModel: ObservableObject {
         }
     }
 
+    /// Why the list's last tick failed, until the next tick or the list
+    /// comes back live.
+    func problem(in list: String) -> Problem? {
+        problems[list]
+    }
+
     func connection(of list: String) -> Connection {
         lists[list]?.connection ?? .connecting
     }
@@ -78,11 +88,14 @@ final class ToDoModel: ObservableObject {
 
     // MARK: Following
 
-    /// Follows one list until the calling task is cancelled: run it from the
-    /// showing view's `.task(id:)`.
+    /// Follows one list until the calling task is cancelled, or the sign-in
+    /// changes: run it from the showing view's `.task(id:)`.
     func follow(_ list: String) async {
+        let started = generation
         lists[list, default: ListState()].connection = .connecting
         for await update in await link.subscribeToDo(list) {
+            // Signed out or in elsewhere: this subscription speaks for the old one.
+            guard generation == started else { return }
             switch update {
             case .connecting:
                 lists[list, default: ListState()].connection = .connecting
@@ -92,11 +105,13 @@ final class ToDoModel: ObservableObject {
                 // HA's update speaks for every tick it already confirmed.
                 ticks[list] = ticks[list]?.filter { !$0.value.confirmed }
                 // A tick that failed while the link was down is old news.
-                if !wasLive { problem = nil }
+                if !wasLive { problems[list] = nil }
                 let open = items.filter { !$0.isDone }.count
                 Log.toDo.notice("list \(wasLive ? "updated" : "live", privacy: .public): \(items.count, privacy: .public) items, \(open, privacy: .public) open")
             case .offline(.failed(let code)):
-                lists[list, default: ListState()].connection = .missing
+                // Deleted, or no longer readable: its old items must not show.
+                lists[list] = ListState(items: [], connection: .missing)
+                ticks[list] = nil
                 Log.toDo.error("list not followed: \(code, privacy: .public)")
             case .offline:
                 lists[list, default: ListState()].connection = .offline
@@ -118,7 +133,7 @@ final class ToDoModel: ObservableObject {
               let item = items(in: list).first(where: { $0.uid == uid })
         else { return }
         let status: HAToDoItem.Status = item.isDone ? .needsAction : .completed
-        problem = nil
+        problems[list] = nil
         ticks[list, default: [:]][uid] = Tick(status: status)
         // The new status only: never the item's text or the list's name.
         Log.toDo.notice("tick: \(status.rawValue, privacy: .public)")
@@ -137,13 +152,13 @@ final class ToDoModel: ObservableObject {
             ticks[list]?[uid] = nil
             switch error {
             case HALinkError.signedOut:
-                problem = .unreachable
+                problems[list] = .unreachable
                 onSignedOut()
             case HALinkError.failed(let code):
-                problem = .refused
+                problems[list] = .refused
                 Log.toDo.error("tick refused: \(code, privacy: .public)")
             default:
-                problem = .unreachable
+                problems[list] = .unreachable
                 Log.toDo.error("tick failed: \(String(describing: error), privacy: .public)")
             }
         }
@@ -154,11 +169,14 @@ final class ToDoModel: ObservableObject {
     /// Fetches HA's to-do lists; an earlier list stays on screen meanwhile.
     func loadCatalog() async {
         if case .loaded = catalog {} else { catalog = .loading }
+        let started = generation
         do {
             let all = try await link.toDoLists()
+            guard generation == started else { return }
             catalog = .loaded(all)
             Log.toDo.notice("lists found: \(all.count, privacy: .public)")
         } catch {
+            guard generation == started else { return }
             catalog = .failed
             if case HALinkError.signedOut = error { onSignedOut() }
             Log.toDo.error("lists not found: \(String(describing: error), privacy: .public)")
@@ -167,9 +185,10 @@ final class ToDoModel: ObservableObject {
 
     /// Signed out, or in to another server: nothing of the old one may show.
     func signInChanged() {
+        generation += 1
         catalog = .idle
         lists = [:]
         ticks = [:]
-        problem = nil
+        problems = [:]
     }
 }

@@ -72,7 +72,7 @@ struct ToDoListView: View {
     }
 
     @ViewBuilder private var status: some View {
-        switch toDo.problem {
+        switch toDo.problem(in: list.entityID) {
         case .refused?: Text("Home Assistant didn't accept the tick.").foregroundColor(.red)
         case .unreachable?: Text("The tick didn't reach Home Assistant.").foregroundColor(.red)
         case nil:

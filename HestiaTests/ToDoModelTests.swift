@@ -13,9 +13,16 @@ private actor FakeToDoLink: HAToDoLink {
     private var tickResult: HALinkError?
     /// Holds each tick's answer until `answerTick()`.
     private var holdTicks = false
+    /// Holds the catalog's answer until `answerCatalog()`.
+    private var holdCatalog = false
+    private var heldCatalog: CheckedContinuation<Void, Never>?
     private var held: [CheckedContinuation<Void, Never>] = []
 
-    func toDoLists() async throws -> [HAToDoList] { try catalog.get() }
+    func toDoLists() async throws -> [HAToDoList] {
+        let answer = catalog
+        if holdCatalog { await withCheckedContinuation { heldCatalog = $0 } }
+        return try answer.get()
+    }
     func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
 
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {
@@ -36,6 +43,9 @@ private actor FakeToDoLink: HAToDoLink {
     func failTicks(with problem: HALinkError) { tickResult = problem }
     func holdTheTicks() { holdTicks = true }
     var heldTicks: Int { held.count }
+    func holdTheCatalog() { holdCatalog = true }
+    var catalogHeld: Bool { heldCatalog != nil }
+    func answerCatalog() { heldCatalog?.resume(); heldCatalog = nil }
     func answerTick() { if !held.isEmpty { held.removeFirst().resume() } }
 }
 
@@ -116,7 +126,7 @@ struct ToDoModelTests {
 
         await link.push(.live([done(milk), bread]), to: "todo.family")
         await eventually { model.items(in: "todo.family") == [done(milk), bread] }
-        #expect(model.problem == nil)
+        #expect(model.problem(in: "todo.family") == nil)
         following.cancel()
     }
 
@@ -134,7 +144,7 @@ struct ToDoModelTests {
 
         await model.toggle("u1", in: "todo.family")
         #expect(model.items(in: "todo.family").first?.isDone == false)
-        #expect(model.problem == .refused)
+        #expect(model.problem(in: "todo.family") == .refused)
         #expect(!model.isPending("u1", in: "todo.family"))
         following.cancel()
     }
@@ -145,7 +155,7 @@ struct ToDoModelTests {
 
         await model.toggle("u1", in: "todo.family")
         #expect(model.items(in: "todo.family").first?.isDone == false)
-        #expect(model.problem == .unreachable)
+        #expect(model.problem(in: "todo.family") == .unreachable)
         following.cancel()
     }
 
@@ -176,7 +186,7 @@ struct ToDoModelTests {
         model.signInChanged()
         await link.answerTick()
         await tick.value
-        #expect(model.problem == nil)
+        #expect(model.problem(in: "todo.family") == nil)
         following.cancel()
     }
 
@@ -200,6 +210,47 @@ struct ToDoModelTests {
         model.signInChanged()
         #expect(model.items(in: "todo.family").isEmpty)
         following.cancel()
+    }
+
+    @Test func aListThatGoesMissingDropsItsItems() async {
+        let (model, following) = await liveModel()
+        await link.push(.offline(.failed(code: "not_found")), to: "todo.family")
+        await eventually { model.connection(of: "todo.family") == .missing }
+        #expect(model.items(in: "todo.family").isEmpty)
+        following.cancel()
+    }
+
+    @Test func aFailedTickShowsOnlyOnItsList() async {
+        let (model, following) = await liveModel()
+        await link.failTicks(with: .failed(code: "unauthorized"))
+        await model.toggle("u1", in: "todo.family")
+        #expect(model.problem(in: "todo.family") == .refused)
+        #expect(model.problem(in: "todo.shopping_list") == nil)
+        following.cancel()
+    }
+
+    @Test func anUpdateFromBeforeTheSignInChangedIsNotShown() async {
+        let (model, following) = await liveModel()
+        model.signInChanged()
+        await link.push(.live([milk]), to: "todo.family")
+        // The follow ends instead of showing the old server's items.
+        await following.value
+        #expect(model.items(in: "todo.family").isEmpty)
+        #expect(model.connection(of: "todo.family") == .connecting)
+    }
+
+    @Test func aCatalogFromBeforeTheSignInChangedIsNotShown() async {
+        let family = HAToDoList(entityID: "todo.family", name: "Family")
+        await link.set(catalog: .success([family]))
+        await link.holdTheCatalog()
+        let model = ToDoModel(link: link)
+        let loading = Task { await model.loadCatalog() }
+        await eventually { await link.catalogHeld }
+
+        model.signInChanged()
+        await link.answerCatalog()
+        await loading.value
+        #expect(model.catalog == .idle)
     }
 
     @Test func listsHAsToDoListsForSettings() async {
