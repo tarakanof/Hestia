@@ -132,6 +132,8 @@ final class ToDoModel: ObservableObject {
                 ticks[list]?[uid]?.confirmed = true
             }
         } catch {
+            // Signed out or in elsewhere meanwhile: the tick is gone already.
+            guard ticks[list]?[uid] == Tick(status: status) else { return }
             ticks[list]?[uid] = nil
             switch error {
             case HALinkError.signedOut:

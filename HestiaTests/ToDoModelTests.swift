@@ -166,6 +166,20 @@ struct ToDoModelTests {
         following.cancel()
     }
 
+    @Test func aTickThatFailsAfterTheSignInChangedLeavesNoProblem() async {
+        let (model, following) = await liveModel()
+        await link.holdTheTicks()
+        await link.failTicks(with: .offline)
+        let tick = Task { await model.toggle("u1", in: "todo.family") }
+        await eventually { await link.heldTicks == 1 }
+
+        model.signInChanged()
+        await link.answerTick()
+        await tick.value
+        #expect(model.problem == nil)
+        following.cancel()
+    }
+
     @Test func noTicksWhileTheListIsNotLive() async {
         let (model, following) = await liveModel()
         await link.push(.offline(.unreachable), to: "todo.family")

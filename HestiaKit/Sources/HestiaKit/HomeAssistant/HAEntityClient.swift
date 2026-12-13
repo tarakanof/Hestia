@@ -159,7 +159,7 @@ public actor HAEntityClient: HAEntityLink {
             default: break
             }
             // HA answered, so the connection works: commands may still use it.
-            if case .failed = problem {} else { down.insert(key) }
+            if case .failed = problem { down.remove(key) } else { down.insert(key) }
             onEvent(.offline(problem))
             // A renewed token refused as well: stop before HA bans the panel.
             if refusals >= 2 {

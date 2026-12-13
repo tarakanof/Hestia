@@ -129,6 +129,30 @@ struct HAToDoTests {
         await gate.open()
     }
 
+    @Test func aMissingListAfterAnOutageNoLongerHoldsUpCommands() async throws {
+        let ha = FakeHAServer()
+        ha.refuseConnections(1)
+        ha.answer = { message, connection in
+            guard message["type"]?.string == "todo/item/subscribe" else { return FakeHAServer.standard(message, connection) }
+            return [["id": message["id"] ?? nil, "type": "result", "success": false,
+                     "error": ["code": "not_found", "message": "x"]]]
+        }
+        let gate = Gate()
+        let tries = Counter()
+        let client = makeClient(ha, sleep: { _ in
+            // The first wait (after the outage) returns; the next holds.
+            if await tries.next() > 1 { await gate.wait() }
+        })
+        var feed = await client.subscribeToDo("todo.dasha").makeAsyncIterator()
+        #expect(await feed.next() == .connecting)
+        #expect(await feed.next() == .offline(.unreachable))
+        #expect(await feed.next() == .connecting)
+        #expect(await feed.next() == .offline(.failed(code: "not_found")))
+
+        try await client.setToDo("u1", in: "todo.family", to: .completed)
+        await gate.open()
+    }
+
     @Test func ticksAndUnticksAnItemByItsUID() async throws {
         let ha = FakeHAServer()
         let client = makeClient(ha)
@@ -179,6 +203,14 @@ private actor TokenSource {
     private var number = 1
     var token: String { "a\(number)" }
     func expire() { number += 1 }
+}
+
+private actor Counter {
+    private var count = 0
+    func next() -> Int {
+        count += 1
+        return count
+    }
 }
 
 /// Holds a reconnect wait until the test is done with the feed.
