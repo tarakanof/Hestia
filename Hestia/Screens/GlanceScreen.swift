@@ -188,6 +188,9 @@ struct AgendaRow: View {
         HStack(spacing: 12) {
             Text(timeText)
                 .font(Frame.caps(13))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(width: 64, alignment: .leading)
             Circle().fill(event.color.color).frame(width: 12, height: 12)
             Text(event.title)

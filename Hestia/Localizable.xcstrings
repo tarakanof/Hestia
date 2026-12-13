@@ -1,6 +1,22 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld of %lld chosen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld chosen."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано %1$lld из %2$lld."
+          }
+        }
+      }
+    },
     "+ %lld more" : {
       "localizations" : {
         "ru" : {
@@ -31,16 +47,6 @@
         }
       }
     },
-    "ALL DAY" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ВЕСЬ ДЕНЬ"
-          }
-        }
-      }
-    },
     "Active" : {
       "localizations" : {
         "ru" : {
@@ -57,6 +63,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Активный режим длится столько после последнего касания, обзор — столько после того, как перед панелью никого не стало."
+          }
+        }
+      }
+    },
+    "Add Buttons" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить кнопки"
           }
         }
       }
@@ -81,12 +97,42 @@
         }
       }
     },
+    "all day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "весь день"
+          }
+        }
+      }
+    },
+    "ALL DAY" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ВЕСЬ ДЕНЬ"
+          }
+        }
+      }
+    },
     "Allow Hestia in Settings › Privacy & Security › Calendars." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Разрешите доступ для Hestia: Настройки › Конфиденциальность и безопасность › Календари."
+          }
+        }
+      }
+    },
+    "Also at night" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "И ночью"
           }
         }
       }
@@ -101,12 +147,55 @@
         }
       }
     },
+    "Apple Weather" : {
+      "shouldTranslate" : false
+    },
+    "Asking Home Assistant…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спрашиваем Home Assistant…"
+          }
+        }
+      }
+    },
     "At night the clock is very dim and only a touch wakes the panel. The same start and end time turns Night off." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ночью часы светятся очень тускло, а панель просыпается только от касания. Одинаковое время начала и конца отключает ночной режим."
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматически"
+          }
+        }
+      }
+    },
+    "Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather. Apple Weather needs to know where the panel is: Home Assistant's home location, or a city typed here. Hestia never asks for the iPad's location." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Автоматически» — погода из Home Assistant, если Hestia вошла в него, иначе Apple Weather. Apple Weather нужно знать, где панель: дом в Home Assistant или город, введённый здесь. Геопозицию iPad Hestia не запрашивает."
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синий"
           }
         }
       }
@@ -121,12 +210,42 @@
         }
       }
     },
+    "Brown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коричневый"
+          }
+        }
+      }
+    },
+    "Buttons" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кнопки"
+          }
+        }
+      }
+    },
     "Calendar" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календарь"
+          }
+        }
+      }
+    },
+    "Calendars" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари"
           }
         }
       }
@@ -141,22 +260,22 @@
         }
       }
     },
+    "Calendars come from Home Assistant. Each gets a colour; tap another to change it." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари приходят из Home Assistant. У каждого свой цвет; нажмите другой, чтобы сменить."
+          }
+        }
+      }
+    },
     "Change PIN" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сменить PIN-код"
-          }
-        }
-      }
-    },
-    "Choose a Settings PIN" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Придумайте PIN-код для настроек"
           }
         }
       }
@@ -171,7 +290,108 @@
         }
       }
     },
+    "Choose a Settings PIN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Придумайте PIN-код для настроек"
+          }
+        }
+      }
+    },
+    "Choose them in Settings › Home Assistant › Buttons." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите их: Настройки › Home Assistant › Кнопки."
+          }
+        }
+      }
+    },
+    "Choose where the weather comes from in Settings › Weather." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источник погоды выбирается в Настройках › Погода."
+          }
+        }
+      }
+    },
+    "City" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Город"
+          }
+        }
+      }
+    },
+    "City, like Belgrade" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Город, например Белград"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ясно"
+          }
+        }
+      }
+    },
+    "Closed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыто"
+          }
+        }
+      }
+    },
+    "Closing…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрывается…"
+          }
+        }
+      }
+    },
+    "Cloudy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Облачно"
+          }
+        }
+      }
+    },
+    "Coat." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пальто."
+          }
+        }
+      }
+    },
     "Coming soon: Agenda, Week and Month." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -182,6 +402,7 @@
       }
     },
     "Coming soon: now, today by the hour, and the week." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -192,11 +413,22 @@
       }
     },
     "Coming soon: your Home Assistant dashboard, signed in from Settings." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скоро: ваша панель Home Assistant со входом из настроек."
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключено"
           }
         }
       }
@@ -211,6 +443,16 @@
         }
       }
     },
+    "Connecting…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключаемся…"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "ru" : {
@@ -221,12 +463,62 @@
         }
       }
     },
+    "Couldn't find that city. Check the spelling, or add the country." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Город не найден. Проверьте написание или добавьте страну."
+          }
+        }
+      }
+    },
+    "Couldn't get the list from Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось получить список из Home Assistant."
+          }
+        }
+      }
+    },
+    "Couldn't keep the registration on this iPad. Trying again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить регистрацию на этом iPad. Пробуем снова."
+          }
+        }
+      }
+    },
     "Couldn't reach Home Assistant at that address." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось связаться с Home Assistant по этому адресу."
+          }
+        }
+      }
+    },
+    "Couldn't reach Home Assistant. Trying again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи с Home Assistant. Пробуем снова."
+          }
+        }
+      }
+    },
+    "Couldn't reach the weather service." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи со службой погоды."
           }
         }
       }
@@ -281,6 +573,26 @@
         }
       }
     },
+    "Dashboard" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дашборд"
+          }
+        }
+      }
+    },
+    "Default dashboard" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дашборд по умолчанию"
+          }
+        }
+      }
+    },
     "Dial" : {
       "localizations" : {
         "ru" : {
@@ -301,12 +613,42 @@
         }
       }
     },
+    "Drizzle" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Морось"
+          }
+        }
+      }
+    },
     "Ends" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Конец"
+          }
+        }
+      }
+    },
+    "Enter the current PIN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите текущий PIN-код"
+          }
+        }
+      }
+    },
+    "Enter the new PIN again" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите новый PIN-код ещё раз"
           }
         }
       }
@@ -331,22 +673,62 @@
         }
       }
     },
-    "Enter the current PIN" : {
+    "Every few seconds Hestia takes one picture with the front camera and checks it for a person, here on the iPad. Pictures are never kept or sent. At night only a touch wakes the panel, unless “Also at night” is on." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Введите текущий PIN-код"
+            "value" : "Каждые несколько секунд Hestia делает снимок фронтальной камерой и прямо на iPad проверяет, есть ли в кадре человек. Снимки не сохраняются и никуда не отправляются. Ночью панель будит только касание, если не включено «И ночью»."
           }
         }
       }
     },
-    "Enter the new PIN again" : {
+    "Feels %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Введите новый PIN-код ещё раз"
+            "value" : "Ощущается %@"
+          }
+        }
+      }
+    },
+    "Fetching the weather…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Узнаём погоду…"
+          }
+        }
+      }
+    },
+    "Find" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти"
+          }
+        }
+      }
+    },
+    "First found" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Первый найденный"
+          }
+        }
+      }
+    },
+    "Fog" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Туман"
           }
         }
       }
@@ -391,12 +773,62 @@
         }
       }
     },
+    "Green" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зелёный"
+          }
+        }
+      }
+    },
+    "Hail" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Град"
+          }
+        }
+      }
+    },
+    "Heavy rain" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ливень"
+          }
+        }
+      }
+    },
     "Hestia isn't allowed to search your network. Turn on Local Network for Hestia in the iPad's Settings › Privacy & Security, or type the address below." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hestia не разрешено искать в сети. Включите «Локальная сеть» для Hestia в настройках iPad › Конфиденциальность и безопасность или введите адрес ниже."
+          }
+        }
+      }
+    },
+    "Hestia isn't allowed to use the camera. Turn on Camera for Hestia in the iPad's Settings › Privacy & Security › Camera." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hestia не разрешено использовать камеру. Включите её: Настройки iPad › Конфиденциальность и безопасность › Камера."
+          }
+        }
+      }
+    },
+    "High %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Макс. %@"
           }
         }
       }
@@ -421,12 +853,72 @@
         }
       }
     },
+    "Home Assistant answered with an error. Trying again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant ответил ошибкой. Пробуем снова."
+          }
+        }
+      }
+    },
+    "Home Assistant can't be reached right now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас нет связи с Home Assistant."
+          }
+        }
+      }
+    },
+    "Home Assistant couldn't do that." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant не смог это сделать."
+          }
+        }
+      }
+    },
     "Home Assistant didn't accept the sign-in. Try again." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home Assistant не принял вход. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "Home Assistant didn't answer, or that page doesn't exist. Check the dashboard in Settings › Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant не ответил, или такой страницы нет. Проверьте дашборд: Настройки › Home Assistant."
+          }
+        }
+      }
+    },
+    "Home Assistant has no calendars yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Home Assistant пока нет календарей."
+          }
+        }
+      }
+    },
+    "Home Assistant has no weather entity. Add a weather integration in Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Home Assistant нет объекта погоды. Добавьте в нём интеграцию погоды."
           }
         }
       }
@@ -441,12 +933,115 @@
         }
       }
     },
+    "Home Assistant refused Hestia's sign-in. Open this screen again to retry, or sign in again in Settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant отклонил вход Hestia. Откройте этот экран ещё раз или войдите заново в настройках."
+          }
+        }
+      }
+    },
+    "Home Assistant refused the registration. Sign out and sign in again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant отклонил регистрацию. Выйдите и войдите снова."
+          }
+        }
+      }
+    },
+    "Home Assistant's answer wasn't what Hestia expects. Trying again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Assistant ответил неожиданно. Пробуем снова."
+          }
+        }
+      }
+    },
+    "Home Assistant's home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дом в Home Assistant"
+          }
+        }
+      }
+    },
+    "Home Assistant's Mobile App integration isn't loaded. Add mobile_app or default_config to its configuration." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В Home Assistant не загружена интеграция Mobile App. Добавьте mobile_app или default_config в его конфигурацию."
+          }
+        }
+      }
+    },
+    "http://homeassistant.local:8123" : {
+      "shouldTranslate" : false
+    },
+    "Jacket." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Куртка."
+          }
+        }
+      }
+    },
+    "Lightning" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Молнии"
+          }
+        }
+      }
+    },
+    "Location" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Место"
+          }
+        }
+      }
+    },
     "Looking for Home Assistant…" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ищем Home Assistant…"
+          }
+        }
+      }
+    },
+    "Lost the connection to Home Assistant. Trying again…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связь с Home Assistant потеряна. Пробуем снова…"
+          }
+        }
+      }
+    },
+    "Low %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мин. %@"
           }
         }
       }
@@ -481,6 +1076,16 @@
         }
       }
     },
+    "NEXT DAYS" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "БЛИЖАЙШИЕ ДНИ"
+          }
+        }
+      }
+    },
     "Night" : {
       "localizations" : {
         "ru" : {
@@ -497,6 +1102,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ночные часы"
+          }
+        }
+      }
+    },
+    "No buttons yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кнопок пока нет"
+          }
+        }
+      }
+    },
+    "No buttons yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кнопок пока нет."
+          }
+        }
+      }
+    },
+    "No daily forecast from this source." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот источник не даёт прогноз по дням."
+          }
+        }
+      }
+    },
+    "No hourly forecast from this source." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот источник не даёт почасовой прогноз."
+          }
+        }
+      }
+    },
+    "No rain ahead." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без дождя."
+          }
+        }
+      }
+    },
+    "No weather yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Погоды пока нет."
+          }
+        }
+      }
+    },
+    "Not in Home Assistant" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет в Home Assistant"
+          }
+        }
+      }
+    },
+    "Not registered" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не зарегистрировано"
+          }
+        }
+      }
+    },
+    "Not set up for this build of Hestia yet (WeatherKit is off for its App ID)." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этой сборки Hestia ещё не настроено (WeatherKit выключен для её App ID)."
+          }
+        }
+      }
+    },
+    "Nothing matches." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не найдено."
           }
         }
       }
@@ -541,12 +1246,92 @@
         }
       }
     },
+    "Off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выкл."
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкл."
+          }
+        }
+      }
+    },
+    "On the Home Assistant screen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На экране Home Assistant"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыто"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть настройки"
+          }
+        }
+      }
+    },
+    "Opening the dashboard…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открываем дашборд…"
+          }
+        }
+      }
+    },
+    "Opening…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывается…"
+          }
+        }
+      }
+    },
     "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Необязательно. Hestia входит через страницу входа самого Home Assistant и хранит вход в связке ключей этого iPad. Home Assistant даёт семейные календари, кнопки и панель управления."
+            "value" : "Необязательно. Hestia входит через страницу входа самого Home Assistant и хранит вход в связке ключей этого iPad. Home Assistant даёт семейные календари, кнопки и дашборд."
           }
         }
       }
@@ -557,6 +1342,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Или введите его адрес"
+          }
+        }
+      }
+    },
+    "Orange" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оранжевый"
+          }
+        }
+      }
+    },
+    "Other data sources" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие источники данных"
+          }
+        }
+      }
+    },
+    "Panel device" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устройство панели"
+          }
+        }
+      }
+    },
+    "Paper" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бумага"
+          }
+        }
+      }
+    },
+    "Partly cloudy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переменная облачность"
           }
         }
       }
@@ -581,12 +1416,22 @@
         }
       }
     },
-    "Paper" : {
+    "Pink" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Бумага"
+            "value" : "Розовый"
+          }
+        }
+      }
+    },
+    "Presence" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Присутствие"
           }
         }
       }
@@ -611,6 +1456,96 @@
         }
       }
     },
+    "Rain" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь"
+          }
+        }
+      }
+    },
+    "Rain for hours." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь надолго."
+          }
+        }
+      }
+    },
+    "Rain from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь с %@."
+          }
+        }
+      }
+    },
+    "Rain until %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь до %@."
+          }
+        }
+      }
+    },
+    "Registering…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Регистрация…"
+          }
+        }
+      }
+    },
+    "Remove City" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать город"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняется"
+          }
+        }
+      }
+    },
+    "Search by name" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск по названию"
+          }
+        }
+      }
+    },
+    "Sends battery, charging, presence and display state" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Передаёт заряд, зарядку, присутствие и режим экрана"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "ru" : {
@@ -631,22 +1566,32 @@
         }
       }
     },
+    "Show the agenda when someone is near" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать дела, когда кто-то рядом"
+          }
+        }
+      }
+    },
+    "Showing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показано"
+          }
+        }
+      }
+    },
     "Sign In" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Войти"
-          }
-        }
-      }
-    },
-    "Sign Out" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выйти"
           }
         }
       }
@@ -661,6 +1606,106 @@
         }
       }
     },
+    "Sign in to Home Assistant in Settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите в Home Assistant в настройках"
+          }
+        }
+      }
+    },
+    "Sign in to Home Assistant to use its weather." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите в Home Assistant, чтобы брать погоду из него."
+          }
+        }
+      }
+    },
+    "Sign Out" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти"
+          }
+        }
+      }
+    },
+    "Slate" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Серо-синий"
+          }
+        }
+      }
+    },
+    "Sleet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мокрый снег"
+          }
+        }
+      }
+    },
+    "Snow" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег"
+          }
+        }
+      }
+    },
+    "Snow for hours." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег надолго."
+          }
+        }
+      }
+    },
+    "Snow from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег с %@."
+          }
+        }
+      }
+    },
+    "Snow until %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег до %@."
+          }
+        }
+      }
+    },
+    "Source" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источник"
+          }
+        }
+      }
+    },
     "Starts" : {
       "localizations" : {
         "ru" : {
@@ -671,22 +1716,32 @@
         }
       }
     },
-    "TODAY" : {
+    "Tap to run" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "СЕГОДНЯ"
+            "value" : "Запустить"
           }
         }
       }
     },
-    "TOMORROW" : {
+    "Tap to start" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ЗАВТРА"
+            "value" : "Включить"
+          }
+        }
+      }
+    },
+    "Teal" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бирюзовый"
           }
         }
       }
@@ -697,6 +1752,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "По этому адресу отвечает не Home Assistant."
+          }
+        }
+      }
+    },
+    "That didn't reach Home Assistant. Try again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команда не дошла до Home Assistant. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "The buttons on the Home Assistant screen." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кнопки на экране Home Assistant."
+          }
+        }
+      }
+    },
+    "The dashboard didn't open" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дашборд не открылся"
+          }
+        }
+      }
+    },
+    "The path after the address, as in your browser. Empty opens Home Assistant's default dashboard. Anyone at the panel can use the dashboard, so sign Hestia in as a Home Assistant user without admin rights." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Путь после адреса, как в браузере. Пустое поле открывает дашборд Home Assistant по умолчанию. Дашбордом может пользоваться любой у панели, поэтому входите под пользователем Home Assistant без прав администратора."
           }
         }
       }
@@ -721,12 +1816,62 @@
         }
       }
     },
+    "The weather service answered with something unexpected." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Служба погоды ответила неожиданно."
+          }
+        }
+      }
+    },
+    "THE WEEK" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "НЕДЕЛЯ"
+          }
+        }
+      }
+    },
     "Theme" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тема"
+          }
+        }
+      }
+    },
+    "Then choose the buttons this screen shows." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Затем выберите кнопки для этого экрана."
+          }
+        }
+      }
+    },
+    "This iPad's front camera isn't available to Hestia." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фронтальная камера этого iPad недоступна для Hestia."
+          }
+        }
+      }
+    },
+    "Thunderstorm" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Гроза"
           }
         }
       }
@@ -751,12 +1896,32 @@
         }
       }
     },
+    "TODAY" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "СЕГОДНЯ"
+          }
+        }
+      }
+    },
     "Today · %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сегодня · %@"
+          }
+        }
+      }
+    },
+    "Today by the hour" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодня по часам"
           }
         }
       }
@@ -771,12 +1936,12 @@
         }
       }
     },
-    "Tomorrow %@" : {
+    "TOMORROW" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завтра %@"
+            "value" : "ЗАВТРА"
           }
         }
       }
@@ -787,6 +1952,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завтра · %@"
+          }
+        }
+      }
+    },
+    "Tomorrow %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра %@"
           }
         }
       }
@@ -843,12 +2018,210 @@
         }
       }
     },
+    "Try Again" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить"
+          }
+        }
+      }
+    },
+    "Type a city below, or sign in to Home Assistant, so Apple Weather knows where the panel is." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите город ниже или войдите в Home Assistant, чтобы Apple Weather знала, где панель."
+          }
+        }
+      }
+    },
+    "Unavailable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоступно"
+          }
+        }
+      }
+    },
+    "Unknown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестно"
+          }
+        }
+      }
+    },
     "UP NEXT" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ДАЛЕЕ"
+          }
+        }
+      }
+    },
+    "Up to %lld. Lights, switches, fans and toggles switch on and off; scenes and scripts run; covers open and close. Other entities show their state." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не больше %lld. Свет, розетки, вентиляторы и переключатели включаются и выключаются, сцены и скрипты запускаются, шторы открываются и закрываются. Остальные объекты показывают состояние."
+          }
+        }
+      }
+    },
+    "up to date" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "актуально"
+          }
+        }
+      }
+    },
+    "updated %lld d ago" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "обновлено %lld дн. назад"
+          }
+        }
+      }
+    },
+    "Updated %lld days ago" : {
+      "localizations" : {
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld дня назад"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld дней назад"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld день назад"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld дня назад"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "updated %lld h ago" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "обновлено %lld ч назад"
+          }
+        }
+      }
+    },
+    "Updated %lld hours ago" : {
+      "localizations" : {
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld часа назад"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld часов назад"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld час назад"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Обновлено %lld часа назад"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "updated %lld min ago" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "обновлено %lld мин назад"
+          }
+        }
+      }
+    },
+    "Updated %lld min ago" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновлено %lld мин назад"
+          }
+        }
+      }
+    },
+    "Updated 1 day ago" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновлено 1 день назад"
+          }
+        }
+      }
+    },
+    "Updated 1 hour ago" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновлено 1 час назад"
+          }
+        }
+      }
+    },
+    "Updated just now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только что обновлено"
           }
         }
       }
@@ -863,12 +2236,62 @@
         }
       }
     },
+    "Use Automatic Colours" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматические цвета"
+          }
+        }
+      }
+    },
+    "Use Home Assistant's Location" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Взять место из Home Assistant"
+          }
+        }
+      }
+    },
     "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Введите адрес Home Assistant в домашней сети, например http://192.168.1.10:8123 или http://homeassistant.local:8123, либо адрес https://."
+          }
+        }
+      }
+    },
+    "Use the dashboard's path, like /lovelace/0 or /dashboard-kitchen." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Укажите путь дашборда, например /lovelace/0 или /dashboard-kitchen."
+          }
+        }
+      }
+    },
+    "Violet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фиолетовый"
+          }
+        }
+      }
+    },
+    "Warm coat." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тёплое пальто."
           }
         }
       }
@@ -889,6 +2312,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Погода"
+          }
+        }
+      }
+    },
+    "Weather entity" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Объект погоды"
           }
         }
       }
@@ -923,6 +2356,16 @@
         }
       }
     },
+    "Windy" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено"
+          }
+        }
+      }
+    },
     "Wrong PIN." : {
       "localizations" : {
         "ru" : {
@@ -932,19 +2375,6 @@
           }
         }
       }
-    },
-    "all day" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "весь день"
-          }
-        }
-      }
-    },
-    "http://homeassistant.local:8123" : {
-      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

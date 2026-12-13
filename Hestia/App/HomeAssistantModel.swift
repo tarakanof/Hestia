@@ -242,17 +242,17 @@ extension HAPanelDevice.Status {
     /// Settings' line about the panel as a device in HA.
     var message: String {
         switch self {
-        case .off: "Not registered"
-        case .registering: "Registering…"
-        case .reporting: "Sends battery, charging, presence and display state"
+        case .off: String(localized: "Not registered")
+        case .registering: String(localized: "Registering…")
+        case .reporting: String(localized: "Sends battery, charging, presence and display state")
         case .problem(let problem):
             switch problem {
-            case .unreachable: "Couldn't reach Home Assistant. Trying again."
-            case .notLoaded: "Home Assistant's Mobile App integration isn't loaded. Add mobile_app or default_config to its configuration."
-            case .refused: "Home Assistant refused the registration. Sign out and sign in again."
-            case .serverError: "Home Assistant answered with an error. Trying again."
-            case .malformed: "Home Assistant's answer wasn't what Hestia expects. Trying again."
-            case .storage: "Couldn't keep the registration on this iPad. Trying again."
+            case .unreachable: String(localized: "Couldn't reach Home Assistant. Trying again.")
+            case .notLoaded: String(localized: "Home Assistant's Mobile App integration isn't loaded. Add mobile_app or default_config to its configuration.")
+            case .refused: String(localized: "Home Assistant refused the registration. Sign out and sign in again.")
+            case .serverError: String(localized: "Home Assistant answered with an error. Trying again.")
+            case .malformed: String(localized: "Home Assistant's answer wasn't what Hestia expects. Trying again.")
+            case .storage: String(localized: "Couldn't keep the registration on this iPad. Trying again.")
             }
         }
     }

@@ -62,6 +62,7 @@ never build a date out of words.
 | Ambient / Glance / Active / Night (display states) | Фоновый / Обзор / Активный / Ночной |
 | Home Assistant, Hestia | not translated |
 | Today / Tomorrow | Сегодня / Завтра |
+| Dashboard (Home Assistant's) | Дашборд; «панель» is the iPad |
 
 Keep Russian as short and plain as the English; the panel is read from across
 the room.

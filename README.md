@@ -8,7 +8,10 @@ dashboard with a tap. Home Assistant is optional.
 Runs on iPadOS 16 and later, so older iPads (like the 2017 iPad) can hang on a
 wall again.
 
-Status: early design. Nothing to install yet.
+Status: early development. There is no ready-made download; you build Hestia
+with your own Apple Developer account.
+
+Putting it on a wall: [docs/setup-guide.md](docs/setup-guide.md).
 
 ## Development
 

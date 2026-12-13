@@ -127,6 +127,22 @@ at on the wall iPad; the digit roll may stutter there.
 **Follow-ups.** A ticked to-do strikes through and fades: with #37. Frame's
 Week header wraps its mode buttons at 1024 pt (filed as an issue).
 
+## Russian catch-up (#40)
+
+**Summary.** Russian for every string merged without it, including text built
+as a plain `String` (weather words, ages, problems, HA button states), which
+`l10n-missing.sh` can't see; it now goes through `String(localized:)`. Both
+String Catalogs are synced, so a build no longer churns them.
+
+**Files changed.** `Hestia/Localizable.xcstrings`, `InfoPlist.xcstrings`,
+`Hestia/Screens/Weather*.swift` and a few other views and models,
+`HestiaTests/LocalizationTests.swift`, `docs/localization.md`.
+
+**Tests run.** `./scripts/check.sh`, `scripts/l10n-missing.sh`; Glance, Weather,
+Home Assistant and Settings looked at in Russian in the simulator.
+
+**Risks.** A new plain `String` literal still slips past the script.
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests
@@ -301,6 +317,15 @@ changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
 - HA OAuth `client_id` needs a public page (GitHub Pages) with the redirect link (#9).
 - Apple Weather needs the WeatherKit App Service on the App ID (owner, developer
   portal); until then Automatic uses Home Assistant's weather.
+
+## Setup guide (#11)
+
+`docs/setup-guide.md` (spare iPad → locked panel) and `scripts/kiosk.sh`
+(supervise, Wi-Fi, Single App Mode, restart). Tests run: `bash -n`, `kiosk.sh
+help` and `status`; CI runs `check.sh`. Risks: Single App Mode failed to
+relaunch Hestia after a restart on 2026-12-08 and has not been retried; the
+Apple Configurator window path and the battery automation are untried.
+Next action: the owner's restart test (guide, Part 6), then close #11.
 
 ## Next action
 
