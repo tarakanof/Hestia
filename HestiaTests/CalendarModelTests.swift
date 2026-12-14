@@ -198,6 +198,32 @@ struct CalendarModelTests {
         #expect(model.events == [swimming()])
     }
 
+    @Test func saysWhetherAnythingHasBeenReadYet() async {
+        // Home mustn't call the calendars clear before it has read them.
+        let source = FakeSource()
+        source.fails = true
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        #expect(!model.hasLoaded)
+
+        await model.start()
+        #expect(!model.hasLoaded)
+
+        source.fails = false
+        await model.reload()
+        #expect(model.hasLoaded)
+
+        // A failure after a good read keeps what was read.
+        source.fails = true
+        await model.reload()
+        #expect(model.hasLoaded)
+
+        // Another source starts from nothing.
+        model.use(source: FakeSource(), requestAccess: { true }, refreshEvery: nil)
+        #expect(!model.hasLoaded)
+    }
+
     @Test func refreshesOnScheduleWhenTheSourceAsksForIt() async {
         let source = FakeSource()
         var time = at(14, 35)

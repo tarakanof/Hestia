@@ -15,6 +15,7 @@ struct GlanceScreen: View {
             GlanceContent(
                 now: context.date,
                 access: calendar.access,
+                isLoaded: calendar.hasLoaded,
                 days: Agenda.days(
                     calendar.events, now: context.date,
                     count: CalendarModel.dayCount, calendar: calendar.calendar
@@ -34,6 +35,8 @@ struct GlanceScreen: View {
 struct GlanceContent: View {
     let now: Date
     let access: CalendarAccess
+    /// The calendars have been read: only then is an empty agenda a free one.
+    var isLoaded = true
     /// Today first, then the coming days.
     let days: [AgendaDay]
     let next: CalendarEvent?
@@ -55,7 +58,7 @@ struct GlanceContent: View {
                     featured
                     HomeDayList(
                         days: days, now: now, calendar: calendar, family: family,
-                        showsEmpty: access != .denied
+                        showsEmpty: access != .denied && isLoaded
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,7 +110,7 @@ struct GlanceContent: View {
                 event: next, now: now, calendar: calendar, family: family,
                 day: day ?? Agenda.days([next], from: max(next.start, now), count: 1, now: now, calendar: calendar)[0]
             )
-        } else if let today = days.first {
+        } else if isLoaded, HomeLayout.isFree(days), let today = days.first {
             HomeFreeCard(today: today, now: now, calendar: calendar)
         }
     }

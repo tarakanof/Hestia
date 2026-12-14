@@ -108,39 +108,29 @@ private struct TemperatureCurve: View {
 
 // MARK: Whose an event is
 
-/// Who an event belongs to: a family member by their calendar, everyone for
-/// a shared calendar, else the calendar's own name.
-struct EventPerson {
-    let name: String
-    /// Everyone's events get a star in their disc instead of an initial.
-    let isEveryone: Bool
-
-    init(_ event: CalendarEvent, family: Family) {
-        if family.sharedCalendars.contains(event.calendarID) {
-            name = String(localized: "Everyone")
-            isEveryone = true
-        } else {
-            name = family.owner(of: event.calendarID)?.name ?? event.calendarTitle
-            isEveryone = false
+extension EventOwner {
+    /// "Everyone", or the name.
+    var name: String {
+        switch self {
+        case .everyone: String(localized: "Everyone")
+        case .named(let name): name
         }
     }
-
-    var initial: String { name.first.map { String($0).uppercased() } ?? "" }
 }
 
 /// The person's initial (or a star) in a disc of the event's colour.
 struct PersonDisc: View {
-    let person: EventPerson
+    let owner: EventOwner
     let color: Color
     var size: CGFloat = 26
 
     var body: some View {
         ZStack {
             Circle().fill(color)
-            if person.isEveryone {
+            if owner == .everyone {
                 Image(systemName: "star.fill").font(.system(size: size * 0.45, weight: .bold))
-            } else {
-                Text(person.initial).font(.system(size: size * 0.5, weight: .heavy)).lineLimit(1)
+            } else if let initial = owner.initial {
+                Text(initial).font(.system(size: size * 0.5, weight: .heavy)).lineLimit(1)
             }
         }
         .foregroundColor(.white)
@@ -210,14 +200,20 @@ struct HomeEventCard: View {
 
     /// "Everyone · since 16:00, until 18:00", or "Mila · 16:30–17:30".
     private var detailText: String {
-        let who = EventPerson(event, family: family).name
-        let end = calendar.isDate(event.end, inSameDayAs: event.start)
-            ? event.end.formatted(Self.time)
-            : event.end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        let who = family.whose(event).name
+        let (start, end) = (shown(event.start), shown(event.end))
         let when = event.start <= now
-            ? String(localized: "since \(event.start.formatted(Self.time)), until \(end)")
-            : "\(event.start.formatted(Self.time))–\(end)"
+            ? String(localized: "since \(start), until \(end)")
+            : "\(start)–\(end)"
         return who.isEmpty ? when : "\(who) · \(when)"
+    }
+
+    /// A time on the card's day, or with its weekday when on another (an
+    /// overnight event).
+    private func shown(_ date: Date) -> String {
+        calendar.isDate(date, inSameDayAs: day.day)
+            ? date.formatted(Self.time)
+            : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 
     static let time = Date.FormatStyle.dateTime.hour().minute()
@@ -398,7 +394,7 @@ struct HomeDayList: View {
             }
             ForEach(day.timed) { entry in
                 HomeDayRow(
-                    event: entry.event, time: time(entry), isOver: entry.isOver, family: family
+                    event: entry.event, time: time(entry, on: day), isOver: entry.isOver, family: family
                 )
             }
         }
@@ -413,8 +409,8 @@ struct HomeDayList: View {
         }
     }
 
-    private func time(_ entry: AgendaEntry) -> HomeDayRow.Time {
-        if entry.event.start <= now && entry.event.end > now { return .now }
+    private func time(_ entry: AgendaEntry, on day: AgendaDay) -> HomeDayRow.Time {
+        if HomeLayout.isNow(entry, on: day, now: now, calendar: calendar) { return .now }
         switch entry.time {
         case .starts(let start): return .at(start.formatted(HomeEventCard.time))
         case .ends(let end): return .at("…" + end.formatted(HomeEventCard.time))
@@ -443,7 +439,7 @@ struct HomeDayRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(width: 66, alignment: .leading)
-            PersonDisc(person: EventPerson(event, family: family), color: event.color.color)
+            PersonDisc(owner: family.whose(event), color: event.color.color)
             Text(event.title)
                 .font(Frame.text(18))
                 .lineLimit(1)

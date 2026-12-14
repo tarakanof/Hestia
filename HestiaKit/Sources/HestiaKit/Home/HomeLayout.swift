@@ -136,6 +136,20 @@ public enum HomeLayout {
         return HomeTimeline(pills: pills, lanes: max(1, laneEnds.count), now: nowPosition, ticks: ticks)
     }
 
+    // MARK: The coming days
+
+    /// A row says NOW only on today's day, while its event is on; the same
+    /// event on a later day (it runs past midnight) shows its time there.
+    public static func isNow(_ entry: AgendaEntry, on day: AgendaDay, now: Date, calendar: Calendar) -> Bool {
+        calendar.isDate(day.day, inSameDayAs: now) && entry.event.start <= now && entry.event.end > now
+    }
+
+    /// Nothing at all in the days, all-day events included: only then does
+    /// Home say the calendars are clear.
+    public static func isFree(_ days: [AgendaDay]) -> Bool {
+        days.allSatisfy { $0.allDay.isEmpty && $0.timed.isEmpty }
+    }
+
     // MARK: The hourly strip
 
     /// `count` columns of `step` hours each, from the first of `hours`. A

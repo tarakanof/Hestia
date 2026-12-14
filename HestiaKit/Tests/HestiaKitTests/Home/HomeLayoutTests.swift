@@ -168,3 +168,25 @@ private func close(_ value: Double?, _ expected: Double) -> Bool {
     guard let value else { return false }
     return abs(value - expected) < 1e-9
 }
+
+struct HomeAgendaTests {
+    @Test func anEventOnNowSaysNowOnlyInTodaysRow() {
+        // 22:00 to 02:00 shows on today and tomorrow; at 23:00 it is on now.
+        let party = event("Party", at(22), at(2, day: 1))
+        let days = Agenda.days([party], now: at(23), count: 2, calendar: utc)
+
+        #expect(HomeLayout.isNow(days[0].timed[0], on: days[0], now: at(23), calendar: utc))
+        #expect(!HomeLayout.isNow(days[1].timed[0], on: days[1], now: at(23), calendar: utc))
+        #expect(!HomeLayout.isNow(days[0].timed[0], on: days[0], now: at(21), calendar: utc))
+    }
+
+    @Test func theDaysAreFreeOnlyWithNoEventsAtAll() {
+        let birthday = event("Birthday", at(0, day: 1), at(0, day: 2), allDay: true)
+        let swim = event("Swim", at(16), at(17))
+
+        #expect(HomeLayout.isFree(Agenda.days([], now: at(9), count: 3, calendar: utc)))
+        // All-day events don't make a next event, but the days aren't free.
+        #expect(!HomeLayout.isFree(Agenda.days([birthday], now: at(9), count: 3, calendar: utc)))
+        #expect(!HomeLayout.isFree(Agenda.days([swim], now: at(9), count: 3, calendar: utc)))
+    }
+}

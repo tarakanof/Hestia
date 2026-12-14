@@ -34,8 +34,13 @@ final class CalendarModel: ObservableObject {
     /// The ranges `events` covers: the agenda days, and the page being
     /// browsed (one range when they touch).
     private var loadedRanges: [DateInterval] = []
-    /// The day the last good load was for; a new day reloads.
-    private var loadedDay: Date?
+    /// The day the last good load was for; a new day reloads. Nil until the
+    /// current source has been read once.
+    @Published private var loadedDay: Date?
+
+    /// The current source has been read at least once, so an empty agenda
+    /// means a free one (Home says so only then).
+    var hasLoaded: Bool { loadedDay != nil }
     /// The page the Calendar screen shows, loaded next to the agenda days.
     private var browsing: DateInterval?
     /// The screen that asked for `browsing`.
