@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings, opened from the Settings button in the bar, behind the PIN. One
+/// Settings, opened from the rail's SETUP, behind the PIN. One
 /// section (or group of sections) per area, each in its own file; this sheet
 /// only lists them.
 struct SettingsSheet: View {

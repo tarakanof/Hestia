@@ -5,7 +5,7 @@ import SwiftUI
 /// iPad: only a change in what is shown starts an animation, nothing loops.
 /// Reduce Motion turns slides into fades and switches the live details off.
 enum Motion {
-    /// Calendar pages and the button bar's screens.
+    /// Calendar pages and Active's screens.
     static let tab: Double = 0.25
 
     /// The cross-fade into a display state; Night comes on slower.

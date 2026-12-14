@@ -39,8 +39,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   is off unless Settings › Presence › **Also at night** is on; then a person
   seen wakes Night into Glance.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (Agenda /
-  Week / Month), Weather, Dashboard. Picked from the **button bar** along the
-  bottom, which Active always shows; it returns to Today whenever Active ends.
+  Week / Month), Weather, House. Picked from the **rail**, which Active
+  always shows; it returns to Today whenever Active ends.
+- **Rail**: the column down the left edge while Active: HOME (Today), CALENDAR,
+  HOUSE (House) and SETUP (Settings), then a small clock and date. Weather
+  has no item: a tap on the weather on Active's Today opens it, with HOME still
+  marked. Only Frame's Today shows weather, so Paper and Dial have no way there
+  yet.
 - **House**: the Home Assistant screen: the entities chosen in Settings as
   cards in a section per Home Assistant **area** (an entity's own area, else its
   device's), in HA's order of areas, with **Other** for those without one; a
@@ -53,16 +58,16 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
   Night and the Calendar screen (Agenda / Week / Month) have a view per theme;
-  the Weather screen and the button bar are still Frame's in every theme.
+  the Weather screen and the rail are still Frame's in every theme.
   Layout logic shared by the themes lives in HestiaKit.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation, nothing loops. Display states cross-fade (0.6 s, into
-  Night 1.5 s); the button bar's screens and Agenda / Week / Month cross-fade
+  Night 1.5 s); Active's screens and Agenda / Week / Month cross-fade
   (0.25 s); Calendar pages slide the way the dates run. Live details: clock
   digits roll, the line for now glides, new events fade in. Reduce Motion turns
   slides into fades and switches the live details off.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
-- **Settings**: a sheet opened from the button bar's Settings button,
+- **Settings**: a sheet opened from the rail's SETUP,
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
   leaves Active. Sections: Brightness (one level per display state, previewed

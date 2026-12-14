@@ -67,6 +67,11 @@ struct DisplayModelTests {
         #expect(model.screen == .today)
     }
 
+    @Test(arguments: zip(PanelScreen.allCases, [PanelScreen.today, .calendar, .today, .dashboard]))
+    func theRailMarksWeatherAsPartOfHome(screen: PanelScreen, item: PanelScreen) {
+        #expect(screen.railItem == item)
+    }
+
     @Test func reportsEachStateChangeWithItsCause() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

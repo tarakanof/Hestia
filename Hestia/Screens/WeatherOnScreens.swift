@@ -48,7 +48,7 @@ struct GlanceWeather: View {
                 }
                 .padding(.top, 8)
             }
-            HourlyStrip(hours: report.hours(from: now, count: 6), width: 60)
+            HourlyStrip(hours: report.hours(from: now, count: 6), width: 54)
         }
     }
 }
@@ -78,6 +78,17 @@ struct NextDaysCard: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
             .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
+        }
+    }
+}
+
+extension View {
+    /// A tap opens the Weather screen, where there is a way there.
+    @ViewBuilder func opensWeather(_ open: (() -> Void)?) -> some View {
+        if let open {
+            Button(action: open) { contentShape(Rectangle()) }.buttonStyle(.plain)
+        } else {
+            self
         }
     }
 }

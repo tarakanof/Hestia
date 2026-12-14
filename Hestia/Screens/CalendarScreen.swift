@@ -291,7 +291,7 @@ struct CalendarHeader: View {
                     subtitle
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    title.minimumScaleFactor(0.5)
+                    title.minimumScaleFactor(0.45)
                     subtitle.minimumScaleFactor(0.8)
                 }
             }
