@@ -118,6 +118,26 @@ struct ToDoModelTests {
         following.cancel()
     }
 
+    @Test func aListFollowedAgainAfterANewSignInGoesLive() async {
+        let (model, following) = await liveModel()
+        let before = model.generation
+
+        model.signInChanged()
+        // The old follow ends at its first update from the earlier sign-in.
+        await link.push(.live([milk]), to: "todo.family")
+        await following.value
+        #expect(model.generation != before)
+        #expect(model.connection(of: "todo.family") == .connecting)
+
+        // What a view keyed on `generation` does next.
+        let again = Task { await model.follow("todo.family") }
+        await eventually { await link.subscribed.count == 2 }
+        await link.push(.live([bread]), to: "todo.family")
+        await eventually { model.connection(of: "todo.family") == .live }
+        #expect(model.items(in: "todo.family") == [bread])
+        again.cancel()
+    }
+
     @Test func aListHADoesNotHaveShowsAsMissing() async {
         let model = ToDoModel(link: link)
         let following = Task { await model.follow("todo.dasha") }

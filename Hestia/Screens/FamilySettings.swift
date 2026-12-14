@@ -94,6 +94,8 @@ struct FamilySettings: View {
         .navigationTitle("Family")
         .toolbar { EditButton() }
         .task { calendars = await calendarSources?.choices() }
+        // Fresh each visit and after each add, so it suggests a colour nobody has.
+        .onAppear { newMember = Self.blank(in: family) }
         .onChange(of: family.members.count) { _ in newMember = Self.blank(in: family) }
     }
 

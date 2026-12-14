@@ -68,7 +68,8 @@ struct ToDoListView: View {
             }
         }
         .navigationTitle(list.name)
-        .task(id: list.entityID) { await toDo.follow(list.entityID) }
+        // Again after a new sign-in: the old follow ends with it.
+        .task(id: "\(list.entityID) \(toDo.generation)") { await toDo.follow(list.entityID) }
     }
 
     @ViewBuilder private var status: some View {

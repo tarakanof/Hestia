@@ -356,9 +356,15 @@ struct PersonScreen: View {
                 close: close
             ), look: .of(theme))
         }
-        .task(id: member.toDoList) {
+        // Again after a new sign-in: the old follow ends with it.
+        .task(id: Follow(list: member.toDoList, signIn: toDo.generation)) {
             if let list = member.toDoList { await toDo.follow(list) }
         }
+    }
+
+    private struct Follow: Equatable {
+        let list: String?
+        let signIn: Int
     }
 
     private func toDoShown(_ list: String) -> PersonToDo {
