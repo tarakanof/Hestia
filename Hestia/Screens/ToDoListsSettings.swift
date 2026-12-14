@@ -9,28 +9,30 @@ struct ToDoListsSettings: View {
     var onActivity: () -> Void = {}
 
     var body: some View {
-        List {
-            switch toDo.catalog {
-            case .idle, .loading:
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Asking Home Assistant…").foregroundColor(.secondary)
-                }
-            case .failed:
-                Text("Couldn't get the list from Home Assistant.").foregroundColor(.red)
-                Button("Try Again") { Task { await toDo.loadCatalog() } }
-            case .loaded(let lists):
-                if lists.isEmpty {
-                    Text("Home Assistant has no to-do lists.").foregroundColor(.secondary)
-                }
-                ForEach(lists) { list in
-                    NavigationLink(list.name) {
-                        ToDoListView(toDo: toDo, list: list, onActivity: onActivity)
+        SettingsPage(title: Text("To-do Lists")) {
+            SettingsSection {
+                switch toDo.catalog {
+                case .idle, .loading:
+                    SettingsWait(text: "Asking Home Assistant…")
+                case .failed:
+                    SettingsNote(text: Text("Couldn't get the list from Home Assistant."), isProblem: true)
+                    Button("Try Again") { Task { await toDo.loadCatalog() } }
+                        .buttonStyle(FrameButtonStyle(kind: .outline))
+                        .settingsRow()
+                case .loaded(let lists):
+                    if lists.isEmpty {
+                        SettingsNote(text: Text("Home Assistant has no to-do lists."))
+                    }
+                    ForEach(lists) { list in
+                        SettingsLink {
+                            ToDoListView(toDo: toDo, list: list, onActivity: onActivity)
+                        } label: {
+                            Text(list.name)
+                        }
                     }
                 }
             }
         }
-        .navigationTitle("To-do Lists")
         // Fresh each time, so lists added in HA since show up.
         .task { await toDo.loadCatalog() }
     }
@@ -43,38 +45,49 @@ struct ToDoListView: View {
     var onActivity: () -> Void = {}
 
     var body: some View {
-        List {
-            Section {
-                ForEach(toDo.items(in: list.entityID)) { item in
-                    Button {
-                        onActivity()
-                        Task { await toDo.toggle(item.uid, in: list.entityID) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(item.isDone ? .accentColor : .secondary)
-                                .font(.title2)
-                            Text(item.summary)
-                                .strikethrough(item.isDone)
-                                .foregroundColor(item.isDone ? .secondary : .primary)
-                            Spacer()
-                            if toDo.isPending(item.uid, in: list.entityID) { ProgressView() }
+        SettingsPage(title: Text(list.name)) {
+            VStack(alignment: .leading, spacing: 10) {
+                if !toDo.items(in: list.entityID).isEmpty {
+                    SettingsSection(lazy: true) {
+                        ForEach(toDo.items(in: list.entityID)) { item in
+                            row(item)
                         }
                     }
-                    .disabled(toDo.connection(of: list.entityID) != .live)
                 }
-            } footer: {
                 status
             }
         }
-        .navigationTitle(list.name)
         // Again after a new sign-in: the old follow ends with it.
         .task(id: "\(list.entityID) \(toDo.generation)") { await toDo.follow(list.entityID) }
     }
 
+    private func row(_ item: HAToDoItem) -> some View {
+        Button {
+            onActivity()
+            Task { await toDo.toggle(item.uid, in: list.entityID) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: item.isDone ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 24, weight: .semibold))
+                Text(item.summary)
+                    .strikethrough(item.isDone)
+                    .multilineTextAlignment(.leading)
+                Spacer()
+                if toDo.isPending(item.uid, in: list.entityID) { ProgressView() }
+            }
+            .foregroundColor(item.isDone ? Frame.ink.opacity(0.5) : Frame.ink)
+            .settingsRow()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(toDo.connection(of: list.entityID) != .live)
+    }
+
     @ViewBuilder private var status: some View {
         if let message = toDo.statusMessage(in: list.entityID) {
-            Text(message).foregroundColor(toDo.problem(in: list.entityID) == nil ? .secondary : .red)
+            Text(message)
+                .font(Frame.serif(17))
+                .foregroundColor(toDo.problem(in: list.entityID) == nil ? Frame.ink.opacity(0.65) : Frame.alert)
         }
     }
 }

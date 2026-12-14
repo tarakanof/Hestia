@@ -8,17 +8,20 @@ struct PresenceSection: View {
     var onActivity: () -> Void = {}
 
     var body: some View {
-        Section {
+        SettingsSection(
+            title: "Presence",
+            footer: Text("Every few seconds Hestia takes one picture with the front camera and checks it for a person, here on the iPad. Pictures are never kept or sent. At night only a touch wakes the panel, unless \u{201C}Also at night\u{201D} is on.")
+        ) {
             Toggle("Show the agenda when someone is near", isOn: binding(\.enabled, presence.setEnabled))
+                .toggleStyle(FrameToggleStyle())
+                .settingsRow()
             Toggle("Also at night", isOn: binding(\.atNight, presence.setAtNight))
+                .toggleStyle(FrameToggleStyle())
                 .disabled(!presence.enabled)
+                .settingsRow()
             if let problem {
-                Text(problem).foregroundColor(.secondary)
+                SettingsNote(text: Text(problem))
             }
-        } header: {
-            Text("Presence")
-        } footer: {
-            Text("Every few seconds Hestia takes one picture with the front camera and checks it for a person, here on the iPad. Pictures are never kept or sent. At night only a touch wakes the panel, unless \u{201C}Also at night\u{201D} is on.")
         }
     }
 

@@ -8,32 +8,42 @@ struct HAButtonsSettings: View {
     var onActivity: () -> Void = {}
 
     var body: some View {
-        List {
-            Section {
-                if buttons.chosen.ids.isEmpty {
-                    Text("No buttons yet.").foregroundColor(.secondary)
+        SettingsPage(title: Text("Buttons")) {
+            SettingsSection(
+                title: "On the Home Assistant screen",
+                footer: Text("Up to \(HAButtonList.limit). Lights, switches, fans and toggles switch on and off; scenes and scripts run; covers open and close. Other entities show their state.")
+            ) {
+                let ids = buttons.chosen.ids
+                if ids.isEmpty {
+                    SettingsNote(text: Text("No buttons yet."))
                 }
-                ForEach(buttons.chosen.ids, id: \.self) { id in
-                    EntityRow(entity: entity(id), id: id)
+                ForEach(ids, id: \.self) { id in
+                    let index = ids.firstIndex(of: id) ?? 0
+                    HStack(spacing: 12) {
+                        EntityRow(entity: entity(id), id: id)
+                        Spacer(minLength: 8)
+                        SettingsOrderButtons(index: index, count: ids.count) { from, to in
+                            onActivity()
+                            buttons.move(from: from, to: to)
+                        }
+                        SettingsIconButton(symbol: "xmark", label: "Remove") {
+                            onActivity()
+                            buttons.remove(at: [index])
+                        }
+                    }
+                    .settingsRow()
                 }
-                .onDelete { buttons.remove(at: $0) }
-                .onMove { buttons.move(from: $0, to: $1) }
-            } header: {
-                Text("On the Home Assistant screen")
-            } footer: {
-                Text("Up to \(HAButtonList.limit). Lights, switches, fans and toggles switch on and off; scenes and scripts run; covers open and close. Other entities show their state.")
             }
-            Section {
-                NavigationLink {
+            SettingsSection {
+                SettingsLink {
                     HAEntityPicker(buttons: buttons, onActivity: onActivity)
                 } label: {
                     Label("Add Buttons", systemImage: "plus")
                 }
                 .disabled(buttons.chosen.isFull)
+                .opacity(buttons.chosen.isFull ? 0.35 : 1)
             }
         }
-        .navigationTitle("Buttons")
-        .toolbar { EditButton() }
         // Fresh each time, so entities added in HA since can be picked.
         .task { await buttons.loadCatalog() }
     }
@@ -51,51 +61,64 @@ struct HAEntityPicker: View {
     @State private var query = ""
 
     var body: some View {
-        List {
+        SettingsPage(title: Text("Add Buttons")) {
+            TextField("Search by name", text: $query)
+                .autocorrectionDisabled()
+                .frameField()
             switch buttons.catalog {
             case .idle, .loading:
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Asking Home Assistant…").foregroundColor(.secondary)
+                SettingsSection {
+                    SettingsWait(text: "Asking Home Assistant…")
                 }
             case .failed:
-                Text("Couldn't get the list from Home Assistant.").foregroundColor(.red)
-                Button("Try Again") { Task { await buttons.loadCatalog() } }
+                SettingsSection {
+                    SettingsNote(text: Text("Couldn't get the list from Home Assistant."), isProblem: true)
+                    Button("Try Again") { Task { await buttons.loadCatalog() } }
+                        .buttonStyle(FrameButtonStyle(kind: .outline))
+                        .settingsRow()
+                }
             case .loaded(let all):
                 let found = HAButtonList.search(all, for: query)
-                Section {
+                SettingsSection(
+                    footer: Text("\(buttons.chosen.ids.count) of \(HAButtonList.limit) chosen."), lazy: true
+                ) {
                     if found.isEmpty {
-                        Text("Nothing matches.").foregroundColor(.secondary)
+                        SettingsNote(text: Text("Nothing matches."))
                     }
                     ForEach(found) { entity in
-                        let chosen = buttons.chosen.ids.contains(entity.entityID)
-                        Button {
-                            onActivity()
-                            buttons.toggle(entity.entityID)
-                        } label: {
-                            HStack {
-                                EntityRow(entity: entity, id: entity.entityID)
-                                Spacer()
-                                Image(systemName: chosen ? "checkmark.circle.fill" : "plus.circle")
-                                    .foregroundColor(chosen ? .accentColor : .secondary)
-                                    .font(.title3)
-                            }
-                        }
-                        .disabled(!chosen && buttons.chosen.isFull)
+                        row(entity)
                     }
-                } footer: {
-                    Text("\(buttons.chosen.ids.count) of \(HAButtonList.limit) chosen.")
                 }
             }
         }
-        .searchable(text: $query, prompt: "Search by name")
         .onChange(of: query) { _ in onActivity() }
         .refreshable { await buttons.loadCatalog() }
-        .navigationTitle("Add Buttons")
         .task {
             if case .loaded = buttons.catalog { return }
             await buttons.loadCatalog()
         }
+    }
+
+    private func row(_ entity: HAEntityState) -> some View {
+        let chosen = buttons.chosen.ids.contains(entity.entityID)
+        let blocked = !chosen && buttons.chosen.isFull
+        return Button {
+            onActivity()
+            buttons.toggle(entity.entityID)
+        } label: {
+            HStack {
+                EntityRow(entity: entity, id: entity.entityID)
+                Spacer()
+                Image(systemName: chosen ? "checkmark.circle.fill" : "plus.circle")
+                    .font(.system(size: 24, weight: .semibold))
+            }
+            .settingsRow(background: chosen ? Frame.lit : .clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(blocked)
+        .opacity(blocked ? 0.35 : 1)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -107,10 +130,9 @@ private struct EntityRow: View {
         HStack(spacing: 14) {
             Image(systemName: entity?.symbol ?? "questionmark.square.dashed")
                 .frame(width: 28)
-                .foregroundColor(.secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(entity?.name ?? id).foregroundColor(.primary)
-                Text(id).font(.footnote).foregroundColor(.secondary)
+                Text(entity?.name ?? id)
+                Text(id).font(Frame.serif(14)).foregroundColor(Frame.ink.opacity(0.65))
             }
         }
     }

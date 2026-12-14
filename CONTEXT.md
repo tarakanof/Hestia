@@ -58,7 +58,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
   Night and the Calendar screen have a view per theme;
-  the Weather screen and the rail are still Frame's in every theme.
+  the Weather screen, the rail and Settings are Frame's in every theme.
   Layout logic shared by the themes lives in HestiaKit.
 - **Calendar views**: each theme offers its own (`Theme.calendarModes`).
   Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,
@@ -74,8 +74,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   digits roll, the line for now glides, new events fade in. Reduce Motion turns
   slides into fades and switches the live details off.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
-- **Settings**: a sheet opened from the rail's SETUP,
-  behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
+- **Settings**: a full page in Frame's look in every theme, opened from the
+  rail's SETUP, behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
   leaves Active. Sections: Brightness (one level per display state, previewed
   live while a slider is dragged), Night hours, Timeouts, Theme, Family, Presence, Home Assistant

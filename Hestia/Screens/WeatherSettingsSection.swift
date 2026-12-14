@@ -14,75 +14,86 @@ struct WeatherSettingsSection: View {
     @State private var entities: [HAWeatherEntity] = []
 
     var body: some View {
-        Section {
-            Picker("Source", selection: choice) {
-                Text("Automatic").tag(WeatherSourceChoice.automatic)
-                Text("Apple Weather").tag(WeatherSourceChoice.apple)
-                Text("Home Assistant").tag(WeatherSourceChoice.homeAssistant)
+        SettingsSection(title: "Weather", footer: Text(footer)) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Source")
+                SettingsSegments(selection: choice, options: [
+                    (.automatic, "Automatic"), (.apple, "Apple Weather"), (.homeAssistant, "Home Assistant"),
+                ])
             }
+            .settingsRow()
             status
             if session != nil, weather.settings.choice != .apple, !entities.isEmpty {
-                Picker("Weather entity", selection: entity) {
-                    Text("First found").tag(String?.none)
-                    ForEach(entities) { entity in
-                        Text(entity.name.map { "\($0) (\(entity.id))" } ?? entity.id).tag(String?.some(entity.id))
+                SettingsMenu(label: "Weather entity", value: entityTitle) {
+                    Picker("Weather entity", selection: entity) {
+                        Text("First found").tag(String?.none)
+                        ForEach(entities) { entity in
+                            Text(title(of: entity)).tag(String?.some(entity.id))
+                        }
                     }
                 }
             }
             if weather.settings.choice != .homeAssistant {
                 city
             }
-        } header: {
-            Text("Weather")
-        } footer: {
-            Text(footer)
         }
         .task(id: session == nil) { await loadEntities() }
+    }
+
+    private func title(of entity: HAWeatherEntity) -> String {
+        entity.name.map { "\($0) (\(entity.id))" } ?? entity.id
+    }
+
+    private var entityTitle: String {
+        guard let chosen = weather.settings.entity else { return String(localized: "First found") }
+        return entities.first { $0.id == chosen }.map(title(of:)) ?? chosen
     }
 
     @ViewBuilder private var status: some View {
         let now = Date()
         if let report = weather.shown(at: now) {
-            LabeledContent("Showing", value: [report.provider.title, ageText(weather.age(at: now))]
+            SettingsValueRow(label: "Showing", value: [report.provider.title, ageText(weather.age(at: now))]
                 .compactMap { $0 }.joined(separator: " · "))
         } else if weather.isLoading {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Fetching the weather…").foregroundColor(.secondary)
-            }
+            SettingsWait(text: "Fetching the weather…")
         }
         ForEach(weather.problemLines, id: \.self) { line in
-            Text(line).foregroundColor(.red)
+            SettingsNote(text: Text(line), isProblem: true)
         }
     }
 
     @ViewBuilder private var city: some View {
         if let chosen = weather.settings.city {
-            LabeledContent("City", value: chosen.name)
-            Button(session == nil ? "Remove City" : "Use Home Assistant's Location", role: .destructive) {
+            SettingsValueRow(label: "City", value: chosen.name)
+            Button(session == nil ? "Remove City" : "Use Home Assistant's Location") {
                 onActivity()
                 Task { await weather.update { $0.city = nil } }
             }
+            .buttonStyle(FrameButtonStyle(kind: .destructive))
+            .settingsRow()
         } else {
             if session != nil {
-                LabeledContent("Location", value: String(localized: "Home Assistant's home"))
+                SettingsValueRow(label: "Location", value: String(localized: "Home Assistant's home"))
             }
-            HStack {
+            HStack(spacing: 12) {
                 TextField("City", text: $cityText, prompt: Text("City, like Belgrade"))
                     .textContentType(.addressCity)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .onSubmit(findCity)
                     .onChange(of: cityText) { _ in onActivity() }
+                    .frameField()
                 if finding {
                     ProgressView()
                 } else {
                     Button("Find", action: findCity)
+                        .buttonStyle(FrameButtonStyle())
                         .disabled(cityText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            .settingsRow()
             if let cityProblem {
-                Text(cityProblem).foregroundColor(.red)
+                SettingsNote(text: Text(cityProblem), isProblem: true)
             }
         }
     }

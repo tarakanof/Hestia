@@ -1,0 +1,112 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+/// Draws the Settings pages (#56) at the wall iPad's size. They hold text
+/// fields and sliders, which `ImageRenderer` can't draw, so each is shown in a
+/// real window. With `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` set the
+/// pictures are written there, as in `ThemeSnapshotTests`.
+@MainActor
+@Suite(.serialized)
+struct SettingsSnapshotTests {
+    nonisolated static let names = [
+        "settings-pin", "settings-main", "settings-main-full", "settings-family",
+        "settings-member",
+    ]
+
+    @Test(arguments: names)
+    func drawsTheSettingsPage(name: String) async throws {
+        // The whole main page at once, to check the sections below the fold.
+        let height: CGFloat = name.hasPrefix("settings-main-") ? 3000 : 768
+        let size = CGSize(width: 1024, height: height)
+        let view = try await Self.page(name)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.overrideUserInterfaceStyle = .light
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 800_000_000)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        #expect(image.size == size)
+
+        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+            let language = Locale.current.language.languageCode?.identifier ?? "en"
+            let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png")
+            try #require(image.pngData()).write(to: url)
+        }
+    }
+
+    private static func page(_ name: String) async throws -> AnyView {
+        let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
+        defaults.removePersistentDomain(forName: "settings-snapshots")
+        let panel = PanelSettingsModel(store: PanelSettingsStore(defaults: defaults))
+        panel.settings.family = FamilySample.family
+        let toDo = ToDoModel(link: NoToDo(), onSignedOut: {})
+        let calendarSources = CalendarSources(session: SampleHomeAssistant.session())
+
+        switch name {
+        case "settings-family":
+            return AnyView(NavigationStack {
+                FamilySettings(panel: panel, calendarSources: calendarSources, toDo: toDo, signedIn: true)
+            })
+        case "settings-member":
+            let calendars = await calendarSources.choices()
+            return AnyView(NavigationStack {
+                MemberEditor(
+                    member: FamilySample.mila, isNew: false,
+                    calendars: calendars, toDo: toDo, signedIn: false,
+                    onActivity: {}, save: { _ in }, remove: {}
+                )
+            })
+        default:
+            let lock = SettingsLock(store: PinVault(), attempts: NoAttempts())
+            if name != "settings-pin" {
+                lock.submit("1234")
+                lock.submit("1234")
+                try #require(lock.stage == .unlocked)
+            }
+            // Signed in: signed out, Settings searches the real network.
+            let session = SampleHomeAssistant.session()
+            let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
+            await homeAssistant.load()
+            return AnyView(SettingsSheet(
+                lock: lock, homeAssistant: homeAssistant,
+                presence: PresenceModel(camera: FakeCamera(fallback: "nobody"), permission: FakeCameraPermission(), defaults: defaults),
+                panel: panel,
+                haButtons: HAButtonsModel(link: NoEntities(), store: DefaultsButtonStore()),
+                toDo: toDo,
+                haDashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
+                weather: WeatherModel.live(session: session),
+                calendarSources: CalendarSources(session: session)
+            ))
+        }
+    }
+}
+
+private final class NoAttempts: PinAttemptStore {
+    func load() -> PinGuard? { nil }
+    func save(_ guardian: PinGuard) {}
+}
+
+private struct NoEntities: HAEntityLink {
+    func states() async throws -> [HAEntityState] { [] }
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
+    func callService(_ call: HAServiceCall) async throws {}
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
+}
+
+private struct NoToDo: HAToDoLink {
+    func toDoLists() async throws -> [HAToDoList] { [] }
+    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
+    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
+    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
+}

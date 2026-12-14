@@ -78,36 +78,23 @@ struct RootView: View {
     }
 
     var body: some View {
+        // Settings is a layer beside the panel, not a sheet: the screen under
+        // it stays in the window, and with it the touch observer below.
         ZStack {
-            stateScreen
-                .transition(.opacity)
-                .id(model.state)
-            if let banner = control.banner {
-                VStack {
-                    BannerView(banner: banner) {
-                        control.dismissBanner()
-                        model.send(.touch)
-                    }
-                    Spacer()
-                }
-                // Above a screen that is still fading out.
-                .zIndex(1)
+            panel
+                // A screen too tall for the room above Settings' keyboard must
+                // not size the stack: that pushes Settings off the top.
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .ignoresSafeArea(.keyboard)
+            if showsSettings {
+                settings
+                    .transition(.opacity)
+                    .zIndex(1)
             }
         }
-        .background(backdrop.ignoresSafeArea())
-        .animation(.easeInOut(duration: Motion.screen(to: model.state)), value: model.state)
+        .animation(.easeInOut(duration: Motion.tab), value: showsSettings)
         .overlay(alignment: .bottomLeading) {
             if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
-        }
-        .sheet(isPresented: $showsSettings, onDismiss: closedSettings) {
-            SettingsSheet(
-                lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
-                panel: panelSettings, haButtons: haButtons, toDo: toDo, haDashboard: haDashboard,
-                weather: weather,
-                onActivity: { settingsIdle?.activity(at: Date()) },
-                calendarSources: Self.calendarSources,
-                onCalendarColorChange: { Task { await calendar.reload() } }
-            )
         }
         .background(TouchObserver {
             model.send(.touch)
@@ -200,6 +187,9 @@ struct RootView: View {
                 Task { await calendar.reload() }
             }
         }
+        .onChange(of: showsSettings) { shows in
+            if !shows { closedSettings() }
+        }
         .onChange(of: model.state) { state in
             presence.displayStateChanged(state)
             familyFilter.displayChanged(to: state)
@@ -244,6 +234,45 @@ struct RootView: View {
             }
         case .night: ThemedNight(theme: panelSettings.settings.theme)
         }
+    }
+
+    /// What the display state shows, with any banner over it.
+    private var panel: some View {
+        ZStack {
+            stateScreen
+                // VoiceOver reads only Settings while it is open.
+                .accessibilityHidden(showsSettings)
+                .transition(.opacity)
+                .id(model.state)
+            if let banner = control.banner {
+                VStack {
+                    BannerView(banner: banner) {
+                        control.dismissBanner()
+                        model.send(.touch)
+                    }
+                    Spacer()
+                }
+                // Above a screen that is still fading out.
+                .zIndex(1)
+            }
+        }
+        .background(backdrop.ignoresSafeArea())
+        .animation(.easeInOut(duration: Motion.screen(to: model.state)), value: model.state)
+    }
+
+    private var settings: some View {
+        SettingsSheet(
+            lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
+            panel: panelSettings, haButtons: haButtons, toDo: toDo, haDashboard: haDashboard,
+            weather: weather,
+            onActivity: { settingsIdle?.activity(at: Date()) },
+            calendarSources: Self.calendarSources,
+            onCalendarColorChange: { Task { await calendar.reload() } },
+            close: { showsSettings = false }
+        )
+        // Frame is light whatever the iPad's appearance.
+        .environment(\.colorScheme, .light)
+        .accessibilityAddTraits(.isModal)
     }
 
     @ViewBuilder private var activeScreen: some View {

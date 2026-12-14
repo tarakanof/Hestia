@@ -14,11 +14,13 @@ struct CalendarColorsSection: View {
     @State private var unreachable = false
 
     var body: some View {
-        Section {
+        SettingsSection(
+            title: "Calendars",
+            footer: Text("Calendars come from Home Assistant. Each gets a colour; tap another to change it.")
+        ) {
             if let calendars {
                 if calendars.isEmpty {
-                    Text(unreachable ? "Home Assistant can't be reached right now." : "Home Assistant has no calendars yet.")
-                        .foregroundColor(.secondary)
+                    SettingsNote(text: Text(unreachable ? "Home Assistant can't be reached right now." : "Home Assistant has no calendars yet."))
                 }
                 let assigned = CalendarPalette.assign(
                     calendars.map(\.entityID), chosen: family.calendarColors(over: colors.chosen)
@@ -32,14 +34,12 @@ struct CalendarColorsSection: View {
                         for id in picked { colors.choose(nil, for: id) }
                         onChange()
                     }
+                    .buttonStyle(FrameButtonStyle(kind: .outline))
+                    .settingsRow()
                 }
             } else {
-                ProgressView()
+                SettingsWait()
             }
-        } header: {
-            Text("Calendars")
-        } footer: {
-            Text("Calendars come from Home Assistant. Each gets a colour; tap another to change it.")
         }
         .task {
             // Fresh from HA; the last load's list when HA can't be reached.
@@ -57,12 +57,13 @@ struct CalendarColorsSection: View {
             Text(calendar.name).lineLimit(1)
             Spacer(minLength: 12)
             if let owner = family.owner(of: calendar.entityID) {
-                Text("\(owner.name)'s colour").foregroundColor(.secondary).lineLimit(1)
+                Text("\(owner.name)'s colour").font(Frame.serif(16)).lineLimit(1)
                 Circle().fill(owner.swatch).frame(width: 30, height: 30).padding(4)
             } else {
                 swatches(calendar, selected: selected)
             }
         }
+        .settingsRow()
     }
 
     private func swatches(_ calendar: HACalendar, selected: Int) -> some View {
@@ -75,7 +76,7 @@ struct CalendarColorsSection: View {
                 Circle()
                     .fill(swatch.color.color)
                     .frame(width: 30, height: 30)
-                    .overlay(Circle().stroke(Color.primary, lineWidth: index == selected ? 3 : 0).padding(-4))
+                    .overlay(Circle().stroke(Frame.ink, lineWidth: index == selected ? 3 : 0).padding(-4))
                     .padding(4)
                     .contentShape(Circle())
             }

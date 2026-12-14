@@ -10,17 +10,15 @@ struct FamilySection: View {
     var onActivity: () -> Void = {}
 
     var body: some View {
-        Section {
-            NavigationLink {
+        SettingsSection(
+            footer: Text("Family members get a chip on the Calendar screen: a tap shows only their calendars, touch and hold opens their page.")
+        ) {
+            SettingsLink("Family", value: "\(panel.settings.family.members.count)") {
                 FamilySettings(
                     panel: panel, calendarSources: calendarSources, toDo: toDo, signedIn: signedIn,
                     onActivity: onActivity
                 )
-            } label: {
-                LabeledContent("Family", value: "\(panel.settings.family.members.count)")
             }
-        } footer: {
-            Text("Family members get a chip on the Calendar screen: a tap shows only their calendars, touch and hold opens their page.")
         }
     }
 }
@@ -38,41 +36,53 @@ struct FamilySettings: View {
     private var family: Family { panel.settings.family }
 
     var body: some View {
-        List {
-            Section {
-                ForEach(family.members) { member in
-                    NavigationLink {
-                        editor(for: member, isNew: false)
-                    } label: {
-                        HStack(spacing: 12) {
-                            MemberPicture(member: member, size: 32)
-                            Text(member.name)
-                            if member.layout == .bigAndSimple {
-                                Spacer()
-                                Text("Big & simple").foregroundColor(.secondary)
+        SettingsPage(title: Text("Family")) {
+            SettingsSection(
+                title: "Members",
+                footer: Text("Up to \(Family.maxMembers) members. The arrows change the order of the chips.")
+            ) {
+                let members = family.members
+                ForEach(members) { member in
+                    let index = members.firstIndex { $0.id == member.id } ?? 0
+                    HStack(spacing: 8) {
+                        NavigationLink {
+                            editor(for: member, isNew: false)
+                        } label: {
+                            HStack(spacing: 12) {
+                                MemberPicture(member: member, size: 36)
+                                Text(member.name)
+                                Spacer(minLength: 8)
+                                if member.layout == .bigAndSimple {
+                                    Text("Big & simple").font(Frame.serif(16))
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 15, weight: .heavy))
+                                    .accessibilityHidden(true)
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 8)
+                        SettingsOrderButtons(index: index, count: members.count) { from, to in
+                            onActivity()
+                            update { $0.members.move(fromOffsets: from, toOffset: to) }
                         }
                     }
+                    .settingsRow()
                 }
-                .onMove { from, to in
-                    update { $0.members.move(fromOffsets: from, toOffset: to) }
-                }
-                .onDelete { offsets in
-                    update { $0.members.remove(atOffsets: offsets) }
-                }
-                if family.members.count < Family.maxMembers {
-                    NavigationLink {
+                if members.count < Family.maxMembers {
+                    SettingsLink {
                         editor(for: newMember, isNew: true)
                     } label: {
                         Label("Add Member", systemImage: "plus")
                     }
                 }
-            } header: {
-                Text("Members")
-            } footer: {
-                Text("Up to \(Family.maxMembers) members. Drag to change the order of the chips.")
             }
-            Section {
+            SettingsSection(
+                title: "Shared Calendars",
+                footer: Text("Calendars the whole family shares. They stay on the Calendar, faded, while a member's chip is on.")
+            ) {
                 calendarToggles { id in
                     Binding(
                         get: { family.sharedCalendars.contains(id) },
@@ -85,14 +95,8 @@ struct FamilySettings: View {
                         }
                     )
                 }
-            } header: {
-                Text("Shared Calendars")
-            } footer: {
-                Text("Calendars the whole family shares. They stay on the Calendar, faded, while a member's chip is on.")
             }
         }
-        .navigationTitle("Family")
-        .toolbar { EditButton() }
         .task { calendars = await calendarSources?.choices() }
         // Fresh each visit and after each add, so it suggests a colour nobody has.
         .onAppear { newMember = Self.blank(in: family) }
@@ -103,15 +107,17 @@ struct FamilySettings: View {
     private func calendarToggles(_ binding: @escaping (String) -> Binding<Bool>) -> some View {
         if let calendars {
             if calendars.isEmpty {
-                Text("No calendars to choose from.").foregroundColor(.secondary)
+                SettingsNote(text: Text("No calendars to choose from."))
             }
             ForEach(calendars) { choice in
                 Toggle(choice.name, isOn: binding(choice.id))
+                    .toggleStyle(FrameToggleStyle())
+                    .settingsRow()
             }
         } else if calendarSources == nil {
-            Text("No calendars to choose from.").foregroundColor(.secondary)
+            SettingsNote(text: Text("No calendars to choose from."))
         } else {
-            ProgressView()
+            SettingsWait()
         }
     }
 
@@ -185,18 +191,27 @@ struct MemberEditor: View {
     private var trimmedName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: isNew ? Text("New Member") : Text(trimmedName)) {
+            Button("Save") {
+                save(draft)
+                dismiss()
+            }
+            .buttonStyle(FrameButtonStyle())
+            .disabled(trimmedName.isEmpty)
+        } content: {
+            SettingsSection {
                 HStack(spacing: 14) {
                     MemberPicture(member: draft, size: 44)
                     TextField("Name", text: $draft.name)
-                        .font(.title3)
+                        .font(Frame.serif(22))
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                         .onChange(of: draft.name) { _ in onActivity() }
+                        .frameField()
                 }
+                .settingsRow()
             }
-            Section {
+            SettingsSection(title: "Picture") {
                 TextField("Emoji", text: $emoji, prompt: Text("Type an emoji"))
                     .onChange(of: emoji) { text in
                         onActivity()
@@ -206,6 +221,8 @@ struct MemberEditor: View {
                             draft.picture = .default
                         }
                     }
+                    .frameField()
+                    .settingsRow()
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 10) {
                     ForEach(FamilyMember.Picture.symbols, id: \.self) { symbol in
                         let selected = draft.picture == .symbol(symbol)
@@ -226,10 +243,9 @@ struct MemberEditor: View {
                     }
                 }
                 .padding(.vertical, 4)
-            } header: {
-                Text("Picture")
+                .settingsRow()
             }
-            Section {
+            SettingsSection(title: "Colour", footer: Text("Their calendars take this colour.")) {
                 HStack(spacing: 6) {
                     ForEach(CalendarPalette.swatches.indices, id: \.self) { index in
                         let swatch = CalendarPalette.swatches[index]
@@ -239,7 +255,7 @@ struct MemberEditor: View {
                             Circle()
                                 .fill(swatch.color.color)
                                 .frame(width: 34, height: 34)
-                                .overlay(Circle().stroke(Color.primary, lineWidth: index == draft.color ? 3 : 0).padding(-4))
+                                .overlay(Circle().stroke(Frame.ink, lineWidth: index == draft.color ? 3 : 0).padding(-4))
                                 .padding(5)
                                 .contentShape(Circle())
                         }
@@ -248,69 +264,53 @@ struct MemberEditor: View {
                         .accessibilityAddTraits(index == draft.color ? .isSelected : [])
                     }
                 }
-            } header: {
-                Text("Colour")
-            } footer: {
-                Text("Their calendars take this colour.")
+                .settingsRow()
             }
-            Section {
+            SettingsSection(title: "Their Calendars") {
                 if let calendars {
                     if calendars.isEmpty {
-                        Text("No calendars to choose from.").foregroundColor(.secondary)
+                        SettingsNote(text: Text("No calendars to choose from."))
                     }
                     ForEach(calendars) { choice in
                         Toggle(choice.name, isOn: Binding(
                             get: { draft.calendars.contains(choice.id) },
                             set: { on in
+                                onActivity()
                                 draft.calendars.removeAll { $0 == choice.id }
                                 if on { draft.calendars.append(choice.id) }
                             }
                         ))
+                        .toggleStyle(FrameToggleStyle())
+                        .settingsRow()
                     }
                 } else {
-                    Text("The calendars can't be read right now.").foregroundColor(.secondary)
+                    SettingsNote(text: Text("The calendars can't be read right now."))
                 }
-            } header: {
-                Text("Their Calendars")
             }
-            Section {
+            SettingsSection(
+                title: "To-do List",
+                footer: Text("Shown on their page; anyone at the panel can tick items done. Use a Local To-do list, which reaches the panel at once.")
+            ) {
                 toDoPicker
-            } header: {
-                Text("To-do List")
-            } footer: {
-                Text("Shown on their page; anyone at the panel can tick items done. Use a Local To-do list, which reaches the panel at once.")
             }
-            Section {
-                Picker("Page", selection: $draft.layout) {
-                    Text("Standard").tag(FamilyMember.Layout.standard)
-                    Text("Big & simple").tag(FamilyMember.Layout.bigAndSimple)
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Their Page")
-            } footer: {
-                Text("Big & simple is for a child: larger type, today first, fewer details.")
+            SettingsSection(
+                title: "Their Page",
+                footer: Text("Big & simple is for a child: larger type, today first, fewer details.")
+            ) {
+                SettingsSegments(selection: $draft.layout, options: [
+                    (.standard, "Standard"), (.bigAndSimple, "Big & simple"),
+                ])
+                .settingsRow()
             }
             if let remove {
-                Section {
-                    Button("Remove Member", role: .destructive) { confirmsRemove = true }
-                }
-                .confirmationDialog("Remove \(trimmedName)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-                    Button("Remove", role: .destructive) {
-                        remove()
-                        dismiss()
+                Button("Remove Member") { confirmsRemove = true }
+                    .buttonStyle(FrameButtonStyle(kind: .destructive))
+                    .confirmationDialog("Remove \(trimmedName)?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+                        Button("Remove", role: .destructive) {
+                            remove()
+                            dismiss()
+                        }
                     }
-                }
-            }
-        }
-        .navigationTitle(isNew ? Text("New Member") : Text(trimmedName))
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    save(draft)
-                    dismiss()
-                }
-                .disabled(trimmedName.isEmpty)
             }
         }
         .task { if signedIn { await toDo.loadCatalog() } }
@@ -320,24 +320,31 @@ struct MemberEditor: View {
         if signedIn {
             switch toDo.catalog {
             case .idle, .loading:
-                ProgressView()
+                SettingsWait()
             case .failed:
-                Text("Couldn't get the lists from Home Assistant.").foregroundColor(.red)
-                if let list = draft.toDoList { Text(verbatim: list).foregroundColor(.secondary) }
+                SettingsNote(text: Text("Couldn't get the lists from Home Assistant."), isProblem: true)
+                if let list = draft.toDoList { SettingsNote(text: Text(verbatim: list)) }
             case .loaded(let lists):
-                Picker("List", selection: $draft.toDoList) {
-                    Text("None").tag(String?.none)
-                    ForEach(lists) { list in
-                        Text(list.name).tag(Optional(list.entityID))
-                    }
-                    // A list HA no longer has stays chosen until changed.
-                    if let chosen = draft.toDoList, !lists.contains(where: { $0.entityID == chosen }) {
-                        Text(verbatim: chosen).tag(Optional(chosen))
+                SettingsMenu(label: "List", value: listTitle(in: lists)) {
+                    Picker("List", selection: $draft.toDoList) {
+                        Text("None").tag(String?.none)
+                        ForEach(lists) { list in
+                            Text(list.name).tag(Optional(list.entityID))
+                        }
+                        // A list HA no longer has stays chosen until changed.
+                        if let chosen = draft.toDoList, !lists.contains(where: { $0.entityID == chosen }) {
+                            Text(verbatim: chosen).tag(Optional(chosen))
+                        }
                     }
                 }
             }
         } else {
-            Text("To-do lists come from Home Assistant. Sign in to choose one.").foregroundColor(.secondary)
+            SettingsNote(text: Text("To-do lists come from Home Assistant. Sign in to choose one."))
         }
+    }
+
+    private func listTitle(in lists: [HAToDoList]) -> String {
+        guard let chosen = draft.toDoList else { return String(localized: "None") }
+        return lists.first { $0.entityID == chosen }?.name ?? chosen
     }
 }
