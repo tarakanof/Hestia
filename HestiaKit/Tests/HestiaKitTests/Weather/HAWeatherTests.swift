@@ -281,3 +281,38 @@ struct HAWeatherSourceTests {
         await #expect(throws: WeatherError.malformed) { try await source(transport).homeLocation() }
     }
 }
+
+/// How much falls, from the forecast's `precipitation` in the entity's
+/// `precipitation_unit`.
+struct HAWeatherAmountTests {
+    private func report(unit: String?, amount: String) async throws -> WeatherReport {
+        let transport = WeatherTransport()
+        let unit = unit.map { #""precipitation_unit":"\#($0)","# } ?? ""
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"rainy","attributes":{"temperature":5,"temperature_unit":"°C",\(unit)"supported_features":1}}
+            """)
+        transport.answer(forecasts, """
+            {"service_response":{"weather.home":{"forecast":[{"datetime":"2026-12-08","temperature":6,"precipitation":\(amount)}]}}}
+            """)
+        return try await source(transport, entity: "weather.home").report()
+    }
+
+    @Test func readsMillimetres() async throws {
+        #expect(try await report(unit: "mm", amount: "2.4").days.first?.precipitationAmount == 2.4)
+    }
+
+    @Test func convertsInches() async throws {
+        let amount = try await report(unit: "in", amount: "1").days.first?.precipitationAmount
+
+        #expect(abs(try #require(amount) - 25.4) < 0.001)
+    }
+
+    @Test(arguments: [nil, "furlong"])
+    func leavesOutAnAmountInNoKnownUnit(_ unit: String?) async throws {
+        #expect(try await report(unit: unit, amount: "2.4").days.first?.precipitationAmount == nil)
+    }
+
+    @Test func failsClosedOnANegativeAmount() async {
+        await #expect(throws: WeatherError.malformed) { try await report(unit: "mm", amount: "-1") }
+    }
+}

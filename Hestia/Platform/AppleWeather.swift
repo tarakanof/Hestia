@@ -30,7 +30,8 @@ struct AppleWeather: HestiaWeatherSource {
                 HourForecast(
                     date: $0.date, temperature: $0.temperature.celsius,
                     condition: HestiaWeatherCondition($0.condition),
-                    precipitationChance: $0.precipitationChance, isDaylight: $0.isDaylight
+                    precipitationChance: $0.precipitationChance, isDaylight: $0.isDaylight,
+                    precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value)
                 )
             },
             days: daily.forecast.map {
@@ -38,7 +39,8 @@ struct AppleWeather: HestiaWeatherSource {
                     date: $0.date, high: $0.highTemperature.celsius, low: $0.lowTemperature.celsius,
                     condition: HestiaWeatherCondition($0.condition),
                     precipitationChance: $0.precipitationChance,
-                    sunrise: $0.sun.sunrise, sunset: $0.sun.sunset
+                    sunrise: $0.sun.sunrise, sunset: $0.sun.sunset,
+                    precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value)
                 )
             },
             provider: .apple,

@@ -26,7 +26,7 @@ enum Motion {
     /// doesn't dip to black halfway through.
     static func backdrop(_ state: DisplayState, screen: PanelScreen, theme: Theme) -> Color {
         if state == .night { return .black }
-        if state == .active, screen == .weather || screen == .dashboard { return Frame.paper }
+        if state == .active, screen == .dashboard { return Frame.paper }
         return switch theme {
         case .frame: Frame.paper
         case .paper: Paper.paper

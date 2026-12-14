@@ -874,6 +874,16 @@
         }
       }
     },
+    "Evening" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вечером"
+          }
+        }
+      }
+    },
     "Every few seconds Hestia takes one picture with the front camera and checks it for a person, here on the iPad. Pictures are never kept or sent. At night only a touch wakes the panel, unless “Also at night” is on." : {
       "localizations" : {
         "ru" : {
@@ -930,6 +940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ощущается %@"
+          }
+        }
+      }
+    },
+    "Feels like %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ощущается как %@"
           }
         }
       }
@@ -1457,12 +1477,32 @@
         }
       }
     },
+    "NEXT 24 HOURS" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
+          }
+        }
+      }
+    },
     "Next 7 days" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ближайшие 7 дней"
+          }
+        }
+      }
+    },
+    "Next days" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ближайшие дни"
           }
         }
       }
@@ -1667,6 +1707,16 @@
         }
       }
     },
+    "Now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас"
+          }
+        }
+      }
+    },
     "NOW" : {
       "localizations" : {
         "ru" : {
@@ -1837,6 +1887,16 @@
         }
       }
     },
+    "Overnight" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ночью"
+          }
+        }
+      }
+    },
     "Page" : {
       "localizations" : {
         "ru" : {
@@ -1973,6 +2033,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дождь с %@."
+          }
+        }
+      }
+    },
+    "Rain today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь сегодня"
           }
         }
       }
@@ -2277,6 +2347,16 @@
         }
       }
     },
+    "Snow today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег сегодня"
+          }
+        }
+      }
+    },
     "Snow until %@." : {
       "localizations" : {
         "ru" : {
@@ -2457,16 +2537,6 @@
         }
       }
     },
-    "THE WEEK" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "НЕДЕЛЯ"
-          }
-        }
-      }
-    },
     "Their Calendars" : {
       "localizations" : {
         "ru" : {
@@ -2517,12 +2587,32 @@
         }
       }
     },
+    "This afternoon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Днём"
+          }
+        }
+      }
+    },
     "This iPad's front camera isn't available to Hestia." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фронтальная камера этого iPad недоступна для Hestia."
+          }
+        }
+      }
+    },
+    "This morning" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Утром"
           }
         }
       }
@@ -2607,16 +2697,6 @@
         }
       }
     },
-    "Today by the hour" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сегодня по часам"
-          }
-        }
-      }
-    },
     "Tomorrow" : {
       "localizations" : {
         "ru" : {
@@ -2643,6 +2723,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завтра %@"
+          }
+        }
+      }
+    },
+    "Tomorrow afternoon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра днём"
+          }
+        }
+      }
+    },
+    "Tomorrow morning" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра утром"
           }
         }
       }
@@ -3033,6 +3133,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Объект погоды"
+          }
+        }
+      }
+    },
+    "weather.dry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без осадков"
           }
         }
       }

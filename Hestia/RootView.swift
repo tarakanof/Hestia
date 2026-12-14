@@ -241,7 +241,13 @@ struct RootView: View {
                 ZStack {
                     activeScreen
                         .transition(.opacity)
-                        .id(model.screen)
+                        // Weather is a window over Home, which stays as it is.
+                        .id(model.screen.railItem)
+                    if model.screen == .weather {
+                        WeatherWindow(weather: weather) { model.show(.today) }
+                            .transition(.opacity)
+                            .zIndex(1)
+                    }
                 }
                 .background(backdrop)
                 .animation(.easeInOut(duration: Motion.tab), value: model.screen)
@@ -252,7 +258,7 @@ struct RootView: View {
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today:
+        case .today, .weather:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, openWeather: { model.show(.weather) }
@@ -262,7 +268,6 @@ struct RootView: View {
                 calendar: calendar, toDo: toDo, theme: panelSettings.settings.theme,
                 family: panelSettings.settings.family, filter: $familyFilter
             )
-        case .weather: WeatherScreen(weather: weather)
         case .dashboard:
             HomeAssistantScreen(
                 homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings
@@ -272,6 +277,7 @@ struct RootView: View {
 
     private func openSettings() {
         model.send(.touch)
+        model.closeWeather()
         settingsIdle = SettingsIdle(openedAt: Date())
         showsSettings = true
         Log.app.notice("settings opened")

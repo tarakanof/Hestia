@@ -88,6 +88,11 @@ final class DisplayModel: ObservableObject {
         }
     }
 
+    /// Leaving for Settings, over whatever screen: the Weather window closes.
+    func closeWeather() {
+        if screen == .weather { show(.today) }
+    }
+
     /// A tap that leads to a screen: that is a touch, and opens it.
     func show(_ screen: PanelScreen) {
         send(.touch)

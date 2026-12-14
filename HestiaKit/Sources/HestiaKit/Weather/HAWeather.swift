@@ -40,6 +40,9 @@ public enum HAWeather {
     struct Current {
         var now: WeatherNow
         var unit: UnitTemperature
+        /// Millimetres in one unit of the forecast's `precipitation`; nil when
+        /// the entity names no unit Hestia knows, and amounts are left out.
+        var precipitationScale: Double?
         var supportsDaily: Bool
         var supportsHourly: Bool
         var attribution: String?
@@ -66,6 +69,7 @@ public enum HAWeather {
                 isDaylight: entity.state == "clear-night" ? false : nil
             ),
             unit: unit,
+            precipitationScale: precipitationScale(entity.attributes["precipitation_unit"]?.string),
             supportsDaily: features & 1 != 0,
             supportsHourly: features & 2 != 0,
             attribution: entity.attributes["attribution"]?.string
@@ -79,13 +83,15 @@ public enum HAWeather {
         var temperature: Double
         var low: Double?
         var chance: Double?
+        var amount: Double?
         var isDaylight: Bool?
     }
 
     /// `calendar` reads a date-only `datetime` ("2026-12-09", as some
     /// integrations send for daily forecasts) as the start of that day.
     static func forecast(
-        from data: Data, entity: String, unit: UnitTemperature, calendar: Calendar, daily: Bool
+        from data: Data, entity: String, unit: UnitTemperature, precipitationScale: Double?,
+        calendar: Calendar, daily: Bool
     ) throws -> [Entry] {
         struct Item: Decodable {
             var datetime: String
@@ -93,6 +99,7 @@ public enum HAWeather {
             var temperature: Double
             var templow: Double?
             var precipitation_probability: Double?
+            var precipitation: Double?
             var is_daytime: Bool?
         }
         struct Forecast: Decodable { var forecast: [Item] }
@@ -108,12 +115,14 @@ public enum HAWeather {
                 guard (0...100).contains(value) else { throw WeatherError.malformed }
                 return value / 100
             }
+            if let value = item.precipitation, !(value.isFinite && value >= 0) { throw WeatherError.malformed }
             return Entry(
                 date: date,
                 condition: item.condition.map(WeatherCondition.init(homeAssistant:)) ?? .unknown,
                 temperature: celsius(item.temperature, unit),
                 low: item.templow.map { celsius($0, unit) },
                 chance: chance,
+                amount: item.precipitation.flatMap { value in precipitationScale.map { value * $0 } },
                 isDaylight: item.condition == "clear-night" ? false : item.is_daytime
             )
         }
@@ -135,6 +144,14 @@ public enum HAWeather {
         switch symbol {
         case "°C": .celsius
         case "°F": .fahrenheit
+        default: nil
+        }
+    }
+
+    private static func precipitationScale(_ symbol: String?) -> Double? {
+        switch symbol {
+        case "mm": 1
+        case "in": 25.4
         default: nil
         }
     }
@@ -192,18 +209,18 @@ public struct HAWeatherSource: WeatherSource {
         var hours: [HourForecast] = []
         var days: [DayForecast] = []
         if current.supportsHourly {
-            hours = try await forecast(entity, type: "hourly", unit: current.unit).map {
+            hours = try await forecast(entity, type: "hourly", current: current).map {
                 HourForecast(
                     date: $0.date, temperature: $0.temperature, condition: $0.condition,
-                    precipitationChance: $0.chance, isDaylight: $0.isDaylight
+                    precipitationChance: $0.chance, isDaylight: $0.isDaylight, precipitationAmount: $0.amount
                 )
             }
         }
         if current.supportsDaily {
-            days = try await forecast(entity, type: "daily", unit: current.unit).map {
+            days = try await forecast(entity, type: "daily", current: current).map {
                 DayForecast(
                     date: calendar.startOfDay(for: $0.date), high: $0.temperature, low: $0.low,
-                    condition: $0.condition, precipitationChance: $0.chance
+                    condition: $0.condition, precipitationChance: $0.chance, precipitationAmount: $0.amount
                 )
             }
         }
@@ -234,14 +251,17 @@ public struct HAWeatherSource: WeatherSource {
         return first.id
     }
 
-    private func forecast(_ entity: String, type: String, unit: UnitTemperature) async throws -> [HAWeather.Entry] {
+    private func forecast(
+        _ entity: String, type: String, current: HAWeather.Current
+    ) async throws -> [HAWeather.Entry] {
         let body = try JSONSerialization.data(withJSONObject: ["entity_id": entity, "type": type], options: [.sortedKeys])
         let (data, http) = try await session.send(
             path: "/api/services/weather/get_forecasts?return_response", method: "POST", body: body
         )
         try check(http, missing: .noEntity)
         return try HAWeather.forecast(
-            from: data, entity: entity, unit: unit, calendar: calendar, daily: type == "daily"
+            from: data, entity: entity, unit: current.unit, precipitationScale: current.precipitationScale,
+            calendar: calendar, daily: type == "daily"
         )
     }
 

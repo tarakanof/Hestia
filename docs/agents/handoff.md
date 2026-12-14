@@ -246,8 +246,8 @@ for a shared one, else the calendar's name.
 
 Slots for the next issues: `GlanceContent.people` (an optional view at the
 right of the top row, for #51) and `HomeCardColumn` (Countdown, #52, goes
-above the weather card). How Home opens Weather is unchanged (`opensWeather`,
-for #54 to replace).
+above the weather card). How Home opens Weather is unchanged: it opens #54's
+Weather window.
 
 **Files changed.** `HestiaKit/Sources/HestiaKit/Home/HomeLayout.swift` (new:
 lead wording, timeline, hour columns, curve) and its tests;
@@ -270,9 +270,40 @@ shrink to 75 % before they cut off. Not yet seen on the wall iPad.
 
 **Next action.** Owner check on the wall iPad (the PR's steps), then #51 and #52.
 
-**Follow-ups.** #51 People column, #52 Countdown card, #54 Weather window.
+**Follow-ups.** #51 People column, #52 Countdown card.
 
 **Docs updated.** `CONTEXT.md` (Home, Glance), this file.
+
+## Weather window (#54)
+
+**Summary.** The Weather screen is gone; a tap on Home's weather opens a
+**window** over Home, right of the rail: now, four day periods (dry, or chance
+and amount), the next 24 hours with a temperature line and rain bars, the next
+days and today's rain. × or a rail item closes it, as does leaving Active.
+`PanelScreen.weather` stays, so Home's tap and HA's `wake` are unchanged.
+Forecasts now carry rain amounts (`precipitationAmount`, mm): Apple Weather's,
+or HA's `precipitation` in the entity's `precipitation_unit` (another unit
+drops the amounts). Sunrise, sunset and the serif note are no longer in it.
+
+**Files changed.** HestiaKit: `Weather/WeatherPeriods.swift` (new),
+`WeatherReport.swift`, `HAWeather.swift`, `WeatherRefresh.swift` (`range`,
+`rain` text), tests. App: `Screens/WeatherWindow.swift` (replaces
+`WeatherScreen.swift`), `RootView.swift`, `Motion.swift`,
+`Platform/AppleWeather.swift`, `App/DebugOptions.swift`,
+`Localizable.xcstrings`, tests; `CONTEXT.md`.
+
+**Tests run.** `./scripts/check.sh` green; `l10n-missing.sh` prints nothing;
+`rail-frame-weather*` snapshots looked at in en and ru; opened and closed by
+tap in the simulator.
+
+**Risks.** Not looked at on the wall iPad, and rain amounts are untried against
+a real HA and WeatherKit.
+
+**Next action.** Owner check on the wall iPad (the #54 PR's steps).
+
+**Follow-ups.** #60 (a way to the window from Paper and Dial).
+
+**Docs updated.** `CONTEXT.md` (Weather window, Day period), this file.
 
 ## Frame rail (#49)
 
