@@ -80,6 +80,64 @@ struct CalendarPageTests {
     }
 }
 
+/// Day and 3 days (#53): today first, paged by their own length.
+struct DayPageTests {
+    @Test func showsOneDayFromTodayAndPagesByADay() {
+        let page = CalendarPage.current(.day, now: day(8, 14, 35), calendar: monday)
+
+        #expect(page.range(calendar: monday) == DateInterval(start: day(8), end: day(9)))
+        #expect(page.next(calendar: monday).anchor == day(9))
+        #expect(page.previous(calendar: monday).anchor == day(7))
+    }
+
+    @Test func showsThreeDaysFromTodayAndPagesByThree() {
+        let page = CalendarPage.current(.threeDays, now: day(8, 14, 35), calendar: monday)
+
+        #expect(page.range(calendar: monday) == DateInterval(start: day(8), end: day(11)))
+        #expect(page.next(calendar: monday).anchor == day(11))
+        #expect(page.previous(calendar: monday).anchor == day(5))
+    }
+
+    @Test func knowsOnlyTodaysPageAsTheCurrentOne() {
+        let now = day(8, 14)
+        let threeDays = CalendarPage.current(.threeDays, now: now, calendar: monday)
+
+        #expect(threeDays.contains(now, calendar: monday))
+        #expect(!threeDays.next(calendar: monday).contains(now, calendar: monday))
+        #expect(!CalendarPage.current(.day, now: now, calendar: monday).next(calendar: monday).contains(now, calendar: monday))
+    }
+
+    @Test func switchingToADayKeepsThePlaceInTime() {
+        let now = day(8, 14)
+        let nextMonth = CalendarPage.current(.month, now: now, calendar: monday).next(calendar: monday)
+
+        // Another month: its first day. Today's week: today.
+        #expect(nextMonth.switched(to: .day, now: now, calendar: monday).anchor == day(32))
+        let week = CalendarPage.current(.week, now: now, calendar: monday)
+        #expect(week.switched(to: .threeDays, now: now, calendar: monday).anchor == day(8))
+        // And from 3 days back to the week that holds its first day.
+        let later = CalendarPage(mode: .threeDays, anchor: day(15))
+        #expect(later.switched(to: .week, now: now, calendar: monday).anchor == day(14))
+    }
+}
+
+/// Each theme offers its own views; a view it lacks shows as its Week (#53).
+struct CalendarModesByThemeTests {
+    @Test func frameOffersDayThreeDaysWeekAndMonth() {
+        #expect(Theme.frame.calendarModes == [.day, .threeDays, .week, .month])
+        #expect(Theme.paper.calendarModes == [.agenda, .week, .month])
+        #expect(Theme.dial.calendarModes == [.agenda, .week, .month])
+    }
+
+    @Test func aViewTheThemeLacksShowsAsItsWeek() {
+        #expect(Theme.frame.calendarMode(.agenda) == .week)
+        #expect(Theme.frame.calendarMode(.day) == .day)
+        #expect(Theme.paper.calendarMode(.day) == .week)
+        #expect(Theme.dial.calendarMode(.threeDays) == .week)
+        #expect(Theme.dial.calendarMode(.agenda) == .agenda)
+    }
+}
+
 struct CalendarPageChangeTests {
     private let week = CalendarPage.current(.week, now: day(8, 14), calendar: monday)
 
@@ -111,6 +169,41 @@ struct WeekLayoutTests {
         #expect(layout.days[1].isToday)
         #expect(layout.days[1].blocks.map(\.event.title) == ["Dentist"])
         #expect(layout.days[5].blocks.map(\.event.title) == ["Market"])
+    }
+
+    @Test func laysOutOneDay() {
+        let layout = WeekLayout.make([
+            event("Dentist", day(8, 10), day(8, 11)),
+            event("Market", day(9, 10), day(9, 12)),
+            event("Recycling", day(8), day(9), allDay: true),
+        ], start: day(8), days: 1, now: day(8, 9), calendar: monday)
+
+        #expect(layout.days.map(\.day) == [day(8)])
+        #expect(layout.days[0].isToday)
+        #expect(layout.days[0].blocks.map(\.event.title) == ["Dentist"])
+        #expect(layout.days[0].allDay.map(\.title) == ["Recycling"])
+    }
+
+    @Test func laysOutThreeDaysFromAnyWeekday() {
+        let layout = WeekLayout.make([
+            event("Choir", day(9, 18), day(9, 19)),
+            event("Football", day(9, 18, 30), day(9, 19, 30)),
+            event("Market", day(12, 10), day(12, 12)),
+        ], start: day(9), days: 3, now: day(8, 9), calendar: monday)
+
+        #expect(layout.days.map(\.day) == [day(9), day(10), day(11)])
+        #expect(layout.days.map(\.isToday) == [false, false, false])
+        #expect(layout.days[0].blocks.map(\.column) == [0, 1])
+        #expect(layout.days[0].blocks.map(\.columns) == [2, 2])
+        // Saturday's market is off the page.
+        #expect(layout.days.allSatisfy { !$0.blocks.contains { $0.event.title == "Market" } })
+    }
+
+    @Test func widensTheHoursOnlyForTheDaysShown() {
+        let events = [event("Gym", day(10, 5, 30), day(10, 6, 30))]
+
+        #expect(WeekLayout.make(events, start: day(8), days: 1, now: day(8, 9), calendar: monday).hours == 7...23)
+        #expect(WeekLayout.make(events, start: day(8), days: 3, now: day(8, 9), calendar: monday).hours == 5...23)
     }
 
     @Test func setsOverlappingEventsSideBySide() {

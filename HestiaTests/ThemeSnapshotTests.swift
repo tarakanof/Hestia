@@ -4,15 +4,17 @@ import Testing
 import UIKit
 @testable import Hestia
 
-/// Draws Ambient, Glance, Night and the Calendar pages (Agenda, Week, Month)
-/// in every theme at the wall iPad's size (1024 × 768 points) with the sample
-/// calendar at 14:35. With
+/// Draws Ambient, Glance, Night and the Calendar pages in every theme at the
+/// wall iPad's size (1024 × 768 points) with the sample calendar at 14:35;
+/// Frame's Calendar also at the narrower width a left rail leaves (#49, #53). With
 /// `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` set for `xcodebuild test`, the
 /// pictures are written there for review; run with `-testLanguage ru` for the
 /// Russian ones.
 @MainActor
 struct ThemeSnapshotTests {
     private static let size = CGSize(width: 1024, height: 768)
+    /// The width left beside a left rail of up to 160 pt.
+    private static let narrow: CGFloat = 864
 
     private static var now: Date {
         Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)!
@@ -30,9 +32,11 @@ struct ThemeSnapshotTests {
     nonisolated static let names = [
         "frame-glance", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
-        "frame-agenda", "frame-week", "frame-week-across-months", "frame-month", "paper-agenda", "paper-week", "paper-month",
+        "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
+        "frame-event-card", "frame-event-card-all-day", "frame-day-narrow", "frame-three-days-narrow",
+        "frame-week-narrow", "frame-month-narrow", "paper-agenda", "paper-week", "paper-month",
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
-        "frame-week-family", "frame-agenda-filtered", "paper-week-filtered", "dial-agenda-filtered",
+        "frame-week-family", "frame-three-days-filtered", "paper-week-filtered", "dial-agenda-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "frame-person-big-long-list",
     ]
@@ -58,6 +62,14 @@ struct ThemeSnapshotTests {
         )
     }
 
+    /// Frame's Calendar with the card of the sample event called `title` open.
+    private static func card(_ mode: CalendarMode, _ title: String) -> AnyView {
+        var shown = CalendarSample.shown(mode, now: now, calendar: .current)
+        shown.family = FamilySample.family
+        shown.opened = shown.events.first { $0.title == title }
+        return AnyView(ThemedCalendar(theme: .frame, shown: shown))
+    }
+
     private static func calendar(_ theme: Theme, _ mode: CalendarMode, access: CalendarAccess = .granted) -> AnyView {
         AnyView(
             ThemedCalendar(theme: theme, shown: CalendarSample.shown(mode, now: now, access: access, calendar: .current))
@@ -79,12 +91,19 @@ struct ThemeSnapshotTests {
         ("dial-night", AnyView(DialNight(now: now))),
         ("paper-glance-calendars-off", AnyView(PaperGlance(now: now, access: .denied, days: days(2)))),
         ("dial-glance-calendars-off", AnyView(DialGlance(now: now, access: .denied, days: days(2), calendar: .current))),
-        ("frame-agenda", calendar(.frame, .agenda)),
+        ("frame-day", calendar(.frame, .day)),
+        ("frame-three-days", calendar(.frame, .threeDays)),
         ("frame-week", calendar(.frame, .week)),
         ("frame-week-across-months", AnyView(
             ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
         )),
         ("frame-month", calendar(.frame, .month)),
+        ("frame-event-card", card(.week, "Swimming")),
+        ("frame-event-card-all-day", card(.month, "Dad in Berlin")),
+        ("frame-day-narrow", calendar(.frame, .day)),
+        ("frame-three-days-narrow", calendar(.frame, .threeDays)),
+        ("frame-week-narrow", calendar(.frame, .week)),
+        ("frame-month-narrow", calendar(.frame, .month)),
         ("paper-agenda", calendar(.paper, .agenda)),
         ("paper-week", calendar(.paper, .week)),
         ("paper-month", calendar(.paper, .month)),
@@ -94,7 +113,7 @@ struct ThemeSnapshotTests {
         ("paper-calendar-off", calendar(.paper, .week, access: .denied)),
         ("dial-calendar-off", calendar(.dial, .week, access: .denied)),
         ("frame-week-family", family(.frame, .week)),
-        ("frame-agenda-filtered", family(.frame, .agenda, filter: FamilySample.mila)),
+        ("frame-three-days-filtered", family(.frame, .threeDays, filter: FamilySample.mila)),
         ("paper-week-filtered", family(.paper, .week, filter: FamilySample.mum)),
         ("dial-agenda-filtered", family(.dial, .agenda, filter: FamilySample.dad)),
         ("frame-month-filtered", family(.frame, .month, filter: FamilySample.mila)),
@@ -110,10 +129,11 @@ struct ThemeSnapshotTests {
     @Test(arguments: names)
     func drawsAtTheWallIPadsSize(name: String) throws {
         let view = try #require(Self.screens.first { $0.0 == name }?.1)
-        let renderer = ImageRenderer(content: view.frame(width: Self.size.width, height: Self.size.height))
+        let size = name.hasSuffix("-narrow") ? CGSize(width: Self.narrow, height: Self.size.height) : Self.size
+        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
         renderer.scale = 2
         let image = try #require(renderer.uiImage)
-        #expect(image.size == Self.size)
+        #expect(image.size == size)
 
         if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
             let language = Locale.current.language.languageCode?.identifier ?? "en"

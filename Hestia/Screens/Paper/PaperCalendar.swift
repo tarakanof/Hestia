@@ -21,7 +21,9 @@ struct PaperCalendar: View {
                 } else {
                     switch shown.page.mode {
                     case .agenda: PaperAgenda(shown: shown)
-                    case .week: PaperWeek(shown: shown)
+                    // Day and 3 days are Frame's; `Theme.calendarMode` never
+                    // hands them here (#53).
+                    case .day, .threeDays, .week: PaperWeek(shown: shown)
                     case .month: PaperMonth(shown: shown)
                     }
                 }
@@ -58,7 +60,7 @@ private struct PaperCalendarHeader: View {
             .opacity(shown.isCurrent ? 0.35 : 1)
             .disabled(shown.isCurrent)
             Rectangle().fill(Paper.rule).frame(width: 1, height: 22).padding(.horizontal, 6)
-            ForEach(CalendarMode.allCases, id: \.self) { mode in
+            ForEach(Theme.paper.calendarModes, id: \.self) { mode in
                 let selected = mode == shown.page.mode
                 Button { shown.select(mode) } label: {
                     Text(mode.title)

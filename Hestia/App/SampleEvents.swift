@@ -38,8 +38,8 @@ enum SampleEvents {
             let base = calendar.date(byAdding: .day, value: plusDays, to: day)!
             return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: base)!
         }
-        func timed(_ title: String, _ start: Date, _ end: Date, _ who: Person) -> CalendarEvent {
-            event(title, start, end, who, allDay: false)
+        func timed(_ title: String, _ start: Date, _ end: Date, _ who: Person, at place: String? = nil) -> CalendarEvent {
+            event(title, start, end, who, allDay: false, place: place)
         }
         func allDay(_ title: String, days: Int, _ who: Person) -> CalendarEvent {
             event(title, day, calendar.date(byAdding: .day, value: days, to: day)!, who, allDay: true)
@@ -50,16 +50,16 @@ enum SampleEvents {
             return [
                 allDay("Recycling day", days: 1, family),
                 timed("School run", at(8), at(8, 45), dad),
-                timed("Dentist", at(10), at(11), mila),
+                timed("Dentist", at(10), at(11), mila, at: "Smile Clinic, 2nd floor"),
                 timed("Lunch with Anna", at(13), at(14), mum),
-                timed("Swimming", at(16, 30), at(17, 30), mila),
-                timed("Dinner at the Petrovs", at(19), at(21), family),
+                timed("Swimming", at(16, 30), at(17, 30), mila, at: "City pool"),
+                timed("Dinner at the Petrovs", at(19), at(21), family, at: "12 Linden Street"),
             ]
         case 1:
             return [
                 allDay("Dad in Berlin", days: 3, dad),
                 timed("Piano lesson", at(9), at(9, 45), mila),
-                timed("Football", at(18), at(19), mila),
+                timed("Football", at(18), at(19), mila, at: "Park field"),
                 timed("Parent meeting", at(18, 30), at(19, 30), mum),
                 timed("Choir", at(18, 45), at(20, 15), family),
             ]
@@ -78,7 +78,7 @@ enum SampleEvents {
             ]
         case 3:
             return [
-                timed("Market", at(10), at(12), family),
+                timed("Market", at(10), at(12), family, at: "Town square"),
                 timed("Birthday party — Lena", at(15), at(17), mila),
             ]
         case 4:
@@ -102,11 +102,13 @@ enum SampleEvents {
         }
     }
 
-    private static func event(_ title: String, _ start: Date, _ end: Date, _ who: Person, allDay: Bool) -> CalendarEvent {
+    private static func event(
+        _ title: String, _ start: Date, _ end: Date, _ who: Person, allDay: Bool, place: String? = nil
+    ) -> CalendarEvent {
         CalendarEvent(
             id: "\(who.entityID)|\(title)|\(start.timeIntervalSinceReferenceDate)",
             title: title, start: start, end: end, isAllDay: allDay,
-            calendarID: who.entityID, calendarTitle: who.name, color: who.color
+            calendarID: who.entityID, calendarTitle: who.name, color: who.color, location: place
         )
     }
 }

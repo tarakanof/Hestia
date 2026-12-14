@@ -94,8 +94,18 @@ struct HACalendarEventTests {
         #expect(read == [CalendarEvent(
             id: "calendar.family|abc|2026-12-08T17:30:00+01:00", title: "Swimming",
             start: at(16, 30), end: at(17, 30), isAllDay: false,
-            calendarID: "calendar.family", calendarTitle: "Family", color: violet
+            calendarID: "calendar.family", calendarTitle: "Family", color: violet, location: "Pool"
         )])
+    }
+
+    @Test func readsABlankOrMissingPlaceAsNone() throws {
+        let json = #"""
+        [{"summary": "A", "start": {"date": "2026-12-08"}, "end": {"date": "2026-12-09"}, "location": "  "},
+         {"summary": "B", "start": {"date": "2026-12-08"}, "end": {"date": "2026-12-09"}, "location": null},
+         {"summary": "C", "start": {"date": "2026-12-08"}, "end": {"date": "2026-12-09"}, "location": 7}]
+        """#
+
+        #expect(try events(json).map(\.location) == [nil, nil, nil])
     }
 
     @Test func readsFractionalSecondsAndZulu() throws {

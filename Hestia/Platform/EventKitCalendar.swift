@@ -49,7 +49,8 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
             isAllDay: event.isAllDay,
             calendarID: event.calendar?.calendarIdentifier ?? "",
             calendarTitle: event.calendar?.title ?? "",
-            color: color(event.calendar?.cgColor)
+            color: color(event.calendar?.cgColor),
+            location: event.location
         )
     }
 

@@ -1,16 +1,29 @@
 import Foundation
 
-/// The Calendar screen's three views.
+/// The Calendar screen's views. Each theme offers some of them
+/// (`Theme.calendarModes`).
 public enum CalendarMode: String, CaseIterable, Sendable {
-    case agenda, week, month
+    case agenda, day, threeDays, week, month
+
+    /// The days a time-grid view shows side by side; nil for the agenda and
+    /// the month.
+    public var dayCount: Int? {
+        switch self {
+        case .day: 1
+        case .threeDays: 3
+        case .week: 7
+        case .agenda, .month: nil
+        }
+    }
 }
 
 /// One page of the Calendar screen: which view, and where it starts. Weeks
 /// start on the locale's first weekday (`Calendar.firstWeekday`).
 public struct CalendarPage: Hashable, Sendable {
     public var mode: CalendarMode
-    /// The first day shown: today for the agenda, the week's first day, or the
-    /// month's first day.
+    /// The first day shown: the day itself for the agenda, Day and 3 days
+    /// (today on the current page), the week's first day, or the month's
+    /// first day.
     public var anchor: Date
 
     public init(mode: CalendarMode, anchor: Date) {
@@ -43,8 +56,8 @@ public struct CalendarPage: Hashable, Sendable {
     /// whole weeks its grid shows.
     public func range(calendar: Calendar) -> DateInterval {
         switch mode {
-        case .agenda, .week:
-            return DateInterval(start: anchor, end: calendar.date(byAdding: .day, value: 7, to: anchor)!)
+        case .agenda, .day, .threeDays, .week:
+            return DateInterval(start: anchor, end: calendar.date(byAdding: .day, value: length, to: anchor)!)
         case .month:
             let month = calendar.dateInterval(of: .month, for: anchor)!
             let first = Self.weekStart(month.start, calendar)
@@ -69,15 +82,18 @@ public struct CalendarPage: Hashable, Sendable {
     private func moved(_ step: Int, _ calendar: Calendar) -> CalendarPage {
         let next: Date
         switch mode {
-        case .agenda, .week: next = calendar.date(byAdding: .day, value: 7 * step, to: anchor)!
+        case .agenda, .day, .threeDays, .week: next = calendar.date(byAdding: .day, value: length * step, to: anchor)!
         case .month: next = calendar.date(byAdding: .month, value: step, to: anchor)!
         }
         return CalendarPage(mode: mode, anchor: next)
     }
 
+    /// Days per page, for every view but the month.
+    private var length: Int { mode.dayCount ?? 7 }
+
     private static func start(of mode: CalendarMode, containing date: Date, calendar: Calendar) -> Date {
         switch mode {
-        case .agenda: calendar.startOfDay(for: date)
+        case .agenda, .day, .threeDays: calendar.startOfDay(for: date)
         case .week: weekStart(date, calendar)
         case .month: calendar.dateInterval(of: .month, for: date)!.start
         }

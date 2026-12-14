@@ -9,3 +9,21 @@ public enum Theme: String, CaseIterable, Codable, Sendable {
     /// Time as a shape: a 24-hour ring, days as timelines.
     case dial
 }
+
+extension Theme {
+    /// The Calendar views the theme offers, in the order of its buttons.
+    /// Frame follows ha-frame-starter (#53); Paper and Dial keep their Agenda.
+    public var calendarModes: [CalendarMode] {
+        switch self {
+        case .frame: [.day, .threeDays, .week, .month]
+        case .paper, .dial: [.agenda, .week, .month]
+        }
+    }
+
+    /// The view the theme shows for the one last chosen: itself when the
+    /// theme offers it, otherwise Week. The choice is kept, so switching back
+    /// to the theme it came from shows it again.
+    public func calendarMode(_ chosen: CalendarMode) -> CalendarMode {
+        calendarModes.contains(chosen) ? chosen : .week
+    }
+}
