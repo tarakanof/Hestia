@@ -153,6 +153,8 @@ place, Close; it closes on a page change or when the event goes away.
 `CalendarEvent.location` comes from EventKit and HA (`location`, blank is nil).
 Each theme lists its views (`Theme.calendarModes`); a view the theme lacks
 shows as its Week (Frame has no Agenda now; Paper and Dial no Day / 3 days).
+The screen reads its page only through `CalendarPage.shown(in:)`, so a page
+browsed before a theme change moves to the new theme's view (review 1.1).
 The header tightens its buttons below 820 pt, so it fits beside #49's rail.
 
 **Files changed.** `HestiaKit/.../Calendar/CalendarPage.swift`, `WeekLayout.swift`,
@@ -164,8 +166,10 @@ event card; Frame's Agenda page removed), `Paper/PaperCalendar.swift`,
 `HestiaTests/EventCardTests.swift`, `CalendarHeaderTests.swift`,
 `ThemeSnapshotTests.swift`, `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`.
 
-**Tests run.** `./scripts/check.sh` green; snapshots of Day, 3 days, Week,
-Month and the event card in en and ru, at 1024 pt and at 864 pt (beside a rail).
+**Tests run.** `./scripts/check.sh` green (468 HestiaKit, 173 app tests);
+snapshots of Day, 3 days, Week, Month and the event card in en and ru, at
+1024 pt and at 864 pt (beside a rail). Review (PR #58): round 1 one should-fix,
+fixed; round 2 clean; Codex found the same issue.
 
 **Risks.** Snapshots can't tap, so opening and closing the card is checked
 only by hand. Not looked at on the wall iPad. Frame users who last chose
