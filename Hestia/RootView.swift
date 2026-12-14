@@ -92,7 +92,9 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
-        .animation(.easeInOut(duration: Motion.tab), value: showsSettings)
+        // It fades in, but goes at once: closing locks it, and a page still
+        // fading out would show the PIN prompt and bring the keyboard up.
+        .animation(showsSettings ? .easeInOut(duration: Motion.tab) : nil, value: showsSettings)
         .overlay(alignment: .bottomLeading) {
             if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
         }
