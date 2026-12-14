@@ -15,6 +15,21 @@ private actor FakeLink: HAEntityLink {
 
     func states() async throws -> [HAEntityState] { try catalog.get() }
 
+    var house: Result<HAAreas, HALinkError> = .success(HAAreas(all: [], byEntity: [:]))
+    private(set) var areaReads = 0
+    /// While held, `areas()` doesn't answer.
+    private var held = false
+
+    func areas() async throws -> HAAreas {
+        areaReads += 1
+        let answer = house
+        while held { try? await Task.sleep(nanoseconds: 2_000_000) }
+        return try answer.get()
+    }
+
+    func set(house: Result<HAAreas, HALinkError>) { self.house = house }
+    func hold(_ on: Bool) { held = on }
+
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
         subscribed.append(entityIDs)
         let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
@@ -216,6 +231,41 @@ struct HAButtonsModelTests {
         #expect(model.states.isEmpty)
     }
 
+    private let areas = HAAreas(all: [HAArea(id: "k", name: "Kitchen")], byEntity: ["light.kitchen": "k"])
+
+    @Test func groupsTheButtonsByAreaOnceConnected() async {
+        store.ids = ["sensor.outside", "light.kitchen"]
+        await link.set(house: .success(areas))
+        let model = HAButtonsModel(link: link, store: store)
+        #expect(model.sections.map(\.heading) == [.none])
+        let following = Task { await model.follow() }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live([:]))
+        await eventually { model.areas == areas }
+        #expect(model.sections.map(\.heading) == [.area("Kitchen"), .other])
+
+        // A new connection asks again; a failure keeps what HA said before.
+        await link.set(house: .failure(.timeout))
+        await link.push(.offline(.unreachable))
+        await link.push(.live([:]))
+        await eventually { await link.areaReads == 2 }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        #expect(model.areas == areas)
+        following.cancel()
+    }
+
+    @Test func dropsAreasAskedForBeforeTheSignInChanged() async {
+        await link.set(house: .success(areas))
+        await link.hold(true)
+        let model = HAButtonsModel(link: link, store: store)
+        let loading = Task { await model.loadAreas() }
+        await eventually { await link.areaReads == 1 }
+        model.signInChanged()
+        await link.hold(false)
+        await loading.value
+        #expect(model.areas == nil)
+    }
+
     @Test func everyButtonSymbolExists() {
         let entities = ["light", "switch", "fan", "input_boolean", "scene", "script", "cover", "lock",
                         "sensor", "binary_sensor", "climate", "media_player", "vacuum", "other"]
@@ -233,9 +283,24 @@ struct HAButtonsModelTests {
         ("light.a", "on", "On"), ("switch.a", "off", "Off"), ("cover.a", "opening", "Opening…"),
         ("lock.a", "locked", "Locked"), ("sensor.a", "4.5", "4.5 °C"), ("light.a", "unavailable", "Unavailable"),
         ("scene.a", "2026-12-01T10:00:00+00:00", "Tap to start"), ("script.a", "on", "Running"),
+        ("climate.a", "off", "Off"), ("climate.a", "heat", "Heat"), ("climate.a", "cool", "Cool"),
+        ("climate.a", "heat_cool", "Heat/Cool"), ("climate.a", "auto", "Auto"), ("climate.a", "dry", "Dry"),
+        ("climate.a", "fan_only", "Fan only"), ("climate.a", "boost_mode", "Boost mode"),
     ])
     func describesTheState(id: String, state: String, text: String) {
         let unit: [String: JSONValue] = id.hasPrefix("sensor") ? ["unit_of_measurement": .string("°C")] : [:]
         #expect(HAEntityState(entityID: id, state: state, attributes: unit).stateText == text)
+    }
+
+    @Test func describesAClimatesModeAndTarget() {
+        func detail(_ state: String, target: Double?, id: String = "climate.a") -> String? {
+            let attributes: [String: JSONValue] = target.map { ["temperature": .number($0)] } ?? [:]
+            return HAEntityState(entityID: id, state: state, attributes: attributes).climateDetail
+        }
+        let target = 21.5.formatted(.number.precision(.fractionLength(0...1)))
+        #expect(detail("heat", target: 21.5) == "Heat → \(target)°")
+        #expect(detail("heat", target: nil) == "Heat")
+        #expect(detail("off", target: 21.5) == "Off")
+        #expect(detail("on", target: 21.5, id: "light.a") == nil)
     }
 }

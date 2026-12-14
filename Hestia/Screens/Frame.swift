@@ -10,6 +10,7 @@ enum Frame {
     static let fill = Color(red: 0.914, green: 0.890, blue: 0.847)  // #E9E3D8
     static let ink = Color(red: 0.078, green: 0.078, blue: 0.078)  // #141414
     static let mute = Color(red: 0.549, green: 0.529, blue: 0.494)  // #8C877E
+    static let lit = Color(red: 0.984, green: 0.855, blue: 0.635)  // #FBDAA2
     static let alert = Color(red: 0.878, green: 0.192, blue: 0.169)  // #E0312B
 
     /// Narrow heavy numbers (clock, temperatures).

@@ -43,6 +43,33 @@ public struct HAEntityState: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// Whether the card's fill turns warm: switched on, open, running,
+    /// detecting, or a climate that isn't off.
+    public var showsOn: Bool {
+        switch domain {
+        case "binary_sensor": state == "on"
+        case "climate": isAvailable && state != "off"
+        default: isOn
+        }
+    }
+
+    /// The big number a climate or sensor card shows, or nil when there is none.
+    public var reading: HAReading? {
+        guard isAvailable else { return nil }
+        switch domain {
+        case "sensor":
+            guard let value = Double(state), value.isFinite else { return nil }
+            let fraction = state.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first
+            return HAReading(value: value, decimals: min(2, fraction?.count ?? 0), unit: unit)
+        case "climate":
+            // HA sends no unit with it: a bare degree sign.
+            guard let value = attributes["current_temperature"]?.double else { return nil }
+            return HAReading(value: value, decimals: 1, unit: "°")
+        default:
+            return nil
+        }
+    }
+
     /// What a tap does, or nil when the button only shows the state.
     public var tapAction: HAServiceCall? {
         guard isAvailable else { return nil }
@@ -75,6 +102,20 @@ public struct HAEntityState: Equatable, Sendable, Identifiable {
             else { throw HALinkError.malformed }
             return HAEntityState(entityID: id, state: state, attributes: attributes)
         }
+    }
+}
+
+/// A measured number with how HA wrote it.
+public struct HAReading: Equatable, Sendable {
+    public let value: Double
+    /// Digits after the point, two at most.
+    public let decimals: Int
+    public let unit: String?
+
+    public init(value: Double, decimals: Int, unit: String?) {
+        self.value = value
+        self.decimals = decimals
+        self.unit = unit
     }
 }
 

@@ -41,6 +41,12 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
   theme's **calendar views**), Weather, Dashboard. Picked from the **button bar** along the
   bottom, which Active always shows; it returns to Today whenever Active ends.
+- **House**: the Home Assistant screen: the entities chosen in Settings as
+  cards in a section per Home Assistant **area** (an entity's own area, else its
+  device's), in HA's order of areas, with **Other** for those without one; a
+  section takes one column per four cards. A card's fill turns warm when it is
+  on; climate and numeric sensors show a big number. Its Buttons / Dashboard
+  switch opens the dashboard. Frame's look in every theme.
 - **Theme**: a whole look for every screen, not only a palette; the themes
   differ in layout. **Frame** (default: warm paper, thick rules, narrow heavy
   numbers, cards), **Paper** (quiet editorial: thin serif clock, hairlines) and

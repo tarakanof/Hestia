@@ -210,6 +210,16 @@
         }
       }
     },
+    "Auto" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авто"
+          }
+        }
+      }
+    },
     "Automatic" : {
       "localizations" : {
         "ru" : {
@@ -563,6 +573,16 @@
         }
       }
     },
+    "Cool" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Охлаждение"
+          }
+        }
+      }
+    },
     "Couldn't find that city. Check the spelling, or add the country." : {
       "localizations" : {
         "ru" : {
@@ -743,6 +763,16 @@
         }
       }
     },
+    "Dry" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осушение"
+          }
+        }
+      }
+    },
     "Emoji" : {
       "localizations" : {
         "ru" : {
@@ -829,6 +859,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "У каждого в семье есть кнопка на экране «Календарь»: нажатие оставляет только его календари, долгое нажатие открывает его страницу."
+          }
+        }
+      }
+    },
+    "Fan only" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вентиляция"
           }
         }
       }
@@ -939,6 +979,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Град"
+          }
+        }
+      }
+    },
+    "Heat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нагрев"
+          }
+        }
+      }
+    },
+    "Heat/Cool" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нагрев и охлаждение"
           }
         }
       }
@@ -1179,6 +1239,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Списки дел из Home Assistant. Отмечать дела может любой у панели."
+          }
+        }
+      }
+    },
+    "House" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дом"
           }
         }
       }
@@ -1642,6 +1712,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оранжевый"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прочее"
           }
         }
       }
