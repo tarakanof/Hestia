@@ -6,7 +6,8 @@ Hestia is Apache-2.0 (see `LICENSE`). It credits the following works.
 
 The Frame theme follows the palette, type direction and screen layouts of
 ha-frame-starter (<https://github.com/slcr/ha-frame-starter>), rebuilt in
-SwiftUI. No code, illustrations or photos are copied.
+SwiftUI. No code is copied: the Swift code is Hestia's own, and its
+illustrations and photos are not used.
 
 ```
 MIT License

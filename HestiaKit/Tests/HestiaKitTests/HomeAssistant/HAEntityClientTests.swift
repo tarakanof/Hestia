@@ -139,6 +139,22 @@ struct HAEntityClientTests {
         #expect(ha.latest?.isClosed == true)
     }
 
+    @Test func readsTheAreasFromHAsRegistries() async throws {
+        let ha = FakeHAServer()
+        ha.answer = { message, connection in
+            let result: JSONValue
+            switch message["type"]?.string {
+            case "config/area_registry/list": result = [["area_id": "kitchen", "name": "Kitchen"]]
+            case "config/entity_registry/list_for_display": result = ["entities": [["ei": "light.kitchen", "di": "d1"]]]
+            case "config/device_registry/list": result = [["id": "d1", "area_id": "kitchen"]]
+            default: return FakeHAServer.standard(message, connection)
+            }
+            return [["id": message["id"] ?? nil, "type": "result", "success": true, "result": result]]
+        }
+        let areas = try await makeClient(ha).areas()
+        #expect(areas == HAAreas(all: [HAArea(id: "kitchen", name: "Kitchen")], byEntity: ["light.kitchen": "kitchen"]))
+    }
+
     @Test func refusesAStatesListWithTheWrongShape() async throws {
         let ha = FakeHAServer()
         ha.answer = { message, connection in

@@ -36,8 +36,9 @@ struct ThemeSnapshotTests {
         "frame-week-family", "frame-agenda-filtered", "paper-week-filtered", "dial-agenda-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "frame-person-big-long-list",
+        "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
         "rail-frame-today", "rail-frame-weather", "rail-frame-agenda", "rail-frame-week",
-        "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house-signed-out",
+        "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
         "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
         "rail-dial-today", "rail-dial-week", "rail-dial-month",
     ]
@@ -94,6 +95,56 @@ struct ThemeSnapshotTests {
         )
     }
 
+    private static func entity(_ id: String, _ name: String, _ state: String, _ extra: [String: JSONValue] = [:]) -> HAEntityState {
+        HAEntityState(entityID: id, state: state, attributes: extra.merging(["friendly_name": .string(name)]) { $1 })
+    }
+
+    private static let houseEntities = [
+        entity("light.ceiling", "Ceiling light", "on"),
+        entity("light.counter", "Counter", "off"),
+        entity("climate.living", "Living room", "heat", ["current_temperature": 21, "temperature": 21.5]),
+        entity("sensor.outside", "Outside", "-4.5", ["unit_of_measurement": "°C", "device_class": "temperature"]),
+        entity("sensor.co2", "CO₂", "640", ["unit_of_measurement": "ppm"]),
+        entity("cover.bedroom", "Bedroom blinds", "open"),
+        entity("switch.lamp", "Night lamp", "off"),
+        entity("scene.evening", "Good evening", "2026-12-01T18:00:00+00:00"),
+    ]
+
+    private static let longNames = [
+        entity("light.a", "Kids' room reading lamp next to the big bookshelf", "on"),
+        entity("sensor.a", "Temperature on the glazed balcony behind the kitchen", "12.4", ["unit_of_measurement": "°C"]),
+        entity("climate.a", "Underfloor heating in the upstairs bathroom", "heat", ["current_temperature": 23.5, "temperature": 24]),
+    ]
+
+    private static func house(_ entities: [HAEntityState], _ areas: [(String, [String])]?) -> AnyView {
+        let buttons = entities.map { HAButtonsModel.Button(entityID: $0.entityID, state: $0) }
+        let grouped = areas.map { areas in
+            HAAreas(
+                all: areas.map { HAArea(id: $0.0, name: $0.0) },
+                byEntity: Dictionary(uniqueKeysWithValues: areas.flatMap { area in area.1.map { ($0, area.0) } })
+            )
+        }
+        return housePage(HouseSections(
+            sections: HouseLayout.sections(entities.map(\.entityID), areas: grouped),
+            buttons: Dictionary(uniqueKeysWithValues: buttons.map { ($0.id, $0) }),
+            live: true, pending: []
+        ))
+    }
+
+    private static func housePage(_ content: some View) -> AnyView {
+        AnyView(
+            VStack(alignment: .leading, spacing: 16) {
+                HouseHeader { EmptyView() }
+                content
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Frame.paper)
+            .foregroundColor(Frame.ink)
+        )
+    }
+
     private static var screens: [(String, AnyView)] { [
         ("frame-glance", AnyView(GlanceContent(
             now: now, access: .granted, days: days(CalendarModel.dayCount),
@@ -134,6 +185,16 @@ struct ThemeSnapshotTests {
         ("dial-person", person(.dial, FamilySample.dad)),
         ("dial-person-big", person(.dial, FamilySample.mila)),
         ("frame-person-big-long-list", person(.frame, FamilySample.mila, items: FamilySample.longList)),
+        ("frame-house", house(houseEntities, [
+            ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
+            ("Living room", ["climate.living"]),
+            ("Bedroom", ["cover.bedroom", "switch.lamp"]),
+        ])),
+        ("frame-house-long-names", house(longNames, [("Kids' room and the upstairs play corner by the stairs", ["light.a"])])),
+        ("frame-house-no-areas", house(houseEntities, [])),
+        ("frame-house-empty", housePage(HouseMessage(
+            title: "No buttons yet", detail: "Choose them in Settings › Home Assistant › Buttons."
+        ))),
         ("rail-frame-today", rail(.today, today)),
         ("rail-frame-weather", rail(.weather, AnyView(WeatherContent(
             now: now, report: SampleWeather.report(now: now), age: .fresh, isLoading: false,
@@ -145,6 +206,11 @@ struct ThemeSnapshotTests {
             ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
         ))),
         ("rail-frame-month", rail(.calendar, calendar(.frame, .month))),
+        ("rail-frame-house", rail(.dashboard, house(houseEntities, [
+            ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
+            ("Living room", ["climate.living"]),
+            ("Bedroom", ["cover.bedroom", "switch.lamp"]),
+        ]))),
         ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse)),
         ("rail-frame-person-big-long-list", rail(.calendar, person(.frame, FamilySample.mila, items: FamilySample.longList))),
         ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2))))),
@@ -176,4 +242,5 @@ private struct NoLink: HAEntityLink {
     func states() async throws -> [HAEntityState] { [] }
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
     func callService(_ call: HAServiceCall) async throws {}
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }
