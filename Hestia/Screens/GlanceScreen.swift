@@ -206,7 +206,7 @@ struct AgendaRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 6)
-        .opacity(isOver ? 0.4 : 1)
+        .opacity(isOver ? 0.4 : event.shade)
     }
 
     private var event: CalendarEvent {

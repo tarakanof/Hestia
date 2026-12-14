@@ -31,6 +31,8 @@ struct RootView: View {
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @StateObject private var panelSettings = PanelSettingsModel()
     @State private var showsSettings = false
+    /// The family member whose chip is on in the Calendar; ends with Active.
+    @State private var familyFilter = FamilyFilter()
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
@@ -191,8 +193,16 @@ struct RootView: View {
             applyBrightness(in: scenePhase)
         }
         .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
+        .onChange(of: panelSettings.settings.family) { [family = panelSettings.settings.family] new in
+            // A member's colour, or which calendars are theirs, changed: their
+            // calendars take the colour (HA's calendars, chosen on each load).
+            if family.calendarColors(over: [:]) != new.calendarColors(over: [:]) {
+                Task { await calendar.reload() }
+            }
+        }
         .onChange(of: model.state) { state in
             presence.displayStateChanged(state)
+            familyFilter.displayChanged(to: state)
             control.displayChanged()
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
@@ -240,7 +250,11 @@ struct RootView: View {
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
         case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
-        case .calendar: CalendarScreen(calendar: calendar, theme: panelSettings.settings.theme)
+        case .calendar:
+            CalendarScreen(
+                calendar: calendar, toDo: toDo, theme: panelSettings.settings.theme,
+                family: panelSettings.settings.family, filter: $familyFilter
+            )
         case .weather: WeatherScreen(weather: weather)
         case .dashboard:
             HomeAssistantScreen(

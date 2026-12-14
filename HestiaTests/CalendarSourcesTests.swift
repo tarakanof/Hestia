@@ -3,12 +3,14 @@ import HestiaKit
 import Testing
 @testable import Hestia
 
-/// Answers every API call with two calendars and no events.
+/// Answers every API call with two calendars, and one event on Mila's.
 private final class TwoCalendars: HTTPTransport, @unchecked Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let path = request.url?.path ?? ""
         let body = path == "/api/calendars"
             ? #"[{"entity_id": "calendar.family", "name": "Family"}, {"entity_id": "calendar.mila", "name": "Mila"}]"#
+            : path.hasSuffix("calendar.mila")
+            ? #"[{"summary": "Swimming", "start": {"dateTime": "2026-12-14T10:00:00+00:00"}, "end": {"dateTime": "2026-12-14T11:00:00+00:00"}}]"#
             : "[]"
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
@@ -71,6 +73,40 @@ struct CalendarSourcesTests {
         _ = sources.select(for: .signedIn(server), in: model)
 
         #expect(await sources.homeAssistant.calendars.isEmpty)
+    }
+
+    @Test func aFamilyMembersCalendarsTakeTheirColour() async throws {
+        var settings = PanelSettings.defaults
+        settings.family = Family(members: [
+            FamilyMember(name: "Mila", color: 6, picture: .default, calendars: ["calendar.mila"]),
+        ])
+        PanelSettingsStore(defaults: defaults).save(settings)
+        CalendarColorChoices(defaults: defaults).choose(1, for: "calendar.mila")
+        let sources = sources()
+        _ = sources.select(for: .signedIn(server), in: sources.makeModel())
+
+        let day = DateInterval(start: Date(timeIntervalSince1970: 1_797_206_400), duration: 86400)
+        let events = try await sources.homeAssistant.events(in: day)
+
+        #expect(events.map(\.title) == ["Swimming"])
+        #expect(events.first?.color == CalendarPalette.colors[6])
+    }
+
+    @Test func offersTheCalendarsOfTheSourceInUseToFamilyMembers() async {
+        let sources = sources()
+        _ = sources.select(for: .signedIn(server), in: sources.makeModel())
+
+        #expect(await sources.choices() == [
+            CalendarChoice(id: "calendar.family", name: "Family"),
+            CalendarChoice(id: "calendar.mila", name: "Mila"),
+        ])
+    }
+
+    @Test func offersTheSampleFamilysCalendarsWithTheSampleCalendar() async {
+        let sources = sources(["-sample-calendar"])
+        _ = sources.makeModel()
+
+        #expect(await sources.choices()?.map(\.id) == SampleEvents.people.map(\.entityID))
     }
 
     @Test func keepsTheColourPickedForACalendarAndCanGoBackToAutomatic() {

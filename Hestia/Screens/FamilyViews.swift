@@ -1,0 +1,439 @@
+import HestiaKit
+import SwiftUI
+
+/// Colours and type the family's chips and person page take from the theme.
+struct FamilyLook {
+    let background: Color
+    let ink: Color
+    let mute: Color
+    let fill: Color
+    let line: Color
+    let title: (CGFloat) -> Font
+    let text: (CGFloat, Font.Weight) -> Font
+
+    static func of(_ theme: Theme) -> FamilyLook {
+        switch theme {
+        case .frame:
+            FamilyLook(
+                background: Frame.paper, ink: Frame.ink, mute: Frame.mute, fill: Frame.fill,
+                line: Frame.ink, title: { Frame.serif($0) }, text: { Frame.text($0, weight: $1) }
+            )
+        case .paper:
+            FamilyLook(
+                background: Paper.paper, ink: Paper.ink, mute: Paper.mute, fill: Paper.hairline,
+                line: Paper.rule, title: { Paper.serif($0, weight: .regular) }, text: { Paper.text($0, weight: $1) }
+            )
+        case .dial:
+            FamilyLook(
+                background: DialPalette.day.background, ink: DialPalette.day.ink, mute: DialPalette.day.dim,
+                fill: DialPalette.day.track, line: DialPalette.day.tick,
+                title: { DialPalette.font($0, weight: .regular) }, text: { DialPalette.font($0, weight: $1) }
+            )
+        }
+    }
+}
+
+extension FamilyMember {
+    var swatch: Color {
+        let colors = CalendarPalette.colors
+        return colors[colors.indices.contains(color) ? color : 0].color
+    }
+}
+
+extension CalendarEvent {
+    /// A shared calendar's event under a member's filter shows faded.
+    var shade: Double { isDimmed ? 0.4 : 1 }
+}
+
+/// A member's picture in a disc of their colour.
+struct MemberPicture: View {
+    let member: FamilyMember
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().fill(member.swatch)
+            switch member.picture {
+            case .emoji(let emoji):
+                Text(emoji).font(.system(size: size * 0.58))
+            case .symbol(let name):
+                Image(systemName: name)
+                    .font(.system(size: size * 0.46, weight: .semibold))
+                    .foregroundColor(.white)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Chips
+
+/// One chip per family member, beside the Calendar's legend. A tap filters
+/// the pages to that member (again: everyone); a long press opens their page.
+struct FamilyChips: View {
+    let shown: CalendarShown
+    let look: FamilyLook
+
+    var body: some View {
+        if !shown.family.members.isEmpty {
+            // Names while they fit; pictures only when they don't.
+            ViewThatFits(in: .horizontal) {
+                chips(named: true)
+                chips(named: false)
+            }
+        }
+    }
+
+    private func chips(named: Bool) -> some View {
+        HStack(spacing: 8) {
+            ForEach(shown.family.members) { member in
+                FamilyChip(
+                    member: member, selected: shown.filter == member.id, named: named, look: look,
+                    tap: { shown.tapMember(member.id) }, open: { shown.openMember(member.id) }
+                )
+            }
+        }
+        .fixedSize()
+    }
+}
+
+private struct FamilyChip: View {
+    let member: FamilyMember
+    let selected: Bool
+    let named: Bool
+    let look: FamilyLook
+    let tap: () -> Void
+    let open: () -> Void
+
+    var body: some View {
+        HStack(spacing: 7) {
+            MemberPicture(member: member, size: 30)
+            if named {
+                Text(member.name)
+                    .font(look.text(16, .semibold))
+                    .lineLimit(1)
+                    .padding(.trailing, 6)
+            }
+        }
+        .padding(4)
+        .foregroundColor(selected ? .white : look.ink)
+        .background(selected ? member.swatch : look.fill, in: Capsule())
+        .overlay(Capsule().stroke(member.swatch, lineWidth: selected ? 0 : 1.5))
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Capsule())
+        .onTapGesture(perform: tap)
+        .onLongPressGesture(minimumDuration: 0.5, perform: open)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(member.name))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(Text("Shows only their calendars. Touch and hold for their page."))
+        .accessibilityAction(.default, tap)
+        .accessibilityAction(named: Text("Open Page"), open)
+    }
+}
+
+/// The chips on the left of the Calendar's bottom row, the theme's legend on
+/// the right; the legend gives way when both don't fit.
+struct CalendarBottomRow<Legend: View>: View {
+    let shown: CalendarShown
+    let theme: Theme
+    @ViewBuilder let legend: Legend
+
+    var body: some View {
+        HStack(spacing: 16) {
+            FamilyChips(shown: shown, look: .of(theme))
+            ViewThatFits(in: .horizontal) {
+                legend
+                Color.clear.frame(height: 1)
+            }
+        }
+    }
+}
+
+// MARK: - Person page
+
+/// What a member's person page shows, so snapshots feed it directly.
+struct PersonShown {
+    let member: FamilyMember
+    let days: [AgendaDay]
+    let now: Date
+    let calendar: Calendar
+    let access: CalendarAccess
+    /// Nil when the member has no to-do list.
+    let toDo: PersonToDo?
+    var close: () -> Void = {}
+
+    var isBig: Bool { member.layout == .bigAndSimple }
+}
+
+/// A member's to-do list as the page shows it.
+struct PersonToDo {
+    let items: [HAToDoItem]
+    /// Says why the list is empty or can't be ticked.
+    let status: String?
+    let pending: Set<String>
+    let canTick: Bool
+    var toggle: (String) -> Void = { _ in }
+}
+
+/// A member's page, opened by a long press on their chip: today and the next
+/// days from their calendars, and their to-do list. Big & simple (for a
+/// child) uses larger type and puts today first.
+struct PersonPage: View {
+    let shown: PersonShown
+    let look: FamilyLook
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Rectangle().fill(look.line).frame(height: shown.isBig ? 3 : 2).padding(.top, 14)
+            HStack(alignment: .top, spacing: shown.isBig ? 48 : 40) {
+                CalendarScroll {
+                    VStack(alignment: .leading, spacing: shown.isBig ? 28 : 20) {
+                        if shown.access == .denied {
+                            Text("Calendars are off").font(look.title(30)).foregroundColor(look.mute)
+                        } else {
+                            ForEach(Array(shown.days.enumerated()), id: \.element.day) { index, day in
+                                PersonDay(shown: shown, day: day, big: shown.isBig && index == 0, look: look)
+                            }
+                        }
+                    }
+                    .padding(.top, 18)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                if let toDo = shown.toDo {
+                    PersonToDoList(toDo: toDo, big: shown.isBig, look: look)
+                        .frame(width: shown.isBig ? 420 : 340)
+                        .padding(.top, 18)
+                }
+            }
+        }
+        .padding(.horizontal, 40)
+        .padding(.top, 22)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundColor(look.ink)
+        .background(look.background.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        HStack(spacing: 18) {
+            MemberPicture(member: shown.member, size: shown.isBig ? 84 : 60)
+            Text(shown.member.name)
+                .font(look.title(shown.isBig ? 60 : 44))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Spacer(minLength: 12)
+            Button(action: shown.close) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 20, weight: .bold))
+                    .frame(width: 52, height: 52)
+                    .background(look.fill, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Close"))
+        }
+    }
+}
+
+private struct PersonDay: View {
+    let shown: PersonShown
+    let day: AgendaDay
+    /// Today on the big & simple page.
+    let big: Bool
+    let look: FamilyLook
+
+    var body: some View {
+        let rows = day.allDay.map { (event: $0, time: String(localized: "All day"), isOver: false) }
+            + day.timed.map { (event: $0.event, time: time(of: $0), isOver: $0.isOver) }
+        VStack(alignment: .leading, spacing: big ? 12 : 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(CalendarShown.dayName(day.day, now: shown.now, calendar: shown.calendar))
+                    .font(look.text(big ? 34 : (shown.isBig ? 24 : 20), .bold))
+                if !shown.isBig {
+                    Text(day.day.formatted(.dateTime.day().month(.wide)))
+                        .font(look.title(20)).foregroundColor(look.mute)
+                }
+            }
+            if rows.isEmpty {
+                Text(shown.isBig && shown.calendar.isDate(day.day, inSameDayAs: shown.now)
+                     ? String(localized: "Nothing more today") : String(localized: "Nothing planned"))
+                    .font(look.title(big ? 30 : 20)).foregroundColor(look.mute)
+            }
+            ForEach(rows, id: \.event.id) { row in
+                HStack(alignment: .firstTextBaseline, spacing: big ? 16 : 12) {
+                    Text(row.time)
+                        .font(look.text(big ? 26 : (shown.isBig ? 20 : 15), .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: big ? 110 : (shown.isBig ? 86 : 64), alignment: .leading)
+                    Circle().fill(row.event.color.color).frame(width: big ? 16 : 11, height: big ? 16 : 11)
+                    Text(row.event.title)
+                        .font(look.text(big ? 32 : (shown.isBig ? 24 : 19), big ? .semibold : .medium))
+                        .lineLimit(big ? 2 : 1)
+                    if !shown.isBig && !row.event.calendarTitle.isEmpty {
+                        Text(row.event.calendarTitle)
+                            .font(look.text(14, .regular)).foregroundColor(look.mute).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .opacity(row.isOver ? 0.4 : row.event.shade)
+            }
+        }
+    }
+
+    private func time(of entry: AgendaEntry) -> String {
+        let style = Date.FormatStyle.dateTime.hour().minute()
+        switch entry.time {
+        case .starts(let start): return start.formatted(style)
+        case .ends(let end): return "…" + end.formatted(style)
+        case .allDay: return String(localized: "All day")
+        }
+    }
+}
+
+private struct PersonToDoList: View {
+    let toDo: PersonToDo
+    let big: Bool
+    let look: FamilyLook
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: big ? 10 : 4) {
+            Text("To-do").font(look.text(big ? 30 : 20, .bold))
+                .padding(.bottom, big ? 6 : 4)
+            // A list longer than the page scrolls inside the card.
+            ViewThatFits(in: .vertical) {
+                rows
+                CalendarScroll { rows }
+            }
+        }
+        .padding(big ? 24 : 18)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: big ? 10 : 4) {
+            ForEach(toDo.items) { item in
+                Button { toDo.toggle(item.uid) } label: {
+                    HStack(spacing: big ? 16 : 12) {
+                        Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: big ? 38 : 26, weight: .regular))
+                            .foregroundColor(item.isDone ? look.mute : look.ink)
+                        Text(item.summary)
+                            .font(look.text(big ? 28 : 19, .medium))
+                            .strikethrough(item.isDone)
+                            .foregroundColor(item.isDone ? look.mute : look.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        if toDo.pending.contains(item.uid) { ProgressView() }
+                    }
+                    .frame(minHeight: big ? 60 : 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!toDo.canTick)
+                .accessibilityAddTraits(item.isDone ? .isSelected : [])
+            }
+            if let status = toDo.status {
+                Text(status).font(look.text(big ? 20 : 15, .regular)).foregroundColor(look.mute)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The person page over the Calendar screen, fed by the calendar and the
+/// member's to-do list (followed while the page is open).
+struct PersonScreen: View {
+    let member: FamilyMember
+    let family: Family
+    let theme: Theme
+    @ObservedObject var calendar: CalendarModel
+    @ObservedObject var toDo: ToDoModel
+    let close: () -> Void
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            PersonPage(shown: PersonShown(
+                member: member,
+                days: PersonAgenda.days(calendar.events, member: member, family: family, now: context.date, calendar: calendar.calendar),
+                now: context.date, calendar: calendar.calendar, access: calendar.access,
+                toDo: member.toDoList.map(toDoShown),
+                close: close
+            ), look: .of(theme))
+        }
+        // Again after a new sign-in: the old follow ends with it.
+        .task(id: Follow(list: member.toDoList, signIn: toDo.generation)) {
+            if let list = member.toDoList { await toDo.follow(list) }
+        }
+    }
+
+    private struct Follow: Equatable {
+        let list: String?
+        let signIn: Int
+    }
+
+    private func toDoShown(_ list: String) -> PersonToDo {
+        let items = toDo.items(in: list)
+        return PersonToDo(
+            items: items,
+            status: toDo.statusMessage(in: list),
+            pending: Set(items.map(\.uid).filter { toDo.isPending($0, in: list) }),
+            canTick: toDo.connection(of: list) == .live,
+            toggle: { uid in Task { await toDo.toggle(uid, in: list) } }
+        )
+    }
+}
+
+/// A sample family over `SampleEvents`' calendars, for previews and snapshots.
+enum FamilySample {
+    static let mila = FamilyMember(
+        id: UUID(uuidString: "5A3B1E2C-0000-4000-8000-000000000001")!,
+        name: "Mila", color: 2, picture: .emoji("🦊"),
+        calendars: [SampleEvents.mila.entityID], toDoList: "todo.mila", layout: .bigAndSimple
+    )
+    static let mum = FamilyMember(
+        id: UUID(uuidString: "5A3B1E2C-0000-4000-8000-000000000002")!,
+        name: "Mum", color: 1, picture: .symbol("heart.fill"), calendars: [SampleEvents.mum.entityID]
+    )
+    static let dad = FamilyMember(
+        id: UUID(uuidString: "5A3B1E2C-0000-4000-8000-000000000003")!,
+        name: "Dad", color: 0, picture: .symbol("bicycle"), calendars: [SampleEvents.dad.entityID],
+        toDoList: "todo.dad"
+    )
+    static let family = Family(members: [mum, dad, mila], sharedCalendars: [SampleEvents.family.entityID])
+
+    static let items = [
+        HAToDoItem(uid: "1", summary: "Feed the cat", status: .completed),
+        HAToDoItem(uid: "2", summary: "Pack the swimming bag", status: .needsAction),
+        HAToDoItem(uid: "3", summary: "Read for 20 minutes", status: .needsAction),
+        HAToDoItem(uid: "4", summary: "Tidy the desk", status: .needsAction),
+    ]
+
+    /// More items than the big & simple page has room for.
+    static let longList = items + (5...16).map {
+        HAToDoItem(uid: "\($0)", summary: "Chore \($0)", status: .needsAction)
+    }
+
+    static func person(
+        _ member: FamilyMember, now: Date = .now, calendar: Calendar = .autoupdatingCurrent,
+        items: [HAToDoItem] = FamilySample.items
+    ) -> PersonShown {
+        let range = PersonAgenda.range(for: member.layout, now: now, calendar: calendar)
+        let events = SampleEvents.events(in: range, now: now, calendar: calendar)
+        return PersonShown(
+            member: member,
+            days: PersonAgenda.days(events, member: member, family: family, now: now, calendar: calendar),
+            now: now, calendar: calendar, access: .granted,
+            toDo: PersonToDo(items: items, status: nil, pending: [], canTick: true)
+        )
+    }
+}
+
+#Preview("Person") { PersonPage(shown: FamilySample.person(FamilySample.dad), look: .of(.frame)) }
+#Preview("Person, big & simple") { PersonPage(shown: FamilySample.person(FamilySample.mila), look: .of(.paper)) }

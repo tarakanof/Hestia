@@ -6,20 +6,29 @@ import SwiftUI
 /// today on it. The view last used is remembered.
 struct CalendarScreen: View {
     @ObservedObject var calendar: CalendarModel
+    @ObservedObject var toDo: ToDoModel
     let theme: Theme
+    let family: Family
+    /// The member whose chip is on; it ends when Active ends.
+    @Binding var filter: FamilyFilter
     @AppStorage("calendar.mode") private var modeName = CalendarMode.agenda.rawValue
     @State private var page: CalendarPage?
     @State private var direction = PageDirection()
     @State private var screenID = UUID()
+    /// The member whose person page is open.
+    @State private var person: UUID?
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
             ThemedCalendar(theme: theme, shown: CalendarShown(
-                page: shown, now: now, events: calendar.events, access: calendar.access,
+                page: shown, now: now, events: family.events(calendar.events, for: filter.member),
+                access: calendar.access,
                 calendar: calendar.calendar,
                 direction: direction,
+                family: family,
+                filter: filter.member,
                 select: { mode in
                     show(shown.switched(to: mode, now: now, calendar: calendar.calendar), from: shown)
                 },
@@ -27,16 +36,53 @@ struct CalendarScreen: View {
                     let next = step > 0 ? shown.next(calendar: calendar.calendar) : shown.previous(calendar: calendar.calendar)
                     show(next, from: shown)
                 },
-                today: { show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar), from: shown) }
+                today: { show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar), from: shown) },
+                tapMember: { id in
+                    filter.tap(id)
+                    Log.calendar.notice("family filter \(filter.member == nil ? "off" : "on", privacy: .public)")
+                },
+                openMember: { id in
+                    person = id
+                    Log.calendar.notice("person page opened")
+                }
             ))
+            // Keyed on the day too, so a page left open past midnight loads
+            // the days it moves on to.
+            .task(id: Browse(
+                page: page, person: family.member(person)?.layout,
+                day: calendar.calendar.startOfDay(for: now)
+            )) {
+                await calendar.browse(browsed(now: now), by: screenID)
+            }
         }
-        .task(id: page) {
-            let shown = page ?? CalendarPage.current(mode, now: Date(), calendar: calendar.calendar)
-            await calendar.browse(shown.range(calendar: calendar.calendar), by: screenID)
+        .overlay {
+            if let member = family.member(person) {
+                PersonScreen(
+                    member: member, family: family, theme: theme, calendar: calendar, toDo: toDo,
+                    close: { person = nil }
+                )
+                .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: Motion.tab), value: person)
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
+    }
+
+    /// What the screen loads: the page on show, or the open person page's days.
+    private struct Browse: Equatable {
+        let page: CalendarPage?
+        let person: FamilyMember.Layout?
+        let day: Date
+    }
+
+    private func browsed(now: Date) -> DateInterval {
+        if let layout = family.member(person)?.layout {
+            return PersonAgenda.range(for: layout, now: now, calendar: calendar.calendar)
+        }
+        let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
+        return shown.range(calendar: calendar.calendar)
     }
 
     private var mode: CalendarMode { CalendarMode(rawValue: modeName) ?? .agenda }
@@ -59,9 +105,15 @@ struct CalendarShown {
     let calendar: Calendar
     /// How this page replaced the last one.
     var direction = PageDirection()
+    /// The household, for the chips.
+    var family = Family()
+    /// The member whose chip is on (`events` already filtered to them).
+    var filter: UUID?
     var select: (CalendarMode) -> Void = { _ in }
     var move: (Int) -> Void = { _ in }
     var today: () -> Void = {}
+    var tapMember: (UUID) -> Void = { _ in }
+    var openMember: (UUID) -> Void = { _ in }
 
     var range: DateInterval { page.range(calendar: calendar) }
 
@@ -102,6 +154,10 @@ struct CalendarShown {
 
     /// "Today", "Tomorrow", then weekdays.
     func dayName(_ day: Date) -> String {
+        Self.dayName(day, now: now, calendar: calendar)
+    }
+
+    static func dayName(_ day: Date, now: Date, calendar: Calendar) -> String {
         if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
         if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow") }
@@ -209,7 +265,7 @@ struct CalendarContent: View {
                     }
                 }
             }
-            FrameLegend(entries: shown.legend)
+            CalendarBottomRow(shown: shown, theme: .frame) { FrameLegend(entries: shown.legend) }
         }
         .padding(.horizontal, 32)
         .padding(.top, 16)
@@ -423,6 +479,7 @@ private struct WeekPage: View {
                             .padding(.horizontal, 6)
                             .frame(width: width - 6, height: allDayRow - 3, alignment: .leading)
                             .background(isLast ? Frame.fill : event.color.color, in: RoundedRectangle(cornerRadius: 5))
+                            .opacity(isLast ? 1 : event.shade)
                             .offset(x: left + 3, y: headerHeight + CGFloat(row) * allDayRow)
                     }
                     ForEach(day.blocks) { block in
@@ -488,7 +545,7 @@ private struct WeekBlockView: View {
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(block.event.color.color, in: RoundedRectangle(cornerRadius: 6))
-        .opacity(block.isOver ? 0.5 : 1)
+        .opacity(block.isOver ? 0.5 : block.event.shade)
     }
 
     private var times: String {
@@ -565,6 +622,7 @@ private struct MonthCellView: View {
                         .padding(.horizontal, 5)
                         .frame(maxWidth: .infinity, minHeight: lineHeight - 2, alignment: .leading)
                         .background(event.color.color, in: RoundedRectangle(cornerRadius: 4))
+                        .opacity(event.shade)
                 } else {
                     HStack(spacing: 4) {
                         Circle().fill(event.color.color).frame(width: 7, height: 7)
@@ -573,6 +631,7 @@ private struct MonthCellView: View {
                         Text(event.title).font(Frame.text(11, weight: .medium)).lineLimit(1)
                     }
                     .frame(height: lineHeight - 2)
+                    .opacity(event.shade)
                 }
             }
             if cell.events.count > shown {

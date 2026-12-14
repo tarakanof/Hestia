@@ -226,7 +226,7 @@ struct DialTimeline: View {
                     Capsule().fill(span.event.color.color)
                         .frame(width: barWidth, height: bar)
                         .offset(x: x, y: y)
-                        .opacity(span.event.end <= (now ?? .distantPast) ? 0.45 : 1)
+                        .opacity(span.event.end <= (now ?? .distantPast) ? 0.45 : span.event.shade)
                     // The label goes after the bar while there's room up to the
                     // next bar in its lane; otherwise inside a wide enough bar.
                     let after = width * span.room - 16
@@ -236,12 +236,14 @@ struct DialTimeline: View {
                             .frame(maxWidth: after, alignment: .leading)
                             .frame(height: bar)
                             .offset(x: x + barWidth + 8, y: y)
+                            .opacity(span.event.shade)
                     } else if barWidth >= 70 {
                         label(span, size: bar)
                             .foregroundColor(DialPalette.day.background)
                             .frame(maxWidth: barWidth - 16, alignment: .leading)
                             .frame(height: bar)
                             .offset(x: x + 8, y: y)
+                            .opacity(span.event.shade)
                     }
                 }
                 if let now, day.day <= now {

@@ -48,8 +48,10 @@ final class ToDoModel: ObservableObject {
     /// HA's to-do lists, for Settings.
     @Published private(set) var catalog = Catalog.idle
     /// Which sign-in the model's data belongs to: `signInChanged` moves it on,
-    /// so work started under an earlier one never publishes.
-    private var generation = 0
+    /// so work started under an earlier one never publishes. A view that
+    /// follows a list keys its task on it, so it follows again after a new
+    /// sign-in (`follow` ends at the first update from an earlier one).
+    @Published private(set) var generation = 0
 
     private let link: HAToDoLink
     /// The link found the panel signed out: Settings must catch up.
@@ -79,6 +81,22 @@ final class ToDoModel: ObservableObject {
 
     func connection(of list: String) -> Connection {
         lists[list]?.connection ?? .connecting
+    }
+
+    /// Why the list shows nothing or can't be ticked; nil while all is well.
+    func statusMessage(in list: String) -> String? {
+        switch problem(in: list) {
+        case .refused?: return String(localized: "Home Assistant didn't accept the tick.")
+        case .unreachable?: return String(localized: "The tick didn't reach Home Assistant.")
+        case nil: break
+        }
+        switch connection(of: list) {
+        case .connecting: return String(localized: "Connecting to Home Assistant…")
+        case .live: return items(in: list).isEmpty ? String(localized: "Nothing on this list.") : nil
+        case .offline: return String(localized: "Home Assistant can't be reached. Trying again…")
+        case .missing: return String(localized: "Home Assistant has no such list, or the panel may not read it.")
+        case .refused, .signedOut: return String(localized: "Sign in to Home Assistant again.")
+        }
     }
 
     /// The item's tick hasn't been answered yet.

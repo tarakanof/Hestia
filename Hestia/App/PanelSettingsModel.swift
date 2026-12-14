@@ -60,6 +60,10 @@ final class PanelSettingsModel: ObservableObject {
         if old.theme != new.theme {
             Log.app.notice("setting theme \(new.theme.rawValue, privacy: .public)")
         }
+        if old.family != new.family {
+            // Counts only: names are personal.
+            Log.app.notice("setting family: \(new.family.members.count, privacy: .public) members, \(new.family.sharedCalendars.count, privacy: .public) shared calendars")
+        }
         if old.glanceTimeout != new.glanceTimeout {
             Log.app.notice("setting glance timeout \(Int(new.glanceTimeout), privacy: .public)s")
         }

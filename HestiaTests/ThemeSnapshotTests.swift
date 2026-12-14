@@ -32,7 +32,31 @@ struct ThemeSnapshotTests {
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-agenda", "frame-week", "frame-week-across-months", "frame-month", "paper-agenda", "paper-week", "paper-month",
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
+        "frame-week-family", "frame-agenda-filtered", "paper-week-filtered", "dial-agenda-filtered",
+        "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
+        "dial-person", "dial-person-big", "frame-person-big-long-list",
     ]
+
+    /// The Calendar with the sample family's chips, filtered to `member`.
+    private static func family(_ theme: Theme, _ mode: CalendarMode, filter member: FamilyMember? = nil) -> AnyView {
+        let sample = CalendarSample.shown(mode, now: now, calendar: .current)
+        let shown = CalendarShown(
+            page: sample.page, now: now,
+            events: FamilySample.family.events(sample.events, for: member?.id),
+            access: .granted, calendar: .current,
+            family: FamilySample.family, filter: member?.id
+        )
+        return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
+    }
+
+    private static func person(
+        _ theme: Theme, _ member: FamilyMember, items: [HAToDoItem] = FamilySample.items
+    ) -> AnyView {
+        AnyView(
+            PersonPage(shown: FamilySample.person(member, now: now, calendar: .current, items: items), look: .of(theme))
+                .environment(\.calendarScrolls, false)
+        )
+    }
 
     private static func calendar(_ theme: Theme, _ mode: CalendarMode, access: CalendarAccess = .granted) -> AnyView {
         AnyView(
@@ -69,6 +93,18 @@ struct ThemeSnapshotTests {
         ("dial-month", calendar(.dial, .month)),
         ("paper-calendar-off", calendar(.paper, .week, access: .denied)),
         ("dial-calendar-off", calendar(.dial, .week, access: .denied)),
+        ("frame-week-family", family(.frame, .week)),
+        ("frame-agenda-filtered", family(.frame, .agenda, filter: FamilySample.mila)),
+        ("paper-week-filtered", family(.paper, .week, filter: FamilySample.mum)),
+        ("dial-agenda-filtered", family(.dial, .agenda, filter: FamilySample.dad)),
+        ("frame-month-filtered", family(.frame, .month, filter: FamilySample.mila)),
+        ("frame-person", person(.frame, FamilySample.dad)),
+        ("frame-person-big", person(.frame, FamilySample.mila)),
+        ("paper-person", person(.paper, FamilySample.dad)),
+        ("paper-person-big", person(.paper, FamilySample.mila)),
+        ("dial-person", person(.dial, FamilySample.dad)),
+        ("dial-person-big", person(.dial, FamilySample.mila)),
+        ("frame-person-big-long-list", person(.frame, FamilySample.mila, items: FamilySample.longList)),
     ] }
 
     @Test(arguments: names)

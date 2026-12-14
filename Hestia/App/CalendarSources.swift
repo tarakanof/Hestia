@@ -27,6 +27,12 @@ final class CalendarColorChoices: ObservableObject {
     }
 }
 
+/// A calendar a family member can have, or the household can share.
+struct CalendarChoice: Equatable, Identifiable {
+    let id: String
+    let name: String
+}
+
 /// Where the calendar comes from: Home Assistant's calendars while the panel
 /// is signed in to HA, otherwise the iPad's own (EventKit), as ADR 0008 says.
 @MainActor
@@ -63,7 +69,11 @@ final class CalendarSources {
         nonisolated(unsafe) let defaults = defaults
         return HomeAssistantCalendar(
             ha: session, panel: .autoupdatingCurrent,
-            chosenColors: { CalendarColorChoices.stored(in: defaults) },
+            // A family member's colour wins for their calendars.
+            chosenColors: {
+                PanelSettingsStore(defaults: defaults).load().family
+                    .calendarColors(over: CalendarColorChoices.stored(in: defaults))
+            },
             onUnread: { count in Log.calendar.error("\(count, privacy: .public) calendars could not be read") }
         )
     }
@@ -81,6 +91,27 @@ final class CalendarSources {
             requestAccess: { await eventKit.requestAccess() },
             changes: (.default, EventKitCalendar.changed)
         )
+    }
+
+    /// The calendars a family member can have, from the source in use: HA's
+    /// (the last load's when HA can't be reached), or the iPad's. Nil when
+    /// they can't be read.
+    func choices() async -> [CalendarChoice]? {
+        switch kind {
+        case .homeAssistant?:
+            let listed: [HACalendar]
+            if let fresh = try? await homeAssistant.listCalendars() {
+                listed = fresh
+            } else {
+                listed = await homeAssistant.calendars
+                if listed.isEmpty { return nil }
+            }
+            return listed.map { CalendarChoice(id: $0.entityID, name: $0.name) }
+        case .sample?:
+            return SampleEvents.people.map { CalendarChoice(id: $0.entityID, name: $0.name) }
+        case .iPad?, nil:
+            return eventKit.calendars()
+        }
     }
 
     /// Points the model at HA or the iPad, following the HA link. True when it

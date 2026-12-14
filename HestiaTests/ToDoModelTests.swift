@@ -94,6 +94,50 @@ struct ToDoModelTests {
         following.cancel()
     }
 
+    @Test func saysWhyAListShowsNothingOrCannotBeTicked() async {
+        let model = ToDoModel(link: link)
+        #expect(model.statusMessage(in: "todo.dasha") == String(localized: "Connecting to Home Assistant…"))
+
+        let following = Task { await model.follow("todo.dasha") }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live([]), to: "todo.dasha")
+        await eventually { model.connection(of: "todo.dasha") == .live }
+        #expect(model.statusMessage(in: "todo.dasha") == String(localized: "Nothing on this list."))
+
+        await link.push(.live([milk]), to: "todo.dasha")
+        await eventually { !model.items(in: "todo.dasha").isEmpty }
+        #expect(model.statusMessage(in: "todo.dasha") == nil)
+
+        await link.failTicks(with: .failed(code: "unauthorized"))
+        await model.toggle(milk.uid, in: "todo.dasha")
+        #expect(model.statusMessage(in: "todo.dasha") == String(localized: "Home Assistant didn't accept the tick."))
+
+        await link.push(.offline(.failed(code: "not_found")), to: "todo.dasha")
+        await eventually { model.connection(of: "todo.dasha") == .missing }
+        #expect(model.statusMessage(in: "todo.dasha") == String(localized: "Home Assistant has no such list, or the panel may not read it."))
+        following.cancel()
+    }
+
+    @Test func aListFollowedAgainAfterANewSignInGoesLive() async {
+        let (model, following) = await liveModel()
+        let before = model.generation
+
+        model.signInChanged()
+        // The old follow ends at its first update from the earlier sign-in.
+        await link.push(.live([milk]), to: "todo.family")
+        await following.value
+        #expect(model.generation != before)
+        #expect(model.connection(of: "todo.family") == .connecting)
+
+        // What a view keyed on `generation` does next.
+        let again = Task { await model.follow("todo.family") }
+        await eventually { await link.subscribed.count == 2 }
+        await link.push(.live([bread]), to: "todo.family")
+        await eventually { model.connection(of: "todo.family") == .live }
+        #expect(model.items(in: "todo.family") == [bread])
+        again.cancel()
+    }
+
     @Test func aListHADoesNotHaveShowsAsMissing() async {
         let model = ToDoModel(link: link)
         let following = Task { await model.follow("todo.dasha") }

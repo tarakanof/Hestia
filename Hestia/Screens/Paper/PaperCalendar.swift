@@ -26,7 +26,7 @@ struct PaperCalendar: View {
                     }
                 }
             }
-            PaperLegend(entries: shown.legend)
+            CalendarBottomRow(shown: shown, theme: .paper) { PaperLegend(entries: shown.legend) }
         }
         .padding(.horizontal, 48)
         .padding(.top, 18)
@@ -155,7 +155,7 @@ private struct PaperAgenda: View {
                 }
                 .padding(.vertical, 7)
                 .overlay(alignment: .bottom) { Rectangle().fill(Paper.hairline).frame(height: 1) }
-                .opacity(entry?.isOver == true ? 0.4 : 1)
+                .opacity(entry?.isOver == true ? 0.4 : event.shade)
             }
             if rows.count > maxRows {
                 Text("+ \(rows.count - maxRows) more").font(Paper.text(14)).foregroundColor(Paper.mute).padding(.top, 6)
@@ -214,6 +214,7 @@ private struct PaperWeek: View {
                             .padding(.horizontal, 6)
                             .frame(width: width - 6, height: allDayRow - 3, alignment: .leading)
                             .background(isLast ? Paper.hairline : event.color.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 3))
+                            .opacity(isLast ? 1 : event.shade)
                             .offset(x: left + 3, y: headerHeight + CGFloat(row) * allDayRow)
                     }
                     ForEach(day.blocks) { block in
@@ -270,7 +271,7 @@ private struct PaperBlock: View {
             .background(color.opacity(0.11))
             .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
             .clipped()
-            .opacity(block.isOver ? 0.5 : 1)
+            .opacity(block.isOver ? 0.5 : block.event.shade)
     }
 
     private var start: String {
@@ -334,7 +335,7 @@ private struct PaperMonthCell: View {
                     Text(event.title).font(Paper.text(11)).lineLimit(1)
                 }
                 .frame(height: lineHeight - 2)
-                .opacity(cell.inMonth ? 1 : 0.5)
+                .opacity((cell.inMonth ? 1 : 0.5) * event.shade)
             }
             if cell.events.count > shown {
                 Text("+ \(cell.events.count - shown) more").font(Paper.text(10)).foregroundColor(Paper.mute)

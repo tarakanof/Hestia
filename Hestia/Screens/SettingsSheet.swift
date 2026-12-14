@@ -31,11 +31,16 @@ struct SettingsSheet: View {
                     Form {
                         PanelDisplaySections(panel: panel)
                         ThemeSection(panel: panel)
+                        FamilySection(
+                            panel: panel, calendarSources: calendarSources, toDo: toDo,
+                            signedIn: signedInSession != nil, onActivity: onActivity
+                        )
                         PresenceSection(presence: presence, onActivity: onActivity)
                         homeAssistantSection
                         if case .signedIn = homeAssistant.status, let calendarSources {
                             CalendarColorsSection(
                                 source: calendarSources.homeAssistant, colors: calendarSources.colors,
+                                family: panel.settings.family,
                                 onChange: onCalendarColorChange
                             )
                         }
