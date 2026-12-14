@@ -4,14 +4,14 @@ import Testing
 import UIKit
 @testable import Hestia
 
-/// The Frame Calendar header at the wall iPad's width (#44): a long week title
+/// The Frame Calendar header at the wall iPad's width beside the rail (#44): a long week title
 /// must not squeeze the mode buttons onto several lines. "ru" changes the
 /// button labels only; Russian titles are formatted in the process locale, so
 /// they are checked in the snapshots run with `-testLanguage ru`.
 @MainActor
 struct CalendarHeaderTests {
-    /// 1024 pt less the page's side padding.
-    private static let width: CGFloat = 960
+    /// 1024 pt less the rail and the page's side padding.
+    private static let width: CGFloat = 1024 - PanelRail.width - PanelRail.ruleWidth - 64
 
     /// Weeks that cross a month, so the title names both.
     nonisolated private static let dates = [

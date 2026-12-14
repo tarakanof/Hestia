@@ -281,11 +281,22 @@
       }
     },
     "Calendar" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календарь"
+          }
+        }
+      }
+    },
+    "CALENDAR" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "КАЛЕНДАРЬ"
           }
         }
       }
@@ -963,6 +974,16 @@
         }
       }
     },
+    "HOME" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ГЛАВНАЯ"
+          }
+        }
+      }
+    },
     "Home Assistant" : {
       "localizations" : {
         "ru" : {
@@ -1159,6 +1180,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Списки дел из Home Assistant. Отмечать дела может любой у панели."
+          }
+        }
+      }
+    },
+    "HOUSE" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ДОМ"
           }
         }
       }
@@ -1892,6 +1923,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PIN-код настроек"
+          }
+        }
+      }
+    },
+    "SETUP" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "НАСТРОЙКИ"
           }
         }
       }

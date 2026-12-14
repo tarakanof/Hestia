@@ -110,8 +110,8 @@ TestFlight builds are not set up, so Hestia is installed from the Mac.
    If you will use Home Assistant calendars, either answer works.
 5. Hestia asks for the camera. Tap **OK**, so the screen brightens when someone
    walks up. Pictures are checked on the iPad and never stored or sent.
-6. Tap the screen. You see the button bar at the bottom.
-7. Tap **Settings**. You see **Choose a Settings PIN**.
+6. Tap the screen. You see the rail down the left edge.
+7. Tap **SETUP**. You see **Choose a Settings PIN**.
 8. Type 4 to 8 digits, tap **Continue**, type them again and tap **Continue**.
    You see **Settings**. Keep the PIN: forgetting it means reinstalling Hestia.
 

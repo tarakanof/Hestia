@@ -98,7 +98,8 @@ struct WeatherNoteView: View {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(line)
                     .font(index == 0 && lines.count > 1 ? Frame.serif(size).italic() : Frame.serif(size))
-                    .lineLimit(1)
+                    // Beside Home's hours, a long line takes a second one.
+                    .lineLimit(2)
                     .minimumScaleFactor(0.6)
             }
         }
@@ -234,7 +235,8 @@ struct HourlyStrip: View {
             ForEach(hours, id: \.date) { hour in
                 let wet = hour.precipitation != nil
                 VStack(spacing: 4 * scale) {
-                    Text(hourText(hour.date)).font(Frame.caps(12 * scale))
+                    // "06:00 PM" stays on its line.
+                    Text(hourText(hour.date)).font(Frame.caps(12 * scale)).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: hour.condition.symbol(daylight: hour.isDaylight))
                         .font(.system(size: 20 * scale))
                         .foregroundColor(wet ? Frame.rain : Frame.ink)

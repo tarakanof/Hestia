@@ -158,6 +158,37 @@ Home Assistant and Settings looked at in Russian in the simulator.
 
 **Risks.** A new plain `String` literal still slips past the script.
 
+## Frame rail (#49)
+
+**Summary.** While Active, a rail down the left edge (`PanelRail`,
+`RailLayout`) replaces the bottom button bar: HOME, CALENDAR, HOUSE, SETUP and
+a small clock. Weather left the navigation: a tap on Frame Today's weather or
+its "Next days" card opens the Weather screen. Screens get 929 pt instead of
+1024, so Home's weather header, the Weather screen and the Calendar headers
+were tightened to fit, in English (12-hour too) and Russian.
+
+**Files changed.** `Hestia/Screens/PanelRail.swift` (new; `PanelBar.swift`
+gone), `RootView.swift`, `GlanceScreen.swift`, `ThemedScreens.swift`,
+`Weather*.swift`, the three Calendar headers, `Localizable.xcstrings`;
+`ThemeSnapshotTests` (`rail-` pictures), `CalendarHeaderTests`,
+`DisplayWiringTests`.
+
+**Tests run.** `./scripts/check.sh` green; `l10n-missing.sh` prints nothing;
+`rail-` snapshots looked at in en and ru; a recorded simulator pass through
+the screens.
+
+**Risks.** Paper and Dial have no weather on Today, so their Weather screen is
+only reachable by HA's `wake` command until #54 or their own issues. With no
+weather report, Home has nothing to tap (Settings › Weather still shows why).
+
+**Next action.** Owner check on the wall iPad (the #49 PR's steps), then #50 and
+#54.
+
+**Follow-ups.** #54 replaces the Weather screen with a window over Home.
+
+**Docs updated.** `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`, `docs/setup-guide.md`,
+this file.
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests
