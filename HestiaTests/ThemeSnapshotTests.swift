@@ -5,16 +5,15 @@ import UIKit
 @testable import Hestia
 
 /// Draws Ambient, Glance, Night and the Calendar pages in every theme at the
-/// wall iPad's size (1024 × 768 points) with the sample calendar at 14:35;
-/// Frame's Calendar also at the narrower width a left rail leaves (#49, #53). With
+/// wall iPad's size (1024 × 768 points) with the sample calendar at 14:35; the
+/// `rail-` pictures are Active's screens beside the navigation rail (#49),
+/// where Frame's Calendar views are also drawn (#53). With
 /// `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` set for `xcodebuild test`, the
 /// pictures are written there for review; run with `-testLanguage ru` for the
 /// Russian ones.
 @MainActor
 struct ThemeSnapshotTests {
     private static let size = CGSize(width: 1024, height: 768)
-    /// The width left beside a left rail of up to 160 pt.
-    private static let narrow: CGFloat = 864
 
     private static var now: Date {
         Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)!
@@ -33,14 +32,42 @@ struct ThemeSnapshotTests {
         "frame-glance", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
-        "frame-event-card", "frame-event-card-all-day", "frame-day-narrow", "frame-three-days-narrow",
-        "frame-week-narrow", "frame-month-narrow", "paper-agenda", "paper-week", "paper-month",
+        "frame-event-card", "frame-event-card-all-day", "paper-agenda", "paper-week", "paper-month",
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
         "frame-week-family", "frame-three-days-filtered", "paper-week-filtered", "dial-agenda-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "frame-person-big-long-list",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
+        "rail-frame-today", "rail-frame-weather", "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
+        "rail-frame-event-card",
+        "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
+        "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
+        "rail-dial-today", "rail-dial-week", "rail-dial-month",
     ]
+
+    /// An Active screen as `RootView` lays it out.
+    private static func rail(_ selected: PanelScreen, _ screen: AnyView) -> AnyView {
+        AnyView(RailLayout(
+            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now)
+        ) { screen })
+    }
+
+    private static var today: AnyView {
+        AnyView(GlanceContent(
+            now: now, access: .granted, days: days(CalendarModel.dayCount),
+            next: Agenda.next(GlanceSample.events, now: now), calendar: .current,
+            weather: SampleWeather.report(now: now), openWeather: {}
+        ))
+    }
+
+    private static var signedOutHouse: AnyView {
+        AnyView(HomeAssistantScreen(
+            homeAssistant: HomeAssistantModel(session: SampleHomeAssistant.session(), web: SystemWebSignIn()),
+            buttons: HAButtonsModel(link: NoLink(), store: DefaultsButtonStore()),
+            dashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
+            openSettings: {}
+        ))
+    }
 
     /// The Calendar with the sample family's chips, filtered to `member`.
     private static func family(_ theme: Theme, _ mode: CalendarMode, filter member: FamilyMember? = nil) -> AnyView {
@@ -151,10 +178,6 @@ struct ThemeSnapshotTests {
         ("frame-month", calendar(.frame, .month)),
         ("frame-event-card", card(.week, "Swimming")),
         ("frame-event-card-all-day", card(.month, "Dad in Berlin")),
-        ("frame-day-narrow", calendar(.frame, .day)),
-        ("frame-three-days-narrow", calendar(.frame, .threeDays)),
-        ("frame-week-narrow", calendar(.frame, .week)),
-        ("frame-month-narrow", calendar(.frame, .month)),
         ("paper-agenda", calendar(.paper, .agenda)),
         ("paper-week", calendar(.paper, .week)),
         ("paper-month", calendar(.paper, .month)),
@@ -185,16 +208,41 @@ struct ThemeSnapshotTests {
         ("frame-house-empty", housePage(HouseMessage(
             title: "No buttons yet", detail: "Choose them in Settings › Home Assistant › Buttons."
         ))),
+        ("rail-frame-today", rail(.today, today)),
+        ("rail-frame-weather", rail(.weather, AnyView(WeatherContent(
+            now: now, report: SampleWeather.report(now: now), age: .fresh, isLoading: false,
+            problems: [], calendar: .current
+        )))),
+        ("rail-frame-day", rail(.calendar, calendar(.frame, .day))),
+        ("rail-frame-three-days", rail(.calendar, calendar(.frame, .threeDays))),
+        ("rail-frame-event-card", rail(.calendar, card(.week, "Swimming"))),
+        ("rail-frame-week", rail(.calendar, family(.frame, .week))),
+        ("rail-frame-week-across-months", rail(.calendar, AnyView(
+            ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
+        ))),
+        ("rail-frame-month", rail(.calendar, calendar(.frame, .month))),
+        ("rail-frame-house", rail(.dashboard, house(houseEntities, [
+            ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
+            ("Living room", ["climate.living"]),
+            ("Bedroom", ["cover.bedroom", "switch.lamp"]),
+        ]))),
+        ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse)),
+        ("rail-frame-person-big-long-list", rail(.calendar, person(.frame, FamilySample.mila, items: FamilySample.longList))),
+        ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2))))),
+        ("rail-paper-week", rail(.calendar, family(.paper, .week))),
+        ("rail-paper-month", rail(.calendar, calendar(.paper, .month))),
+        ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current)))),
+        ("rail-dial-week", rail(.calendar, family(.dial, .week))),
+        ("rail-dial-month", rail(.calendar, calendar(.dial, .month))),
     ] }
 
     @Test(arguments: names)
     func drawsAtTheWallIPadsSize(name: String) throws {
         let view = try #require(Self.screens.first { $0.0 == name }?.1)
-        let size = name.hasSuffix("-narrow") ? CGSize(width: Self.narrow, height: Self.size.height) : Self.size
-        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
+        let renderer = ImageRenderer(content: view.frame(width: Self.size.width, height: Self.size.height))
         renderer.scale = 2
         let image = try #require(renderer.uiImage)
-        #expect(image.size == size)
+        #expect(image.size == Self.size)
 
         if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
             let language = Locale.current.language.languageCode?.identifier ?? "en"
@@ -202,4 +250,12 @@ struct ThemeSnapshotTests {
             try #require(image.pngData()).write(to: url)
         }
     }
+}
+
+/// A link that is never used: the signed-out House screen doesn't follow.
+private struct NoLink: HAEntityLink {
+    func states() async throws -> [HAEntityState] { [] }
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
+    func callService(_ call: HAServiceCall) async throws {}
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }

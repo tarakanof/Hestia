@@ -233,7 +233,7 @@ struct RootView: View {
         case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
         case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
         case .active:
-            VStack(spacing: 0) {
+            RailLayout(rail: PanelRail(selected: model.screen, show: model.show, openSettings: openSettings)) {
                 ZStack {
                     activeScreen
                         .transition(.opacity)
@@ -241,7 +241,6 @@ struct RootView: View {
                 }
                 .background(backdrop)
                 .animation(.easeInOut(duration: Motion.tab), value: model.screen)
-                PanelBar(selected: model.screen, show: model.show, openSettings: openSettings)
             }
         case .night: ThemedNight(theme: panelSettings.settings.theme)
         }
@@ -249,7 +248,11 @@ struct RootView: View {
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+        case .today:
+            ThemedGlance(
+                theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
+                openWeather: { model.show(.weather) }
+            )
         case .calendar:
             CalendarScreen(
                 calendar: calendar, toDo: toDo, theme: panelSettings.settings.theme,

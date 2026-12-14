@@ -155,7 +155,8 @@ Each theme lists its views (`Theme.calendarModes`); a view the theme lacks
 shows as its Week (Frame has no Agenda now; Paper and Dial no Day / 3 days).
 The screen reads its page only through `CalendarPage.shown(in:)`, so a page
 browsed before a theme change moves to the new theme's view (review 1.1).
-The header tightens its buttons below 820 pt, so it fits beside #49's rail.
+The header tightens its buttons below 900 pt, which includes the page beside
+#49's rail.
 
 **Files changed.** `HestiaKit/.../Calendar/CalendarPage.swift`, `WeekLayout.swift`,
 `CalendarEvent.swift`, `HomeAssistant/HACalendarAPI.swift`, `Themes/Theme.swift`,
@@ -168,7 +169,7 @@ event card; Frame's Agenda page removed), `Paper/PaperCalendar.swift`,
 
 **Tests run.** `./scripts/check.sh` green (468 HestiaKit, 173 app tests);
 snapshots of Day, 3 days, Week, Month and the event card in en and ru, at
-1024 pt and at 864 pt (beside a rail). Review (PR #58): round 1 one should-fix,
+1024 pt and beside the rail (`rail-frame-*`). Review (PR #58): round 1 one should-fix,
 fixed; round 2 clean; Codex found the same issue.
 
 **Risks.** Snapshots can't tap, so opening and closing the card is checked
@@ -225,6 +226,37 @@ HA's source: none needs an admin). Tapping cards isn't covered by snapshots.
 **Follow-ups.** None.
 
 **Docs updated.** `CONTEXT.md` (House), this file.
+
+## Frame rail (#49)
+
+**Summary.** While Active, a rail down the left edge (`PanelRail`,
+`RailLayout`) replaces the bottom button bar: HOME, CALENDAR, HOUSE, SETUP and
+a small clock. Weather left the navigation: a tap on Frame Today's weather or
+its "Next days" card opens the Weather screen. Screens get 929 pt instead of
+1024, so Home's weather header, the Weather screen and the Calendar headers
+were tightened to fit, in English (12-hour too) and Russian.
+
+**Files changed.** `Hestia/Screens/PanelRail.swift` (new; `PanelBar.swift`
+gone), `RootView.swift`, `GlanceScreen.swift`, `ThemedScreens.swift`,
+`Weather*.swift`, the three Calendar headers, `Localizable.xcstrings`;
+`ThemeSnapshotTests` (`rail-` pictures), `CalendarHeaderTests`,
+`DisplayWiringTests`.
+
+**Tests run.** `./scripts/check.sh` green; `l10n-missing.sh` prints nothing;
+`rail-` snapshots looked at in en and ru; a recorded simulator pass through
+the screens.
+
+**Risks.** Paper and Dial have no weather on Today, so their Weather screen is
+only reachable by HA's `wake` command until #54 or their own issues. With no
+weather report, Home has nothing to tap (Settings › Weather still shows why).
+
+**Next action.** Owner check on the wall iPad (the #49 PR's steps), then #50 and
+#54.
+
+**Follow-ups.** #54 replaces the Weather screen with a window over Home.
+
+**Docs updated.** `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`, `docs/setup-guide.md`,
+this file.
 
 ## Files changed (#4)
 

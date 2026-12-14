@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// The Weather screen behind the Weather button (Frame theme): now, today by
+/// The Weather screen, opened from Home's weather (Frame theme): now, today by
 /// the hour, and the week.
 struct WeatherScreen: View {
     @ObservedObject var weather: WeatherModel
@@ -58,11 +58,12 @@ struct WeatherContent: View {
                             .fixedSize()
                         VStack(alignment: .leading, spacing: 8) {
                             ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 20)
-                                .fixedSize()
+                                // A long one takes a second line.
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(highLowText(today: today, feelsLike: report.now.feelsLike))
                                 .font(Frame.text(19, weight: .regular))
                                 .foregroundColor(Frame.mute)
-                                .fixedSize()
+                                .fixedSize(horizontal: false, vertical: true)
                             if let today, let sunrise = today.sunrise, let sunset = today.sunset {
                                 HStack(spacing: 14) {
                                     Label(hourText(sunrise), systemImage: "sunrise")
@@ -123,7 +124,7 @@ struct WeatherContent: View {
             }
             .padding(22)
             .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
-            .frame(width: 420, alignment: .top)
+            .frame(width: 390, alignment: .top)
         }
     }
 

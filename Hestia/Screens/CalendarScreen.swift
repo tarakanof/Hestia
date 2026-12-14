@@ -351,8 +351,9 @@ extension CalendarShown {
 /// out for the width it is given: on a narrow page the buttons tighten.
 struct CalendarHeader: View {
     let shown: CalendarShown
-    /// Below this width the buttons tighten.
-    static let compactWidth: CGFloat = 820
+    /// Below this width the buttons tighten: beside the rail (about 865 pt),
+    /// so the longest Russian week title fits unclipped.
+    static let compactWidth: CGFloat = 900
 
     var body: some View {
         GeometryReader { geometry in
@@ -364,7 +365,7 @@ struct CalendarHeader: View {
                         subtitle
                     }
                     VStack(alignment: .leading, spacing: 0) {
-                        title.minimumScaleFactor(0.5)
+                        title.minimumScaleFactor(0.45)
                         subtitle.minimumScaleFactor(0.8)
                     }
                 }

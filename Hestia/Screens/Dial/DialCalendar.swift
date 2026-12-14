@@ -49,7 +49,7 @@ private struct DialCalendarHeader: View {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Text(shown.title).font(DialPalette.font(30, weight: .regular)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(shown.subtitle).font(DialPalette.font(16, weight: .regular))
-                    .foregroundColor(DialPalette.day.dim).lineLimit(1)
+                    .foregroundColor(DialPalette.day.dim).lineLimit(1).minimumScaleFactor(0.7)
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
@@ -83,6 +83,8 @@ private struct DialCalendarHeader: View {
         Button(action: action) {
             Text(title)
                 .font(DialPalette.font(15, weight: .regular))
+                // The words stay whole; the title gives way.
+                .fixedSize()
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
                 .foregroundColor(selected ? DialPalette.day.background : DialPalette.day.dim)

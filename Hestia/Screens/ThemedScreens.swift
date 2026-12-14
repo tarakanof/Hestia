@@ -40,6 +40,8 @@ struct ThemedGlance: View {
     @ObservedObject var calendar: CalendarModel
     /// Shown by Frame; Paper and Dial have no weather yet.
     let weather: WeatherModel
+    /// Set on Active's Today, where a tap on the weather opens its screen.
+    var openWeather: (() -> Void)?
 
     var body: some View {
         content.liveAnimation(calendar.events)
@@ -47,7 +49,7 @@ struct ThemedGlance: View {
 
     @ViewBuilder private var content: some View {
         switch theme {
-        case .frame: GlanceScreen(calendar: calendar, weather: weather)
+        case .frame: GlanceScreen(calendar: calendar, weather: weather, openWeather: openWeather)
         case .paper, .dial:
             TimelineView(.everyMinute) { context in
                 let days = Agenda.days(

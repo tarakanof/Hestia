@@ -30,7 +30,7 @@ struct PaperCalendar: View {
             }
             CalendarBottomRow(shown: shown, theme: .paper) { PaperLegend(entries: shown.legend) }
         }
-        .padding(.horizontal, 48)
+        .padding(.horizontal, 36)
         .padding(.top, 18)
         .padding(.bottom, 8)
         .foregroundColor(Paper.ink)
@@ -47,14 +47,16 @@ private struct PaperCalendarHeader: View {
         HStack(alignment: .center, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Text(shown.title).font(Paper.serif(40, weight: .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                    .layoutPriority(1)
                 Text(shown.subtitle).font(Paper.text(16)).foregroundColor(Paper.mute).lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
             PaperArrow(symbol: "chevron.left", label: "Previous") { shown.move(-1) }
             PaperArrow(symbol: "chevron.right", label: "Next") { shown.move(1) }
             Button(action: shown.today) {
-                Text("Today").font(Paper.text(16)).padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
+                Text("Today").font(Paper.text(16)).fixedSize().padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .opacity(shown.isCurrent ? 0.35 : 1)
@@ -66,6 +68,8 @@ private struct PaperCalendarHeader: View {
                     Text(mode.title)
                         .font(Paper.text(16, weight: selected ? .medium : .regular))
                         .foregroundColor(selected ? Paper.ink : Paper.mute)
+                        // The words stay whole; the title gives way.
+                        .fixedSize()
                         .padding(.bottom, 4)
                         .overlay(alignment: .bottom) {
                             if selected { Rectangle().fill(Paper.ink).frame(height: 2) }

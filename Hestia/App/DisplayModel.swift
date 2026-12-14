@@ -8,7 +8,7 @@ struct DisplayChange: Equatable {
     let cause: DisplayInput
 }
 
-/// The screens the button bar opens while the panel is Active. Settings is a
+/// The screens the panel shows while it is Active. Settings is a
 /// sheet on top of them, not one of them.
 enum PanelScreen: String, CaseIterable, Identifiable {
     case today, calendar, weather, dashboard
@@ -88,7 +88,7 @@ final class DisplayModel: ObservableObject {
         }
     }
 
-    /// A button in the bar was pressed: that is a touch, and opens its screen.
+    /// A tap that leads to a screen: that is a touch, and opens it.
     func show(_ screen: PanelScreen) {
         send(.touch)
         if self.screen != screen {

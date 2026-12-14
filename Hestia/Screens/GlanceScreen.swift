@@ -6,6 +6,7 @@ import SwiftUI
 struct GlanceScreen: View {
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var weather: WeatherModel
+    var openWeather: (() -> Void)?
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -19,7 +20,8 @@ struct GlanceScreen: View {
                 next: Agenda.next(calendar.events, now: context.date),
                 calendar: calendar.calendar,
                 weather: weather.shown(at: context.date),
-                weatherAge: weather.age(at: context.date)
+                weatherAge: weather.age(at: context.date),
+                openWeather: openWeather
             )
         }
     }
@@ -34,6 +36,7 @@ struct GlanceContent: View {
     let calendar: Calendar
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    var openWeather: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -58,6 +61,7 @@ struct GlanceContent: View {
                 VStack(spacing: 14) {
                     if let weather {
                         NextDaysCard(report: weather, now: now)
+                            .opensWeather(openWeather)
                     }
                     if days.count > 1 {
                         AgendaSection(
@@ -81,19 +85,23 @@ struct GlanceContent: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 32) {
+        HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 4) {
                 let time = ClockText.time(now, locale: .autoupdatingCurrent, timeZone: calendar.timeZone)
                 Text(time)
                     .rollingDigits(time)
-                    .font(Frame.number(150))
+                    // A 12-hour time is half as wide again.
+                    .font(Frame.number(time.count > 5 ? 108 : 150))
                     .lineLimit(1)
                 FrameDateLine(date: now, size: 17)
             }
             if let weather {
-                GlanceWeather(report: weather, now: now, age: weatherAge)
-                Spacer(minLength: 0)
-                WeatherNoteView(note: WeatherNote(weather, now: now), size: 34)
+                HStack(alignment: .top, spacing: 24) {
+                    GlanceWeather(report: weather, now: now, age: weatherAge)
+                    Spacer(minLength: 0)
+                    WeatherNoteView(note: WeatherNote(weather, now: now), size: 34)
+                }
+                .opensWeather(openWeather)
             }
         }
     }

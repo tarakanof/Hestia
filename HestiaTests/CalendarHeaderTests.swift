@@ -5,14 +5,14 @@ import UIKit
 @testable import Hestia
 
 /// The Frame Calendar header (#44, #53): a long week title must not squeeze
-/// the view buttons onto several lines or push them off the page, at the wall
-/// iPad's full width or the narrower one a left rail (#49) leaves. "ru" changes the
+/// the view buttons onto several lines or push them off the page, beside the
+/// rail (#49) or on a page narrower still. "ru" changes the
 /// button labels only; Russian titles are formatted in the process locale, so
 /// they are checked in the snapshots run with `-testLanguage ru`.
 @MainActor
 struct CalendarHeaderTests {
-    /// 1024 pt less the page's side padding; and less a rail of up to 160 pt.
-    nonisolated private static let widths: [CGFloat] = [960, 800]
+    /// 1024 pt less the rail and the page's side padding; and narrower still.
+    private static let widths: [CGFloat] = [1024 - PanelRail.width - PanelRail.ruleWidth - 64, 800]
 
     /// Weeks that cross a month, so the title names both.
     nonisolated private static let dates = [

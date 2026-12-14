@@ -5,10 +5,9 @@ Hestia is Apache-2.0 (see `LICENSE`). It credits the following works.
 ## slcr/ha-frame-starter
 
 The Frame theme follows the palette, type direction and screen layouts of
-ha-frame-starter (<https://github.com/slcr/ha-frame-starter>): so far its
-calendar (Day, 3 days, Week and Month, the event card) and its house page.
-ha-frame-starter is Home Assistant YAML and JavaScript; no code is copied: the
-Swift code is Hestia's own, and its illustrations and photos are not used.
+ha-frame-starter (<https://github.com/slcr/ha-frame-starter>), rebuilt in
+SwiftUI. No code is copied: the Swift code is Hestia's own, and its
+illustrations and photos are not used.
 
 ```
 MIT License
