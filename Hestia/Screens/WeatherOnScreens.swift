@@ -26,33 +26,6 @@ struct AmbientWeather: View {
     }
 }
 
-/// Glance's weather, next to the clock: temperature, condition, high and low,
-/// and the next hours with rain shaded.
-struct GlanceWeather: View {
-    let report: WeatherReport
-    let now: Date
-    let age: WeatherRefresh.Age?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 14) {
-                Text(degrees(report.now.temperature))
-                    .font(Frame.number(92))
-                    .lineLimit(1)
-                VStack(alignment: .leading, spacing: 4) {
-                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 15)
-                    Text(highLowText(today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: nil))
-                        .font(Frame.text(15, weight: .regular))
-                        .foregroundColor(Frame.mute)
-                    WeatherAgeMark(age: age, size: 12)
-                }
-                .padding(.top, 8)
-            }
-            HourlyStrip(hours: report.hours(from: now, count: 6), width: 54)
-        }
-    }
-}
-
 /// Glance's "Next days" card: the coming days as temperature bars.
 struct NextDaysCard: View {
     let report: WeatherReport

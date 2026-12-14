@@ -227,6 +227,53 @@ HA's source: none needs an admin). Tapping cards isn't covered by snapshots.
 
 **Docs updated.** `CONTEXT.md` (House), this file.
 
+## Frame Home (#50)
+
+**Summary.** Frame's Glance and Active's Today are rebuilt on ha-frame-starter's
+home page (`CONTEXT.md` › Home): the clock and weather over a thick rule, with
+every other hour for twelve hours (rain tinted, a temperature curve behind);
+the current or next event as a big card ("Now, 40 min left", "In 1 h 55 min",
+"Tomorrow, 09:00") with whose it is, the day's all-day event as a tag and a
+3–21 timeline with NOW; then today and the coming days with events (ALL DAY,
+NOW in red, an initial disc, a star for shared calendars, the place in grey,
+finished events faded), running off the bottom with a fade. The right column
+keeps the next days' weather. The agenda now loads five days
+(`CalendarModel.dayCount`), not two. With nothing to come, a quiet "Nothing
+coming up" card shows today's timeline, only once the calendars were read
+(`CalendarModel.hasLoaded`) and the days hold no events at all. Whose an event
+is comes from `Family.whose` (HestiaKit): a member's calendar, else Everyone
+for a shared one, else the calendar's name.
+
+Slots for the next issues: `GlanceContent.people` (an optional view at the
+right of the top row, for #51) and `HomeCardColumn` (Countdown, #52, goes
+above the weather card). How Home opens Weather is unchanged: it opens #54's
+Weather window.
+
+**Files changed.** `HestiaKit/Sources/HestiaKit/Home/HomeLayout.swift` (new:
+lead wording, timeline, hour columns, curve) and its tests;
+`Hestia/Screens/GlanceScreen.swift` (rewritten), `HomeParts.swift` (new),
+`ThemedScreens.swift` and `RootView.swift` (the family goes to Home),
+`HestiaKit/.../Family/Family.swift` (`EventOwner`, `Family.whose`),
+`WeatherOnScreens.swift` (`GlanceWeather` gone), `CalendarModel.swift`,
+`Localizable.xcstrings`; `ThemeSnapshotTests` (`frame-glance-*`,
+`rail-frame-today-*`), `LocalizationTests`, `CalendarModelTests`.
+
+**Review.** PR #63: round 1 (pr-review + Codex) found 5, all fixed; round 2
+re-check clean.
+
+**Tests run.** `./scripts/check.sh`; `l10n-missing.sh` prints nothing; the Home
+snapshots looked at in English (24- and 12-hour) and Russian.
+
+**Risks.** Five days of events are loaded instead of two (more HA calendar
+traffic per refresh, still one request per calendar). Long Russian lead lines
+shrink to 75 % before they cut off. Not yet seen on the wall iPad.
+
+**Next action.** Owner check on the wall iPad (the PR's steps), then #51 and #52.
+
+**Follow-ups.** #51 People column, #52 Countdown card.
+
+**Docs updated.** `CONTEXT.md` (Home, Glance), this file.
+
 ## Weather window (#54)
 
 **Summary.** The Weather screen is gone; a tap on Home's weather opens a

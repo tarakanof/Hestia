@@ -280,3 +280,34 @@ struct PersonAgendaTests {
         #expect(range.duration == Double(PersonAgenda.dayCount(for: .standard)) * 86400)
     }
 }
+
+struct EventOwnerTests {
+    @Test func aMembersCalendarIsTheirs() {
+        #expect(family.whose(event("Piano", on: "calendar.dasha")) == .named("Даша"))
+        #expect(family.whose(event("Call", on: "calendar.italki")) == .named("Mum"))
+    }
+
+    @Test func aSharedCalendarIsEveryones() {
+        #expect(family.whose(event("Dinner", on: "calendar.semia")) == .everyone)
+    }
+
+    @Test func aSharedCalendarAMemberAlsoOwnsIsTheirs() {
+        // As in the filter: a member's own calendar is theirs in full.
+        var both = family
+        both.members[0].calendars.append("calendar.dom")
+        #expect(both.whose(event("Plumber", on: "calendar.dom")) == .named("Даша"))
+    }
+
+    @Test func anyOtherCalendarGoesByItsOwnName() {
+        // `event` names the calendar after its ID.
+        #expect(family.whose(event("Match", on: "calendar.football")) == .named("calendar.football"))
+        #expect(Family().whose(event("Piano", on: "calendar.dasha")) == .named("calendar.dasha"))
+    }
+
+    @Test func theInitialIsTheNamesFirstLetterUpperCased() {
+        #expect(EventOwner.named("даша").initial == "Д")
+        #expect(EventOwner.named("Mum").initial == "M")
+        #expect(EventOwner.named("").initial == nil)
+        #expect(EventOwner.everyone.initial == nil)
+    }
+}
