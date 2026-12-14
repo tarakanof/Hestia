@@ -73,6 +73,14 @@ public actor HAEntityClient: HAEntityLink {
         try HAEntityState.list(from: await command("get_states"))
     }
 
+    public func areas() async throws -> HAAreas {
+        // Together, so they share one connection.
+        async let areas = command("config/area_registry/list")
+        async let entities = command("config/entity_registry/list_for_display")
+        async let devices = command("config/device_registry/list")
+        return try HAAreas.read(areas: await areas, entities: await entities, devices: await devices)
+    }
+
     public func callService(_ call: HAServiceCall) async throws {
         _ = try await command("call_service", call.fields)
     }

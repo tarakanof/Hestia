@@ -6,6 +6,8 @@ import Foundation
 public protocol HAEntityLink: Sendable {
     /// Every entity HA has (`get_states`).
     func states() async throws -> [HAEntityState]
+    /// HA's areas and the entities in them.
+    func areas() async throws -> HAAreas
     /// The chosen entities' states as they change, and the link's condition.
     /// Ends the subscription when the consumer stops iterating.
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed>

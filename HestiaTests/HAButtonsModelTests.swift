@@ -15,6 +15,21 @@ private actor FakeLink: HAEntityLink {
 
     func states() async throws -> [HAEntityState] { try catalog.get() }
 
+    var house: Result<HAAreas, HALinkError> = .success(HAAreas(all: [], byEntity: [:]))
+    private(set) var areaReads = 0
+    /// While held, `areas()` doesn't answer.
+    private var held = false
+
+    func areas() async throws -> HAAreas {
+        areaReads += 1
+        let answer = house
+        while held { try? await Task.sleep(nanoseconds: 2_000_000) }
+        return try answer.get()
+    }
+
+    func set(house: Result<HAAreas, HALinkError>) { self.house = house }
+    func hold(_ on: Bool) { held = on }
+
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
         subscribed.append(entityIDs)
         let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
@@ -214,6 +229,41 @@ struct HAButtonsModelTests {
         model.signInChanged()
         #expect(model.catalog == .idle)
         #expect(model.states.isEmpty)
+    }
+
+    private let areas = HAAreas(all: [HAArea(id: "k", name: "Kitchen")], byEntity: ["light.kitchen": "k"])
+
+    @Test func groupsTheButtonsByAreaOnceConnected() async {
+        store.ids = ["sensor.outside", "light.kitchen"]
+        await link.set(house: .success(areas))
+        let model = HAButtonsModel(link: link, store: store)
+        #expect(model.sections.map(\.heading) == [.none])
+        let following = Task { await model.follow() }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live([:]))
+        await eventually { model.areas == areas }
+        #expect(model.sections.map(\.heading) == [.area("Kitchen"), .other])
+
+        // A new connection asks again; a failure keeps what HA said before.
+        await link.set(house: .failure(.timeout))
+        await link.push(.offline(.unreachable))
+        await link.push(.live([:]))
+        await eventually { await link.areaReads == 2 }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        #expect(model.areas == areas)
+        following.cancel()
+    }
+
+    @Test func dropsAreasAskedForBeforeTheSignInChanged() async {
+        await link.set(house: .success(areas))
+        await link.hold(true)
+        let model = HAButtonsModel(link: link, store: store)
+        let loading = Task { await model.loadAreas() }
+        await eventually { await link.areaReads == 1 }
+        model.signInChanged()
+        await link.hold(false)
+        await loading.value
+        #expect(model.areas == nil)
     }
 
     @Test func everyButtonSymbolExists() {

@@ -158,6 +158,34 @@ Home Assistant and Settings looked at in Russian in the simulator.
 
 **Risks.** A new plain `String` literal still slips past the script.
 
+## House screen (#55)
+
+**Summary.** The Home Assistant screen is **House**: the chosen entities as
+cards in a section per HA area (`HAAreas`, read from the area, entity and device
+registries over the buttons' WebSocket on each connection), **Other** for the
+rest. `HouseLayout` (HestiaKit) groups them and places the sections in up to
+three columns for the width it is given, so the #49 rail needs no change here.
+Climate and numeric sensors show a big number; the fill turns warm when on.
+
+**Files changed.** HestiaKit: `HomeAssistant/HAAreas.swift`,
+`HouseLayout.swift` (new), `HAEntity.swift` (`showsOn`, `reading`),
+`HAEntityClient.swift`, `HAEntityLink.swift` (`areas()`), tests. App:
+`Screens/HouseViews.swift` (new), `HomeAssistantScreen.swift`, `Frame.swift`,
+`App/HAButtonsModel.swift`, `Localizable.xcstrings`, tests;
+`THIRD_PARTY_NOTICES.md`.
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh`; snapshots
+`frame-house*` looked at in en and ru.
+
+**Risks.** The registry commands are untried against a real HA (checked against
+HA's source: none needs an admin). Tapping cards isn't covered by snapshots.
+
+**Next action.** Owner check on the wall iPad with real entities (the #55 PR's steps).
+
+**Follow-ups.** None.
+
+**Docs updated.** `CONTEXT.md` (House), this file.
+
 ## Files changed (#4)
 
 - `HestiaKit/Sources/HestiaKit/DisplayState/`, its tests
