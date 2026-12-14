@@ -52,6 +52,8 @@ private struct RailItem: View {
                 Image(systemName: symbol)
                     .font(.system(size: 28, weight: .semibold))
                     .frame(height: 32)
+                    // VoiceOver reads the label, not the symbol's name.
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(Frame.caps(12))
                     .lineLimit(1)
