@@ -34,7 +34,7 @@ struct ThemeSnapshotTests {
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
         "frame-week-family", "frame-agenda-filtered", "paper-week-filtered", "dial-agenda-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
-        "dial-person", "dial-person-big",
+        "dial-person", "dial-person-big", "frame-person-big-long-list",
     ]
 
     /// The Calendar with the sample family's chips, filtered to `member`.
@@ -49,9 +49,11 @@ struct ThemeSnapshotTests {
         return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
     }
 
-    private static func person(_ theme: Theme, _ member: FamilyMember) -> AnyView {
+    private static func person(
+        _ theme: Theme, _ member: FamilyMember, items: [HAToDoItem] = FamilySample.items
+    ) -> AnyView {
         AnyView(
-            PersonPage(shown: FamilySample.person(member, now: now, calendar: .current), look: .of(theme))
+            PersonPage(shown: FamilySample.person(member, now: now, calendar: .current, items: items), look: .of(theme))
                 .environment(\.calendarScrolls, false)
         )
     }
@@ -102,6 +104,7 @@ struct ThemeSnapshotTests {
         ("paper-person-big", person(.paper, FamilySample.mila)),
         ("dial-person", person(.dial, FamilySample.dad)),
         ("dial-person-big", person(.dial, FamilySample.mila)),
+        ("frame-person-big-long-list", person(.frame, FamilySample.mila, items: FamilySample.longList)),
     ] }
 
     @Test(arguments: names)

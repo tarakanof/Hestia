@@ -46,6 +46,14 @@ struct CalendarScreen: View {
                     Log.calendar.notice("person page opened")
                 }
             ))
+            // Keyed on the day too, so a page left open past midnight loads
+            // the days it moves on to.
+            .task(id: Browse(
+                page: page, person: family.member(person)?.layout,
+                day: calendar.calendar.startOfDay(for: now)
+            )) {
+                await calendar.browse(browsed(now: now), by: screenID)
+            }
         }
         .overlay {
             if let member = family.member(person) {
@@ -57,9 +65,6 @@ struct CalendarScreen: View {
             }
         }
         .animation(.easeInOut(duration: Motion.tab), value: person)
-        .task(id: Browse(page: page, person: family.member(person)?.layout)) {
-            await calendar.browse(browsed, by: screenID)
-        }
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
@@ -69,13 +74,14 @@ struct CalendarScreen: View {
     private struct Browse: Equatable {
         let page: CalendarPage?
         let person: FamilyMember.Layout?
+        let day: Date
     }
 
-    private var browsed: DateInterval {
+    private func browsed(now: Date) -> DateInterval {
         if let layout = family.member(person)?.layout {
-            return PersonAgenda.range(for: layout, now: Date(), calendar: calendar.calendar)
+            return PersonAgenda.range(for: layout, now: now, calendar: calendar.calendar)
         }
-        let shown = page ?? CalendarPage.current(mode, now: Date(), calendar: calendar.calendar)
+        let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
         return shown.range(calendar: calendar.calendar)
     }
 

@@ -304,6 +304,19 @@ private struct PersonToDoList: View {
         VStack(alignment: .leading, spacing: big ? 10 : 4) {
             Text("To-do").font(look.text(big ? 30 : 20, .bold))
                 .padding(.bottom, big ? 6 : 4)
+            // A list longer than the page scrolls inside the card.
+            ViewThatFits(in: .vertical) {
+                rows
+                CalendarScroll { rows }
+            }
+        }
+        .padding(big ? 24 : 18)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: big ? 10 : 4) {
             ForEach(toDo.items) { item in
                 Button { toDo.toggle(item.uid) } label: {
                     HStack(spacing: big ? 16 : 12) {
@@ -330,9 +343,7 @@ private struct PersonToDoList: View {
                 Text(status).font(look.text(big ? 20 : 15, .regular)).foregroundColor(look.mute)
             }
         }
-        .padding(big ? 24 : 18)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -404,8 +415,14 @@ enum FamilySample {
         HAToDoItem(uid: "4", summary: "Tidy the desk", status: .needsAction),
     ]
 
+    /// More items than the big & simple page has room for.
+    static let longList = items + (5...16).map {
+        HAToDoItem(uid: "\($0)", summary: "Chore \($0)", status: .needsAction)
+    }
+
     static func person(
-        _ member: FamilyMember, now: Date = .now, calendar: Calendar = .autoupdatingCurrent
+        _ member: FamilyMember, now: Date = .now, calendar: Calendar = .autoupdatingCurrent,
+        items: [HAToDoItem] = FamilySample.items
     ) -> PersonShown {
         let range = PersonAgenda.range(for: member.layout, now: now, calendar: calendar)
         let events = SampleEvents.events(in: range, now: now, calendar: calendar)
