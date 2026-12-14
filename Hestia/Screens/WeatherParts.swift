@@ -137,7 +137,7 @@ func highLowText(today: DayForecast?, feelsLike: Double?) -> String {
 struct WeatherAgeMark: View {
     let age: WeatherRefresh.Age?
     var size: CGFloat = 14
-    /// Also say "Updated just now" while fresh (the Weather screen).
+    /// Also say "Updated just now" while fresh (the Weather window).
     var always = false
 
     var body: some View {
@@ -160,7 +160,7 @@ struct WeatherAgeMark: View {
 }
 
 /// The source's credit. Apple Weather's mark is required wherever its data
-/// shows; its legal link goes on the Weather screen.
+/// shows; its legal link goes on the Weather window.
 struct WeatherAttributionView: View {
     let report: WeatherReport
     var showsLegalLink = false
@@ -227,7 +227,7 @@ struct HourlyStrip: View {
     let hours: [HourForecast]
     var width: CGFloat = 64
     var showsChance = false
-    /// Text and symbol sizes grow by this (the Weather screen uses 1.4).
+    /// Text and symbol sizes grow by this.
     var scale: CGFloat = 1
 
     var body: some View {

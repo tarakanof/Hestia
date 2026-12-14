@@ -55,7 +55,7 @@ struct SampleWeather: WeatherSource {
             return HourForecast(
                 date: date, temperature: temperature,
                 condition: rain ? .rain : (daylight ? (hour < 13 ? .partlyCloudy : .cloudy) : .clear),
-                precipitationChance: rain ? 0.8 : 0.1, isDaylight: daylight
+                precipitationChance: rain ? 0.8 : 0.1, isDaylight: daylight, precipitationAmount: rain ? 1.2 : 0
             )
         }
         let week: [(Double, Double, WeatherCondition, Double)] = [
@@ -68,7 +68,8 @@ struct SampleWeather: WeatherSource {
                 date: at(0, day: day), high: entry.0, low: entry.1, condition: entry.2,
                 precipitationChance: entry.3,
                 sunrise: calendar.date(byAdding: .minute, value: 7 * 60 + 21, to: at(0, day: day)),
-                sunset: calendar.date(byAdding: .minute, value: 16 * 60 + 2, to: at(0, day: day))
+                sunset: calendar.date(byAdding: .minute, value: 16 * 60 + 2, to: at(0, day: day)),
+                precipitationAmount: entry.3 >= 0.5 ? entry.3 * 3 : 0
             )
         }
         return WeatherReport(

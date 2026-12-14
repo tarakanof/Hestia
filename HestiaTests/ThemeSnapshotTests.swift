@@ -38,7 +38,9 @@ struct ThemeSnapshotTests {
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "frame-person-big-long-list",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
-        "rail-frame-today", "rail-frame-weather", "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
+        "rail-frame-today", "rail-frame-weather", "rail-frame-weather-dry", "rail-frame-weather-negative",
+        "rail-frame-weather-no-hours", "rail-frame-weather-off",
+        "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
         "rail-frame-event-card",
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
         "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
@@ -58,6 +60,30 @@ struct ThemeSnapshotTests {
             next: Agenda.next(GlanceSample.events, now: now), calendar: .current,
             weather: SampleWeather.report(now: now), openWeather: {}
         ))
+    }
+
+    /// The sample weather, changed hour by hour and day by day.
+    private static func weather(
+        noHours: Bool = false,
+        hours: (inout HourForecast) -> Void = { _ in },
+        days: (inout DayForecast) -> Void = { _ in }
+    ) -> WeatherReport {
+        var report = SampleWeather.report(now: now)
+        report.hours = noHours ? [] : report.hours.map { var hour = $0; hours(&hour); return hour }
+        report.days = report.days.map { var day = $0; days(&day); return day }
+        return report
+    }
+
+    /// The Weather window over Home, as `RootView` lays it out.
+    private static func weatherWindow(_ report: WeatherReport?) -> AnyView {
+        rail(.weather, AnyView(ZStack {
+            today
+            WeatherWindowContent(
+                now: now, report: report, age: report == nil ? nil : .fresh, isLoading: false,
+                problems: report == nil ? ["Home Assistant: Couldn't reach the weather service."] : [],
+                calendar: .current, close: {}
+            )
+        }))
     }
 
     private static var signedOutHouse: AnyView {
@@ -209,10 +235,27 @@ struct ThemeSnapshotTests {
             title: "No buttons yet", detail: "Choose them in Settings › Home Assistant › Buttons."
         ))),
         ("rail-frame-today", rail(.today, today)),
-        ("rail-frame-weather", rail(.weather, AnyView(WeatherContent(
-            now: now, report: SampleWeather.report(now: now), age: .fresh, isLoading: false,
-            problems: [], calendar: .current
-        )))),
+        ("rail-frame-weather", weatherWindow(SampleWeather.report(now: now))),
+        ("rail-frame-weather-dry", weatherWindow(weather { hour in
+            hour.condition = .cloudy
+            hour.precipitationChance = 0.1
+            hour.precipitationAmount = 0
+        } days: { day in
+            day.condition = .cloudy
+            day.precipitationChance = 0.1
+            day.precipitationAmount = 0
+        })),
+        ("rail-frame-weather-negative", weatherWindow(weather { hour in
+            hour.temperature -= 14
+            hour.condition = .snow
+            hour.precipitationChance = 1
+            hour.precipitationAmount = nil
+        } days: { day in
+            day.high -= 14
+            day.low = day.low.map { $0 - 14 }
+        })),
+        ("rail-frame-weather-no-hours", weatherWindow(weather(noHours: true))),
+        ("rail-frame-weather-off", weatherWindow(nil)),
         ("rail-frame-day", rail(.calendar, calendar(.frame, .day))),
         ("rail-frame-three-days", rail(.calendar, calendar(.frame, .threeDays))),
         ("rail-frame-event-card", rail(.calendar, card(.week, "Swimming"))),
