@@ -223,7 +223,11 @@ struct RootView: View {
     @ViewBuilder private var stateScreen: some View {
         switch model.state {
         case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
-        case .glance: ThemedGlance(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
+        case .glance:
+            ThemedGlance(
+                theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
+                family: panelSettings.settings.family
+            )
         case .active:
             RailLayout(rail: PanelRail(selected: model.screen, show: model.show, openSettings: openSettings)) {
                 ZStack {
@@ -288,7 +292,7 @@ struct RootView: View {
         case .today, .weather:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                openWeather: { model.show(.weather) }
+                family: panelSettings.settings.family, openWeather: { model.show(.weather) }
             )
         case .calendar:
             CalendarScreen(

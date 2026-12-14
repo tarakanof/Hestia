@@ -41,6 +41,8 @@ struct LocalizationTests {
         "Updated %lld min ago", "up to date", "Home Assistant's home", "Couldn't reach the weather service.",
         "Not registered", "This iPad's front camera isn't available to Hestia.", "Not in Home Assistant",
         "This afternoon", "Tomorrow morning", "Overnight", "weather.dry", "Blue",
+        "Now, %@ left", "In %@", "Tomorrow, %@", "%lld h %lld min", "%lld min", "%lld h", "since %@, until %@",
+        "Everyone",
     ])
     func russianTranslatesTextBuiltOutsideViews(key: String) throws {
         #expect(try bundle("ru").localizedString(forKey: key, value: nil, table: nil) != key)

@@ -234,3 +234,28 @@ public enum PersonAgenda {
         }
     }
 }
+
+/// Whose an event is, on Home's card and rows.
+public enum EventOwner: Equatable, Sendable {
+    /// A shared calendar's: the whole family's.
+    case everyone
+    /// A member's, by their calendar; else the calendar's own name (which may
+    /// be empty).
+    case named(String)
+
+    /// The name's first letter, upper-cased; nil for everyone and for no name.
+    public var initial: String? {
+        guard case .named(let name) = self, let first = name.first else { return nil }
+        return String(first).uppercased()
+    }
+}
+
+extension Family {
+    /// A member's calendar is theirs, even when it is also shared (as in
+    /// `events(_:for:)`); a shared one is everyone's; any other goes by its name.
+    public func whose(_ event: CalendarEvent) -> EventOwner {
+        if let member = owner(of: event.calendarID) { return .named(member.name) }
+        if sharedCalendars.contains(event.calendarID) { return .everyone }
+        return .named(event.calendarTitle)
+    }
+}

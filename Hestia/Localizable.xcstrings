@@ -11,6 +11,36 @@
         }
       }
     },
+    "%lld h" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ч"
+          }
+        }
+      }
+    },
+    "%lld h %lld min" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ч %2$lld мин"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мин"
+          }
+        }
+      }
+    },
     "%lld of %lld chosen." : {
       "localizations" : {
         "en" : {
@@ -874,6 +904,16 @@
         }
       }
     },
+    "Everyone" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все"
+          }
+        }
+      }
+    },
     "Family" : {
       "localizations" : {
         "ru" : {
@@ -1317,6 +1357,16 @@
     "http://homeassistant.local:8123" : {
       "shouldTranslate" : false
     },
+    "In %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через %@"
+          }
+        }
+      }
+    },
     "Jacket." : {
       "localizations" : {
         "ru" : {
@@ -1457,22 +1507,22 @@
         }
       }
     },
-    "Next 7 days" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ближайшие 7 дней"
-          }
-        }
-      }
-    },
     "NEXT 24 HOURS" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
+          }
+        }
+      }
+    },
+    "Next 7 days" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ближайшие 7 дней"
           }
         }
       }
@@ -1627,6 +1677,16 @@
         }
       }
     },
+    "Nothing coming up" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Впереди ничего нет"
+          }
+        }
+      }
+    },
     "Nothing matches." : {
       "localizations" : {
         "ru" : {
@@ -1687,12 +1747,22 @@
         }
       }
     },
-    "Now · until %@" : {
+    "NOW" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сейчас · до %@"
+            "value" : "СЕЙЧАС"
+          }
+        }
+      }
+    },
+    "Now, %@ left" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас, осталось %@"
           }
         }
       }
@@ -2248,6 +2318,16 @@
         }
       }
     },
+    "since %@, until %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "с %1$@ до %2$@"
+          }
+        }
+      }
+    },
     "Slate" : {
       "localizations" : {
         "ru" : {
@@ -2404,6 +2484,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Кнопки на экране Home Assistant."
+          }
+        }
+      }
+    },
+    "The calendars are clear for the next few days." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В календарях пусто на ближайшие дни."
           }
         }
       }
@@ -2638,16 +2728,6 @@
         }
       }
     },
-    "Today · %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сегодня · %@"
-          }
-        }
-      }
-    },
     "Tomorrow" : {
       "localizations" : {
         "ru" : {
@@ -2664,16 +2744,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ЗАВТРА"
-          }
-        }
-      }
-    },
-    "Tomorrow · %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Завтра · %@"
           }
         }
       }
@@ -2704,6 +2774,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завтра утром"
+          }
+        }
+      }
+    },
+    "Tomorrow, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра, %@"
           }
         }
       }
@@ -3088,6 +3168,22 @@
         }
       }
     },
+    "weather.dry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dry"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без осадков"
+          }
+        }
+      }
+    },
     "Week" : {
       "localizations" : {
         "ru" : {
@@ -3154,22 +3250,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вчера"
-          }
-        }
-      }
-    },
-    "weather.dry" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dry"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Без осадков"
           }
         }
       }
