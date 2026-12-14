@@ -25,6 +25,9 @@ public struct CalendarEvent: Equatable, Identifiable, Sendable {
     /// The calendar's name; calendars are usually one per person ("Mila").
     public var calendarTitle: String
     public var color: EventColor
+    /// Shown faded: a shared calendar's event while a family member's
+    /// filter is on (`Family.events(_:for:)`).
+    public var isDimmed = false
 
     public init(
         id: String, title: String, start: Date, end: Date, isAllDay: Bool,

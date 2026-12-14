@@ -114,4 +114,31 @@ struct PanelSettingsStoreTests {
         #expect(settings.theme == .frame)
         #expect(settings.activeTimeout == 300)
     }
+
+    @Test func keepsTheFamilyAcrossARestart() {
+        let scratch = ScratchDefaults()
+        var settings = PanelSettings.defaults
+        settings.family = Family(
+            members: [FamilyMember(
+                name: "Даша", color: 2, picture: .emoji("🦊"),
+                calendars: ["calendar.dasha"], toDoList: "todo.dasha", layout: .bigAndSimple
+            )],
+            sharedCalendars: ["calendar.semia"]
+        )
+
+        PanelSettingsStore(defaults: scratch.defaults).save(settings)
+
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load().family == settings.family)
+    }
+
+    @Test func aDamagedFamilyLosesOnlyTheFamily() {
+        let scratch = ScratchDefaults()
+        let damaged = #"{"family": {"members": [{"name": 5}]}, "activeTimeout": 300}"#
+        scratch.defaults.set(Data(damaged.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.family == Family())
+        #expect(settings.activeTimeout == 300)
+    }
 }

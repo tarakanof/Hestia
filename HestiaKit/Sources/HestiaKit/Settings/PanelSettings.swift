@@ -14,6 +14,8 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public var glanceTimeout: TimeInterval
     /// The look of every screen.
     public var theme: Theme
+    /// The household's members and shared calendars (Settings › Family).
+    public var family: Family
 
     public static let defaults = PanelSettings(
         brightness: .defaults, nightHours: .default, activeTimeout: 120, glanceTimeout: 120, theme: .frame
@@ -27,13 +29,15 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         nightHours: NightHours,
         activeTimeout: TimeInterval,
         glanceTimeout: TimeInterval,
-        theme: Theme = .frame
+        theme: Theme = .frame,
+        family: Family = Family()
     ) {
         self.brightness = brightness
         self.nightHours = nightHours
         self.activeTimeout = activeTimeout
         self.glanceTimeout = glanceTimeout
         self.theme = theme
+        self.family = family
     }
 
     /// What the display state machine needs.
@@ -49,6 +53,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         valid.nightHours = NightHours(start: nightHours.start.validated(), end: nightHours.end.validated())
         valid.activeTimeout = Self.timeout(activeTimeout, else: Self.defaults.activeTimeout)
         valid.glanceTimeout = Self.timeout(glanceTimeout, else: Self.defaults.glanceTimeout)
+        valid.family = family.validated()
         return valid
     }
 
@@ -57,7 +62,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case brightness, nightHours, activeTimeout, glanceTimeout, theme
+        case brightness, nightHours, activeTimeout, glanceTimeout, theme, family
     }
 
     public init(from decoder: Decoder) throws {
@@ -69,6 +74,8 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         glanceTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .glanceTimeout) ?? defaults.glanceTimeout
         // A theme this version doesn't know (from a later one) gives the default.
         theme = (try? values.decodeIfPresent(Theme.self, forKey: .theme)) ?? defaults.theme
+        // A damaged family loses only the family, not the other settings.
+        family = (try? values.decodeIfPresent(Family.self, forKey: .family)) ?? defaults.family
     }
 }
 
