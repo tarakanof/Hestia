@@ -283,9 +283,24 @@ struct HAButtonsModelTests {
         ("light.a", "on", "On"), ("switch.a", "off", "Off"), ("cover.a", "opening", "Opening…"),
         ("lock.a", "locked", "Locked"), ("sensor.a", "4.5", "4.5 °C"), ("light.a", "unavailable", "Unavailable"),
         ("scene.a", "2026-12-01T10:00:00+00:00", "Tap to start"), ("script.a", "on", "Running"),
+        ("climate.a", "off", "Off"), ("climate.a", "heat", "Heat"), ("climate.a", "cool", "Cool"),
+        ("climate.a", "heat_cool", "Heat/Cool"), ("climate.a", "auto", "Auto"), ("climate.a", "dry", "Dry"),
+        ("climate.a", "fan_only", "Fan only"), ("climate.a", "boost_mode", "Boost mode"),
     ])
     func describesTheState(id: String, state: String, text: String) {
         let unit: [String: JSONValue] = id.hasPrefix("sensor") ? ["unit_of_measurement": .string("°C")] : [:]
         #expect(HAEntityState(entityID: id, state: state, attributes: unit).stateText == text)
+    }
+
+    @Test func describesAClimatesModeAndTarget() {
+        func detail(_ state: String, target: Double?, id: String = "climate.a") -> String? {
+            let attributes: [String: JSONValue] = target.map { ["temperature": .number($0)] } ?? [:]
+            return HAEntityState(entityID: id, state: state, attributes: attributes).climateDetail
+        }
+        let target = 21.5.formatted(.number.precision(.fractionLength(0...1)))
+        #expect(detail("heat", target: 21.5) == "Heat → \(target)°")
+        #expect(detail("heat", target: nil) == "Heat")
+        #expect(detail("off", target: 21.5) == "Off")
+        #expect(detail("on", target: 21.5, id: "light.a") == nil)
     }
 }
