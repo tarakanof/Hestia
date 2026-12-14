@@ -239,7 +239,10 @@ NOW in red, an initial disc, a star for shared calendars, the place in grey,
 finished events faded), running off the bottom with a fade. The right column
 keeps the next days' weather. The agenda now loads five days
 (`CalendarModel.dayCount`), not two. With nothing to come, a quiet "Nothing
-coming up" card shows today's timeline.
+coming up" card shows today's timeline, only once the calendars were read
+(`CalendarModel.hasLoaded`) and the days hold no events at all. Whose an event
+is comes from `Family.whose` (HestiaKit): a member's calendar, else Everyone
+for a shared one, else the calendar's name.
 
 Slots for the next issues: `GlanceContent.people` (an optional view at the
 right of the top row, for #51) and `HomeCardColumn` (Countdown, #52, goes
@@ -250,9 +253,13 @@ for #54 to replace).
 lead wording, timeline, hour columns, curve) and its tests;
 `Hestia/Screens/GlanceScreen.swift` (rewritten), `HomeParts.swift` (new),
 `ThemedScreens.swift` and `RootView.swift` (the family goes to Home),
+`HestiaKit/.../Family/Family.swift` (`EventOwner`, `Family.whose`),
 `WeatherOnScreens.swift` (`GlanceWeather` gone), `CalendarModel.swift`,
 `Localizable.xcstrings`; `ThemeSnapshotTests` (`frame-glance-*`,
-`rail-frame-today-*`), `LocalizationTests`.
+`rail-frame-today-*`), `LocalizationTests`, `CalendarModelTests`.
+
+**Review.** PR #63: round 1 (pr-review + Codex) found 5, all fixed; round 2
+re-check clean.
 
 **Tests run.** `./scripts/check.sh`; `l10n-missing.sh` prints nothing; the Home
 snapshots looked at in English (24- and 12-hour) and Russian.
