@@ -52,6 +52,11 @@ final class HAButtonsModel: ObservableObject {
     @Published private(set) var problem: Problem?
     /// Every entity HA has, for Settings.
     @Published private(set) var catalog = Catalog.idle
+    /// HA's areas, to group the buttons by; nil until HA answered.
+    @Published private(set) var areas: HAAreas?
+
+    /// Counts sign-in changes: an answer from before one is dropped.
+    private var signIn = 0
 
     private let link: HAEntityLink
     private let store: HAButtonStore
@@ -70,12 +75,20 @@ final class HAButtonsModel: ObservableObject {
         chosen.ids.map { Button(entityID: $0, state: states[$0]) }
     }
 
+    /// The chosen entities by area.
+    var sections: [HouseSection] {
+        HouseLayout.sections(chosen.ids, areas: areas)
+    }
+
     // MARK: The screen
 
     /// Follows the chosen entities until the calling task is cancelled: run it
     /// from `.task(id:)` so a new choice starts a new subscription.
     func follow() async {
         connection = .connecting
+        // Areas change rarely: asked for on each connection, beside the feed.
+        var areaLoad: Task<Void, Never>?
+        defer { areaLoad?.cancel() }
         for await update in await link.subscribe(chosen.ids) {
             switch update {
             case .connecting:
@@ -86,6 +99,8 @@ final class HAButtonsModel: ObservableObject {
                     // A tap that failed while the link was down is old news.
                     problem = nil
                     Log.haButtons.notice("buttons live: \(live.count, privacy: .public) of \(self.chosen.ids.count, privacy: .public)")
+                    areaLoad?.cancel()
+                    areaLoad = Task { await self.loadAreas() }
                 }
                 connection = .live
             case .offline:
@@ -97,6 +112,23 @@ final class HAButtonsModel: ObservableObject {
                 connection = .signedOut
                 onSignedOut()
             }
+        }
+    }
+
+    /// A failure keeps the areas HA sent before.
+    func loadAreas() async {
+        let asked = signIn
+        do {
+            let fresh = try await link.areas()
+            guard asked == signIn, !Task.isCancelled else { return }
+            areas = fresh
+            // Counts only: area names can carry a person's name.
+            let sections = sections.count
+            Log.haButtons.notice("areas: \(fresh.all.count, privacy: .public), sections: \(sections, privacy: .public)")
+        } catch {
+            guard asked == signIn, !Task.isCancelled else { return }
+            if case HALinkError.signedOut = error { onSignedOut() }
+            Log.haButtons.error("areas not read: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -142,8 +174,10 @@ final class HAButtonsModel: ObservableObject {
     /// Signed out, or in to another server: nothing of the old one may be
     /// offered or shown.
     func signInChanged() {
+        signIn += 1
         catalog = .idle
         states = [:]
+        areas = nil
     }
 
     func add(_ id: String) {
