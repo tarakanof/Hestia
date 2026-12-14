@@ -98,7 +98,8 @@ public enum HACalendarAPI {
         return CalendarEvent(
             id: "\(calendar.entityID)|\(uid)|\(occurrence)",
             title: title, start: startDate, end: endDate, isAllDay: isAllDay,
-            calendarID: calendar.entityID, calendarTitle: calendar.name, color: color
+            calendarID: calendar.entityID, calendarTitle: calendar.name, color: color,
+            location: object["location"] as? String
         )
     }
 

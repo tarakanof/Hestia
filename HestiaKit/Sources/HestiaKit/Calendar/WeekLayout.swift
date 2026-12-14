@@ -16,7 +16,7 @@ public struct WeekBlock: Equatable, Identifiable, Sendable {
     public var id: String { event.id }
 }
 
-/// One day's column of the week grid.
+/// One day's column of the time grid.
 public struct WeekDay: Equatable, Sendable {
     /// Midnight at the start of the day.
     public var day: Date
@@ -26,7 +26,7 @@ public struct WeekDay: Equatable, Sendable {
     public var blocks: [WeekBlock]
 }
 
-/// The Week view: seven day columns on a time grid.
+/// The time grid of the Week, 3 days and Day views: a column per day.
 public struct WeekLayout: Equatable, Sendable {
     /// Hours the grid shows, by default 7 to 23, widened to fit every event.
     public static let defaultHours = 7...23
@@ -39,11 +39,14 @@ public struct WeekLayout: Equatable, Sendable {
     /// `upperBound`:00.
     public var hours: ClosedRange<Int>
 
-    public static func make(_ events: [CalendarEvent], start: Date, now: Date, calendar: Calendar) -> WeekLayout {
+    /// `days` columns from `start`'s day; the hours widen to fit their events.
+    public static func make(
+        _ events: [CalendarEvent], start: Date, days count: Int = 7, now: Date, calendar: Calendar
+    ) -> WeekLayout {
         let first = calendar.startOfDay(for: start)
         var low = defaultHours.lowerBound
         var high = defaultHours.upperBound
-        let days = (0..<7).map { offset -> WeekDay in
+        let days = (0..<max(count, 1)).map { offset -> WeekDay in
             let day = calendar.date(byAdding: .day, value: offset, to: first)!
             let next = calendar.date(byAdding: .day, value: 1, to: day)!
             let interval = DateInterval(start: day, end: next)

@@ -25,13 +25,16 @@ public struct CalendarEvent: Equatable, Identifiable, Sendable {
     /// The calendar's name; calendars are usually one per person ("Mila").
     public var calendarTitle: String
     public var color: EventColor
+    /// Where it happens, as the calendar wrote it; nil when blank. Shown on
+    /// the event card only.
+    public var location: String?
     /// Shown faded: a shared calendar's event while a family member's
     /// filter is on (`Family.events(_:for:)`).
     public var isDimmed = false
 
     public init(
         id: String, title: String, start: Date, end: Date, isAllDay: Bool,
-        calendarID: String, calendarTitle: String = "", color: EventColor
+        calendarID: String, calendarTitle: String = "", color: EventColor, location: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -41,6 +44,8 @@ public struct CalendarEvent: Equatable, Identifiable, Sendable {
         self.calendarID = calendarID
         self.calendarTitle = calendarTitle
         self.color = color
+        let place = location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.location = place.isEmpty ? nil : place
     }
 
     /// Whether any part of the event falls in `[start, end)`. A zero-length event

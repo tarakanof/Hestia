@@ -142,6 +142,47 @@ the header has a fixed height so the buttons stay put.
 looked at on the wall iPad. **Next action.** None. **Follow-ups.** None.
 **Docs updated.** This file.
 
+## Frame Calendar like ha-frame-starter (#53)
+
+**Summary.** Frame's Calendar offers DAY · 3 DAYS · WEEK · MONTH, then
+‹ TODAY › (in ink while it leads back to today). Day and 3 days start on the
+day shown and page by one or three days, on the Week's time grid
+(`WeekLayout.make(days:)`). A tapped event (grid block, all-day label or month
+row) opens a read-only card: owner dot and name, serif title, day and times,
+place, Close; it closes on a page change or when the event goes away.
+`CalendarEvent.location` comes from EventKit and HA (`location`, blank is nil).
+Each theme lists its views (`Theme.calendarModes`); a view the theme lacks
+shows as its Week (Frame has no Agenda now; Paper and Dial no Day / 3 days).
+The screen reads its page only through `CalendarPage.shown(in:)`, so a page
+browsed before a theme change moves to the new theme's view (review 1.1).
+The header tightens its buttons below 900 pt, which includes the page beside
+#49's rail.
+
+**Files changed.** `HestiaKit/.../Calendar/CalendarPage.swift`, `WeekLayout.swift`,
+`CalendarEvent.swift`, `HomeAssistant/HACalendarAPI.swift`, `Themes/Theme.swift`,
+their tests; `Hestia/Screens/CalendarScreen.swift` (header, time grid, month,
+event card; Frame's Agenda page removed), `Paper/PaperCalendar.swift`,
+`Dial/DialCalendar.swift`, `Platform/EventKitCalendar.swift`,
+`App/SampleEvents.swift` (places), `Localizable.xcstrings`,
+`HestiaTests/EventCardTests.swift`, `CalendarHeaderTests.swift`,
+`ThemeSnapshotTests.swift`, `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`.
+
+**Tests run.** `./scripts/check.sh` green (468 HestiaKit, 173 app tests);
+snapshots of Day, 3 days, Week, Month and the event card in en and ru, at
+1024 pt and beside the rail (`rail-frame-*`). Review (PR #58): round 1 one should-fix,
+fixed; round 2 clean; Codex found the same issue.
+
+**Risks.** Snapshots can't tap, so opening and closing the card is checked
+only by hand. Not looked at on the wall iPad. Frame users who last chose
+Agenda now land on Week.
+
+**Next action.** Owner check on the wall iPad (the PR's steps).
+
+**Follow-ups.** None.
+
+**Docs updated.** `CONTEXT.md` (calendar views, event card), this file,
+`THIRD_PARTY_NOTICES.md`.
+
 ## Russian catch-up (#40)
 
 **Summary.** Russian for every string merged without it, including text built

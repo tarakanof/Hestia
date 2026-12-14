@@ -38,8 +38,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   touch only, and Active falls back straight to Ambient. At night the camera
   is off unless Settings › Presence › **Also at night** is on; then a person
   seen wakes Night into Glance.
-- **Screen**: what Active shows: Today (the Glance agenda), Calendar (Agenda /
-  Week / Month), Weather, House. Picked from the **rail**, which Active
+- **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
+  theme's **calendar views**), Weather, House. Picked from the **rail**, which Active
   always shows; it returns to Today whenever Active ends.
 - **Rail**: the column down the left edge while Active: HOME (Today), CALENDAR,
   HOUSE (House) and SETUP (Settings), then a small clock and date. Weather
@@ -57,12 +57,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   numbers, cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
-  Night and the Calendar screen (Agenda / Week / Month) have a view per theme;
+  Night and the Calendar screen have a view per theme;
   the Weather screen and the rail are still Frame's in every theme.
   Layout logic shared by the themes lives in HestiaKit.
+- **Calendar views**: each theme offers its own (`Theme.calendarModes`).
+  Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,
+  paged by one or three days), **Week** and **Month**, all but Month on one
+  time grid. Paper and Dial offer Agenda, Week and Month. The view last chosen
+  is kept; a theme that lacks it shows its Week. In Frame a tapped event opens
+  the read-only **event card**: whose it is, the title, the day and times, the
+  place, and Close. Hestia never adds, edits or deletes events.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation, nothing loops. Display states cross-fade (0.6 s, into
-  Night 1.5 s); Active's screens and Agenda / Week / Month cross-fade
+  Night 1.5 s); Active's screens and the calendar views cross-fade
   (0.25 s); Calendar pages slide the way the dates run. Live details: clock
   digits roll, the line for now glides, new events fade in. Reduce Motion turns
   slides into fades and switches the live details off.
@@ -94,7 +101,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   (standard, or **big & simple** for a child). Set in Settings › Family,
   behind the PIN, and kept in the panel settings; names are never logged.
   Each member has a **chip** on the Calendar screen (only there): a tap
-  filters Agenda / Week / Month to their calendars, a second tap shows
+  filters the calendar views to their calendars, a second tap shows
   everyone, and the filter ends when Active ends. A long press opens their
   **person page**: today and the next days from their calendars, and their
   to-do list, tickable. Big & simple shows two days, only their own events

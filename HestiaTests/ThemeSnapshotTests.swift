@@ -4,10 +4,10 @@ import Testing
 import UIKit
 @testable import Hestia
 
-/// Draws Ambient, Glance, Night and the Calendar pages (Agenda, Week, Month)
-/// in every theme at the wall iPad's size (1024 × 768 points) with the sample
-/// calendar at 14:35; the `rail-` pictures are Active's screens beside the
-/// navigation rail. With
+/// Draws Ambient, Glance, Night and the Calendar pages in every theme at the
+/// wall iPad's size (1024 × 768 points) with the sample calendar at 14:35; the
+/// `rail-` pictures are Active's screens beside the navigation rail (#49),
+/// where Frame's Calendar views are also drawn (#53). With
 /// `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` set for `xcodebuild test`, the
 /// pictures are written there for review; run with `-testLanguage ru` for the
 /// Russian ones.
@@ -31,13 +31,15 @@ struct ThemeSnapshotTests {
     nonisolated static let names = [
         "frame-glance", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
-        "frame-agenda", "frame-week", "frame-week-across-months", "frame-month", "paper-agenda", "paper-week", "paper-month",
+        "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
+        "frame-event-card", "frame-event-card-all-day", "paper-agenda", "paper-week", "paper-month",
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
-        "frame-week-family", "frame-agenda-filtered", "paper-week-filtered", "dial-agenda-filtered",
+        "frame-week-family", "frame-three-days-filtered", "paper-week-filtered", "dial-agenda-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "frame-person-big-long-list",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
-        "rail-frame-today", "rail-frame-weather", "rail-frame-agenda", "rail-frame-week",
+        "rail-frame-today", "rail-frame-weather", "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
+        "rail-frame-event-card",
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
         "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
         "rail-dial-today", "rail-dial-week", "rail-dial-month",
@@ -86,6 +88,14 @@ struct ThemeSnapshotTests {
             PersonPage(shown: FamilySample.person(member, now: now, calendar: .current, items: items), look: .of(theme))
                 .environment(\.calendarScrolls, false)
         )
+    }
+
+    /// Frame's Calendar with the card of the sample event called `title` open.
+    private static func card(_ mode: CalendarMode, _ title: String) -> AnyView {
+        var shown = CalendarSample.shown(mode, now: now, calendar: .current)
+        shown.family = FamilySample.family
+        shown.opened = shown.events.first { $0.title == title }
+        return AnyView(ThemedCalendar(theme: .frame, shown: shown))
     }
 
     private static func calendar(_ theme: Theme, _ mode: CalendarMode, access: CalendarAccess = .granted) -> AnyView {
@@ -159,12 +169,15 @@ struct ThemeSnapshotTests {
         ("dial-night", AnyView(DialNight(now: now))),
         ("paper-glance-calendars-off", AnyView(PaperGlance(now: now, access: .denied, days: days(2)))),
         ("dial-glance-calendars-off", AnyView(DialGlance(now: now, access: .denied, days: days(2), calendar: .current))),
-        ("frame-agenda", calendar(.frame, .agenda)),
+        ("frame-day", calendar(.frame, .day)),
+        ("frame-three-days", calendar(.frame, .threeDays)),
         ("frame-week", calendar(.frame, .week)),
         ("frame-week-across-months", AnyView(
             ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
         )),
         ("frame-month", calendar(.frame, .month)),
+        ("frame-event-card", card(.week, "Swimming")),
+        ("frame-event-card-all-day", card(.month, "Dad in Berlin")),
         ("paper-agenda", calendar(.paper, .agenda)),
         ("paper-week", calendar(.paper, .week)),
         ("paper-month", calendar(.paper, .month)),
@@ -174,7 +187,7 @@ struct ThemeSnapshotTests {
         ("paper-calendar-off", calendar(.paper, .week, access: .denied)),
         ("dial-calendar-off", calendar(.dial, .week, access: .denied)),
         ("frame-week-family", family(.frame, .week)),
-        ("frame-agenda-filtered", family(.frame, .agenda, filter: FamilySample.mila)),
+        ("frame-three-days-filtered", family(.frame, .threeDays, filter: FamilySample.mila)),
         ("paper-week-filtered", family(.paper, .week, filter: FamilySample.mum)),
         ("dial-agenda-filtered", family(.dial, .agenda, filter: FamilySample.dad)),
         ("frame-month-filtered", family(.frame, .month, filter: FamilySample.mila)),
@@ -200,7 +213,9 @@ struct ThemeSnapshotTests {
             now: now, report: SampleWeather.report(now: now), age: .fresh, isLoading: false,
             problems: [], calendar: .current
         )))),
-        ("rail-frame-agenda", rail(.calendar, calendar(.frame, .agenda))),
+        ("rail-frame-day", rail(.calendar, calendar(.frame, .day))),
+        ("rail-frame-three-days", rail(.calendar, calendar(.frame, .threeDays))),
+        ("rail-frame-event-card", rail(.calendar, card(.week, "Swimming"))),
         ("rail-frame-week", rail(.calendar, family(.frame, .week))),
         ("rail-frame-week-across-months", rail(.calendar, AnyView(
             ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))

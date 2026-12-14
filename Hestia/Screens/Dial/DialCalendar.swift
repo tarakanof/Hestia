@@ -21,7 +21,9 @@ struct DialCalendar: View {
                 } else {
                     switch shown.page.mode {
                     case .agenda: DialAgenda(shown: shown)
-                    case .week: DialWeek(shown: shown)
+                    // Day and 3 days are Frame's; `CalendarPage.shown(in:)` never
+                    // hands them here (#53).
+                    case .day, .threeDays, .week: DialWeek(shown: shown)
                     case .month: DialMonth(shown: shown)
                     }
                 }
@@ -57,7 +59,7 @@ private struct DialCalendarHeader: View {
                 .opacity(shown.isCurrent ? 0.35 : 1)
                 .disabled(shown.isCurrent)
             HStack(spacing: 6) {
-                ForEach(CalendarMode.allCases, id: \.self) { mode in
+                ForEach(Theme.dial.calendarModes, id: \.self) { mode in
                     pill(mode.title, selected: mode == shown.page.mode) { shown.select(mode) }
                 }
             }

@@ -1,0 +1,67 @@
+import Foundation
+import HestiaKit
+import Testing
+@testable import Hestia
+
+/// The event card's date line (#53), in British English and UTC so it reads
+/// the same on every Mac.
+struct EventCardTests {
+    private static let locale = Locale(identifier: "en_GB")
+
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = locale
+        return calendar
+    }
+
+    private static func date(_ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    private static func event(_ start: Date, _ end: Date, allDay: Bool = false) -> CalendarEvent {
+        CalendarEvent(
+            id: "e", title: "Football practice", start: start, end: end, isAllDay: allDay,
+            calendarID: "calendar.robin", calendarTitle: "Robin", color: EventColor(red: 0.2, green: 0.3, blue: 0.9)
+        )
+    }
+
+    private static func when(_ event: CalendarEvent) -> String {
+        EventCardText.when(event, calendar: calendar, locale: locale)
+    }
+
+    @Test func namesTheDayAndTheTimes() {
+        #expect(Self.when(Self.event(Self.date(9, 16, 30), Self.date(9, 18))) == "Wednesday 9 December · 16:30–18:00")
+    }
+
+    @Test func endsAtMidnightOnTheSameDay() {
+        #expect(Self.when(Self.event(Self.date(9, 22), Self.date(10))) == "Wednesday 9 December · 22:00–00:00")
+    }
+
+    @Test func namesBothDaysOfAnEventAcrossMidnight() {
+        #expect(Self.when(Self.event(Self.date(11, 22), Self.date(12, 6, 30)))
+            == "Friday 11 December, 22:00 – Saturday 12 December, 06:30")
+    }
+
+    @Test func saysAllDayAndTheLastDayOfALongOne() {
+        // "All day" follows the test language (`-testLanguage ru`).
+        let allDay = String(localized: "All day")
+        #expect(Self.when(Self.event(Self.date(9), Self.date(10), allDay: true)) == "Wednesday 9 December · \(allDay)")
+        #expect(Self.when(Self.event(Self.date(9), Self.date(12), allDay: true))
+            == "Wednesday 9 December – Friday 11 December · \(allDay)")
+    }
+
+    @Test func namesTheFamilyMemberWhoseCalendarItIsElseTheCalendar() {
+        let event = Self.event(Self.date(9, 16, 30), Self.date(9, 18))
+        var shown = CalendarShown(
+            page: CalendarPage(mode: .week, anchor: Self.date(7)), now: Self.date(9), events: [event],
+            access: .granted, calendar: Self.calendar
+        )
+        #expect(shown.owner(of: event) == "Robin")
+
+        shown.family = Family(members: [
+            FamilyMember(name: "Robin J.", color: 3, picture: .default, calendars: ["calendar.robin"]),
+        ])
+        #expect(shown.owner(of: event) == "Robin J.")
+    }
+}

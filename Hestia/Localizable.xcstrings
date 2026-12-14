@@ -37,6 +37,16 @@
         }
       }
     },
+    "3 days" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 дня"
+          }
+        }
+      }
+    },
     "4 to 8 digits." : {
       "localizations" : {
         "ru" : {
@@ -710,6 +720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дашборд"
+          }
+        }
+      }
+    },
+    "Day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "День"
           }
         }
       }
@@ -2957,6 +2977,16 @@
         }
       }
     },
+    "Week %lld · From today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неделя %lld · С сегодняшнего дня"
+          }
+        }
+      }
+    },
     "Week %lld · This week" : {
       "localizations" : {
         "ru" : {
@@ -2983,6 +3013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неверный PIN-код."
+          }
+        }
+      }
+    },
+    "Yesterday" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вчера"
           }
         }
       }
