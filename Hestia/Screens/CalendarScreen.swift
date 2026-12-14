@@ -26,7 +26,7 @@ struct CalendarScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = context.date
-            let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
+            let shown = shownPage(now: now)
             let events = family.events(calendar.events, for: filter.member)
             let card = opened.flatMap { id in events.first { $0.id == id } }
             ThemedCalendar(theme: theme, shown: CalendarShown(
@@ -67,7 +67,7 @@ struct CalendarScreen: View {
             // Keyed on the day too, so a page left open past midnight loads
             // the days it moves on to.
             .task(id: Browse(
-                page: page, person: family.member(person)?.layout,
+                page: shown, person: family.member(person)?.layout,
                 day: calendar.calendar.startOfDay(for: now)
             )) {
                 await calendar.browse(browsed(now: now), by: screenID)
@@ -91,7 +91,7 @@ struct CalendarScreen: View {
 
     /// What the screen loads: the page on show, or the open person page's days.
     private struct Browse: Equatable {
-        let page: CalendarPage?
+        let page: CalendarPage
         let person: FamilyMember.Layout?
         let day: Date
     }
@@ -100,8 +100,15 @@ struct CalendarScreen: View {
         if let layout = family.member(person)?.layout {
             return PersonAgenda.range(for: layout, now: now, calendar: calendar.calendar)
         }
-        let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
-        return shown.range(calendar: calendar.calendar)
+        return shownPage(now: now).range(calendar: calendar.calendar)
+    }
+
+    /// The page on show: the one browsed to, or today's, in a view this theme
+    /// offers. A page browsed in another theme moves to this theme's view
+    /// (#53 review), so no theme is handed a view it lacks.
+    private func shownPage(now: Date) -> CalendarPage {
+        (page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar))
+            .shown(in: theme, now: now, calendar: calendar.calendar)
     }
 
     /// The view last chosen, as this theme shows it (`Theme.calendarMode`).
@@ -302,7 +309,7 @@ struct CalendarContent: View {
                 } else {
                     switch shown.page.mode {
                     case .month: MonthPage(shown: shown)
-                    // Agenda is Paper's and Dial's; `Theme.calendarMode`
+                    // Agenda is Paper's and Dial's; `CalendarPage.shown(in:)`
                     // never hands it here.
                     case .agenda, .day, .threeDays, .week: TimeGridPage(shown: shown)
                     }

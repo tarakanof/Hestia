@@ -21,7 +21,7 @@ struct PaperCalendar: View {
                 } else {
                     switch shown.page.mode {
                     case .agenda: PaperAgenda(shown: shown)
-                    // Day and 3 days are Frame's; `Theme.calendarMode` never
+                    // Day and 3 days are Frame's; `CalendarPage.shown(in:)` never
                     // hands them here (#53).
                     case .day, .threeDays, .week: PaperWeek(shown: shown)
                     case .month: PaperMonth(shown: shown)

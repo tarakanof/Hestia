@@ -1,3 +1,5 @@
+import Foundation
+
 /// A whole look for every screen (Ambient, Glance, Night, the Calendar, and
 /// later the Weather screen), not only a palette: the themes differ in
 /// layout. Chosen in Settings; Frame is the default.
@@ -25,5 +27,16 @@ extension Theme {
     /// to the theme it came from shows it again.
     public func calendarMode(_ chosen: CalendarMode) -> CalendarMode {
         calendarModes.contains(chosen) ? chosen : .week
+    }
+}
+
+extension CalendarPage {
+    /// The page as `theme` shows it: itself in a view the theme offers,
+    /// otherwise the page of `Theme.calendarMode` holding this one (today's
+    /// when it shows today). A page browsed in one theme stays meaningful
+    /// after the theme changes.
+    public func shown(in theme: Theme, now: Date, calendar: Calendar) -> CalendarPage {
+        let mode = theme.calendarMode(self.mode)
+        return mode == self.mode ? self : switched(to: mode, now: now, calendar: calendar)
     }
 }

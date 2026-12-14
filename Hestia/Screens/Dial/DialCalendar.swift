@@ -21,7 +21,7 @@ struct DialCalendar: View {
                 } else {
                     switch shown.page.mode {
                     case .agenda: DialAgenda(shown: shown)
-                    // Day and 3 days are Frame's; `Theme.calendarMode` never
+                    // Day and 3 days are Frame's; `CalendarPage.shown(in:)` never
                     // hands them here (#53).
                     case .day, .threeDays, .week: DialWeek(shown: shown)
                     case .month: DialMonth(shown: shown)

@@ -129,6 +129,19 @@ struct CalendarModesByThemeTests {
         #expect(Theme.dial.calendarModes == [.agenda, .week, .month])
     }
 
+    @Test func aPageInAViewTheThemeLacksMovesToItsWeek() {
+        let now = day(8, 14)
+        // Frame's Day page, three days on, under Paper: Paper's week holding it.
+        let onePage = CalendarPage(mode: .day, anchor: day(11))
+        #expect(onePage.shown(in: .paper, now: now, calendar: monday) == CalendarPage(mode: .week, anchor: day(7)))
+        // Paper's Agenda on today, under Frame: today's week.
+        let agenda = CalendarPage.current(.agenda, now: now, calendar: monday)
+        #expect(agenda.shown(in: .frame, now: now, calendar: monday) == CalendarPage.current(.week, now: now, calendar: monday))
+        // A view the theme offers stays as it is.
+        let threeDays = CalendarPage(mode: .threeDays, anchor: day(15))
+        #expect(threeDays.shown(in: .frame, now: now, calendar: monday) == threeDays)
+    }
+
     @Test func aViewTheThemeLacksShowsAsItsWeek() {
         #expect(Theme.frame.calendarMode(.agenda) == .week)
         #expect(Theme.frame.calendarMode(.day) == .day)
