@@ -80,6 +80,24 @@ struct CalendarPageTests {
     }
 }
 
+struct CalendarPageChangeTests {
+    private let week = CalendarPage.current(.week, now: day(8, 14), calendar: monday)
+
+    @Test func goesTheWayTheDatesRun() {
+        #expect(week.change(to: week.next(calendar: monday)) == .forward)
+        #expect(week.change(to: week.previous(calendar: monday)) == .backward)
+    }
+
+    @Test func crossFadesAnotherView() {
+        // Month starts earlier than the week, but it isn't a page back.
+        #expect(week.change(to: week.switched(to: .month, now: day(8, 14), calendar: monday)) == .crossfade)
+    }
+
+    @Test func crossFadesThePageAlreadyShown() {
+        #expect(week.change(to: week) == .crossfade)
+    }
+}
+
 struct WeekLayoutTests {
     private let start = day(7)
 
@@ -283,5 +301,54 @@ struct AgendaColumnsTests {
         let (left, right) = Agenda.columns(days, keeping: day(8))
 
         #expect((left + right).map(\.day) == [day(8), day(10)])
+    }
+}
+
+struct AgendaShownTests {
+    private func agendaDay(_ d: Int, events count: Int) -> AgendaDay {
+        let timed = (0..<count).map { i in
+            AgendaEntry(event: event("e\(d)-\(i)", day(d, 9 + i), day(d, 10 + i)), startsBeforeDay: false, endsAfterDay: false, isOver: false)
+        }
+        return AgendaDay(day: day(d), allDay: [], timed: timed)
+    }
+
+    @Test func keepsDaysWithEventsAndTheKeptDayInOrder() {
+        let holiday = AgendaDay(day: day(11), allDay: [event("Holiday", day(11), day(12), allDay: true)], timed: [])
+        let days = [agendaDay(8, events: 0), agendaDay(9, events: 0), agendaDay(10, events: 2), holiday]
+
+        #expect(Agenda.shown(days, keeping: day(8)).map(\.day) == [day(8), day(10), day(11)])
+        #expect(Agenda.shown(days).map(\.day) == [day(10), day(11)])
+    }
+}
+
+struct CalendarLegendTests {
+    private func owned(_ title: String, by calendar: String, _ start: Date, _ end: Date, color: EventColor = blue) -> CalendarEvent {
+        CalendarEvent(id: title, title: title, start: start, end: end, isAllDay: false, calendarID: calendar, calendarTitle: calendar, color: color)
+    }
+
+    private let week = DateInterval(start: day(7), end: day(14))
+
+    @Test func namesEachCalendarOnThePageOnceInAlphabeticalOrder() {
+        let red = EventColor(red: 0.9, green: 0.2, blue: 0.2)
+        let entries = CalendarLegend.entries([
+            owned("Swimming", by: "Mila", day(8, 16), day(8, 17), color: red),
+            owned("Dentist", by: "Dad", day(9, 10), day(9, 11)),
+            owned("Football", by: "Mila", day(10, 18), day(10, 19), color: red),
+        ], in: week)
+
+        #expect(entries == [
+            CalendarLegend.Entry(title: "Dad", color: blue),
+            CalendarLegend.Entry(title: "Mila", color: red),
+        ])
+    }
+
+    @Test func leavesOutEventsOffThePageAndCalendarsWithoutAName() {
+        let entries = CalendarLegend.entries([
+            owned("Last week", by: "Mum", day(1, 9), day(1, 10)),
+            owned("Next week", by: "Mum", day(14, 9), day(14, 10)),
+            owned("Untitled", by: "", day(9, 9), day(9, 10)),
+        ], in: week)
+
+        #expect(entries.isEmpty)
     }
 }

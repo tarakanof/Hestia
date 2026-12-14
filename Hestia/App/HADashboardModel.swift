@@ -25,6 +25,8 @@ final class HADashboardModel: NSObject, ObservableObject {
     private let onSignedOut: () -> Void
     private let defaults: UserDefaults
     private var server: HAServer?
+    /// The view showing the Dashboard.
+    private var viewer: UUID?
     private var retention: HADashboardRetention
 
     private static let pathKey = "ha.dashboardPath"
@@ -43,7 +45,8 @@ final class HADashboardModel: NSObject, ObservableObject {
     // MARK: Showing and releasing
 
     /// The Dashboard came into sight: load it, unless it already is.
-    func show(server: HAServer) {
+    func show(server: HAServer, by view: UUID? = nil) {
+        viewer = view
         retention.shown()
         if webView == nil || self.server != server || load == .failed {
             open(server)
@@ -51,7 +54,9 @@ final class HADashboardModel: NSObject, ObservableObject {
     }
 
     /// The Dashboard went out of sight; it is released `releaseAfter` later.
-    func hide(at time: Date) {
+    /// A view still fading out can't hide the one replacing it.
+    func hide(at time: Date, by view: UUID? = nil) {
+        guard view == viewer else { return }
         retention.hidden(at: time)
     }
 

@@ -9,6 +9,8 @@ enum Paper {
     static let mute = Color(red: 0.478, green: 0.447, blue: 0.408)  // #7A7268
     static let rule = Color(red: 0.847, green: 0.820, blue: 0.769)  // #D8D1C4
     static let hairline = Color(red: 0.878, green: 0.851, blue: 0.800)  // #E0D9CC
+    /// Today's number and the line for now on the Calendar pages.
+    static let accent = Color(red: 0.886, green: 0.341, blue: 0.298)  // #E2574C
     static let nightClock = Color(red: 0.231, green: 0.184, blue: 0.145)  // #3B2F25
     static let nightText = Color(red: 0.173, green: 0.141, blue: 0.114)  // #2C241D
 
@@ -41,6 +43,7 @@ struct PaperAmbient: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
             Text(Paper.time(now))
+                .rollingDigits(Paper.time(now))
                 .font(Paper.serif(300))
                 .tracking(-8)
                 .lineLimit(1)
@@ -79,7 +82,7 @@ struct PaperGlance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Paper.time(now)).font(Paper.serif(64))
+                Text(Paper.time(now)).rollingDigits(Paper.time(now)).font(Paper.serif(64))
                 Spacer()
                 Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
             }
@@ -160,6 +163,7 @@ struct PaperNight: View {
     var body: some View {
         VStack(spacing: 18) {
             Text(Paper.time(now))
+                .rollingDigits(Paper.time(now))
                 .font(Paper.serif(200))
                 .tracking(-4)
                 .foregroundColor(Paper.nightClock)

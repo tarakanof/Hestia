@@ -100,4 +100,5 @@ Tahoe 26.x only; on a newer macOS it may not run. Don't depend on it.
 
 ## Don't
 
-- Don't supervise or erase the iPad outside the setup guide; supervising wipes it.
+- Don't supervise or erase the iPad outside the [setup guide](../setup-guide.md);
+  supervising wipes it.

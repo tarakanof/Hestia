@@ -70,9 +70,93 @@ Today) and Night have a view per theme (`Hestia/Screens/Paper/`, `Dial/`,
 HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
 (`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
 
-- Follow-ups: Paper and Dial views for the Calendar (Agenda / Week / Month)
-  and Weather screens once those land; weather on Paper / Dial Ambient and
-  Glance (#5); the button bar is still Frame-styled in every theme.
+- Follow-ups: Paper and Dial views for the Weather screen; weather on Paper /
+  Dial Ambient and Glance (#5); the button bar is still Frame-styled in every
+  theme.
+
+## Themed Calendar (#14 part 2, PR #35)
+
+**Summary.** The Calendar screen (Agenda / Week / Month) follows the theme.
+`CalendarScreen` hands one `CalendarShown` to `ThemedCalendar`, which picks
+`CalendarContent` (Frame), `PaperCalendar` or `DialCalendar`; swipe paging is
+shared. Dial's Agenda and Week are stacked day timelines; its Month is rings,
+one segment per event. HestiaKit adds `Agenda.shown`, `CalendarLegend.entries`,
+`DialLayout.segments` and `DialLayout.lanes`. Design note:
+`~/Obsidian/Personal/Hestia/Specs/2026-12-13-themed-calendar-design.md`.
+
+**Files changed.** `Hestia/Screens/CalendarScreen.swift`, `Paper/PaperCalendar.swift`,
+`Dial/DialCalendar.swift`, `Dial/DialScreens.swift` (timeline labels, lanes),
+`RootView.swift`, `HestiaKit/.../Calendar/CalendarLegend.swift`, `WeekLayout.swift`,
+`Themes/DialLayout.swift`, tests, `Localizable.xcstrings` (Russian for the
+calendar screen), `CONTEXT.md`.
+
+**Tests run.** `./scripts/check.sh` green (414 HestiaKit, 139 app tests);
+snapshots of every calendar page in every theme, English and Russian. Not
+looked at on the wall iPad (optional steps in PR #35).
+
+**Risks.** `ImageRenderer` can't draw a `ScrollView`, so snapshots turn the
+Agenda's scrolling off (`calendarScrolls`); a scroll bug wouldn't show there.
+Building the app re-syncs the String Catalogs with every string missing
+Russian: revert that churn before committing.
+
+## Motion (#36)
+
+**Summary.** Display states cross-fade (0.6 s, into Night 1.5 s), the button
+bar's screens and Agenda / Week / Month cross-fade, Calendar pages slide the way
+the dates run, clock digits roll, the line for now glides and new events fade
+in. Reduce Motion turns slides into fades and switches the live details off.
+The rules are in `Hestia/Screens/Motion.swift`; the themes share
+`CalendarPages`.
+
+**Files changed.** `Motion.swift`, `RootView.swift`, `CalendarScreen.swift` and
+the theme screens, `CalendarPage.change(to:)` (HestiaKit), `CalendarModel.browse(_:by:)`
+and `HADashboardModel.show/hide(by:)` (a screen fading out can't undo what the
+new one asked for), tests, `CONTEXT.md`.
+
+**Tests run.** `./scripts/check.sh` green (417 HestiaKit, 147 app tests);
+simulator recordings of paging, tabs, Ambient → Active and Reduce Motion. Idle
+CPU between minutes matches `main`; the minute's digit roll adds about 0.6 s of
+CPU on the simulator.
+
+**Risks.** SwiftUI keeps the transition a view was inserted with, so the page
+direction is a reference each page reads while it moves (`PageDirection`). Not looked
+at on the wall iPad; the digit roll may stutter there.
+
+**Next action.** Owner check on the wall iPad (the #36 PR's steps).
+
+**Follow-ups.** A ticked to-do strikes through and fades: with #37.
+
+## Frame Week header (#44)
+
+**Summary.** The mode buttons keep one line each. When the title and subtitle
+don't fit side by side, the subtitle goes under the title, which scales down;
+the header has a fixed height so the buttons stay put.
+
+**Files changed.** `Hestia/Screens/CalendarScreen.swift`,
+`HestiaTests/CalendarHeaderTests.swift`, `HestiaTests/ThemeSnapshotTests.swift`
+(`frame-week-across-months`).
+
+**Tests run.** `./scripts/check.sh` green; snapshots looked at in en and ru.
+
+**Risks.** The Frame week and Russian agenda grids are a little shorter. Not
+looked at on the wall iPad. **Next action.** None. **Follow-ups.** None.
+**Docs updated.** This file.
+
+## Russian catch-up (#40)
+
+**Summary.** Russian for every string merged without it, including text built
+as a plain `String` (weather words, ages, problems, HA button states), which
+`l10n-missing.sh` can't see; it now goes through `String(localized:)`. Both
+String Catalogs are synced, so a build no longer churns them.
+
+**Files changed.** `Hestia/Localizable.xcstrings`, `InfoPlist.xcstrings`,
+`Hestia/Screens/Weather*.swift` and a few other views and models,
+`HestiaTests/LocalizationTests.swift`, `docs/localization.md`.
+
+**Tests run.** `./scripts/check.sh`, `scripts/l10n-missing.sh`; Glance, Weather,
+Home Assistant and Settings looked at in Russian in the simulator.
+
+**Risks.** A new plain `String` literal still slips past the script.
 
 ## Files changed (#4)
 
@@ -246,13 +330,29 @@ changes. Settings › Home Assistant › Dashboard takes the dashboard's path.
   relaunch Hestia after a reinstall or restart in a first try (#11); keep it off
   while developing.
 - HA OAuth `client_id` needs a public page (GitHub Pages) with the redirect link (#9).
-- WeatherKit capability not added yet; comes with #5.
+- Apple Weather needs the WeatherKit App Service on the App ID (owner, developer
+  portal); until then Automatic uses Home Assistant's weather.
+
+## Setup guide (#11)
+
+`docs/setup-guide.md` (spare iPad → locked panel) and `scripts/kiosk.sh`
+(supervise, Wi-Fi, Single App Mode, restart). Tests run: `bash -n`, `kiosk.sh
+help` and `status`; CI runs `check.sh`. Risks: Single App Mode failed to
+relaunch Hestia after a restart on 2026-12-08 and has not been retried; the
+Apple Configurator window path and the battery automation are untried.
+Next action: the owner's restart test (guide, Part 6), then close #11.
 
 ## Next action
 
-Sign in to the real HA on the wall iPad (#9 part 1 check), then #9 part 2
-(mobile_app registration and sensors) and #18 (calendars from HA). Weather (#5)
-needs the WeatherKit capability turned on for the app ID first.
+State on 2026-12-13: v1's PRs are all merged. The real-HA sign-in on the wall
+iPad passed (as the non-admin user `hestia-panel`): device registered, four
+sensors in HA, push channel open, HA weather and calendars loaded. Next, in
+order: settle the open questions in
+`~/Obsidian/Personal/Hestia/Specs/2026-12-13-family-and-motion-design.md`,
+then #37 (to-do lists; the owner creates per-person Local To-do lists first),
+#38 (family members), #39 (chores), #36 (animations). #11 (setup guide) has a
+started branch `feat/11-kiosk-setup`. About 60 strings still lack Russian
+(`scripts/l10n-missing.sh`).
 
 ## Follow-ups
 
@@ -413,6 +513,12 @@ a live, tickable view of each (the place to check it until the person page,
   HA changed it back meanwhile.
 - No recurring chores: Local To-do has none (design note, open question 2).
 
-**Next action.** The person page shows a member's list (#38); chores (#39).
+**Live check (2026-12-14).** Passed on the wall iPad as `hestia-panel` with
+`todo.shopping_list`: an item added in HA appeared, and a tick and an untick on
+the panel reached HA (PR #42). `todo.family` is a CalDAV (iCloud) list, polled
+by HA and frozen before the owner's Reminders upgrade, so it isn't usable.
+
+**Next action.** The person page shows a member's list (#38); members' lists
+must be Local To-do lists (not CalDAV/iCloud). Chores (#39).
 
 **Follow-ups.** Per-person lists (Даша…) once the owner creates them in HA.

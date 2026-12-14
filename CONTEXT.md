@@ -45,9 +45,16 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   differ in layout. **Frame** (default: warm paper, thick rules, narrow heavy
   numbers, cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
-  Settings › Theme and applied at once. Ambient, Glance (and Active's Today)
-  and Night have a view per theme; the Calendar and Weather screens get theirs
-  when they land. Layout logic shared by the themes lives in HestiaKit.
+  Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
+  Night and the Calendar screen (Agenda / Week / Month) have a view per theme;
+  the Weather screen and the button bar are still Frame's in every theme.
+  Layout logic shared by the themes lives in HestiaKit.
+- **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
+  starts an animation, nothing loops. Display states cross-fade (0.6 s, into
+  Night 1.5 s); the button bar's screens and Agenda / Week / Month cross-fade
+  (0.25 s); Calendar pages slide the way the dates run. Live details: clock
+  digits roll, the line for now glides, new events fade in. Reduce Motion turns
+  slides into fades and switches the live details off.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
 - **Settings**: a sheet opened from the button bar's Settings button,
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
@@ -62,11 +69,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Family calendars**: Home Assistant's `calendar.*` entities, read over the
   HA link (ADR 0008). Without HA, Hestia shows the iPad's own calendars
   (EventKit). No family member's account is added to the iPad.
-- **To-do list**: a Home Assistant `todo` entity (`todo.family`, or one per
-  family member made with Local To-do), followed live over the HA link. Anyone
-  at the panel can tick an item done or open it again (`todo.update_item`):
-  the tick shows at once and is rolled back if HA refuses it. Item text is
-  never logged.
+- **To-do list**: a Home Assistant `todo` entity, followed live over the HA
+  link. Anyone at the panel can tick an item done or open it again
+  (`todo.update_item`): the tick shows at once and is rolled back if HA
+  refuses it. Item text is never logged. Use lists whose integration pushes
+  changes: **Local To-do** (one per family member) or **Shopping List**. HA
+  polls CalDAV (iCloud) lists, so a change made on a phone shows late, and an
+  iCloud Reminders list that has been upgraded can't be read over CalDAV at all
+  (the owner's `todo.family` is such a frozen copy).
 - **HA link**: optional connection to Home Assistant as a mobile_app device that
   reports battery, charging, presence and display state.
 - **Lockdown**: keeping the iPad in Hestia: Single App Mode on a supervised iPad

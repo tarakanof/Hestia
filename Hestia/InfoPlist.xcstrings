@@ -2,13 +2,33 @@
   "sourceLanguage" : "en",
   "strings" : {
     "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hestia"
+          }
+        }
+      },
       "shouldTranslate" : false
     },
     "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hestia"
+          }
+        }
+      },
       "shouldTranslate" : false
     },
     "NSCalendarsFullAccessUsageDescription" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Privacy - Calendars Full Access Usage Description",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25,7 +45,7 @@
       }
     },
     "NSCalendarsUsageDescription" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Privacy - Calendars Usage Description",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -42,7 +62,7 @@
       }
     },
     "NSCameraUsageDescription" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Privacy - Camera Usage Description",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -59,7 +79,7 @@
       }
     },
     "NSLocalNetworkUsageDescription" : {
-      "extractionState" : "extracted_with_value",
+      "comment" : "Privacy - Local Network Usage Description",
       "localizations" : {
         "en" : {
           "stringUnit" : {

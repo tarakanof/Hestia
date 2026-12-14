@@ -11,6 +11,7 @@ struct AmbientScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let report = weather.shown(at: context.date)
+            let time = ClockText.time(context.date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     FrameDateLine(date: context.date, size: 22)
@@ -22,9 +23,8 @@ struct AmbientScreen: View {
                 }
                 .padding(.bottom, 22)
                 FrameRule()
-                Text(ClockText.time(
-                    context.date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent
-                ))
+                Text(time)
+                .rollingDigits(time)
                 .font(Frame.number(380))
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
