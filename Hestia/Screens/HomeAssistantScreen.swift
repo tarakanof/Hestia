@@ -114,7 +114,7 @@ struct HomeAssistantScreen: View {
     }
 }
 
-/// Buttons | Dashboard, like the button bar.
+/// Buttons | Dashboard.
 private struct ModeSwitch: View {
     @Binding var mode: HomeAssistantScreen.Mode
 
