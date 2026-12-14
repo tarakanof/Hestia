@@ -87,7 +87,7 @@ struct WeatherWindowContent: View {
                 ForEach(periods, id: \.start) { PeriodCard(period: $0) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            NextHours(hours: hours, calendar: calendar)
+            NextHours(hours: hours, now: now, calendar: calendar)
         }
         HStack(alignment: .top, spacing: 24) {
             days(report)
@@ -272,6 +272,7 @@ private struct PeriodCard: View {
 /// temperature line and the rain bars.
 private struct NextHours: View {
     let hours: [HourForecast]
+    let now: Date
     let calendar: Calendar
 
     var body: some View {
@@ -291,14 +292,15 @@ private struct NextHours: View {
 
     private func column(_ hour: HourForecast, index: Int) -> some View {
         let newDay = index > 0 && !calendar.isDate(hour.date, inSameDayAs: hours[index - 1].date)
-        let wet = hour.precipitation != nil
-        let time = index == 0 ? String(localized: "Now")
+        let wet = hour.expected != nil
+        let underway = hour.isUnderway(at: now)
+        let time = underway ? String(localized: "Now")
             : newDay ? hour.date.formatted(.dateTime.weekday(.abbreviated))
             : hour.date.formatted(.dateTime.hour(.defaultDigits(amPM: .narrow)))
         return VStack(spacing: 3) {
             Text(time.uppercased())
                 .font(Frame.caps(11))
-                .foregroundColor(index == 0 || newDay ? Frame.ink : Frame.mute)
+                .foregroundColor(underway || newDay ? Frame.ink : Frame.mute)
             Image(systemName: hour.condition.symbol(daylight: hour.isDaylight))
                 .font(.system(size: 17))
                 .foregroundColor(wet ? Frame.rain : Frame.ink)

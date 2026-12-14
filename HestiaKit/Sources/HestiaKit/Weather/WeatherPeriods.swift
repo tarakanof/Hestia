@@ -7,6 +7,27 @@ public enum DayPart: Equatable, Sendable {
     fileprivate static let inOrder: [DayPart] = [.night, .morning, .afternoon, .evening]
 }
 
+extension HourForecast {
+    /// What the window counts as falling in this hour: what `precipitation`
+    /// says, or else an amount the source expects.
+    public var expected: Precipitation? {
+        if let precipitation { return precipitation }
+        guard let amount = precipitationAmount, amount >= RainOutlook.trace else { return nil }
+        return temperature <= 0 ? .snow : .rain
+    }
+
+    public func isUnderway(at now: Date) -> Bool {
+        date <= now && now < date.addingTimeInterval(3600)
+    }
+}
+
+/// A source's rain amount, refused unless it can be one.
+public enum WeatherAmount {
+    public static func millimetres(_ value: Double) -> Double? {
+        value.isFinite && value >= 0 ? value : nil
+    }
+}
+
 /// Whether rain or snow is expected over some time.
 public enum RainOutlook: Equatable, Sendable {
     case dry
@@ -78,13 +99,13 @@ extension WeatherPeriod.Forecast {
     fileprivate init?(_ hours: [HourForecast], part: DayPart) {
         let temperatures = hours.map(\.temperature)
         guard let low = temperatures.min(), let high = temperatures.max() else { return nil }
-        let wet = hours.filter { $0.precipitation != nil }
+        let wet = hours.filter { $0.expected != nil }
         let condition: WeatherCondition
         if wet.isEmpty {
             condition = Self.mostCommon(hours.map(\.condition))
             rain = .dry
         } else {
-            let kinds = wet.compactMap(\.precipitation)
+            let kinds = wet.compactMap(\.expected)
             let kind: Precipitation = kinds.filter { $0 == .snow }.count > kinds.count / 2 ? .snow : .rain
             // Only a chance, under a sky that says nothing falls: name the kind.
             condition = wet.map(\.condition)

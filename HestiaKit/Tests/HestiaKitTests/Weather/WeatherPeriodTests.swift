@@ -211,3 +211,47 @@ struct RainAmountTextTests {
         #expect(WeatherText.rain(12, locale: Locale(identifier: "en_GB")) == "12 mm")
     }
 }
+
+struct ExpectedRainTests {
+    @Test func anAmountAloneIsNotDry() throws {
+        let hours = forecast(from: 14, count: 4) { _, hour in
+            hour.precipitationChance = 0.3
+            hour.precipitationAmount = 0.8
+        }
+
+        let afternoon = try #require(periods(report(hours: hours), now: at(14, 35))[0].forecast)
+
+        #expect(afternoon.condition == .rain)
+        guard case .wet(.rain, chance: 0.3, let amount) = afternoon.rain else {
+            Issue.record("expected rain")
+            return
+        }
+        #expect(abs(try #require(amount) - 3.2) < 0.001)
+    }
+
+    @Test func anHourExpectsWhatItsAmountSays() {
+        var hour = HourForecast(date: at(14), temperature: -3, condition: .cloudy, precipitationAmount: 0.05)
+        #expect(hour.expected == nil)
+        hour.precipitationAmount = 0.4
+        #expect(hour.expected == .snow)
+    }
+
+    @Test func onlyTheHourUnderwayIsNow() {
+        let hour = HourForecast(date: at(15), temperature: 6, condition: .clear)
+
+        #expect(!hour.isUnderway(at: at(14, 59)))
+        #expect(hour.isUnderway(at: at(15)))
+        #expect(hour.isUnderway(at: at(15, 59)))
+        #expect(!hour.isUnderway(at: at(16)))
+    }
+
+    @Test(arguments: [-1, Double.infinity, Double.nan])
+    func anImpossibleAmountIsLeftOut(_ millimetres: Double) {
+        #expect(WeatherAmount.millimetres(millimetres) == nil)
+    }
+
+    @Test func aRealAmountIsKept() {
+        #expect(WeatherAmount.millimetres(0) == 0)
+        #expect(WeatherAmount.millimetres(2.4) == 2.4)
+    }
+}
