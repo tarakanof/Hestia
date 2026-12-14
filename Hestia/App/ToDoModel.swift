@@ -1,0 +1,196 @@
+import Foundation
+import HestiaKit
+
+/// Home Assistant's to-do lists on the panel: each followed list's items, kept
+/// live while a screen shows them, and ticks from whoever stands at the panel.
+///
+/// A tick shows at once and is rolled back when HA refuses it or it doesn't
+/// reach HA. Once HA confirms it, it stays shown until HA's next update of the
+/// list, which then speaks for itself.
+@MainActor
+final class ToDoModel: ObservableObject {
+    enum Connection: Equatable {
+        case connecting, live, offline, signedOut
+        /// HA has no such list (or the panel's HA user may not read it).
+        case missing
+        /// HA refused the panel's sign-in twice; the link stopped trying.
+        case refused
+    }
+
+    enum Problem: Equatable {
+        /// The tick didn't reach HA.
+        case unreachable
+        /// HA answered the tick with an error.
+        case refused
+    }
+
+    enum Catalog: Equatable {
+        case idle, loading, loaded([HAToDoList]), failed
+    }
+
+    /// A tick sent to HA: the status it asked for, and whether HA said yes.
+    private struct Tick: Equatable {
+        let status: HAToDoItem.Status
+        var confirmed = false
+    }
+
+    private struct ListState: Equatable {
+        var items: [HAToDoItem] = []
+        var connection = Connection.connecting
+    }
+
+    /// HA's items and the link's condition, by list entity ID.
+    @Published private var lists: [String: ListState] = [:]
+    /// Ticks by list, then item UID, shown over HA's items.
+    @Published private var ticks: [String: [String: Tick]] = [:]
+    /// The last tick that failed, by list.
+    @Published private var problems: [String: Problem] = [:]
+    /// HA's to-do lists, for Settings.
+    @Published private(set) var catalog = Catalog.idle
+    /// Which sign-in the model's data belongs to: `signInChanged` moves it on,
+    /// so work started under an earlier one never publishes.
+    private var generation = 0
+
+    private let link: HAToDoLink
+    /// The link found the panel signed out: Settings must catch up.
+    private let onSignedOut: () -> Void
+
+    init(link: HAToDoLink, onSignedOut: @escaping () -> Void = {}) {
+        self.link = link
+        self.onSignedOut = onSignedOut
+    }
+
+    /// A list's items in HA's order, with ticks on their way shown.
+    func items(in list: String) -> [HAToDoItem] {
+        let shown = ticks[list] ?? [:]
+        return (lists[list]?.items ?? []).map { item in
+            guard let tick = shown[item.uid] else { return item }
+            var ticked = item
+            ticked.status = tick.status
+            return ticked
+        }
+    }
+
+    /// Why the list's last tick failed, until the next tick or the list
+    /// comes back live.
+    func problem(in list: String) -> Problem? {
+        problems[list]
+    }
+
+    func connection(of list: String) -> Connection {
+        lists[list]?.connection ?? .connecting
+    }
+
+    /// The item's tick hasn't been answered yet.
+    func isPending(_ uid: String, in list: String) -> Bool {
+        ticks[list]?[uid].map { !$0.confirmed } ?? false
+    }
+
+    // MARK: Following
+
+    /// Follows one list until the calling task is cancelled, or the sign-in
+    /// changes: run it from the showing view's `.task(id:)`.
+    func follow(_ list: String) async {
+        let started = generation
+        lists[list, default: ListState()].connection = .connecting
+        for await update in await link.subscribeToDo(list) {
+            // Signed out or in elsewhere: this subscription speaks for the old one.
+            guard generation == started else { return }
+            switch update {
+            case .connecting:
+                lists[list, default: ListState()].connection = .connecting
+            case .live(let items):
+                let wasLive = connection(of: list) == .live
+                lists[list] = ListState(items: items, connection: .live)
+                // HA's update speaks for every tick it already confirmed.
+                ticks[list] = ticks[list]?.filter { !$0.value.confirmed }
+                // A tick that failed while the link was down is old news.
+                if !wasLive { problems[list] = nil }
+                let open = items.filter { !$0.isDone }.count
+                Log.toDo.notice("list \(wasLive ? "updated" : "live", privacy: .public): \(items.count, privacy: .public) items, \(open, privacy: .public) open")
+            case .offline(.failed(let code)):
+                // Deleted, or no longer readable: its old items must not show.
+                lists[list] = ListState(items: [], connection: .missing)
+                ticks[list] = nil
+                // The list's own condition speaks now, not an older tick's.
+                problems[list] = nil
+                Log.toDo.error("list not followed: \(code, privacy: .public)")
+            case .offline:
+                lists[list, default: ListState()].connection = .offline
+            case .refused:
+                lists[list, default: ListState()].connection = .refused
+                Log.toDo.error("link stopped: HA refused the sign-in twice")
+            case .signedOut:
+                lists[list, default: ListState()].connection = .signedOut
+                onSignedOut()
+            }
+        }
+    }
+
+    // MARK: Ticking
+
+    /// Ticks an open item done, or opens a done one again.
+    func toggle(_ uid: String, in list: String) async {
+        guard connection(of: list) == .live, !isPending(uid, in: list),
+              let item = items(in: list).first(where: { $0.uid == uid })
+        else { return }
+        let status: HAToDoItem.Status = item.isDone ? .needsAction : .completed
+        problems[list] = nil
+        ticks[list, default: [:]][uid] = Tick(status: status)
+        // The new status only: never the item's text or the list's name.
+        Log.toDo.notice("tick: \(status.rawValue, privacy: .public)")
+        do {
+            try await link.setToDo(uid, in: list, to: status)
+            guard ticks[list]?[uid] == Tick(status: status) else { return }
+            if lists[list]?.items.first(where: { $0.uid == uid })?.status == status {
+                // HA's update came before its answer.
+                ticks[list]?[uid] = nil
+            } else {
+                ticks[list]?[uid]?.confirmed = true
+            }
+        } catch {
+            // Signed out or in elsewhere meanwhile: the tick is gone already.
+            guard ticks[list]?[uid] == Tick(status: status) else { return }
+            ticks[list]?[uid] = nil
+            switch error {
+            case HALinkError.signedOut:
+                problems[list] = .unreachable
+                onSignedOut()
+            case HALinkError.failed(let code):
+                problems[list] = .refused
+                Log.toDo.error("tick refused: \(code, privacy: .public)")
+            default:
+                problems[list] = .unreachable
+                Log.toDo.error("tick failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    // MARK: Settings
+
+    /// Fetches HA's to-do lists; an earlier list stays on screen meanwhile.
+    func loadCatalog() async {
+        if case .loaded = catalog {} else { catalog = .loading }
+        let started = generation
+        do {
+            let all = try await link.toDoLists()
+            guard generation == started else { return }
+            catalog = .loaded(all)
+            Log.toDo.notice("lists found: \(all.count, privacy: .public)")
+        } catch {
+            guard generation == started else { return }
+            catalog = .failed
+            if case HALinkError.signedOut = error { onSignedOut() }
+            Log.toDo.error("lists not found: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Signed out, or in to another server: nothing of the old one may show.
+    func signInChanged() {
+        generation += 1
+        catalog = .idle
+        lists = [:]
+        ticks = [:]
+        problems = [:]
+    }
+}

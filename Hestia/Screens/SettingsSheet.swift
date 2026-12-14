@@ -10,6 +10,7 @@ struct SettingsSheet: View {
     @ObservedObject var presence: PresenceModel
     @ObservedObject var panel: PanelSettingsModel
     @ObservedObject var haButtons: HAButtonsModel
+    @ObservedObject var toDo: ToDoModel
     @ObservedObject var haDashboard: HADashboardModel
     /// Its own section observes it.
     let weather: WeatherModel
@@ -88,6 +89,13 @@ struct SettingsSheet: View {
                 }
             } footer: {
                 Text("The buttons on the Home Assistant screen.")
+            }
+            Section {
+                NavigationLink("To-do Lists") {
+                    ToDoListsSettings(toDo: toDo, onActivity: onActivity)
+                }
+            } footer: {
+                Text("Home Assistant's to-do lists. Anyone at the panel can tick items done.")
             }
             DashboardPathSection(dashboard: haDashboard, onActivity: onActivity)
         case .signedOut, .signingIn:

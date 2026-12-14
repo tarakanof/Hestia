@@ -1,13 +1,15 @@
 import Foundation
 
-/// The Home Assistant screen's link, over the shared `HAWebSocket`: follows
+/// The panel's link to Home Assistant over the shared `HAWebSocket`: follows
 /// the chosen entities with `subscribe_entities`, lists every entity with
-/// `get_states`, and calls services.
+/// `get_states`, and calls services. Its to-do half (`HAToDoLink`, in
+/// `HAToDoAPI.swift`) follows and ticks to-do lists on the same socket.
 ///
 /// - Each subscription follows its entities in its own loop and, when the
 ///   connection drops, tries again after 1, 2, 4 … 30 seconds.
 /// - A malformed event closes the connection (fail closed); it then connects
-///   again.
+///   again. HA refusing a subscription (a list that doesn't exist) also tries
+///   again, but doesn't hold up commands: the connection itself works.
 /// - When HA refuses the access token (`auth_invalid`) it calls
 ///   `tokenRejected`, so the next try signs in with a renewed token. HA counts
 ///   every refusal as a failed login and may ban the panel's address, so a
@@ -18,6 +20,8 @@ public actor HAEntityClient: HAEntityLink {
     public enum Event: Sendable {
         case connecting
         case connected(entities: Int)
+        /// Following one to-do list.
+        case connectedToList
         case offline(HALinkError)
         case signedOut
         case closed
@@ -74,23 +78,49 @@ public actor HAEntityClient: HAEntityLink {
     }
 
     public func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
-        let (stream, feed) = AsyncStream<HAEntityFeed>.makeStream(bufferingPolicy: .bufferingNewest(8))
         let ids = HAButtonList(ids: entityIDs).ids
         // An empty `entity_ids` would follow every entity HA has.
         guard !ids.isEmpty else {
+            let (stream, feed) = AsyncStream<HAEntityFeed>.makeStream()
             feed.yield(.live([:]))
             return stream
         }
-        let key = UUID()
-        users += 1
-        followers[key] = Task { await self.follow(ids, key: key, feed: feed) }
-        feed.onTermination = { _ in Task { await self.unfollow(key) } }
-        return stream
+        return start(Subscription<HAEntityStates>(
+            "subscribe_entities", ["entity_ids": .array(ids.map { .string($0) })],
+            connected: .connected(entities: ids.count)
+        ))
     }
 
     // MARK: Following
 
-    private func follow(_ ids: [String], key: UUID, feed: AsyncStream<HAEntityFeed>.Continuation) async {
+    /// A subscribing command, and the reader that turns its events into
+    /// updates (a fresh one for each connection).
+    struct Subscription<Reader: HAEventReader>: Sendable {
+        let type: String
+        let fields: [String: JSONValue]
+        /// For the log once HA accepted it.
+        let connected: Event
+
+        init(_ type: String, _ fields: [String: JSONValue], connected: Event) {
+            self.type = type
+            self.fields = fields
+            self.connected = connected
+        }
+    }
+
+    /// Follows a subscription in its own loop until the consumer stops iterating.
+    func start<Reader: HAEventReader>(_ subscription: Subscription<Reader>) -> AsyncStream<HAFeed<Reader.Value>> {
+        let (stream, feed) = AsyncStream<HAFeed<Reader.Value>>.makeStream(bufferingPolicy: .bufferingNewest(8))
+        let key = UUID()
+        users += 1
+        followers[key] = Task { await self.follow(subscription, key: key, feed: feed) }
+        feed.onTermination = { _ in Task { await self.unfollow(key) } }
+        return stream
+    }
+
+    private func follow<Reader: HAEventReader>(
+        _ subscription: Subscription<Reader>, key: UUID, feed: AsyncStream<HAFeed<Reader.Value>>.Continuation
+    ) async {
         var backoff = backoff
         var refusals = 0
         while !Task.isCancelled {
@@ -100,21 +130,22 @@ public actor HAEntityClient: HAEntityLink {
             onEvent(.connecting)
             var problem: HALinkError
             do {
-                let events = try await socket.subscribe("subscribe_entities", ["entity_ids": .array(ids.map { .string($0) })])
+                let events = try await socket.subscribe(subscription.type, subscription.fields)
                 down.remove(key)
                 refusals = 0
                 backoff.reset()
-                onEvent(.connected(entities: ids.count))
-                var states = HAEntityStates()
+                onEvent(subscription.connected)
+                var reader = Reader()
                 for try await event in events {
+                    let value: Reader.Value
                     do {
-                        try states.apply(event)
+                        value = try reader.read(event)
                     } catch {
                         // Nothing more on this connection can be trusted.
                         await socket.disconnect()
                         throw error
                     }
-                    feed.yield(.live(states.all))
+                    feed.yield(.live(value))
                 }
                 problem = .unreachable
             } catch {
@@ -127,7 +158,8 @@ public actor HAEntityClient: HAEntityLink {
             case .offline: problem = .unreachable
             default: break
             }
-            down.insert(key)
+            // HA answered, so the connection works: commands may still use it.
+            if case .failed = problem { down.remove(key) } else { down.insert(key) }
             onEvent(.offline(problem))
             // A renewed token refused as well: stop before HA bans the panel.
             if refusals >= 2 {
@@ -139,7 +171,7 @@ public actor HAEntityClient: HAEntityLink {
         }
     }
 
-    private func signedOut(_ feed: AsyncStream<HAEntityFeed>.Continuation) {
+    private func signedOut<Value>(_ feed: AsyncStream<HAFeed<Value>>.Continuation) {
         feed.yield(.signedOut)
         onEvent(.signedOut)
     }
@@ -154,7 +186,7 @@ public actor HAEntityClient: HAEntityLink {
 
     // MARK: Commands
 
-    private func command(_ type: String, _ fields: [String: JSONValue] = [:]) async throws -> JSONValue {
+    func command(_ type: String, _ fields: [String: JSONValue] = [:]) async throws -> JSONValue {
         guard let server = await server() else { throw HALinkError.signedOut }
         guard down.isEmpty else { throw HALinkError.offline }
         let socket = socket(for: server)
