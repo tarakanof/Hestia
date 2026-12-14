@@ -522,3 +522,49 @@ by HA and frozen before the owner's Reminders upgrade, so it isn't usable.
 must be Local To-do lists (not CalDAV/iCloud). Chores (#39).
 
 **Follow-ups.** Per-person lists (Даша…) once the owner creates them in HA.
+
+## Family members (#38)
+
+**Summary.** A **family member** (`Family`, `FamilyMember` in
+`HestiaKit/Sources/HestiaKit/Family/Family.swift`) has a name, a palette
+colour, a picture (emoji or SF Symbol), calendars, a to-do list and a layout
+(standard or big & simple). They live in `PanelSettings.family` with the
+**shared calendars**; a damaged family decodes to none without touching the
+other settings. Settings › Family (`FamilySettings.swift`) adds, edits,
+reorders and removes members and picks the shared calendars, from HA's
+calendars or the iPad's (`CalendarSources.choices()`). The Calendar screen
+shows a chip per member beside the legend in every theme (`FamilyViews.swift`):
+a tap filters to their calendars with shared ones faded
+(`Family.events(_:for:)`, `CalendarEvent.isDimmed`), a second tap shows
+everyone, and `FamilyFilter` ends with Active. A long press opens the person
+page (`PersonPage`, `PersonAgenda`): their days and their to-do list
+(`ToDoModel.follow`), standard or big & simple. A member's colour wins for
+their HA calendars (`Family.calendarColors(over:)`); Settings › Calendars
+shows those as "<name>'s colour". Logs: counts and on/off only, no names.
+
+**Files changed.** HestiaKit: `Family/Family.swift` (new),
+`Calendar/CalendarEvent.swift` (`isDimmed`), `Settings/PanelSettings.swift`;
+tests `Family/FamilyTests.swift`, `PanelSettingsTests.swift`. App:
+`Screens/FamilyViews.swift`, `FamilySettings.swift` (new),
+`CalendarScreen.swift`, `Paper/PaperCalendar.swift`, `Dial/DialCalendar.swift`,
+`Dial/DialScreens.swift`, `GlanceScreen.swift` (faded rows),
+`CalendarColorsSection.swift`, `SettingsSheet.swift`, `ToDoListsSettings.swift`,
+`App/ToDoModel.swift` (`statusMessage`), `CalendarSources.swift`,
+`PanelSettingsModel.swift`, `Platform/EventKitCalendar.swift` (`calendars()`),
+`RootView.swift`, `Localizable.xcstrings`; tests `ThemeSnapshotTests` (chips,
+filters, person pages per theme), `CalendarSourcesTests`, `ToDoModelTests`.
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh` prints nothing;
+snapshots looked at in en and ru.
+
+**Risks.** The chips' tap and long press share the Calendar's swipe area; a
+long press that drifts may page instead. With the iPad's calendars (no HA),
+a member's colour doesn't recolour their calendars (EventKit brings its own).
+More chips than fit show pictures only, and the legend gives way to them.
+
+**Next action.** Owner check on the wall iPad: Даша's chip and page (PR #38's steps).
+
+**Follow-ups.** Chores with rewards (#39).
+
+**Docs updated.** `CONTEXT.md` (Family member, Shared calendars, Settings),
+this file, the vault design note.

@@ -26,7 +26,7 @@ struct DialCalendar: View {
                     }
                 }
             }
-            DialLegend(entries: shown.legend)
+            CalendarBottomRow(shown: shown, theme: .dial) { DialLegend(entries: shown.legend) }
         }
         .padding(.horizontal, 36)
         .padding(.top, 18)
@@ -191,6 +191,7 @@ private struct DialDayRows<Name: View>: View {
             ForEach(day.allDay.prefix(2)) { event in
                 Text(event.title).font(DialPalette.font(13, weight: .regular))
                     .foregroundColor(event.color.color).lineLimit(1)
+                    .opacity(event.shade)
             }
             if day.allDay.count > 2 {
                 Text("+ \(day.allDay.count - 2) more").font(DialPalette.font(12, weight: .regular))
@@ -249,6 +250,7 @@ private struct DialMonthCell: View {
                 Circle()
                     .trim(from: segment.start, to: segment.end)
                     .stroke(cell.events[index].color.color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .opacity(cell.events[index].shade)
                     .rotationEffect(.degrees(-90))
                     .frame(width: radius * 2, height: radius * 2)
             }

@@ -30,6 +30,14 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
         return store.events(matching: predicate).map(Self.event)
     }
 
+    /// The iPad's event calendars, for Settings › Family.
+    func calendars() -> [CalendarChoice] {
+        guard EKEventStore.authorizationStatus(for: .event) == .authorized else { return [] }
+        return store.calendars(for: .event)
+            .map { CalendarChoice(id: $0.calendarIdentifier, name: $0.title) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     static func event(_ event: EKEvent) -> CalendarEvent {
         let start = event.startDate ?? Date.distantPast
         return CalendarEvent(

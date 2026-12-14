@@ -81,6 +81,22 @@ final class ToDoModel: ObservableObject {
         lists[list]?.connection ?? .connecting
     }
 
+    /// Why the list shows nothing or can't be ticked; nil while all is well.
+    func statusMessage(in list: String) -> String? {
+        switch problem(in: list) {
+        case .refused?: return String(localized: "Home Assistant didn't accept the tick.")
+        case .unreachable?: return String(localized: "The tick didn't reach Home Assistant.")
+        case nil: break
+        }
+        switch connection(of: list) {
+        case .connecting: return String(localized: "Connecting to Home Assistant…")
+        case .live: return items(in: list).isEmpty ? String(localized: "Nothing on this list.") : nil
+        case .offline: return String(localized: "Home Assistant can't be reached. Trying again…")
+        case .missing: return String(localized: "Home Assistant has no such list, or the panel may not read it.")
+        case .refused, .signedOut: return String(localized: "Sign in to Home Assistant again.")
+        }
+    }
+
     /// The item's tick hasn't been answered yet.
     func isPending(_ uid: String, in list: String) -> Bool {
         ticks[list]?[uid].map { !$0.confirmed } ?? false

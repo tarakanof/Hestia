@@ -6,6 +6,8 @@ import SwiftUI
 struct CalendarColorsSection: View {
     let source: HomeAssistantCalendar
     @ObservedObject var colors: CalendarColorChoices
+    /// A member's calendars take their colour.
+    var family = Family()
     /// A colour changed: reload so the screens show it.
     var onChange: () -> Void = {}
     @State private var calendars: [HACalendar]?
@@ -18,11 +20,13 @@ struct CalendarColorsSection: View {
                     Text(unreachable ? "Home Assistant can't be reached right now." : "Home Assistant has no calendars yet.")
                         .foregroundColor(.secondary)
                 }
-                let assigned = CalendarPalette.assign(calendars.map(\.entityID), chosen: colors.chosen)
+                let assigned = CalendarPalette.assign(
+                    calendars.map(\.entityID), chosen: family.calendarColors(over: colors.chosen)
+                )
                 ForEach(calendars, id: \.entityID) { calendar in
                     row(calendar, selected: assigned[calendar.entityID] ?? 0)
                 }
-                let picked = calendars.map(\.entityID).filter { colors.chosen[$0] != nil }
+                let picked = calendars.map(\.entityID).filter { colors.chosen[$0] != nil && family.owner(of: $0) == nil }
                 if !picked.isEmpty {
                     Button("Use Automatic Colours") {
                         for id in picked { colors.choose(nil, for: id) }
@@ -52,23 +56,32 @@ struct CalendarColorsSection: View {
         HStack(spacing: 10) {
             Text(calendar.name).lineLimit(1)
             Spacer(minLength: 12)
-            ForEach(CalendarPalette.swatches.indices, id: \.self) { index in
-                let swatch = CalendarPalette.swatches[index]
-                Button {
-                    colors.choose(index, for: calendar.entityID)
-                    onChange()
-                } label: {
-                    Circle()
-                        .fill(swatch.color.color)
-                        .frame(width: 30, height: 30)
-                        .overlay(Circle().stroke(Color.primary, lineWidth: index == selected ? 3 : 0).padding(-4))
-                        .padding(4)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(swatch.localizedName))
-                .accessibilityAddTraits(index == selected ? .isSelected : [])
+            if let owner = family.owner(of: calendar.entityID) {
+                Text("\(owner.name)'s colour").foregroundColor(.secondary).lineLimit(1)
+                Circle().fill(owner.swatch).frame(width: 30, height: 30).padding(4)
+            } else {
+                swatches(calendar, selected: selected)
             }
+        }
+    }
+
+    private func swatches(_ calendar: HACalendar, selected: Int) -> some View {
+        ForEach(CalendarPalette.swatches.indices, id: \.self) { index in
+            let swatch = CalendarPalette.swatches[index]
+            Button {
+                colors.choose(index, for: calendar.entityID)
+                onChange()
+            } label: {
+                Circle()
+                    .fill(swatch.color.color)
+                    .frame(width: 30, height: 30)
+                    .overlay(Circle().stroke(Color.primary, lineWidth: index == selected ? 3 : 0).padding(-4))
+                    .padding(4)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(swatch.localizedName))
+            .accessibilityAddTraits(index == selected ? .isSelected : [])
         }
     }
 }

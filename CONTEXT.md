@@ -60,7 +60,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
   leaves Active. Sections: Brightness (one level per display state, previewed
-  live while a slider is dragged), Night hours, Timeouts, Theme, Presence, Home Assistant
+  live while a slider is dragged), Night hours, Timeouts, Theme, Family, Presence, Home Assistant
   and Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
   HestiaKit, UserDefaults); the PIN stays in the Keychain. Every change applies
   at once. A forgotten PIN: delete Hestia and install it again, which clears
@@ -77,6 +77,21 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   polls CalDAV (iCloud) lists, so a change made on a phone shows late, and an
   iCloud Reminders list that has been upgraded can't be read over CalDAV at all
   (the owner's `todo.family` is such a frozen copy).
+- **Family member**: one person of the household: a name, a colour (a
+  palette colour that their calendars take too), a picture (an emoji or an SF
+  Symbol), the calendars that are theirs, a to-do list and a page layout
+  (standard, or **big & simple** for a child). Set in Settings › Family,
+  behind the PIN, and kept in the panel settings; names are never logged.
+  Each member has a **chip** on the Calendar screen (only there): a tap
+  filters Agenda / Week / Month to their calendars, a second tap shows
+  everyone, and the filter ends when Active ends. A long press opens their
+  **person page**: today and the next days from their calendars, and their
+  to-do list, tickable. Big & simple shows two days, only their own events
+  and nothing already over, in larger type.
+- **Shared calendars**: the calendars the whole family shares (Семья, Дом),
+  chosen in Settings › Family. They stay on the Calendar, faded, while a
+  member's chip is on; calendars that are neither the member's nor shared
+  are hidden.
 - **HA link**: optional connection to Home Assistant as a mobile_app device that
   reports battery, charging, presence and display state.
 - **Lockdown**: keeping the iPad in Hestia: Single App Mode on a supervised iPad

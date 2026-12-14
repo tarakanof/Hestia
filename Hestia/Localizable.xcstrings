@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@'s colour" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цвет: %@"
+          }
+        }
+      }
+    },
     "%lld of %lld chosen." : {
       "localizations" : {
         "en" : {
@@ -77,6 +87,16 @@
         }
       }
     },
+    "Add Member" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить"
+          }
+        }
+      }
+    },
     "Address" : {
       "localizations" : {
         "ru" : {
@@ -103,6 +123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "весь день"
+          }
+        }
+      }
+    },
+    "All day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Весь день"
           }
         }
       }
@@ -190,6 +220,26 @@
         }
       }
     },
+    "Big & simple" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Крупно и просто"
+          }
+        }
+      }
+    },
+    "Big & simple is for a child: larger type, today first, fewer details." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Крупно и просто» — для ребёнка: крупный шрифт, сначала сегодня, меньше подробностей."
+          }
+        }
+      }
+    },
     "Blue" : {
       "localizations" : {
         "ru" : {
@@ -266,6 +316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календари приходят из Home Assistant. У каждого свой цвет; нажмите другой, чтобы сменить."
+          }
+        }
+      }
+    },
+    "Calendars the whole family shares. They stay on the Calendar, faded, while a member's chip is on." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари всей семьи. Когда выбран кто-то из семьи, они остаются в календаре, но бледнее."
           }
         }
       }
@@ -350,6 +410,16 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
+          }
+        }
+      }
+    },
     "Closed" : {
       "localizations" : {
         "ru" : {
@@ -386,6 +456,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пальто."
+          }
+        }
+      }
+    },
+    "Colour" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цвет"
           }
         }
       }
@@ -489,6 +569,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось получить список из Home Assistant."
+          }
+        }
+      }
+    },
+    "Couldn't get the lists from Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось получить списки из Home Assistant."
           }
         }
       }
@@ -633,6 +723,16 @@
         }
       }
     },
+    "Emoji" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эмодзи"
+          }
+        }
+      }
+    },
     "Ends" : {
       "localizations" : {
         "ru" : {
@@ -689,6 +789,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Каждые несколько секунд Hestia делает снимок фронтальной камерой и прямо на iPad проверяет, есть ли в кадре человек. Снимки не сохраняются и никуда не отправляются. Ночью панель будит только касание, если не включено «И ночью»."
+          }
+        }
+      }
+    },
+    "Family" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Семья"
+          }
+        }
+      }
+    },
+    "Family members get a chip on the Calendar screen: a tap shows only their calendars, touch and hold opens their page." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У каждого в семье есть кнопка на экране «Календарь»: нажатие оставляет только его календари, долгое нажатие открывает его страницу."
           }
         }
       }
@@ -1066,6 +1186,16 @@
         }
       }
     },
+    "List" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Список"
+          }
+        }
+      }
+    },
     "Location" : {
       "localizations" : {
         "ru" : {
@@ -1106,12 +1236,42 @@
         }
       }
     },
+    "Members" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Члены семьи"
+          }
+        }
+      }
+    },
     "Month" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Месяц"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя"
+          }
+        }
+      }
+    },
+    "New Member" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый член семьи"
           }
         }
       }
@@ -1186,6 +1346,16 @@
         }
       }
     },
+    "No calendars to choose from." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет календарей для выбора."
+          }
+        }
+      }
+    },
     "No daily forecast from this source." : {
       "localizations" : {
         "ru" : {
@@ -1226,6 +1396,16 @@
         }
       }
     },
+    "None" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет"
+          }
+        }
+      }
+    },
     "Not in Home Assistant" : {
       "localizations" : {
         "ru" : {
@@ -1262,6 +1442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ничего не найдено."
+          }
+        }
+      }
+    },
+    "Nothing more today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На сегодня всё"
           }
         }
       }
@@ -1366,6 +1556,16 @@
         }
       }
     },
+    "Open Page" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть страницу"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "localizations" : {
         "ru" : {
@@ -1436,6 +1636,16 @@
         }
       }
     },
+    "Page" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страница"
+          }
+        }
+      }
+    },
     "Panel device" : {
       "localizations" : {
         "ru" : {
@@ -1462,6 +1672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переменная облачность"
+          }
+        }
+      }
+    },
+    "Picture" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картинка"
           }
         }
       }
@@ -1576,6 +1796,26 @@
         }
       }
     },
+    "Remove" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить: %@?"
+          }
+        }
+      }
+    },
     "Remove City" : {
       "localizations" : {
         "ru" : {
@@ -1586,12 +1826,32 @@
         }
       }
     },
+    "Remove Member" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить из семьи"
+          }
+        }
+      }
+    },
     "Running" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выполняется"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить"
           }
         }
       }
@@ -1636,6 +1896,16 @@
         }
       }
     },
+    "Shared Calendars" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общие календари"
+          }
+        }
+      }
+    },
     "Show the agenda when someone is near" : {
       "localizations" : {
         "ru" : {
@@ -1652,6 +1922,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показано"
+          }
+        }
+      }
+    },
+    "Shown on their page; anyone at the panel can tick items done. Use a Local To-do list, which reaches the panel at once." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывается на его странице; отметить пункт может любой у панели. Используйте список Local To-do: изменения в нём приходят на панель сразу."
+          }
+        }
+      }
+    },
+    "Shows only their calendars. Touch and hold for their page." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставляет только его календари. Долгое нажатие открывает его страницу."
           }
         }
       }
@@ -1786,6 +2076,16 @@
         }
       }
     },
+    "Standard" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычная"
+          }
+        }
+      }
+    },
     "Starts" : {
       "localizations" : {
         "ru" : {
@@ -1852,6 +2152,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Кнопки на экране Home Assistant."
+          }
+        }
+      }
+    },
+    "The calendars can't be read right now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари сейчас недоступны."
           }
         }
       }
@@ -1926,6 +2236,36 @@
         }
       }
     },
+    "Their Calendars" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари"
+          }
+        }
+      }
+    },
+    "Their calendars take this colour." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Его календари получат этот цвет."
+          }
+        }
+      }
+    },
+    "Their Page" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страница"
+          }
+        }
+      }
+    },
     "Theme" : {
       "localizations" : {
         "ru" : {
@@ -1976,12 +2316,42 @@
         }
       }
     },
+    "To-do" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дела"
+          }
+        }
+      }
+    },
+    "To-do List" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Список дел"
+          }
+        }
+      }
+    },
     "To-do Lists" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Списки дел"
+          }
+        }
+      }
+    },
+    "To-do lists come from Home Assistant. Sign in to choose one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Списки дел берутся из Home Assistant. Войдите, чтобы выбрать список."
           }
         }
       }
@@ -2138,6 +2508,16 @@
         }
       }
     },
+    "Type an emoji" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите эмодзи"
+          }
+        }
+      }
+    },
     "Unavailable" : {
       "localizations" : {
         "ru" : {
@@ -2164,6 +2544,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ДАЛЕЕ"
+          }
+        }
+      }
+    },
+    "Up to %lld members. Drag to change the order of the chips." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До %lld человек. Перетащите, чтобы изменить порядок кнопок."
           }
         }
       }

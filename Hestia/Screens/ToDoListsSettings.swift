@@ -72,17 +72,8 @@ struct ToDoListView: View {
     }
 
     @ViewBuilder private var status: some View {
-        switch toDo.problem(in: list.entityID) {
-        case .refused?: Text("Home Assistant didn't accept the tick.").foregroundColor(.red)
-        case .unreachable?: Text("The tick didn't reach Home Assistant.").foregroundColor(.red)
-        case nil:
-            switch toDo.connection(of: list.entityID) {
-            case .connecting: Text("Connecting to Home Assistant…")
-            case .live: if toDo.items(in: list.entityID).isEmpty { Text("Nothing on this list.") }
-            case .offline: Text("Home Assistant can't be reached. Trying again…")
-            case .missing: Text("Home Assistant has no such list, or the panel may not read it.")
-            case .refused, .signedOut: Text("Sign in to Home Assistant again.")
-            }
+        if let message = toDo.statusMessage(in: list.entityID) {
+            Text(message).foregroundColor(toDo.problem(in: list.entityID) == nil ? .secondary : .red)
         }
     }
 }
