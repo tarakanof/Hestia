@@ -18,7 +18,9 @@ struct CalendarScreen: View {
     @State private var screenID = UUID()
     /// The member whose person page is open.
     @State private var person: UUID?
-    /// The event whose card is open; it closes when the page changes.
+    /// The event whose card is open, by ID. Cleared when the page or theme
+    /// changes and when the event is no longer shown (a reload, the chips),
+    /// so it never comes back on its own later.
     @State private var opened: String?
 
     var body: some View {
@@ -26,6 +28,7 @@ struct CalendarScreen: View {
             let now = context.date
             let shown = page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar)
             let events = family.events(calendar.events, for: filter.member)
+            let card = opened.flatMap { id in events.first { $0.id == id } }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
                 access: calendar.access,
@@ -49,14 +52,18 @@ struct CalendarScreen: View {
                     person = id
                     Log.calendar.notice("person page opened")
                 },
-                // Looked up again on every reload, so an event that is gone
-                // takes its card with it.
-                opened: opened.flatMap { id in events.first { $0.id == id } },
+                opened: card,
                 open: { id in
                     opened = id
                     Log.calendar.notice("event card \(id == nil ? "closed" : "opened", privacy: .public)")
                 }
             ))
+            .onChange(of: card == nil) { gone in
+                if gone && opened != nil {
+                    opened = nil
+                    Log.calendar.notice("event card closed: event gone")
+                }
+            }
             // Keyed on the day too, so a page left open past midnight loads
             // the days it moves on to.
             .task(id: Browse(
@@ -76,6 +83,7 @@ struct CalendarScreen: View {
             }
         }
         .animation(.easeInOut(duration: Motion.tab), value: person)
+        .onChange(of: theme) { _ in opened = nil }
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
