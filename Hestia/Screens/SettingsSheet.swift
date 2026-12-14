@@ -1,9 +1,9 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings, opened from the rail's SETUP, behind the PIN. One
-/// section (or group of sections) per area, each in its own file; this sheet
-/// only lists them.
+/// Settings, opened from the rail's SETUP, behind the PIN: a full Frame page
+/// in every theme (#56). One section (or group of sections) per area, each in
+/// its own file; this page only lists them.
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
     @ObservedObject var homeAssistant: HomeAssistantModel
@@ -19,7 +19,8 @@ struct SettingsSheet: View {
     /// Calendar colours (#18), shown while signed in to Home Assistant.
     var calendarSources: CalendarSources?
     var onCalendarColorChange: () -> Void = {}
-    @Environment(\.dismiss) private var dismiss
+    /// Done was tapped.
+    var close: () -> Void = {}
     @State private var address = ""
     @FocusState private var addressFocused: Bool
     @StateObject private var finder = HomeAssistantFinder()
@@ -28,7 +29,7 @@ struct SettingsSheet: View {
         NavigationStack {
             Group {
                 if lock.stage == .unlocked {
-                    Form {
+                    page {
                         PanelDisplaySections(panel: panel)
                         ThemeSection(panel: panel)
                         FamilySection(
@@ -50,7 +51,9 @@ struct SettingsSheet: View {
                         PinSection(lock: lock, onActivity: onActivity)
                     }
                 } else {
-                    PinEntry(lock: lock, onActivity: onActivity)
+                    page {
+                        PinEntry(lock: lock, onActivity: onActivity)
+                    }
                 }
             }
             // Whether the on-screen keyboard came up: the wall iPad can't be
@@ -61,57 +64,49 @@ struct SettingsSheet: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
                 Log.app.notice("keyboard hidden")
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+        }
+    }
+
+    private func page(@ViewBuilder content: () -> some View) -> some View {
+        SettingsPage(title: Text("Settings"), isRoot: true) {
+            Button("Done", action: close)
+                .buttonStyle(FrameButtonStyle())
+        } content: {
+            content()
         }
     }
 
     @ViewBuilder private var homeAssistantSection: some View {
         switch homeAssistant.status {
         case .signedIn(let server):
-            Section {
-                LabeledContent("Connected to", value: server.url.absoluteString)
-                LabeledContent("Panel device", value: homeAssistant.deviceStatus.message)
-                Button("Sign Out", role: .destructive) {
+            SettingsSection(title: "Home Assistant", footer: Text(footer)) {
+                SettingsValueRow(label: "Connected to", value: server.url.absoluteString)
+                SettingsValueRow(label: "Panel device", value: homeAssistant.deviceStatus.message)
+                problemText
+                Button("Sign Out") {
                     Task { await homeAssistant.signOut() }
                 }
-                problemText
-            } header: {
-                Text("Home Assistant")
-            } footer: {
-                Text(footer)
+                .buttonStyle(FrameButtonStyle(kind: .destructive))
+                .settingsRow()
             }
-            Section {
-                NavigationLink {
+            SettingsSection(footer: Text("The buttons on the Home Assistant screen.")) {
+                SettingsLink("Buttons", value: "\(haButtons.chosen.ids.count)") {
                     HAButtonsSettings(buttons: haButtons, onActivity: onActivity)
-                } label: {
-                    LabeledContent("Buttons", value: "\(haButtons.chosen.ids.count)")
                 }
-            } footer: {
-                Text("The buttons on the Home Assistant screen.")
             }
-            Section {
-                NavigationLink("To-do Lists") {
+            SettingsSection(footer: Text("Home Assistant's to-do lists. Anyone at the panel can tick items done.")) {
+                SettingsLink("To-do Lists") {
                     ToDoListsSettings(toDo: toDo, onActivity: onActivity)
                 }
-            } footer: {
-                Text("Home Assistant's to-do lists. Anyone at the panel can tick items done.")
             }
             DashboardPathSection(dashboard: haDashboard, onActivity: onActivity)
         case .signedOut, .signingIn:
-            Section {
+            SettingsSection(title: "Home Assistant on this network") {
                 foundServers
-            } header: {
-                Text("Home Assistant on this network")
             }
             .onAppear(perform: finder.start)
             .onDisappear(perform: finder.stop)
-            Section {
+            SettingsSection(title: "Or type its address", footer: Text(footer)) {
                 TextField("Address", text: $address, prompt: Text("http://homeassistant.local:8123"))
                     .keyboardType(.URL)
                     .textContentType(.URL)
@@ -129,21 +124,18 @@ struct SettingsSheet: View {
                     .onChange(of: addressFocused) { focused in
                         Log.app.notice("address field \(focused ? "focused" : "left", privacy: .public)")
                     }
-                Button(action: signIn) {
-                    HStack {
-                        Text("Sign In")
-                        if homeAssistant.status == .signingIn {
-                            Spacer()
-                            ProgressView()
-                        }
+                    .frameField()
+                    .settingsRow()
+                HStack(spacing: 14) {
+                    Button("Sign In", action: signIn)
+                        .buttonStyle(FrameButtonStyle())
+                        .disabled(homeAssistant.status == .signingIn || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if homeAssistant.status == .signingIn {
+                        ProgressView()
                     }
                 }
-                .disabled(homeAssistant.status == .signingIn || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                .settingsRow()
                 problemText
-            } header: {
-                Text("Or type its address")
-            } footer: {
-                Text(footer)
             }
         }
     }
@@ -152,16 +144,11 @@ struct SettingsSheet: View {
         if finder.found.isEmpty {
             switch finder.search {
             case .idle, .searching:
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Looking for Home Assistant…").foregroundColor(.secondary)
-                }
+                SettingsWait(text: "Looking for Home Assistant…")
             case .notAllowed:
-                Text("Hestia isn't allowed to search your network. Turn on Local Network for Hestia in the iPad's Settings › Privacy & Security, or type the address below.")
-                    .foregroundColor(.secondary)
+                SettingsNote(text: Text("Hestia isn't allowed to search your network. Turn on Local Network for Hestia in the iPad's Settings › Privacy & Security, or type the address below."))
             case .failed:
-                Text("Couldn't search your network. Type the address below.")
-                    .foregroundColor(.secondary)
+                SettingsNote(text: Text("Couldn't search your network. Type the address below."))
             }
         } else {
             ForEach(finder.found, id: \.self) { found in
@@ -170,10 +157,13 @@ struct SettingsSheet: View {
                     Task { await homeAssistant.signIn(server: found.server) }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Sign in to \(found.name)")
-                        Text(found.server.url.absoluteString).font(.footnote).foregroundColor(.secondary)
+                        Text("Sign in to \(found.name)").font(Frame.text(17, weight: .heavy))
+                        Text(found.server.url.absoluteString).font(Frame.serif(15)).foregroundColor(Frame.ink.opacity(0.65))
                     }
+                    .settingsRow()
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .disabled(homeAssistant.status == .signingIn)
             }
         }
@@ -181,7 +171,7 @@ struct SettingsSheet: View {
 
     @ViewBuilder private var problemText: some View {
         if let problem = homeAssistant.problem {
-            Text(problem.message).foregroundColor(.red)
+            SettingsNote(text: Text(problem.message), isProblem: true)
         }
     }
 
@@ -211,27 +201,11 @@ struct PinEntry: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text(title).font(.title2.weight(.semibold))
-            SecureField("PIN", text: $entry)
-                .keyboardType(.numberPad)
-                .textContentType(.oneTimeCode)
-                .multilineTextAlignment(.center)
-                .font(.title)
-                .frame(maxWidth: 240)
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .onSubmit(submit)
-                .onChange(of: entry) { _ in onActivity() }
-            Button("Continue", action: submit)
-                .buttonStyle(.borderedProminent)
-                .disabled(entry.isEmpty)
-            Text(lock.message ?? hint)
-                .foregroundColor(lock.message == nil ? .secondary : .red)
-                .multilineTextAlignment(.center)
-        }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        PinCard(
+            title: title, note: lock.message ?? hint, isProblem: lock.message != nil,
+            entry: $entry, focused: $focused, submit: submit
+        )
+        .onChange(of: entry) { _ in onActivity() }
         .onAppear { focused = true }
     }
 

@@ -6,20 +6,29 @@ struct ThemeSection: View {
     @ObservedObject var panel: PanelSettingsModel
 
     var body: some View {
-        Section {
-            Picker("Theme", selection: $panel.settings.theme) {
-                ForEach(Theme.allCases, id: \.self) { theme in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(theme.title)
-                        Text(theme.detail).font(.footnote).foregroundColor(.secondary)
+        SettingsSection(title: "Theme") {
+            ForEach(Theme.allCases, id: \.self) { theme in
+                let selected = panel.settings.theme == theme
+                Button {
+                    panel.settings.theme = theme
+                } label: {
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(theme.title).font(Frame.text(19, weight: .heavy))
+                            Text(theme.detail).font(Frame.serif(16))
+                        }
+                        Spacer()
+                        if selected {
+                            Image(systemName: "checkmark").font(.system(size: 20, weight: .heavy))
+                        }
                     }
-                    .tag(theme)
+                    .foregroundColor(selected ? Frame.paper : Frame.ink)
+                    .settingsRow(background: selected ? Frame.ink : .clear)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } header: {
-            Text("Theme")
         }
     }
 }

@@ -31,7 +31,7 @@ hours and Timeouts, kept in `PanelSettings` (HestiaKit, UserDefaults key
 `PanelSettingsModel.brightness(for:)`. Settings PIN › Change PIN (current PIN,
 then the new one twice). Forgotten PIN: deleting and reinstalling Hestia clears
 it (`PinRecovery`, a Keychain install mark; decision in the vault, `2026-12-09-settings-design.md`).
-Areas add their Settings section as one line in `SettingsSheet`'s `Form`, with
+Areas add their Settings section as one line in `SettingsSheet`, with
 the section in its own file.
 
 - Files: `HestiaKit/Sources/HestiaKit/Settings/PanelSettings.swift`,
@@ -746,3 +746,32 @@ More chips than fit show pictures only, and the legend gives way to them.
 
 **Docs updated.** `CONTEXT.md` (Family member, Shared calendars, Settings),
 this file, the vault design note.
+
+## Settings as a Frame page (#56)
+
+**Summary.** Settings is a full Frame page instead of the stock form, in every
+theme. `Screens/SettingsFrame.swift` holds the pieces: `SettingsPage` (title,
+Done or Back, thick rule), `SettingsSection` (caps head, card, note), the row
+styles and Frame's button, switch, segments, menu and order arrows. A new area
+is a section in its own file plus one line in `SettingsSheet`. It is a layer in
+`RootView` beside the panel, not a sheet, so the touch observer stays in the
+window; the panel's frame is flexible there, or a tall screen under the keyboard
+pushes the page off the top. Family members and buttons reorder with arrows
+(no drag or swipe to delete).
+
+**Files changed.** `Screens/SettingsFrame.swift` (new), every Settings section
+file, `RootView.swift`, `Localizable.xcstrings`,
+`HestiaTests/SettingsSnapshotTests.swift` (new).
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh` prints nothing;
+snapshots looked at in en and ru; a pass through Settings in the simulator.
+
+**Risks.** iOS 16 itself is unchecked: the keyboard over the page on the wall
+iPad is the thing to look at.
+
+**Next action.** Owner check on the wall iPad (steps in the PR).
+
+**Follow-ups.** #51 and #52 add their Settings sections.
+
+**Docs updated.** `CONTEXT.md` (Settings, Theme), this file, the vault design
+note.

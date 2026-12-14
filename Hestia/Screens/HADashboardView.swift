@@ -74,7 +74,10 @@ struct DashboardPathSection: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        Section {
+        SettingsSection(
+            title: "Dashboard",
+            footer: Text("The path after the address, as in your browser. Empty opens Home Assistant's default dashboard. Anyone at the panel can use the dashboard, so sign Hestia in as a Home Assistant user without admin rights.")
+        ) {
             TextField("Dashboard", text: $text, prompt: Text("Default dashboard"))
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -88,13 +91,11 @@ struct DashboardPathSection: View {
                     onActivity()
                     refused = false
                 }
+                .frameField()
+                .settingsRow()
             if refused {
-                Text("Use the dashboard's path, like /lovelace/0 or /dashboard-kitchen.").foregroundColor(.red)
+                SettingsNote(text: Text("Use the dashboard's path, like /lovelace/0 or /dashboard-kitchen."), isProblem: true)
             }
-        } header: {
-            Text("Dashboard")
-        } footer: {
-            Text("The path after the address, as in your browser. Empty opens Home Assistant's default dashboard. Anyone at the panel can use the dashboard, so sign Hestia in as a Home Assistant user without admin rights.")
         }
         .onAppear { text = dashboard.path }
         .onDisappear(perform: save)

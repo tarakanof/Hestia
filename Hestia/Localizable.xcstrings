@@ -270,6 +270,16 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
+          }
+        }
+      }
+    },
     "Big & simple" : {
       "localizations" : {
         "ru" : {
@@ -1447,6 +1457,26 @@
         }
       }
     },
+    "Move down" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ниже"
+          }
+        }
+      }
+    },
+    "Move up" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выше"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "ru" : {
@@ -1898,6 +1928,7 @@
       }
     },
     "Page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2869,12 +2900,12 @@
         }
       }
     },
-    "Up to %lld members. Drag to change the order of the chips." : {
+    "Up to %lld members. The arrows change the order of the chips." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "До %lld человек. Перетащите, чтобы изменить порядок кнопок."
+            "value" : "До %lld человек. Стрелки меняют порядок кнопок."
           }
         }
       }

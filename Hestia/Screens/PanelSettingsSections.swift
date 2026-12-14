@@ -7,32 +7,28 @@ struct PanelDisplaySections: View {
     @ObservedObject var panel: PanelSettingsModel
 
     var body: some View {
-        Section {
+        SettingsSection(title: "Brightness", footer: Text("The screen shows a level while you drag its slider.")) {
             ForEach(Self.brightnessStates, id: \.self) { state in
                 BrightnessRow(state: state, panel: panel)
             }
-        } header: {
-            Text("Brightness")
-        } footer: {
-            Text("The screen shows a level while you drag its slider.")
         }
 
-        Section {
+        SettingsSection(
+            title: "Night hours",
+            footer: Text("At night the clock is very dim and only a touch wakes the panel. The same start and end time turns Night off.")
+        ) {
             DatePicker("Starts", selection: time(\.start), displayedComponents: .hourAndMinute)
+                .settingsRow()
             DatePicker("Ends", selection: time(\.end), displayedComponents: .hourAndMinute)
-        } header: {
-            Text("Night hours")
-        } footer: {
-            Text("At night the clock is very dim and only a touch wakes the panel. The same start and end time turns Night off.")
+                .settingsRow()
         }
 
-        Section {
+        SettingsSection(
+            title: "Timeouts",
+            footer: Text("Active lasts this long after the last touch. Glance lasts this long after nobody is seen.")
+        ) {
             TimeoutPicker(title: "Active", value: $panel.settings.activeTimeout)
             TimeoutPicker(title: "Glance", value: $panel.settings.glanceTimeout)
-        } header: {
-            Text("Timeouts")
-        } footer: {
-            Text("Active lasts this long after the last touch. Glance lasts this long after nobody is seen.")
         }
     }
 
@@ -60,8 +56,7 @@ private struct BrightnessRow: View {
                 Text(state.settingsTitle)
                 Spacer()
                 Text(level.formatted(.percent.precision(.fractionLength(0))))
-                    .monospacedDigit()
-                    .foregroundColor(.secondary)
+                    .font(Frame.number(22))
             }
             Slider(value: value, in: 0...1) {
                 Text(state.settingsTitle)
@@ -73,6 +68,7 @@ private struct BrightnessRow: View {
                 if !editing { panel.commitPreview() }
             }
         }
+        .settingsRow()
         .onDisappear { panel.commitPreview() }
     }
 
@@ -91,9 +87,11 @@ private struct TimeoutPicker: View {
     @Binding var value: TimeInterval
 
     var body: some View {
-        Picker(title, selection: $value) {
-            ForEach(choices, id: \.self) { seconds in
-                Text(Self.label(seconds)).tag(seconds)
+        SettingsMenu(label: title, value: Self.label(value)) {
+            Picker(title, selection: $value) {
+                ForEach(choices, id: \.self) { seconds in
+                    Text(Self.label(seconds)).tag(seconds)
+                }
             }
         }
     }
@@ -115,14 +113,13 @@ struct PinSection: View {
     var onActivity: () -> Void = {}
 
     var body: some View {
-        Section {
-            NavigationLink("Change PIN") {
+        SettingsSection(
+            title: "Settings PIN",
+            footer: Text("Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad. That clears the PIN and Hestia's settings.")
+        ) {
+            SettingsLink("Change PIN") {
                 PinChangeScreen(change: lock.makePinChange(), onActivity: onActivity)
             }
-        } header: {
-            Text("Settings PIN")
-        } footer: {
-            Text("Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad. That clears the PIN and Hestia's settings.")
         }
     }
 }
@@ -135,33 +132,14 @@ private struct PinChangeScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text(title).font(.title2.weight(.semibold))
-            if change.stage == .done {
-                Button("Done") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-            } else {
-                SecureField("PIN", text: $entry)
-                    .keyboardType(.numberPad)
-                    .textContentType(.oneTimeCode)
-                    .multilineTextAlignment(.center)
-                    .font(.title)
-                    .frame(maxWidth: 240)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($focused)
-                    .onSubmit(submit)
-                    .onChange(of: entry) { _ in onActivity() }
-                Button("Continue", action: submit)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(entry.isEmpty)
-            }
-            Text(change.message ?? hint)
-                .foregroundColor(change.message == nil ? .secondary : .red)
-                .multilineTextAlignment(.center)
+        SettingsPage(title: Text("Change PIN")) {
+            PinCard(
+                title: title, note: change.message ?? hint, isProblem: change.message != nil,
+                entry: change.stage == .done ? nil : $entry, focused: $focused, submit: submit,
+                done: { dismiss() }
+            )
+            .onChange(of: entry) { _ in onActivity() }
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle("Change PIN")
         .onAppear { focused = true }
     }
 
@@ -183,6 +161,53 @@ private struct PinChangeScreen: View {
         change.submit(entry)
         entry = ""
         DispatchQueue.main.async { focused = change.stage != .done }
+    }
+}
+
+/// The card a PIN is typed into: what is asked, the digits, and Continue; with
+/// no `entry`, only Done.
+struct PinCard: View {
+    let title: LocalizedStringKey
+    let note: String
+    var isProblem = false
+    let entry: Binding<String>?
+    let focused: FocusState<Bool>.Binding
+    let submit: () -> Void
+    var done: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text(title)
+                .font(Frame.serif(30))
+                .multilineTextAlignment(.center)
+            if let entry {
+                SecureField("PIN", text: entry)
+                    .keyboardType(.numberPad)
+                    .textContentType(.oneTimeCode)
+                    .multilineTextAlignment(.center)
+                    .font(Frame.number(34))
+                    .focused(focused)
+                    .onSubmit(submit)
+                    .frameField()
+                    .frame(maxWidth: 260)
+                Button("Continue", action: submit)
+                    .buttonStyle(FrameButtonStyle())
+                    .disabled(entry.wrappedValue.isEmpty)
+            } else {
+                Button("Done", action: done)
+                    .buttonStyle(FrameButtonStyle())
+            }
+            Text(note)
+                .font(Frame.serif(17))
+                .foregroundColor(isProblem ? Frame.alert : Frame.ink.opacity(0.65))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(28)
+        .frame(maxWidth: 520)
+        .background(Frame.card, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Frame.ink, lineWidth: 1.5))
+        .frame(maxWidth: .infinity)
     }
 }
 
