@@ -83,7 +83,7 @@ struct NextDaysCard: View {
 }
 
 extension View {
-    /// A tap opens the Weather screen, where there is a way there.
+    /// A tap opens the Weather window, where there is a way there.
     @ViewBuilder func opensWeather(_ open: (() -> Void)?) -> some View {
         if let open {
             Button(action: open) { contentShape(Rectangle()) }.buttonStyle(.plain)

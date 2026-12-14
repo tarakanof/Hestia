@@ -227,6 +227,37 @@ HA's source: none needs an admin). Tapping cards isn't covered by snapshots.
 
 **Docs updated.** `CONTEXT.md` (House), this file.
 
+## Weather window (#54)
+
+**Summary.** The Weather screen is gone; a tap on Home's weather opens a
+**window** over Home, right of the rail: now, four day periods (dry, or chance
+and amount), the next 24 hours with a temperature line and rain bars, the next
+days and today's rain. × or a rail item closes it, as does leaving Active.
+`PanelScreen.weather` stays, so Home's tap and HA's `wake` are unchanged.
+Forecasts now carry rain amounts (`precipitationAmount`, mm): Apple Weather's,
+or HA's `precipitation` in the entity's `precipitation_unit` (another unit
+drops the amounts). Sunrise, sunset and the serif note are no longer in it.
+
+**Files changed.** HestiaKit: `Weather/WeatherPeriods.swift` (new),
+`WeatherReport.swift`, `HAWeather.swift`, `WeatherRefresh.swift` (`range`,
+`rain` text), tests. App: `Screens/WeatherWindow.swift` (replaces
+`WeatherScreen.swift`), `RootView.swift`, `Motion.swift`,
+`Platform/AppleWeather.swift`, `App/DebugOptions.swift`,
+`Localizable.xcstrings`, tests; `CONTEXT.md`.
+
+**Tests run.** `./scripts/check.sh` green; `l10n-missing.sh` prints nothing;
+`rail-frame-weather*` snapshots looked at in en and ru; opened and closed by
+tap in the simulator.
+
+**Risks.** Not looked at on the wall iPad, and rain amounts are untried against
+a real HA and WeatherKit.
+
+**Next action.** Owner check on the wall iPad (the #54 PR's steps).
+
+**Follow-ups.** #60 (a way to the window from Paper and Dial).
+
+**Docs updated.** `CONTEXT.md` (Weather window, Day period), this file.
+
 ## Frame rail (#49)
 
 **Summary.** While Active, a rail down the left edge (`PanelRail`,

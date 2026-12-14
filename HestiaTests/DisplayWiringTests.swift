@@ -67,6 +67,18 @@ struct DisplayModelTests {
         #expect(model.screen == .today)
     }
 
+    @Test func openingSettingsClosesTheWeatherWindowOnly() {
+        let model = DisplayModel()
+        model.send(.touch)
+        model.show(.calendar)
+        model.closeWeather()
+        #expect(model.screen == .calendar)
+
+        model.show(.weather)
+        model.closeWeather()
+        #expect(model.screen == .today)
+    }
+
     @Test(arguments: zip(PanelScreen.allCases, [PanelScreen.today, .calendar, .today, .dashboard]))
     func theRailMarksWeatherAsPartOfHome(screen: PanelScreen, item: PanelScreen) {
         #expect(screen.railItem == item)
