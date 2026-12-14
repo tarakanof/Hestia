@@ -25,7 +25,7 @@ public struct HAAreas: Equatable, Sendable {
     /// The results of `config/area_registry/list`,
     /// `config/entity_registry/list_for_display` and
     /// `config/device_registry/list`, or `.malformed`. An entity's own area
-    /// wins over its device's.
+    /// wins over its device's. A repeated ID is malformed too.
     static func read(areas: JSONValue, entities: JSONValue, devices: JSONValue) throws -> HAAreas {
         guard let areas = areas.array, let entities = entities["entities"]?.array, let devices = devices.array
         else { throw HALinkError.malformed }
@@ -33,14 +33,17 @@ public struct HAAreas: Equatable, Sendable {
             guard let id = item["area_id"]?.string, let name = item["name"]?.string else { throw HALinkError.malformed }
             return HAArea(id: id, name: name)
         }
+        guard Set(all.map(\.id)).count == all.count else { throw HALinkError.malformed }
+        var devicesSeen: Set<String> = []
         var byDevice: [String: String] = [:]
         for item in devices {
-            guard let id = item["id"]?.string else { throw HALinkError.malformed }
+            guard let id = item["id"]?.string, devicesSeen.insert(id).inserted else { throw HALinkError.malformed }
             byDevice[id] = try optional(item["area_id"])
         }
+        var entitiesSeen: Set<String> = []
         var byEntity: [String: String] = [:]
         for item in entities {
-            guard let id = item["ei"]?.string else { throw HALinkError.malformed }
+            guard let id = item["ei"]?.string, entitiesSeen.insert(id).inserted else { throw HALinkError.malformed }
             let device = try optional(item["di"])
             byEntity[id] = try optional(item["ai"]) ?? device.flatMap { byDevice[$0] }
         }

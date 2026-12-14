@@ -23,6 +23,9 @@ private let wrong: [(JSONValue, JSONValue, JSONValue)] = [
     ([], entityList([["ei": "light.a", "ai": 1]]), []),
     ([], entityList([]), [["area_id": "kitchen"]]),
     ([], entityList([]), [["id": "d1", "area_id": true]]),
+    ([["area_id": "a", "name": "A"], ["area_id": "a", "name": "B"]], entityList([]), []),
+    ([], entityList([["ei": "light.a"], ["ei": "light.a", "ai": "a"]]), []),
+    ([], entityList([]), [["id": "d1"], ["id": "d1", "area_id": "a"]]),
 ]
 
 struct HAAreasTests {
