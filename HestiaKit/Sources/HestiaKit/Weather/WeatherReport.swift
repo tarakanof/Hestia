@@ -69,16 +69,19 @@ public struct HourForecast: Codable, Equatable, Sendable {
     /// 0 to 1, when the source gives it.
     public var precipitationChance: Double?
     public var isDaylight: Bool?
+    /// Millimetres expected in the hour, when the source gives it.
+    public var precipitationAmount: Double?
 
     public init(
         date: Date, temperature: Double, condition: WeatherCondition,
-        precipitationChance: Double? = nil, isDaylight: Bool? = nil
+        precipitationChance: Double? = nil, isDaylight: Bool? = nil, precipitationAmount: Double? = nil
     ) {
         self.date = date
         self.temperature = temperature
         self.condition = condition
         self.precipitationChance = precipitationChance
         self.isDaylight = isDaylight
+        self.precipitationAmount = precipitationAmount
     }
 
     /// Rain or snow is expected: the sky says so, or the chance is at least even
@@ -100,10 +103,13 @@ public struct DayForecast: Codable, Equatable, Sendable {
     public var precipitationChance: Double?
     public var sunrise: Date?
     public var sunset: Date?
+    /// Millimetres expected in the day, when the source gives it.
+    public var precipitationAmount: Double?
 
     public init(
         date: Date, high: Double, low: Double?, condition: WeatherCondition,
-        precipitationChance: Double? = nil, sunrise: Date? = nil, sunset: Date? = nil
+        precipitationChance: Double? = nil, sunrise: Date? = nil, sunset: Date? = nil,
+        precipitationAmount: Double? = nil
     ) {
         self.date = date
         self.high = high
@@ -112,6 +118,7 @@ public struct DayForecast: Codable, Equatable, Sendable {
         self.precipitationChance = precipitationChance
         self.sunrise = sunrise
         self.sunset = sunset
+        self.precipitationAmount = precipitationAmount
     }
 }
 
