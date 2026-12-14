@@ -6,7 +6,7 @@ enum CalendarAccess: Equatable {
     case unknown, granted, denied
 }
 
-/// Loads the events the agenda shows (today and tomorrow) and keeps them
+/// Loads the events the agenda shows (today and the coming days) and keeps them
 /// current: on calendar changes, when a new day starts, and on a schedule for
 /// a source that asks for one (Home Assistant). Events stay on the iPad; only
 /// counts are logged.
@@ -19,8 +19,9 @@ final class CalendarModel: ObservableObject {
     /// the iPad's calendars.
     var onSignedOut: (() -> Void)?
 
-    /// Days the agenda shows, from today.
-    static let dayCount = 2
+    /// Days the agenda shows, from today: Home lists today and the four
+    /// days after it.
+    static let dayCount = 5
     /// After a failed read, try again this soon.
     static let retryAfter: TimeInterval = 60
 
@@ -30,12 +31,12 @@ final class CalendarModel: ObservableObject {
     /// Reload this often; nil when the source reports its own changes.
     private var refreshEvery: TimeInterval?
     private let now: () -> Date
-    /// The ranges `events` covers: today and tomorrow, and the page being
+    /// The ranges `events` covers: the agenda days, and the page being
     /// browsed (one range when they touch).
     private var loadedRanges: [DateInterval] = []
     /// The day the last good load was for; a new day reloads.
     private var loadedDay: Date?
-    /// The page the Calendar screen shows, loaded next to today and tomorrow.
+    /// The page the Calendar screen shows, loaded next to the agenda days.
     private var browsing: DateInterval?
     /// The screen that asked for `browsing`.
     private var browser: UUID?
@@ -154,7 +155,7 @@ final class CalendarModel: ObservableObject {
         browsing = range
         guard access == .granted else { return }
         guard let range else {
-            // Back to today and tomorrow, so nothing from the page lingers
+            // Back to the agenda days, so nothing from the page lingers
             // (Glance's next event); this also drops a page load in flight.
             if wasBrowsing { await reload() }
             return
@@ -163,7 +164,7 @@ final class CalendarModel: ObservableObject {
         await reload()
     }
 
-    /// Today and tomorrow, and the page being browsed: one range when they
+    /// The agenda days, and the page being browsed: one range when they
     /// touch, otherwise two, so a page far from today loads only itself.
     private func wantedRanges() -> [DateInterval] {
         let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)

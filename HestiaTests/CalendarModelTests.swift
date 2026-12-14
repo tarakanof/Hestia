@@ -62,11 +62,17 @@ private func swimming() -> CalendarEvent {
     )
 }
 
+/// The agenda days (`CalendarModel.dayCount`) from the start of `day`.
+@MainActor
+private func agenda(day: Int = 0) -> DateInterval {
+    DateInterval(start: at(0, day: day), end: at(0, day: day + CalendarModel.dayCount))
+}
+
 @MainActor
 struct CalendarModelTests {
     private let changed = Notification.Name("test.calendarChanged")
 
-    @Test func loadsTodayAndTomorrowOnceAccessIsGranted() async {
+    @Test func loadsTheAgendaDaysOnceAccessIsGranted() async {
         let source = FakeSource()
         source.events = [swimming()]
         let model = CalendarModel(
@@ -77,7 +83,7 @@ struct CalendarModelTests {
 
         #expect(model.access == .granted)
         #expect(model.events == [swimming()])
-        #expect(source.asked == [DateInterval(start: at(0), end: at(0, day: 2))])
+        #expect(source.asked == [agenda()])
     }
 
     @Test func readsNothingWhenAccessIsDenied() async {
@@ -173,8 +179,8 @@ struct CalendarModelTests {
         await model.tick()
 
         #expect(source.asked == [
-            DateInterval(start: at(0), end: at(0, day: 2)),
-            DateInterval(start: at(0, day: 1), end: at(0, day: 3)),
+            agenda(),
+            agenda(day: 1),
         ])
     }
 
@@ -254,7 +260,7 @@ struct CalendarModelTests {
         await model.tick()
 
         #expect(source.asked.count == 3)
-        #expect(source.asked.last == DateInterval(start: at(0, day: 1), end: at(0, day: 3)))
+        #expect(source.asked.last == agenda(day: 1))
     }
 
     @Test func saysSoWhenHomeAssistantNoLongerAcceptsThePanel() async {
@@ -348,7 +354,7 @@ struct CalendarModelTests {
 
         await model.browse(june)
 
-        #expect(Array(source.asked.suffix(2)) == [DateInterval(start: at(0), end: at(0, day: 2)), june])
+        #expect(Array(source.asked.suffix(2)) == [agenda(), june])
         #expect(model.events == [swimming()])
         await model.browse(DateInterval(start: at(0, day: -183), end: at(0, day: -176)))
         #expect(source.asked.count == 3)
@@ -367,12 +373,12 @@ struct CalendarModelTests {
         #expect(source.asked.count == 2)
     }
 
-    @Test func goesBackToTodayAndTomorrowOnceBrowsingStops() async {
+    @Test func goesBackToTheAgendaDaysOnceBrowsingStops() async {
         let source = FakeSource()
         let model = CalendarModel(
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
         )
-        let days = DateInterval(start: at(0), end: at(0, day: 2))
+        let days = agenda()
         let page = DateInterval(start: at(0, day: -30), end: at(0, day: -23))
         await model.start()
         await model.browse(page)
@@ -399,7 +405,7 @@ struct CalendarModelTests {
         #expect(source.asked.count == 3)
 
         await model.browse(nil, by: new)
-        #expect(source.asked.last == DateInterval(start: at(0), end: at(0, day: 2)))
+        #expect(source.asked.last == agenda())
     }
 
     @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
@@ -416,9 +422,9 @@ struct CalendarModelTests {
         time = at(0, 1, day: 1)
         await model.tick()
 
-        // The new day's two days, and the page, which no longer touches them.
+        // The new day's agenda, and the page, which no longer touches them.
         #expect(Array(source.asked.suffix(2)) == [
-            DateInterval(start: at(0, day: 1), end: at(0, day: 3)),
+            agenda(day: 1),
             DateInterval(start: at(0, day: -7), end: at(0)),
         ])
     }

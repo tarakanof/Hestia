@@ -227,6 +227,46 @@ HA's source: none needs an admin). Tapping cards isn't covered by snapshots.
 
 **Docs updated.** `CONTEXT.md` (House), this file.
 
+## Frame Home (#50)
+
+**Summary.** Frame's Glance and Active's Today are rebuilt on ha-frame-starter's
+home page (`CONTEXT.md` › Home): the clock and weather over a thick rule, with
+every other hour for twelve hours (rain tinted, a temperature curve behind);
+the current or next event as a big card ("Now, 40 min left", "In 1 h 55 min",
+"Tomorrow, 09:00") with whose it is, the day's all-day event as a tag and a
+3–21 timeline with NOW; then today and the coming days with events (ALL DAY,
+NOW in red, an initial disc, a star for shared calendars, the place in grey,
+finished events faded), running off the bottom with a fade. The right column
+keeps the next days' weather. The agenda now loads five days
+(`CalendarModel.dayCount`), not two. With nothing to come, a quiet "Nothing
+coming up" card shows today's timeline.
+
+Slots for the next issues: `GlanceContent.people` (an optional view at the
+right of the top row, for #51) and `HomeCardColumn` (Countdown, #52, goes
+above the weather card). How Home opens Weather is unchanged (`opensWeather`,
+for #54 to replace).
+
+**Files changed.** `HestiaKit/Sources/HestiaKit/Home/HomeLayout.swift` (new:
+lead wording, timeline, hour columns, curve) and its tests;
+`Hestia/Screens/GlanceScreen.swift` (rewritten), `HomeParts.swift` (new),
+`ThemedScreens.swift` and `RootView.swift` (the family goes to Home),
+`WeatherOnScreens.swift` (`GlanceWeather` gone), `CalendarModel.swift`,
+`Localizable.xcstrings`; `ThemeSnapshotTests` (`frame-glance-*`,
+`rail-frame-today-*`), `LocalizationTests`.
+
+**Tests run.** `./scripts/check.sh`; `l10n-missing.sh` prints nothing; the Home
+snapshots looked at in English (24- and 12-hour) and Russian.
+
+**Risks.** Five days of events are loaded instead of two (more HA calendar
+traffic per refresh, still one request per calendar). Long Russian lead lines
+shrink to 75 % before they cut off. Not yet seen on the wall iPad.
+
+**Next action.** Owner check on the wall iPad (the PR's steps), then #51 and #52.
+
+**Follow-ups.** #51 People column, #52 Countdown card, #54 Weather window.
+
+**Docs updated.** `CONTEXT.md` (Home, Glance), this file.
+
 ## Frame rail (#49)
 
 **Summary.** While Active, a rail down the left edge (`PanelRail`,

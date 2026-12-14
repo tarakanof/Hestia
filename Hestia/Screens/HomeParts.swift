@@ -1,0 +1,487 @@
+import HestiaKit
+import SwiftUI
+
+// The parts of Frame's Home page (`GlanceContent`). Their layout logic is
+// `HomeLayout` in HestiaKit.
+
+// MARK: Weather
+
+/// The temperature with the condition and "High · Low", "Feels", the serif
+/// note on the right, and the next twelve hours under them.
+struct HomeWeather: View {
+    let report: WeatherReport
+    let now: Date
+    let age: WeatherRefresh.Age?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 14) {
+                Text(degrees(report.now.temperature))
+                    .font(Frame.number(88))
+                    .lineLimit(1)
+                    .fixedSize()
+                VStack(alignment: .leading, spacing: 3) {
+                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 15)
+                    Text(highLowText(today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: nil))
+                        .font(Frame.text(15, weight: .regular))
+                    if let feels = report.now.feelsLike {
+                        Text("Feels \(degrees(feels))").font(Frame.text(14, weight: .regular))
+                    }
+                    WeatherAgeMark(age: age, size: 12)
+                }
+                .foregroundColor(Frame.mute)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.top, 10)
+                Spacer(minLength: 8)
+                WeatherNoteView(note: WeatherNote(report, now: now), size: 28)
+                    .padding(.top, 6)
+            }
+            HomeHourStrip(columns: HomeLayout.columns(report.hours(from: now, count: 12), step: 2, count: 6))
+        }
+    }
+}
+
+/// Every other hour: time, sky and temperature, rain columns tinted with
+/// their chance, and a thin temperature curve over a faint fill behind.
+struct HomeHourStrip: View {
+    let columns: [HomeHourColumn]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(columns, id: \.date) { column in
+                VStack(spacing: 3) {
+                    Text(hourText(column.date)).font(Frame.caps(12)).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: column.condition.symbol(daylight: column.isDaylight))
+                        .font(.system(size: 18))
+                        .foregroundColor(column.isWet ? Frame.rain : Frame.ink)
+                        .frame(height: 22)
+                    Text(degrees(column.temperature)).font(Frame.caps(14))
+                    Text(verbatim: column.isWet ? column.precipitationChance.map(percent) ?? " " : " ")
+                        .font(Frame.text(11, weight: .bold))
+                        .foregroundColor(Frame.rain)
+                }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .background(column.isWet ? Frame.rainFill.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+        .background(TemperatureCurve(points: HomeLayout.curve(columns.map(\.temperature))))
+    }
+
+    private func percent(_ chance: Double) -> String {
+        "\(Int((chance * 100).rounded()))%"
+    }
+}
+
+/// The curve through each column's middle, flat out to the edges.
+private struct TemperatureCurve: View {
+    let points: [Double]
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let step = size.width / CGFloat(max(points.count, 1))
+            // The curve runs through the icons, under the times.
+            let band = (top: size.height * 0.27, height: size.height * 0.3)
+            let line = Path { path in
+                guard let first = points.first, let last = points.last else { return }
+                func y(_ value: Double) -> CGFloat { band.top + (1 - value) * band.height }
+                path.move(to: CGPoint(x: 0, y: y(first)))
+                for (index, value) in points.enumerated() {
+                    path.addLine(to: CGPoint(x: step * (CGFloat(index) + 0.5), y: y(value)))
+                }
+                path.addLine(to: CGPoint(x: size.width, y: y(last)))
+            }
+            var fill = line
+            let _ = fill.addLines([CGPoint(x: size.width, y: size.height), CGPoint(x: 0, y: size.height)])
+            ZStack {
+                fill.fill(LinearGradient(
+                    colors: [Frame.warm.opacity(0.14), Frame.warm.opacity(0)], startPoint: .top, endPoint: .bottom
+                ))
+                line.stroke(Frame.warm.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: Whose an event is
+
+/// Who an event belongs to: a family member by their calendar, everyone for
+/// a shared calendar, else the calendar's own name.
+struct EventPerson {
+    let name: String
+    /// Everyone's events get a star in their disc instead of an initial.
+    let isEveryone: Bool
+
+    init(_ event: CalendarEvent, family: Family) {
+        if family.sharedCalendars.contains(event.calendarID) {
+            name = String(localized: "Everyone")
+            isEveryone = true
+        } else {
+            name = family.owner(of: event.calendarID)?.name ?? event.calendarTitle
+            isEveryone = false
+        }
+    }
+
+    var initial: String { name.first.map { String($0).uppercased() } ?? "" }
+}
+
+/// The person's initial (or a star) in a disc of the event's colour.
+struct PersonDisc: View {
+    let person: EventPerson
+    let color: Color
+    var size: CGFloat = 26
+
+    var body: some View {
+        ZStack {
+            Circle().fill(color)
+            if person.isEveryone {
+                Image(systemName: "star.fill").font(.system(size: size * 0.45, weight: .bold))
+            } else {
+                Text(person.initial).font(.system(size: size * 0.5, weight: .heavy)).lineLimit(1)
+            }
+        }
+        .foregroundColor(.white)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: The featured event
+
+/// The current or next event, big in its colour: how long is left or how
+/// soon it starts, the title, whose it is and when, an all-day event of the
+/// day as a tag, and the day's timeline.
+struct HomeEventCard: View {
+    let event: CalendarEvent
+    let now: Date
+    let calendar: Calendar
+    let family: Family
+    /// The day the event is on (today, unless nothing is left today).
+    let day: AgendaDay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 12) {
+                Text(leadText)
+                    .font(Frame.serif(26))
+                    .opacity(0.92)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    // The all-day tag gives way first.
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                if let allDay = day.allDay.first {
+                    AllDayTag(title: allDay.title, more: day.allDay.count - 1)
+                }
+            }
+            Text(event.title)
+                .font(Frame.serif(46).italic())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(detailText)
+                .font(Frame.text(16, weight: .medium))
+                .opacity(0.92)
+                .lineLimit(1)
+            HomeTimelineView(
+                timeline: HomeLayout.timeline(day, now: now, calendar: calendar),
+                featured: event.id, tint: .white
+            )
+            .padding(.top, 12)
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 24)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(event.color.color, in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    private var leadText: String {
+        switch HomeLayout.lead(event, now: now, calendar: calendar) {
+        case .now(let left): String(localized: "Now, \(left.text) left")
+        case .soon(let wait): String(localized: "In \(wait.text)")
+        case .tomorrow(let at): String(localized: "Tomorrow, \(at.formatted(Self.time))")
+        case .later(let at): at.formatted(.dateTime.weekday(.wide).hour().minute()).capitalizedFirst
+        }
+    }
+
+    /// "Everyone · since 16:00, until 18:00", or "Mila · 16:30–17:30".
+    private var detailText: String {
+        let who = EventPerson(event, family: family).name
+        let end = calendar.isDate(event.end, inSameDayAs: event.start)
+            ? event.end.formatted(Self.time)
+            : event.end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        let when = event.start <= now
+            ? String(localized: "since \(event.start.formatted(Self.time)), until \(end)")
+            : "\(event.start.formatted(Self.time))–\(end)"
+        return who.isEmpty ? when : "\(who) · \(when)"
+    }
+
+    static let time = Date.FormatStyle.dateTime.hour().minute()
+}
+
+/// Nothing left to come in the calendars: a quiet card with today's timeline.
+struct HomeFreeCard: View {
+    let today: AgendaDay
+    let now: Date
+    let calendar: Calendar
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Nothing coming up").font(Frame.serif(40).italic())
+            Text("The calendars are clear for the next few days.")
+                .font(Frame.text(16, weight: .medium))
+                .foregroundColor(Frame.mute)
+            HomeTimelineView(
+                timeline: HomeLayout.timeline(today, now: now, calendar: calendar),
+                featured: nil, tint: Frame.ink
+            )
+            .padding(.top, 12)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Frame.card, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+/// An all-day event of the day, as an outlined tag: "○ Recycling day +1".
+private struct AllDayTag: View {
+    let title: String
+    let more: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().strokeBorder(lineWidth: 2).frame(width: 13, height: 13)
+            Text(title).font(Frame.text(14)).lineLimit(1)
+            if more > 0 {
+                Text(verbatim: "+\(more)").font(Frame.text(14, weight: .semibold)).opacity(0.8)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.white.opacity(0.2), in: Capsule())
+        .frame(maxWidth: 260, alignment: .trailing)
+    }
+}
+
+/// The hours from 3 to 21 on a faint track: the day's events as pills (the
+/// featured one filled), NOW as a line, and the hours under it.
+struct HomeTimelineView: View {
+    let timeline: HomeTimeline
+    let featured: String?
+    let tint: Color
+
+    /// Room at each end, so the first and last hours' labels fit.
+    private let inset: CGFloat = 14
+    /// Pills thin out a little when events overlap.
+    private var laneHeight: CGFloat { timeline.lanes == 1 ? 22 : timeline.lanes == 2 ? 16 : 13 }
+    private var height: CGFloat { CGFloat(timeline.lanes) * laneHeight + 6 }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            GeometryReader { geometry in
+                let width = geometry.size.width - 2 * inset
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 13).fill(tint.opacity(0.14))
+                    ForEach(timeline.pills) { pill in
+                        let x = inset + CGFloat(pill.start) * width
+                        let w = max(CGFloat(pill.end - pill.start) * width, 26)
+                        pillShape(pill, height: laneHeight - 2)
+                            .frame(width: w, height: laneHeight - 2)
+                            .offset(x: x, y: 3 + CGFloat(pill.lane) * laneHeight + 1)
+                    }
+                    if let now = timeline.now {
+                        Capsule()
+                            .fill(tint)
+                            .frame(width: 3, height: height + 6)
+                            .offset(x: inset + CGFloat(now) * width - 1.5, y: -3)
+                    }
+                }
+            }
+            .frame(height: height)
+
+            GeometryReader { geometry in
+                let width = geometry.size.width - 2 * inset
+                ZStack(alignment: .topLeading) {
+                    ForEach(timeline.ticks.filter { !$0.isHidden }, id: \.hour) { tick in
+                        Text(verbatim: "\(tick.hour)")
+                            .font(Frame.caps(12))
+                            .opacity(0.75)
+                            .fixedSize()
+                            .position(x: inset + CGFloat(tick.position) * width, y: 8)
+                    }
+                    if let now = timeline.now {
+                        Text("NOW")
+                            .font(Frame.caps(12))
+                            .tracking(0.6)
+                            .fixedSize()
+                            .position(x: inset + CGFloat(now) * width, y: 8)
+                    }
+                }
+            }
+            .frame(height: 16)
+        }
+        .foregroundColor(tint)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func pillShape(_ pill: HomeTimeline.Pill, height: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: height / 2)
+        if pill.id == featured {
+            shape.fill(tint)
+        } else {
+            shape.fill(tint.opacity(0.12))
+                .overlay(shape.strokeBorder(tint, lineWidth: 2))
+                .opacity(pill.isOver ? 0.45 : 1)
+        }
+    }
+}
+
+// MARK: The coming days
+
+/// Today and the coming days with events, each under a caps label and a
+/// thick rule. Runs off the bottom of the page, fading.
+struct HomeDayList: View {
+    let days: [AgendaDay]
+    let now: Date
+    let calendar: Calendar
+    let family: Family
+    /// Says "Nothing planned" for an empty today; off when calendars can't
+    /// be read, so an empty day isn't mistaken for a free one.
+    var showsEmpty = true
+
+    var body: some View {
+        // An overlay, so the list takes the room left and never pushes the
+        // page taller.
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(Array(days.enumerated()), id: \.element.day) { index, day in
+                        if index == 0 || !(day.allDay.isEmpty && day.timed.isEmpty) {
+                            section(day, index: index)
+                        }
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .clipped()
+            .mask(
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 36)
+            }
+        )
+    }
+
+    private func section(_ day: AgendaDay, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(label(day, index: index).uppercased()).font(Frame.caps(15)).tracking(1)
+                Text(day.day.formatted(.dateTime.day().month(.wide)))
+                    .font(Frame.serif(22)).foregroundColor(Frame.mute)
+            }
+            .padding(.bottom, 4)
+            FrameRule()
+            if day.allDay.isEmpty && day.timed.isEmpty && showsEmpty {
+                Text("Nothing planned")
+                    .font(Frame.serif(22)).foregroundColor(Frame.mute)
+                    .padding(.top, 10)
+            }
+            ForEach(day.allDay) { event in
+                HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
+            }
+            ForEach(day.timed) { entry in
+                HomeDayRow(
+                    event: entry.event, time: time(entry), isOver: entry.isOver, family: family
+                )
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func label(_ day: AgendaDay, index: Int) -> String {
+        switch index {
+        case 0: String(localized: "Today")
+        case 1: String(localized: "Tomorrow")
+        default: day.day.formatted(.dateTime.weekday(.wide))
+        }
+    }
+
+    private func time(_ entry: AgendaEntry) -> HomeDayRow.Time {
+        if entry.event.start <= now && entry.event.end > now { return .now }
+        switch entry.time {
+        case .starts(let start): return .at(start.formatted(HomeEventCard.time))
+        case .ends(let end): return .at("…" + end.formatted(HomeEventCard.time))
+        case .allDay: return .allDay
+        }
+    }
+}
+
+/// One event: the time (ALL DAY, or NOW in red), the person's disc, the
+/// title in bold and the place in grey. Finished events fade.
+struct HomeDayRow: View {
+    enum Time {
+        case allDay, now
+        case at(String)
+    }
+
+    let event: CalendarEvent
+    let time: Time
+    let isOver: Bool
+    let family: Family
+
+    var body: some View {
+        HStack(spacing: 12) {
+            timeText
+                .font(Frame.caps(14))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 66, alignment: .leading)
+            PersonDisc(person: EventPerson(event, family: family), color: event.color.color)
+            Text(event.title)
+                .font(Frame.text(18))
+                .lineLimit(1)
+                .layoutPriority(1)
+            if let place = event.location {
+                Text(place)
+                    .font(Frame.text(15, weight: .regular))
+                    .foregroundColor(Frame.mute)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
+        .opacity(isOver ? 0.4 : event.shade)
+    }
+
+    @ViewBuilder private var timeText: some View {
+        switch time {
+        case .allDay: Text("ALL DAY")
+        case .now: Text("NOW").foregroundColor(Frame.alert)
+        case .at(let text): Text(verbatim: text)
+        }
+    }
+}
+
+// MARK: Text
+
+extension HomeDuration {
+    /// "20 min", "1 h 35 min", "4 h".
+    var text: String {
+        switch (hours, minutes) {
+        case (0, let m): String(localized: "\(m) min")
+        case (let h, 0): String(localized: "\(h) h")
+        case (let h, let m): String(localized: "\(h) h \(m) min")
+        }
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}

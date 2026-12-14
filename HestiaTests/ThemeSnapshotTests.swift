@@ -7,7 +7,9 @@ import UIKit
 /// Draws Ambient, Glance, Night and the Calendar pages in every theme at the
 /// wall iPad's size (1024 × 768 points) with the sample calendar at 14:35; the
 /// `rail-` pictures are Active's screens beside the navigation rail (#49),
-/// where Frame's Calendar views are also drawn (#53). With
+/// where Frame's Calendar views are also drawn (#53). Frame's Home (#50) is
+/// drawn with an event on, the next one later today or tomorrow, no events,
+/// calendars off and no weather. With
 /// `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` set for `xcodebuild test`, the
 /// pictures are written there for review; run with `-testLanguage ru` for the
 /// Russian ones.
@@ -29,7 +31,9 @@ struct ThemeSnapshotTests {
     }
 
     nonisolated static let names = [
-        "frame-glance", "frame-night", "paper-ambient", "paper-glance", "paper-night",
+        "frame-glance", "frame-glance-now", "frame-glance-tomorrow", "frame-glance-no-events",
+        "frame-glance-calendars-off", "frame-glance-no-weather",
+        "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
         "frame-event-card", "frame-event-card-all-day", "paper-agenda", "paper-week", "paper-month",
@@ -38,7 +42,8 @@ struct ThemeSnapshotTests {
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "frame-person-big-long-list",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
-        "rail-frame-today", "rail-frame-weather", "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
+        "rail-frame-today", "rail-frame-today-now", "rail-frame-today-no-events",
+        "rail-frame-weather", "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
         "rail-frame-event-card",
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
         "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
@@ -52,12 +57,31 @@ struct ThemeSnapshotTests {
         ) { screen })
     }
 
-    private static var today: AnyView {
-        AnyView(GlanceContent(
-            now: now, access: .granted, days: days(CalendarModel.dayCount),
-            next: Agenda.next(GlanceSample.events, now: now), calendar: .current,
-            weather: SampleWeather.report(now: now), openWeather: {}
+    private static var today: AnyView { home(at: now) }
+
+    /// Frame's Home at `time`, with the sample family; `events: false` for
+    /// calendars with nothing in them.
+    private static func home(
+        at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true
+    ) -> AnyView {
+        let shown = events ? GlanceSample.events : []
+        return AnyView(GlanceContent(
+            now: time, access: access,
+            days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
+            next: Agenda.next(shown, now: time), calendar: .current,
+            weather: weather ? SampleWeather.report(now: time) : nil,
+            family: FamilySample.family, openWeather: {}
         ))
+    }
+
+    /// Swimming is on (16:30–17:30).
+    private static var duringSwimming: Date {
+        Calendar.current.date(bySettingHour: 16, minute: 50, second: 0, of: .now)!
+    }
+
+    /// Today is over; the next event is tomorrow.
+    private static var lateEvening: Date {
+        Calendar.current.date(bySettingHour: 21, minute: 40, second: 0, of: .now)!
     }
 
     private static var signedOutHouse: AnyView {
@@ -156,10 +180,12 @@ struct ThemeSnapshotTests {
     }
 
     private static var screens: [(String, AnyView)] { [
-        ("frame-glance", AnyView(GlanceContent(
-            now: now, access: .granted, days: days(CalendarModel.dayCount),
-            next: Agenda.next(GlanceSample.events, now: now), calendar: .current
-        ))),
+        ("frame-glance", home(at: now)),
+        ("frame-glance-now", home(at: duringSwimming)),
+        ("frame-glance-tomorrow", home(at: lateEvening)),
+        ("frame-glance-no-events", home(at: now, events: false)),
+        ("frame-glance-calendars-off", home(at: now, events: false, access: .denied)),
+        ("frame-glance-no-weather", home(at: now, weather: false)),
         ("frame-night", AnyView(NightScreen())),
         ("paper-ambient", AnyView(PaperAmbient(now: now, next: Agenda.next(GlanceSample.events, now: now), calendar: .current))),
         ("paper-glance", AnyView(PaperGlance(now: now, access: .granted, days: days(2)))),
@@ -209,6 +235,8 @@ struct ThemeSnapshotTests {
             title: "No buttons yet", detail: "Choose them in Settings › Home Assistant › Buttons."
         ))),
         ("rail-frame-today", rail(.today, today)),
+        ("rail-frame-today-now", rail(.today, home(at: duringSwimming))),
+        ("rail-frame-today-no-events", rail(.today, home(at: now, events: false))),
         ("rail-frame-weather", rail(.weather, AnyView(WeatherContent(
             now: now, report: SampleWeather.report(now: now), age: .fresh, isLoading: false,
             problems: [], calendar: .current

@@ -11,6 +11,36 @@
         }
       }
     },
+    "%lld h" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ч"
+          }
+        }
+      }
+    },
+    "%lld h %lld min" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ч %2$lld мин"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мин"
+          }
+        }
+      }
+    },
     "%lld of %lld chosen." : {
       "localizations" : {
         "en" : {
@@ -854,6 +884,16 @@
         }
       }
     },
+    "Everyone" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все"
+          }
+        }
+      }
+    },
     "Family" : {
       "localizations" : {
         "ru" : {
@@ -1287,6 +1327,16 @@
     "http://homeassistant.local:8123" : {
       "shouldTranslate" : false
     },
+    "In %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через %@"
+          }
+        }
+      }
+    },
     "Jacket." : {
       "localizations" : {
         "ru" : {
@@ -1557,6 +1607,16 @@
         }
       }
     },
+    "Nothing coming up" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Впереди ничего нет"
+          }
+        }
+      }
+    },
     "Nothing matches." : {
       "localizations" : {
         "ru" : {
@@ -1607,12 +1667,22 @@
         }
       }
     },
-    "Now · until %@" : {
+    "NOW" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сейчас · до %@"
+            "value" : "СЕЙЧАС"
+          }
+        }
+      }
+    },
+    "Now, %@ left" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас, осталось %@"
           }
         }
       }
@@ -2147,6 +2217,16 @@
         }
       }
     },
+    "since %@, until %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "с %1$@ до %2$@"
+          }
+        }
+      }
+    },
     "Slate" : {
       "localizations" : {
         "ru" : {
@@ -2293,6 +2373,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Кнопки на экране Home Assistant."
+          }
+        }
+      }
+    },
+    "The calendars are clear for the next few days." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В календарях пусто на ближайшие дни."
           }
         }
       }
@@ -2517,16 +2607,6 @@
         }
       }
     },
-    "Today · %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сегодня · %@"
-          }
-        }
-      }
-    },
     "Today by the hour" : {
       "localizations" : {
         "ru" : {
@@ -2557,22 +2637,22 @@
         }
       }
     },
-    "Tomorrow · %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Завтра · %@"
-          }
-        }
-      }
-    },
     "Tomorrow %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завтра %@"
+          }
+        }
+      }
+    },
+    "Tomorrow, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра, %@"
           }
         }
       }

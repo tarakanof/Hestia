@@ -14,7 +14,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Panel**: one wall-mounted iPad running Hestia.
 - **Display state**: what the panel shows now. One of:
   - **Ambient**: nobody there; large clock + current weather, dim.
-  - **Glance**: a person is seen; today + tomorrow agenda and forecast.
+  - **Glance**: a person is seen; the agenda and the forecast (in Frame, the
+    **Home** page).
   - **Active**: someone touched the screen; navigable screens.
   - **Night**: during night hours; very dim clock, only a touch wakes it.
 - **Night hours**: the configured time range for Night (default 23:00–07:00).
@@ -41,6 +42,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
   theme's **calendar views**), Weather, House. Picked from the **rail**, which Active
   always shows; it returns to Today whenever Active ends.
+- **Home**: Frame's Glance and Active's Today, after ha-frame-starter's home
+  page. Top row: the clock and date, the temperature with the condition,
+  high, low and feels, the serif weather note, and every other hour for the
+  next twelve (rain columns tinted, a temperature curve behind); the People
+  column (#51) will go on its right. Under a thick rule, on the left: the
+  current or next event as a big card in its colour ("Now, 20 min left",
+  "In 2 h", "Tomorrow, 09:00"), whose it is (a member by their calendar,
+  **Everyone** for a shared one) and the day's timeline from 3 to 21 with NOW
+  marked; then today and the coming days with events (up to five days), each
+  row with the time (ALL DAY, NOW in red), the person's initial in a colour
+  disc (a star for Everyone), the title and the place; finished events fade.
+  On the right, a column of cards: the next days' weather, with Countdown
+  (#52) to go above it. Layout logic is `HomeLayout` in HestiaKit.
 - **Rail**: the column down the left edge while Active: HOME (Today), CALENDAR,
   HOUSE (House) and SETUP (Settings), then a small clock and date. Weather
   has no item: a tap on the weather on Active's Today opens it, with HOME still
