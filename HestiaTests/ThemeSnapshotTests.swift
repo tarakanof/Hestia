@@ -51,6 +51,7 @@ struct ThemeSnapshotTests {
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
         "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
         "rail-dial-today", "rail-dial-week", "rail-dial-month",
+        "rail-paper-week-across-months", "rail-dial-week-across-months",
         "paper-glance-no-weather", "dial-glance-no-weather", "paper-glance-stale", "dial-glance-stale",
     ]
 
@@ -329,6 +330,12 @@ struct ThemeSnapshotTests {
         ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {})), theme: .dial)),
         ("rail-dial-week", rail(.calendar, family(.dial, .week), theme: .dial)),
         ("rail-dial-month", rail(.calendar, calendar(.dial, .month), theme: .dial)),
+        ("rail-paper-week-across-months", rail(.calendar, AnyView(
+            ThemedCalendar(theme: .paper, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
+        ), theme: .paper)),
+        ("rail-dial-week-across-months", rail(.calendar, AnyView(
+            ThemedCalendar(theme: .dial, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
+        ), theme: .dial)),
     ] }
 
     @Test(arguments: names)

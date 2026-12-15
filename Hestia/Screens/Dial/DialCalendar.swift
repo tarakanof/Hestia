@@ -40,16 +40,27 @@ struct DialCalendar: View {
     }
 }
 
-private struct DialCalendarHeader: View {
+struct DialCalendarHeader: View {
     let shown: CalendarShown
     private let border = Color(red: 0.200, green: 0.216, blue: 0.239)  // #33373D
 
+    private var title: some View {
+        Text(shown.title).font(DialPalette.font(30, weight: .regular)).lineLimit(1)
+    }
+
+    private var subtitle: some View {
+        Text(shown.subtitle).font(DialPalette.font(16, weight: .regular))
+            .foregroundColor(DialPalette.day.dim).lineLimit(1)
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(shown.title).font(DialPalette.font(30, weight: .regular)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(shown.subtitle).font(DialPalette.font(16, weight: .regular))
-                    .foregroundColor(DialPalette.day.dim).lineLimit(1).minimumScaleFactor(0.7)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) { title; subtitle }
+                VStack(alignment: .leading, spacing: 0) {
+                    title.minimumScaleFactor(0.6)
+                    subtitle.minimumScaleFactor(0.8)
+                }
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
