@@ -136,6 +136,14 @@ public enum HomeLayout {
         return HomeTimeline(pills: pills, lanes: max(1, laneEnds.count), now: nowPosition, ticks: ticks)
     }
 
+    /// The featured event's card draws today's hours whatever day the event is
+    /// on, so another day's event never sits on a bar that reads as today (#79).
+    public static func cardTimeline(_ days: [AgendaDay], now: Date, calendar: Calendar) -> HomeTimeline {
+        let today = days.first { calendar.isDate($0.day, inSameDayAs: now) }
+            ?? Agenda.days([], now: now, count: 1, calendar: calendar)[0]
+        return timeline(today, now: now, calendar: calendar)
+    }
+
     // MARK: The coming days
 
     /// A row says NOW only on today's day, while its event is on; the same

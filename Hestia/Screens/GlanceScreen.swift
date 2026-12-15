@@ -130,7 +130,8 @@ struct GlanceContent: View {
             let day = days.first { calendar.isDate($0.day, inSameDayAs: max(next.start, now)) }
             HomeEventCard(
                 event: next, now: now, calendar: calendar, family: family,
-                day: day ?? Agenda.days([next], from: max(next.start, now), count: 1, now: now, calendar: calendar)[0]
+                day: day ?? Agenda.days([next], from: max(next.start, now), count: 1, now: now, calendar: calendar)[0],
+                days: days
             )
         } else if isLoaded, HomeLayout.isFree(days), let today = days.first {
             HomeFreeCard(today: today, now: now, calendar: calendar)

@@ -146,7 +146,7 @@ struct PersonDisc: View {
 
 /// The current or next event, big in its colour: how long is left or how
 /// soon it starts, the title, whose it is and when, an all-day event of the
-/// day as a tag, and the day's timeline.
+/// day as a tag, and today's timeline.
 struct HomeEventCard: View {
     let event: CalendarEvent
     let now: Date
@@ -154,6 +154,8 @@ struct HomeEventCard: View {
     let family: Family
     /// The day the event is on (today, unless nothing is left today).
     let day: AgendaDay
+    /// Today first, then the coming days: the timeline is today's.
+    let days: [AgendaDay]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -179,7 +181,7 @@ struct HomeEventCard: View {
                 .opacity(0.92)
                 .lineLimit(1)
             HomeTimelineView(
-                timeline: HomeLayout.timeline(day, now: now, calendar: calendar),
+                timeline: HomeLayout.cardTimeline(days, now: now, calendar: calendar),
                 featured: event.id, tint: .white
             )
             .padding(.top, 12)

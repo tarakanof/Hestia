@@ -31,7 +31,7 @@ struct ThemeSnapshotTests {
     }
 
     nonisolated static let names = [
-        "frame-glance", "frame-glance-now", "frame-glance-tomorrow", "frame-glance-no-events",
+        "frame-glance", "frame-glance-now", "frame-glance-tomorrow", "frame-glance-tomorrow-afternoon", "frame-glance-no-events",
         "frame-glance-not-read-yet", "frame-glance-calendars-off", "frame-glance-no-weather",
         "frame-glance-countdown", "frame-glance-countdown-today", "frame-glance-countdown-no-weather",
         "frame-night", "paper-ambient", "paper-glance", "paper-night",
@@ -72,9 +72,10 @@ struct ThemeSnapshotTests {
     /// calendars with nothing in them.
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
-        loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = []
+        loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = [],
+        sample: [CalendarEvent]? = nil
     ) -> AnyView {
-        let shown = events ? GlanceSample.events : []
+        let shown = events ? sample ?? GlanceSample.events : []
         return AnyView(GlanceContent(
             now: time, access: access, isLoaded: loaded,
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
@@ -109,6 +110,20 @@ struct ThemeSnapshotTests {
     /// Swimming is on (16:30–17:30).
     private static var duringSwimming: Date {
         Calendar.current.date(bySettingHour: 16, minute: 50, second: 0, of: .now)!
+    }
+
+    /// This morning's event is over and the next is tomorrow at 19:00 (#79).
+    private static var nextIsTomorrow: [CalendarEvent] {
+        func event(_ title: String, day: Int, hour: Int) -> CalendarEvent {
+            let midnight = Calendar.current.startOfDay(for: now)
+            let date = Calendar.current.date(byAdding: .day, value: day, to: midnight)!
+            let start = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: date)!
+            return CalendarEvent(
+                id: title, title: title, start: start, end: start.addingTimeInterval(3600), isAllDay: false,
+                calendarID: "home", color: EventColor(red: 0.9, green: 0.2, blue: 0.5)
+            )
+        }
+        return [event("Dentist", day: 0, hour: 9), event("Capoeira", day: 1, hour: 19)]
     }
 
     /// Today is over; the next event is tomorrow.
@@ -239,6 +254,7 @@ struct ThemeSnapshotTests {
         ("frame-glance", home(at: now)),
         ("frame-glance-now", home(at: duringSwimming)),
         ("frame-glance-tomorrow", home(at: lateEvening)),
+        ("frame-glance-tomorrow-afternoon", home(at: now, sample: nextIsTomorrow)),
         ("frame-glance-no-events", home(at: now, events: false)),
         ("frame-glance-not-read-yet", home(at: now, events: false, loaded: false)),
         ("frame-glance-calendars-off", home(at: now, events: false, access: .denied)),
