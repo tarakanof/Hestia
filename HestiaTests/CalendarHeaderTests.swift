@@ -35,3 +35,55 @@ struct CalendarHeaderTests {
         }
     }
 }
+
+/// The Paper and Dial headers (#48): at the width beside the rail, in Russian,
+/// the header fits its page and stays one row of buttons tall, with the
+/// subtitle under the title when the two don't fit side by side.
+@MainActor
+struct ThemeCalendarHeaderTests {
+    private static let width: CGFloat = 1024 - PanelRail.width - PanelRail.ruleWidth - 72
+
+    private func fit(_ view: some View, language: String) -> CGSize {
+        UIHostingController(rootView: view.environment(\.locale, Locale(identifier: language)))
+            .sizeThatFits(in: CGSize(width: Self.width, height: 768))
+    }
+
+    @Test(arguments: ["en", "ru"], [9, 11])
+    func headersFitBesideTheRail(language: String, month: Int) throws {
+        let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: month, day: month == 9 ? 28 : 30, hour: 14)))
+        let shown = CalendarSample.shown(.week, now: now)
+        let paper = fit(PaperCalendarHeader(shown: shown), language: language)
+        let dial = fit(DialCalendarHeader(shown: shown), language: language)
+        for size in [paper, dial] {
+            #expect(size.width <= Self.width)
+            // A 44 pt button row, or that and the subtitle under the title.
+            #expect(size.height < 90)
+        }
+    }
+}
+
+/// The week title is ordered by the locale (#61).
+struct CalendarTitleTests {
+    private static func title(_ locale: String, from start: DateComponents) throws -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: locale)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let day = try #require(calendar.date(from: start))
+        let shown = CalendarShown(
+            page: CalendarPage(mode: .week, anchor: day), now: day, events: [],
+            access: .granted, calendar: calendar)
+        return shown.title
+    }
+
+    @Test func oneMonthWeek() throws {
+        let start = DateComponents(year: 2026, month: 12, day: 13)
+        #expect(try Self.title("en_US", from: start) == "December 13\u{2009}–\u{2009}19")
+        #expect(try Self.title("ru_RU", from: start) == "13—19 декабря")
+    }
+
+    @Test func twoMonthWeek() throws {
+        let start = DateComponents(year: 2026, month: 11, day: 29)
+        #expect(try Self.title("en_US", from: start) == "November 29\u{2009}–\u{2009}December 5")
+        #expect(try Self.title("ru_RU", from: start) == "29 ноября\u{2009}—\u{2009}5 декабря")
+    }
+}

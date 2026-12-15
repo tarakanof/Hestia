@@ -6,6 +6,7 @@ struct FamilySection: View {
     @ObservedObject var panel: PanelSettingsModel
     let calendarSources: CalendarSources?
     @ObservedObject var toDo: ToDoModel
+    let people: PeopleModel
     let signedIn: Bool
     var onActivity: () -> Void = {}
 
@@ -15,8 +16,8 @@ struct FamilySection: View {
         ) {
             SettingsLink("Family", value: "\(panel.settings.family.members.count)") {
                 FamilySettings(
-                    panel: panel, calendarSources: calendarSources, toDo: toDo, signedIn: signedIn,
-                    onActivity: onActivity
+                    panel: panel, calendarSources: calendarSources, toDo: toDo, people: people,
+                    signedIn: signedIn, onActivity: onActivity
                 )
             }
         }
@@ -28,6 +29,7 @@ struct FamilySettings: View {
     @ObservedObject var panel: PanelSettingsModel
     let calendarSources: CalendarSources?
     @ObservedObject var toDo: ToDoModel
+    let people: PeopleModel
     let signedIn: Bool
     var onActivity: () -> Void = {}
     @State private var calendars: [CalendarChoice]?
@@ -123,7 +125,7 @@ struct FamilySettings: View {
 
     private func editor(for member: FamilyMember, isNew: Bool) -> some View {
         MemberEditor(
-            member: member, isNew: isNew, calendars: calendars, toDo: toDo, signedIn: signedIn,
+            member: member, isNew: isNew, calendars: calendars, toDo: toDo, people: people, signedIn: signedIn,
             onActivity: onActivity,
             save: { saved in
                 update { family in
@@ -154,12 +156,13 @@ struct FamilySettings: View {
     }
 }
 
-/// One member: name, picture, colour, calendars, to-do list and page layout.
-/// Nothing is kept until Save.
+/// One member: name, picture, colour, calendars, to-do list, Home Assistant
+/// person and page layout. Nothing is kept until Save.
 struct MemberEditor: View {
     let isNew: Bool
     let calendars: [CalendarChoice]?
     @ObservedObject var toDo: ToDoModel
+    let people: PeopleModel
     let signedIn: Bool
     var onActivity: () -> Void = {}
     let save: (FamilyMember) -> Void
@@ -170,12 +173,14 @@ struct MemberEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     init(
-        member: FamilyMember, isNew: Bool, calendars: [CalendarChoice]?, toDo: ToDoModel, signedIn: Bool,
+        member: FamilyMember, isNew: Bool, calendars: [CalendarChoice]?, toDo: ToDoModel, people: PeopleModel,
+        signedIn: Bool,
         onActivity: @escaping () -> Void, save: @escaping (FamilyMember) -> Void, remove: (() -> Void)?
     ) {
         self.isNew = isNew
         self.calendars = calendars
         self.toDo = toDo
+        self.people = people
         self.signedIn = signedIn
         self.onActivity = onActivity
         self.save = save
@@ -293,6 +298,7 @@ struct MemberEditor: View {
             ) {
                 toDoPicker
             }
+            MemberPersonSection(person: $draft.person, people: people, signedIn: signedIn)
             SettingsSection(
                 title: "Their Page",
                 footer: Text("Big & simple is for a child: larger type, today first, fewer details.")

@@ -137,6 +137,10 @@ struct DialGlance: View {
     let access: CalendarAccess
     let days: [AgendaDay]
     let calendar: Calendar
+    /// Nil hides the temperature; a tap on it opens the Weather window.
+    var weather: WeatherReport?
+    var weatherAge: WeatherRefresh.Age?
+    var openWeather: (() -> Void)?
     private let hours = 7...23
 
     var body: some View {
@@ -145,6 +149,18 @@ struct DialGlance: View {
                 Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(72))
                 Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
                     .foregroundColor(DialPalette.day.dim)
+                Spacer(minLength: 0)
+                if let weather {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(degrees(weather.now.temperature))
+                            .font(DialPalette.font(44, weight: .regular))
+                            .lineLimit(1)
+                        WeatherAgeMark(age: weatherAge, font: DialPalette.font(14, weight: .regular), tint: DialPalette.day.dim)
+                        WeatherAttributionView(report: weather, tint: DialPalette.day.dim, onDark: true)
+                    }
+                    .opensWeather(openWeather)
+                        .accessibilityIdentifier("dial-temperature")
+                }
             }
             if access == .denied {
                 VStack(alignment: .leading, spacing: 8) {

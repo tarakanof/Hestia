@@ -5,7 +5,7 @@ import SwiftUI
 struct ThemedAmbient: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
-    /// Shown by Frame; Paper and Dial have no weather yet.
+    /// Frame shows the weather; Paper and Dial show the temperature.
     let weather: WeatherModel
 
     var body: some View {
@@ -38,10 +38,14 @@ struct ThemedAmbient: View {
 struct ThemedGlance: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
-    /// Shown by Frame; Paper and Dial have no weather yet.
-    let weather: WeatherModel
+    /// Frame shows the weather; Paper and Dial show the temperature.
+    @ObservedObject var weather: WeatherModel
     /// Whose each event is, on Frame's Home.
     var family = Family()
+    /// Who's home, on Frame's Home.
+    let people: PeopleModel
+    /// What Frame's Home counts down to.
+    var countdowns: [Countdown] = []
     /// Set on Active's Today, where a tap on the weather opens its screen.
     var openWeather: (() -> Void)?
 
@@ -51,16 +55,27 @@ struct ThemedGlance: View {
 
     @ViewBuilder private var content: some View {
         switch theme {
-        case .frame: GlanceScreen(calendar: calendar, weather: weather, family: family, openWeather: openWeather)
+        case .frame: GlanceScreen(
+            calendar: calendar, weather: weather, family: family, people: people,
+            countdowns: countdowns, openWeather: openWeather
+        )
         case .paper, .dial:
             TimelineView(.everyMinute) { context in
                 let days = Agenda.days(
                     calendar.events, now: context.date, count: CalendarModel.dayCount, calendar: calendar.calendar
                 )
                 if theme == .paper {
-                    PaperGlance(now: context.date, access: calendar.access, days: days)
+                    PaperGlance(
+                        now: context.date, access: calendar.access, days: days,
+                        weather: weather.shown(at: context.date), weatherAge: weather.age(at: context.date),
+                        openWeather: openWeather
+                    )
                 } else {
-                    DialGlance(now: context.date, access: calendar.access, days: days, calendar: calendar.calendar)
+                    DialGlance(
+                        now: context.date, access: calendar.access, days: days, calendar: calendar.calendar,
+                        weather: weather.shown(at: context.date), weatherAge: weather.age(at: context.date),
+                        openWeather: openWeather
+                    )
                 }
             }
         }

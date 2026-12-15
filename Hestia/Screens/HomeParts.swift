@@ -31,7 +31,10 @@ struct HomeWeather: View {
                 }
                 .foregroundColor(Frame.mute)
                 .lineLimit(1)
-                .fixedSize()
+                // Shrinks, then cuts, when the People column leaves it little
+                // room (a long condition in Russian beside the rail).
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
                 Spacer(minLength: 8)
                 WeatherNoteView(note: WeatherNote(report, now: now), size: 28)

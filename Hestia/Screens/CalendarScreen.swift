@@ -165,11 +165,11 @@ struct CalendarShown {
             return page.anchor.formatted(.dateTime.day().month(.wide))
         case .threeDays, .week:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
-            let sameMonth = calendar.isDate(page.anchor, equalTo: last, toGranularity: .month)
-            let first = sameMonth
-                ? page.anchor.formatted(.dateTime.day())
-                : page.anchor.formatted(.dateTime.day().month(.wide))
-            return "\(first) – \(last.formatted(.dateTime.day().month(.wide)))"
+            // The locale orders the parts: "December 13 – 19", "13 – 19 декабря".
+            let style = Date.IntervalFormatStyle(
+                locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone
+            ).day().month(.wide)
+            return (page.anchor..<last).formatted(style)
         }
     }
 

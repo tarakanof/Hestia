@@ -11,6 +11,8 @@ struct SettingsSheet: View {
     @ObservedObject var panel: PanelSettingsModel
     @ObservedObject var haButtons: HAButtonsModel
     @ObservedObject var toDo: ToDoModel
+    /// The member editor's Home Assistant person picker observes it.
+    let people: PeopleModel
     @ObservedObject var haDashboard: HADashboardModel
     /// Its own section observes it.
     let weather: WeatherModel
@@ -33,9 +35,10 @@ struct SettingsSheet: View {
                         PanelDisplaySections(panel: panel)
                         ThemeSection(panel: panel)
                         FamilySection(
-                            panel: panel, calendarSources: calendarSources, toDo: toDo,
+                            panel: panel, calendarSources: calendarSources, toDo: toDo, people: people,
                             signedIn: signedInSession != nil, onActivity: onActivity
                         )
+                        CountdownsSection(panel: panel, onActivity: onActivity)
                         PresenceSection(presence: presence, onActivity: onActivity)
                         homeAssistantSection
                         if case .signedIn = homeAssistant.status, let calendarSources {

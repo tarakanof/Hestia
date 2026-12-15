@@ -11,6 +11,58 @@
         }
       }
     },
+    "%lld DAYS" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld DAY"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld DAYS"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДНЯ"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДНЕЙ"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДЕНЬ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДНЯ"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld h" : {
       "localizations" : {
         "ru" : {
@@ -123,6 +175,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавить кнопки"
+          }
+        }
+      }
+    },
+    "Add Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить отсчёт"
           }
         }
       }
@@ -266,6 +328,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«Автоматически» — погода из Home Assistant, если Hestia вошла в него, иначе Apple Weather. Apple Weather нужно знать, где панель: дом в Home Assistant или город, введённый здесь. Геопозицию iPad Hestia не запрашивает."
+          }
+        }
+      }
+    },
+    "Away" : {
+      "comment" : "Where a person is: not at home, nor in a known zone",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не дома"
           }
         }
       }
@@ -664,6 +737,16 @@
         }
       }
     },
+    "Couldn't get the people from Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось получить людей из Home Assistant."
+          }
+        }
+      }
+    },
     "Couldn't keep the registration on this iPad. Trying again." : {
       "localizations" : {
         "ru" : {
@@ -744,6 +827,26 @@
         }
       }
     },
+    "COUNTDOWN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОБРАТНЫЙ ОТСЧЁТ"
+          }
+        }
+      }
+    },
+    "Countdowns" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчёты"
+          }
+        }
+      }
+    },
     "Dark: the day as a 24-hour ring." : {
       "localizations" : {
         "ru" : {
@@ -760,6 +863,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дашборд"
+          }
+        }
+      }
+    },
+    "Date" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дата"
           }
         }
       }
@@ -1124,6 +1237,27 @@
         }
       }
     },
+    "Holiday" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отпуск"
+          }
+        }
+      }
+    },
+    "Home" : {
+      "comment" : "Where a person is: at home",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дома"
+          }
+        }
+      }
+    },
     "HOME" : {
       "localizations" : {
         "ru" : {
@@ -1274,6 +1408,16 @@
         }
       }
     },
+    "Home Assistant Person" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Человек в Home Assistant"
+          }
+        }
+      }
+    },
     "Home Assistant refused Hestia's sign-in. Open this screen again to retry, or sign in again in Settings." : {
       "localizations" : {
         "ru" : {
@@ -1330,6 +1474,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Списки дел из Home Assistant. Отмечать дела может любой у панели."
+          }
+        }
+      }
+    },
+    "Home shows the nearest countdown still to come; a tap shows the next one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На главной виден ближайший отсчёт; нажатие показывает следующий."
           }
         }
       }
@@ -1487,6 +1641,16 @@
         }
       }
     },
+    "New Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый отсчёт"
+          }
+        }
+      }
+    },
     "New Member" : {
       "localizations" : {
         "ru" : {
@@ -1507,22 +1671,22 @@
         }
       }
     },
-    "NEXT 24 HOURS" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
-          }
-        }
-      }
-    },
     "Next 7 days" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ближайшие 7 дней"
+          }
+        }
+      }
+    },
+    "NEXT 24 HOURS" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
           }
         }
       }
@@ -1593,6 +1757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет календарей для выбора."
+          }
+        }
+      }
+    },
+    "No countdowns yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчётов пока нет."
           }
         }
       }
@@ -1877,6 +2051,16 @@
         }
       }
     },
+    "Optional. Shown before the title." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Необязательно. Показывается перед названием."
+          }
+        }
+      }
+    },
     "Or type its address" : {
       "localizations" : {
         "ru" : {
@@ -1964,6 +2148,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переменная облачность"
+          }
+        }
+      }
+    },
+    "People come from Home Assistant. Sign in to choose one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Люди берутся из Home Assistant. Войдите, чтобы выбрать человека."
+          }
+        }
+      }
+    },
+    "Person" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Человек"
           }
         }
       }
@@ -2128,6 +2332,16 @@
         }
       }
     },
+    "Remove Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить отсчёт"
+          }
+        }
+      }
+    },
     "Remove Member" : {
       "localizations" : {
         "ru" : {
@@ -2238,6 +2452,16 @@
         }
       }
     },
+    "Shown in the People column on Home: at home, away, or the zone they are in." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывается в колонке людей на главной: дома, не дома или в какой зоне."
+          }
+        }
+      }
+    },
     "Shown on their page; anyone at the panel can tick items done. Use a Local To-do list, which reaches the panel at once." : {
       "localizations" : {
         "ru" : {
@@ -2254,6 +2478,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оставляет только его календари. Долгое нажатие открывает его страницу."
+          }
+        }
+      }
+    },
+    "Shows the next countdown." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает следующий отсчёт."
           }
         }
       }
@@ -2668,6 +2902,16 @@
         }
       }
     },
+    "Title" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название"
+          }
+        }
+      }
+    },
     "Chores" : {
       "localizations" : {
         "ru" : {
@@ -2946,6 +3190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "До %lld человек. Стрелки меняют порядок кнопок."
+          }
+        }
+      }
+    },
+    "Up to %lld. A countdown hides by itself the day after its date." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не больше %lld. Отсчёт скрывается сам на следующий день после даты."
           }
         }
       }
