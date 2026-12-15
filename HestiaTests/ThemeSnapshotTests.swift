@@ -56,9 +56,9 @@ struct ThemeSnapshotTests {
     ]
 
     /// An Active screen as `RootView` lays it out.
-    private static func rail(_ selected: PanelScreen, _ screen: AnyView) -> AnyView {
+    private static func rail(_ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame) -> AnyView {
         AnyView(RailLayout(
-            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now)
+            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme)
         ) { screen })
     }
 
@@ -324,18 +324,18 @@ struct ThemeSnapshotTests {
         ]))),
         ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse)),
         ("rail-frame-person-big-long-list", rail(.calendar, person(.frame, FamilySample.mila, items: FamilySample.longList))),
-        ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})))),
-        ("rail-paper-week", rail(.calendar, family(.paper, .week))),
-        ("rail-paper-month", rail(.calendar, calendar(.paper, .month))),
-        ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {})))),
-        ("rail-dial-week", rail(.calendar, family(.dial, .week))),
-        ("rail-dial-month", rail(.calendar, calendar(.dial, .month))),
+        ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})), theme: .paper)),
+        ("rail-paper-week", rail(.calendar, family(.paper, .week), theme: .paper)),
+        ("rail-paper-month", rail(.calendar, calendar(.paper, .month), theme: .paper)),
+        ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {})), theme: .dial)),
+        ("rail-dial-week", rail(.calendar, family(.dial, .week), theme: .dial)),
+        ("rail-dial-month", rail(.calendar, calendar(.dial, .month), theme: .dial)),
         ("rail-paper-week-across-months", rail(.calendar, AnyView(
             ThemedCalendar(theme: .paper, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
-        ))),
+        ), theme: .paper)),
         ("rail-dial-week-across-months", rail(.calendar, AnyView(
             ThemedCalendar(theme: .dial, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
-        ))),
+        ), theme: .dial)),
     ] }
 
     @Test(arguments: names)

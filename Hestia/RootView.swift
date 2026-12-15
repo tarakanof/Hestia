@@ -242,7 +242,10 @@ struct RootView: View {
                 countdowns: panelSettings.settings.countdowns
             )
         case .active:
-            RailLayout(rail: PanelRail(selected: model.screen, show: model.show, openSettings: openSettings)) {
+            RailLayout(rail: PanelRail(
+                selected: model.screen, show: model.show, openSettings: openSettings,
+                theme: panelSettings.settings.theme
+            )) {
                 ZStack {
                     activeScreen
                         .transition(.opacity)

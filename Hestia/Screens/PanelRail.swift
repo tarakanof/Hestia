@@ -1,9 +1,10 @@
 import HestiaKit
 import SwiftUI
 
-/// The navigation rail down the left edge while the panel is Active (Frame
-/// theme): one item per place, Settings last, and a small clock at the foot.
-/// Weather has no item: it opens from Home's weather.
+/// The navigation rail down the left edge while the panel is Active: one item
+/// per place, Settings last, and a small clock at the foot. Weather has no item:
+/// it opens from Home's weather. Frame, Paper and Dial each draw it their own
+/// way (`PaperRail`, `DialRail`); the items, width and behaviour are the same.
 struct PanelRail: View {
     static let width: CGFloat = 92
     /// The rule between the rail and the screen.
@@ -14,28 +15,49 @@ struct PanelRail: View {
     let openSettings: () -> Void
     /// A time for the clock to stand at, for snapshots.
     var fixedNow: Date?
+    var theme: Theme = .frame
+
+    /// The places, in order; Settings follows them.
+    static let places: [(title: LocalizedStringKey, symbol: String, screen: PanelScreen)] = [
+        ("HOME", "square.grid.2x2", .today),
+        ("CALENDAR", "calendar", .calendar),
+        ("HOUSE", "house", .dashboard),
+    ]
+    static let settings: (title: LocalizedStringKey, symbol: String) = ("SETUP", "slider.horizontal.3")
 
     var body: some View {
+        switch theme {
+        case .frame: frame
+        case .paper: PaperRail(rail: self)
+        case .dial: DialRail(rail: self)
+        }
+    }
+
+    /// The clock at the foot, drawn by `clock` from the time.
+    @ViewBuilder func clock<Clock: View>(@ViewBuilder _ clock: @escaping (Date) -> Clock) -> some View {
+        if let fixedNow {
+            clock(fixedNow)
+        } else {
+            TimelineView(.everyMinute) { clock($0.date) }
+        }
+    }
+
+    private var frame: some View {
         VStack(spacing: 0) {
-            item("HOME", "square.grid.2x2", .today)
-            item("CALENDAR", "calendar", .calendar)
-            item("HOUSE", "house", .dashboard)
-            RailItem(title: "SETUP", symbol: "slider.horizontal.3", selected: false, action: openSettings)
-            Spacer(minLength: 0)
-            if let fixedNow {
-                RailClock(now: fixedNow)
-            } else {
-                TimelineView(.everyMinute) { RailClock(now: $0.date) }
+            ForEach(Self.places.indices, id: \.self) { index in
+                let place = Self.places[index]
+                RailItem(title: place.title, symbol: place.symbol, selected: selected.railItem == place.screen) {
+                    show(place.screen)
+                }
             }
+            RailItem(title: Self.settings.title, symbol: Self.settings.symbol, selected: false, action: openSettings)
+            Spacer(minLength: 0)
+            clock { RailClock(now: $0) }
         }
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
-    }
-
-    private func item(_ title: LocalizedStringKey, _ symbol: String, _ screen: PanelScreen) -> some View {
-        RailItem(title: title, symbol: symbol, selected: selected.railItem == screen) { show(screen) }
     }
 }
 
@@ -96,10 +118,23 @@ struct RailLayout<Content: View>: View {
     let rail: PanelRail
     @ViewBuilder let content: Content
 
+    /// The rule between the rail and the screen, as wide as Frame's so the
+    /// screens beside it don't move.
+    @ViewBuilder private var rule: some View {
+        switch rail.theme {
+        case .frame: Rectangle().fill(Frame.ink).frame(width: PanelRail.ruleWidth).ignoresSafeArea()
+        case .paper:
+            Rectangle().fill(Paper.paper).frame(width: PanelRail.ruleWidth)
+                .overlay(Rectangle().fill(Paper.rule).frame(width: 1), alignment: .leading)
+                .ignoresSafeArea()
+        case .dial: Rectangle().fill(DialPalette.day.track).frame(width: PanelRail.ruleWidth).ignoresSafeArea()
+        }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             rail
-            Rectangle().fill(Frame.ink).frame(width: PanelRail.ruleWidth).ignoresSafeArea()
+            rule
             // A screen too wide for what is left spills to the right, never
             // over the rail.
             content.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
