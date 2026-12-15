@@ -50,6 +50,7 @@ struct ThemeSnapshotTests {
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
         "rail-frame-person-big-long-list", "rail-paper-today", "rail-paper-week", "rail-paper-month",
         "rail-dial-today", "rail-dial-week", "rail-dial-month",
+        "paper-glance-no-weather", "dial-glance-no-weather", "paper-glance-stale", "dial-glance-stale",
     ]
 
     /// An Active screen as `RootView` lays it out.
@@ -216,10 +217,14 @@ struct ThemeSnapshotTests {
         ("frame-glance-no-weather", home(at: now, weather: false)),
         ("frame-night", AnyView(NightScreen())),
         ("paper-ambient", AnyView(PaperAmbient(now: now, next: Agenda.next(GlanceSample.events, now: now), calendar: .current))),
-        ("paper-glance", AnyView(PaperGlance(now: now, access: .granted, days: days(2)))),
+        ("paper-glance", AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {}))),
+        ("paper-glance-stale", AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), weatherAge: .hours(5), openWeather: {}))),
+        ("dial-glance-stale", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), weatherAge: .hours(5), openWeather: {}))),
+        ("paper-glance-no-weather", AnyView(PaperGlance(now: now, access: .granted, days: days(2)))),
         ("paper-night", AnyView(PaperNight(now: now))),
         ("dial-ambient", AnyView(DialAmbient(now: now, today: days(1).first, calendar: .current))),
-        ("dial-glance", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current))),
+        ("dial-glance", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {}))),
+        ("dial-glance-no-weather", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current))),
         ("dial-night", AnyView(DialNight(now: now))),
         ("paper-glance-calendars-off", AnyView(PaperGlance(now: now, access: .denied, days: days(2)))),
         ("dial-glance-calendars-off", AnyView(DialGlance(now: now, access: .denied, days: days(2), calendar: .current))),
@@ -301,10 +306,10 @@ struct ThemeSnapshotTests {
         ]))),
         ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse)),
         ("rail-frame-person-big-long-list", rail(.calendar, person(.frame, FamilySample.mila, items: FamilySample.longList))),
-        ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2))))),
+        ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})))),
         ("rail-paper-week", rail(.calendar, family(.paper, .week))),
         ("rail-paper-month", rail(.calendar, calendar(.paper, .month))),
-        ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current)))),
+        ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {})))),
         ("rail-dial-week", rail(.calendar, family(.dial, .week))),
         ("rail-dial-month", rail(.calendar, calendar(.dial, .month))),
     ] }

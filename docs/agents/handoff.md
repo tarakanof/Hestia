@@ -73,7 +73,11 @@ Today) and Night have a view per theme (`Hestia/Screens/Paper/`, `Dial/`,
 HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
 (`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
 
-- Follow-ups: Paper and Dial views for the Weather screen; weather on Paper /
+- #60: Paper's and Dial's Today show the current temperature (hidden without
+  weather data); a tap opens the Weather window over Home, as on Frame
+  (`PaperGlance` / `DialGlance` take `weather` and `openWeather`). Owner check
+  on the wall iPad (Paper, then Dial) is still open.
+- Follow-ups: Paper and Dial views for the Weather window; weather on Paper /
   Dial Ambient and Glance (#5); the button bar is still Frame-styled in every
   theme.
 
