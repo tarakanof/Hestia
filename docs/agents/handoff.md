@@ -782,3 +782,27 @@ iPad is the thing to look at.
 
 **Docs updated.** `CONTEXT.md` (Settings, Theme), this file, the vault design
 note.
+
+## Paper and Dial rail (#67)
+
+**Summary.** `PanelRail` takes a `theme` and draws Frame's, `PaperRail` or
+`DialRail`; `RailLayout` takes its rule from `rail.theme` (same 3 pt, so the
+screens beside it don't move). The items live once in `PanelRail.places` /
+`.settings`, the foot clock in `PanelRail.clock`. `RootView` passes the chosen
+theme. Pattern for #68–#70: switch on `theme` in the shared view and put each
+look in `Paper/` or `Dial/`, as `ThemedScreens` does.
+
+**Files changed.** `Screens/PanelRail.swift`, `Screens/Paper/PaperRail.swift`,
+`Screens/Dial/DialRail.swift` (new), `RootView.swift`,
+`HestiaTests/ThemeSnapshotTests.swift` (the `rail-paper-*` and `rail-dial-*`
+pictures now draw their own rail).
+
+**Tests run.** `./scripts/check.sh`; rail snapshots looked at in en and ru.
+
+**Risks.** None known; owner check on the wall iPad is open.
+
+**Next action.** Owner check (steps in the PR), then #68 House.
+
+**Follow-ups.** None.
+
+**Docs updated.** This file.
