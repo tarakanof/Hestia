@@ -5,7 +5,7 @@ import SwiftUI
 struct ThemedAmbient: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
-    /// Shown by Frame; Paper and Dial have no weather yet.
+    /// Frame shows the weather; Paper and Dial show the temperature.
     let weather: WeatherModel
 
     var body: some View {
@@ -38,7 +38,7 @@ struct ThemedAmbient: View {
 struct ThemedGlance: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
-    /// Shown by Frame; Paper and Dial have no weather yet.
+    /// Frame shows the weather; Paper and Dial show the temperature.
     let weather: WeatherModel
     /// Whose each event is, on Frame's Home.
     var family = Family()
@@ -58,9 +58,15 @@ struct ThemedGlance: View {
                     calendar.events, now: context.date, count: CalendarModel.dayCount, calendar: calendar.calendar
                 )
                 if theme == .paper {
-                    PaperGlance(now: context.date, access: calendar.access, days: days)
+                    PaperGlance(
+                        now: context.date, access: calendar.access, days: days,
+                        weather: weather.shown(at: context.date), openWeather: openWeather
+                    )
                 } else {
-                    DialGlance(now: context.date, access: calendar.access, days: days, calendar: calendar.calendar)
+                    DialGlance(
+                        now: context.date, access: calendar.access, days: days, calendar: calendar.calendar,
+                        weather: weather.shown(at: context.date), openWeather: openWeather
+                    )
                 }
             }
         }
