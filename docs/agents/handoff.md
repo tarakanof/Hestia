@@ -806,6 +806,7 @@ pictures now draw their own rail).
 **Follow-ups.** None.
 
 **Docs updated.** This file.
+
 ## Countdown card (#52)
 
 **Summary.** Settings › Countdowns (add, edit, remove: title, date, optional
