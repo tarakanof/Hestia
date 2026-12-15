@@ -13,7 +13,7 @@ import UIKit
 struct SettingsSnapshotTests {
     nonisolated static let names = [
         "settings-pin", "settings-main", "settings-main-full", "settings-family",
-        "settings-member",
+        "settings-member", "settings-countdowns", "settings-countdown",
     ]
 
     @Test(arguments: names)
@@ -53,7 +53,21 @@ struct SettingsSnapshotTests {
         let toDo = ToDoModel(link: NoToDo(), onSignedOut: {})
         let calendarSources = CalendarSources(session: SampleHomeAssistant.session())
 
+        let holiday = Countdown(
+            title: "Summer holiday", day: CountdownDay(year: 2027, month: 7, day: 3), emoji: "🏖"
+        )
+        panel.settings.countdowns = [
+            Countdown(title: "Mila's birthday", day: CountdownDay(year: 2027, month: 3, day: 14), emoji: "🎂"),
+            holiday,
+        ]
+
         switch name {
+        case "settings-countdowns":
+            return AnyView(NavigationStack { CountdownsSettings(panel: panel) })
+        case "settings-countdown":
+            return AnyView(NavigationStack {
+                CountdownEditor(countdown: holiday, isNew: false, onActivity: {}, save: { _ in }, remove: {})
+            })
         case "settings-family":
             return AnyView(NavigationStack {
                 FamilySettings(panel: panel, calendarSources: calendarSources, toDo: toDo, signedIn: true)

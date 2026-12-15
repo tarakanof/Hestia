@@ -64,6 +64,10 @@ final class PanelSettingsModel: ObservableObject {
             // Counts only: names are personal.
             Log.app.notice("setting family: \(new.family.members.count, privacy: .public) members, \(new.family.sharedCalendars.count, privacy: .public) shared calendars")
         }
+        if old.countdowns != new.countdowns {
+            // Count only: titles are personal.
+            Log.app.notice("setting countdowns: \(new.countdowns.count, privacy: .public)")
+        }
         if old.glanceTimeout != new.glanceTimeout {
             Log.app.notice("setting glance timeout \(Int(new.glanceTimeout), privacy: .public)s")
         }

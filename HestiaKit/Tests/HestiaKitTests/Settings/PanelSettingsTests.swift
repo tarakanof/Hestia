@@ -141,4 +141,27 @@ struct PanelSettingsStoreTests {
         #expect(settings.family == Family())
         #expect(settings.activeTimeout == 300)
     }
+
+    @Test func keepsTheCountdownsAcrossARestart() {
+        let scratch = ScratchDefaults()
+        var settings = PanelSettings.defaults
+        settings.countdowns = [
+            Countdown(title: "Отпуск", day: CountdownDay(year: 2027, month: 6, day: 1), emoji: "🏖"),
+        ]
+
+        PanelSettingsStore(defaults: scratch.defaults).save(settings)
+
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load().countdowns == settings.countdowns)
+    }
+
+    @Test func damagedCountdownsLoseOnlyTheCountdowns() {
+        let scratch = ScratchDefaults()
+        let damaged = #"{"countdowns": [{"title": 5}], "activeTimeout": 300}"#
+        scratch.defaults.set(Data(damaged.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.countdowns.isEmpty)
+        #expect(settings.activeTimeout == 300)
+    }
 }
