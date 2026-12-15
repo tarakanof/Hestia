@@ -40,7 +40,7 @@ struct DialCalendar: View {
     }
 }
 
-private struct DialCalendarHeader: View {
+struct DialCalendarHeader: View {
     let shown: CalendarShown
     private let border = Color(red: 0.200, green: 0.216, blue: 0.239)  // #33373D
 

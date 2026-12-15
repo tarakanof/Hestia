@@ -40,7 +40,7 @@ struct PaperCalendar: View {
     }
 }
 
-private struct PaperCalendarHeader: View {
+struct PaperCalendarHeader: View {
     let shown: CalendarShown
 
     private var title: some View {
