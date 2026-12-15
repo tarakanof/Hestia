@@ -37,8 +37,13 @@ git for-each-ref --merged main --format='%(refname:short)' refs/heads |
     if keep "$branch" || [ "$branch" = "$current" ]; then
       continue
     fi
-    # -d deletes only merged branches and refuses one checked out in a worktree.
-    git branch -d "$branch" 2>/dev/null || echo "kept $branch (checked out in a worktree)" >&2
+    # -d deletes only branches merged into HEAD (or their upstream) and refuses
+    # one checked out in a worktree; print git's reason when it refuses.
+    if out=$(git branch -d "$branch" 2>&1); then
+      echo "$out"
+    else
+      echo "kept $branch: $out" >&2
+    fi
   done
 
 if command -v xcrun >/dev/null 2>&1; then
