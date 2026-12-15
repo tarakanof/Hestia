@@ -38,6 +38,7 @@ struct SettingsSheet: View {
                             panel: panel, calendarSources: calendarSources, toDo: toDo, people: people,
                             signedIn: signedInSession != nil, onActivity: onActivity
                         )
+                        CountdownsSection(panel: panel, onActivity: onActivity)
                         PresenceSection(presence: presence, onActivity: onActivity)
                         homeAssistantSection
                         if case .signedIn = homeAssistant.status, let calendarSources {

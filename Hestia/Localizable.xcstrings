@@ -11,6 +11,58 @@
         }
       }
     },
+    "%lld DAYS" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld DAY"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld DAYS"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДНЯ"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДНЕЙ"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДЕНЬ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ДНЯ"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld h" : {
       "localizations" : {
         "ru" : {
@@ -123,6 +175,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавить кнопки"
+          }
+        }
+      }
+    },
+    "Add Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить отсчёт"
           }
         }
       }
@@ -765,6 +827,26 @@
         }
       }
     },
+    "COUNTDOWN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОБРАТНЫЙ ОТСЧЁТ"
+          }
+        }
+      }
+    },
+    "Countdowns" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчёты"
+          }
+        }
+      }
+    },
     "Dark: the day as a 24-hour ring." : {
       "localizations" : {
         "ru" : {
@@ -781,6 +863,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дашборд"
+          }
+        }
+      }
+    },
+    "Date" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дата"
           }
         }
       }
@@ -1145,6 +1237,16 @@
         }
       }
     },
+    "Holiday" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отпуск"
+          }
+        }
+      }
+    },
     "Home" : {
       "comment" : "Where a person is: at home",
       "localizations" : {
@@ -1376,6 +1478,16 @@
         }
       }
     },
+    "Home shows the nearest countdown still to come; a tap shows the next one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На главной виден ближайший отсчёт; нажатие показывает следующий."
+          }
+        }
+      }
+    },
     "House" : {
       "localizations" : {
         "ru" : {
@@ -1529,6 +1641,16 @@
         }
       }
     },
+    "New Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый отсчёт"
+          }
+        }
+      }
+    },
     "New Member" : {
       "localizations" : {
         "ru" : {
@@ -1635,6 +1757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет календарей для выбора."
+          }
+        }
+      }
+    },
+    "No countdowns yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчётов пока нет."
           }
         }
       }
@@ -1919,6 +2051,16 @@
         }
       }
     },
+    "Optional. Shown before the title." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Необязательно. Показывается перед названием."
+          }
+        }
+      }
+    },
     "Or type its address" : {
       "localizations" : {
         "ru" : {
@@ -2190,6 +2332,16 @@
         }
       }
     },
+    "Remove Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить отсчёт"
+          }
+        }
+      }
+    },
     "Remove Member" : {
       "localizations" : {
         "ru" : {
@@ -2326,6 +2478,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оставляет только его календари. Долгое нажатие открывает его страницу."
+          }
+        }
+      }
+    },
+    "Shows the next countdown." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает следующий отсчёт."
           }
         }
       }
@@ -2740,6 +2902,16 @@
         }
       }
     },
+    "Title" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название"
+          }
+        }
+      }
+    },
     "To-do" : {
       "localizations" : {
         "ru" : {
@@ -2978,6 +3150,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "До %lld человек. Стрелки меняют порядок кнопок."
+          }
+        }
+      }
+    },
+    "Up to %lld. A countdown hides by itself the day after its date." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не больше %lld. Отсчёт скрывается сам на следующий день после даты."
           }
         }
       }

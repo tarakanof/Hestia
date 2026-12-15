@@ -10,6 +10,7 @@ struct GlanceScreen: View {
     var family = Family()
     /// Who's home, for the People column (`RootView` keeps it following).
     @ObservedObject var people: PeopleModel
+    var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
 
     var body: some View {
@@ -29,6 +30,7 @@ struct GlanceScreen: View {
                 weatherAge: weather.age(at: context.date),
                 family: family,
                 people: rows.isEmpty ? nil : AnyView(PeopleColumn(rows: rows)),
+                countdowns: countdowns,
                 openWeather: openWeather
             )
         }
@@ -52,6 +54,8 @@ struct GlanceContent: View {
     /// The People column at the right of the top row (#51); none when nobody
     /// is linked to a Home Assistant person, or while signed out.
     var people: AnyView?
+    /// Settings › Countdowns: the Countdown card shows the nearest to come.
+    var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
 
     var body: some View {
@@ -68,7 +72,10 @@ struct GlanceContent: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                HomeCardColumn(weather: weather, now: now, openWeather: openWeather)
+                HomeCardColumn(
+                    countdowns: countdowns, weather: weather, now: now, calendar: calendar,
+                    openWeather: openWeather
+                )
                     .frame(width: 300, alignment: .top)
             }
             .padding(.top, 18)
@@ -124,12 +131,15 @@ struct GlanceContent: View {
 /// The right column's cards, top to bottom: Countdown (#52) goes first, then
 /// the next days' weather. Later cards go below.
 struct HomeCardColumn: View {
+    let countdowns: [Countdown]
     let weather: WeatherReport?
     let now: Date
+    let calendar: Calendar
     var openWeather: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 14) {
+            CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
             if let weather {
                 NextDaysCard(report: weather, now: now)
                     .opensWeather(openWeather)

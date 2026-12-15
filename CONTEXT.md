@@ -61,8 +61,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   marked; then today and the coming days with events (up to five days), each
   row with the time (ALL DAY, NOW in red), the person's initial in a colour
   disc (a star for Everyone), the title and the place; finished events fade.
-  On the right, a column of cards: the next days' weather, with Countdown
-  (#52) to go above it. Layout logic is `HomeLayout` in HestiaKit.
+  On the right, a column of cards: **Countdown** (the nearest countdown still
+  to come, a tap shows the next; hidden when none) above the next days' weather.
+  Layout logic is `HomeLayout` in HestiaKit.
+- **Countdown**: a title, a calendar day (no time, no time zone) and an optional
+  emoji, set in Settings › Countdowns and kept in Panel settings. Days left
+  count calendar days in the iPad's time zone; the day itself reads TODAY and
+  past ones hide. `Countdowns.upcoming` in HestiaKit.
 - **Rail**: the column down the left edge while Active: HOME (Today), CALENDAR,
   HOUSE (House) and SETUP (Settings), then a small clock and date. Weather
   has no item: it is a window over Home.

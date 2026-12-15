@@ -139,12 +139,15 @@ struct WeatherAgeMark: View {
     var size: CGFloat = 14
     /// Also say "Updated just now" while fresh (the Weather window).
     var always = false
+    /// Paper and Dial set their own type and colour.
+    var font: Font?
+    var tint = Frame.mute
 
     var body: some View {
         if let text {
             Label(text, systemImage: "arrow.clockwise")
-                .font(Frame.caps(size))
-                .foregroundColor(Frame.mute)
+                .font(font ?? Frame.caps(size))
+                .foregroundColor(tint)
         }
     }
 
@@ -164,6 +167,9 @@ struct WeatherAgeMark: View {
 struct WeatherAttributionView: View {
     let report: WeatherReport
     var showsLegalLink = false
+    /// For a dark theme: the mark made for dark backgrounds, and a light-on-dark tint.
+    var tint = Frame.mute
+    var onDark = false
     @State private var showsLegal = false
 
     var body: some View {
@@ -173,11 +179,11 @@ struct WeatherAttributionView: View {
                 if showsLegalLink, report.attribution?.legalPage != nil {
                     Button("Other data sources") { showsLegal = true }
                         .font(Frame.text(13, weight: .medium))
-                        .foregroundColor(Frame.mute)
+                        .foregroundColor(tint)
                         .underline()
                 }
             } else if let text = report.attribution?.text {
-                Text(text).font(Frame.text(12, weight: .regular)).foregroundColor(Frame.mute).lineLimit(1)
+                Text(text).font(Frame.text(12, weight: .regular)).foregroundColor(tint).lineLimit(1)
             }
         }
         .sheet(isPresented: $showsLegal) {
@@ -186,8 +192,8 @@ struct WeatherAttributionView: View {
     }
 
     @ViewBuilder private var appleMark: some View {
-        let fallback = Text(verbatim: "\u{F8FF} Weather").font(Frame.text(14, weight: .semibold)).foregroundColor(Frame.mute)
-        if let url = report.attribution?.markLight {
+        let fallback = Text(verbatim: "\u{F8FF} Weather").font(Frame.text(14, weight: .semibold)).foregroundColor(tint)
+        if let url = onDark ? report.attribution?.markDark : report.attribution?.markLight {
             AsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit().frame(height: 14)

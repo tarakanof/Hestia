@@ -1,0 +1,77 @@
+import HestiaKit
+import SwiftUI
+
+/// Frame's Countdown card (#52), first in Home's right column: a caps
+/// COUNTDOWN label, the emoji and title in bold, the date in grey, and the
+/// days left big on the right (TODAY on the day). It shows the nearest
+/// countdown still to come; a tap shows the next one, then the first again.
+/// Nothing shows when none is left to come.
+struct CountdownCard: View {
+    let countdowns: [Countdown]
+    let now: Date
+    let calendar: Calendar
+    /// Which of the upcoming ones is shown; wraps around.
+    @State private var shown = 0
+
+    var body: some View {
+        let upcoming = Countdowns.upcoming(countdowns, now: now, calendar: calendar)
+        if !upcoming.isEmpty {
+            let current = upcoming[shown % upcoming.count]
+            Button {
+                // Which one is shown is counted from the list as it is now.
+                shown = (shown % upcoming.count + 1) % upcoming.count
+            } label: {
+                content(current, of: upcoming.count)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(upcoming.count > 1 ? Text("Shows the next countdown.") : Text(verbatim: ""))
+        }
+    }
+
+    private func content(_ item: Countdowns.Upcoming, of count: Int) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("COUNTDOWN").font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)
+                Text(title(item.countdown))
+                    .font(Frame.text(20, weight: .heavy))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                if let date = item.countdown.day.date(in: calendar) {
+                    Text(date, format: .dateTime.day().month(.wide).year())
+                        .font(Frame.text(15, weight: .regular))
+                        .foregroundColor(Frame.mute)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            daysLeft(item.daysLeft)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func title(_ countdown: Countdown) -> String {
+        [countdown.emoji, countdown.title].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// "DAYS" in the plural the count needs ("ДЕНЬ", "ДНЯ", "ДНЕЙ"): the
+    /// catalog entry holds the number too, which the big figure already shows.
+    private static func unit(_ days: Int) -> String {
+        String(String(localized: "\(days) DAYS").drop { $0.isNumber || $0.isWhitespace })
+    }
+
+    @ViewBuilder private func daysLeft(_ days: Int) -> some View {
+        if days == 0 {
+            Text("TODAY").font(Frame.number(34)).lineLimit(1).minimumScaleFactor(0.6)
+        } else {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(verbatim: "\(days)").font(Frame.number(56)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(Self.unit(days))
+                    .font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)
+            }
+        }
+    }
+}

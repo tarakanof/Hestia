@@ -238,7 +238,8 @@ struct RootView: View {
         case .glance:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                family: panelSettings.settings.family, people: people
+                family: panelSettings.settings.family, people: people,
+                countdowns: panelSettings.settings.countdowns
             )
         case .active:
             RailLayout(rail: PanelRail(selected: model.screen, show: model.show, openSettings: openSettings)) {
@@ -304,7 +305,9 @@ struct RootView: View {
         case .today, .weather:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                family: panelSettings.settings.family, people: people, openWeather: { model.show(.weather) }
+                family: panelSettings.settings.family, people: people,
+                countdowns: panelSettings.settings.countdowns,
+                openWeather: { model.show(.weather) }
             )
         case .calendar:
             CalendarScreen(

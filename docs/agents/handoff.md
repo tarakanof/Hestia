@@ -73,7 +73,11 @@ Today) and Night have a view per theme (`Hestia/Screens/Paper/`, `Dial/`,
 HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
 (`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
 
-- Follow-ups: Paper and Dial views for the Weather screen; weather on Paper /
+- #60: Paper's and Dial's Today show the current temperature (hidden without
+  weather data); a tap opens the Weather window over Home, as on Frame
+  (`PaperGlance` / `DialGlance` take `weather` and `openWeather`). Owner check
+  on the wall iPad (Paper, then Dial) is still open.
+- Follow-ups: Paper and Dial views for the Weather window; weather on Paper /
   Dial Ambient and Glance (#5); the button bar is still Frame-styled in every
   theme.
 
@@ -778,6 +782,35 @@ iPad is the thing to look at.
 
 **Docs updated.** `CONTEXT.md` (Settings, Theme), this file, the vault design
 note.
+
+## Countdown card (#52)
+
+**Summary.** Settings › Countdowns (add, edit, remove: title, date, optional
+emoji; `PanelSettings.countdowns`, kept across restarts) and a Countdown card
+first in Home's right column. It shows the nearest countdown still to come:
+COUNTDOWN, emoji and title, the date in grey, the days left big with a caps
+DAYS (TODAY on the day). A tap shows the next, then wraps. No card when none is
+left. Past countdowns hide by themselves and stay in Settings until removed.
+Days are counted as calendar days (`CountdownDay` has no time zone).
+
+**Files changed.** `HestiaKit/.../Countdown/Countdown.swift` (new) and its
+tests, `PanelSettings.swift`, `Screens/CountdownCard.swift` and
+`CountdownSettings.swift` (new), `GlanceScreen.swift` (`HomeCardColumn`),
+`ThemedScreens.swift`, `RootView.swift`, `SettingsSheet.swift` (one line),
+`PanelSettingsModel.swift` (log, counts only), `Localizable.xcstrings`
+(DAYS is a plural entry; the card drops its number, the big figure shows it),
+snapshots (`frame-glance-countdown*`, `settings-countdown*`).
+
+**Tests run.** `./scripts/check.sh`; snapshots looked at in en and ru.
+
+**Risks.** The date picker's graphical style is unchecked on iPadOS 16 on the
+wall iPad. Titles are personal: only the count is logged.
+
+**Next action.** Owner check on the wall iPad (steps in the PR).
+
+**Follow-ups.** Paper and Dial have no Countdown card (Frame first).
+
+**Docs updated.** `CONTEXT.md` (Home, Countdown), this file.
 
 ## People column (#51)
 
