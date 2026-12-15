@@ -45,8 +45,16 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Home**: Frame's Glance and Active's Today, after ha-frame-starter's home
   page. Top row: the clock and date, the temperature with the condition,
   high, low and feels, the serif weather note, and every other hour for the
-  next twelve (rain columns tinted, a temperature curve behind); the People
-  column (#51) will go on its right. Under a thick rule, on the left: the
+  next twelve (rain columns tinted, a temperature curve behind); then the
+  **People** column: one row per family member linked to a Home Assistant
+  person, their initial in a disc of their colour (filled while home, a ring
+  while not), the name, and Home, Away, the zone's name, or a dash when HA
+  doesn't say, or when the link has been down for five minutes. Up to five
+  rows, then smaller rows for six to eight. It follows the persons live over
+  the buttons' WebSocket for as long as the panel is signed in (not only
+  while Home shows, so a walk-by never resubscribes), stops for good when HA
+  refuses the sign-in twice, and is left out while signed out or with nobody
+  linked. Under a thick rule, on the left: the
   current or next event as a big card in its colour ("Now, 20 min left",
   "In 2 h", "Tomorrow, 09:00"), whose it is (a member by their calendar,
   **Everyone** for a shared one) and the day's timeline from 3 to 21 with NOW
@@ -123,8 +131,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   (the owner's `todo.family` is such a frozen copy).
 - **Family member**: one person of the household: a name, a colour (a
   palette colour that their calendars take too), a picture (an emoji or an SF
-  Symbol), the calendars that are theirs, a to-do list and a page layout
-  (standard, or **big & simple** for a child). Set in Settings › Family,
+  Symbol), the calendars that are theirs, a to-do list, a page layout
+  (standard, or **big & simple** for a child) and a Home Assistant `person.*`
+  for Home's People column (names and zones are never logged either). Set in Settings › Family,
   behind the PIN, and kept in the panel settings; names are never logged.
   Each member has a **chip** on the Calendar screen (only there): a tap
   filters the calendar views to their calendars, a second tap shows

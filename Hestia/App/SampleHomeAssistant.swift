@@ -71,3 +71,25 @@ enum SampleHomeAssistant {
         }
     }
 }
+
+/// The pretend Home Assistant's people (`-sample-home-assistant`), since it has
+/// no WebSocket: Mum at home, Dad at work, Mila at school, Grandma away.
+/// Link the sample family's members to them in Settings › Family.
+struct SamplePeopleLink: HAEntityLink {
+    static let persons = [
+        HAEntityState(entityID: "person.mum", state: "home", attributes: ["friendly_name": .string("Mum")]),
+        HAEntityState(entityID: "person.dad", state: "Work", attributes: ["friendly_name": .string("Dad")]),
+        HAEntityState(entityID: "person.mila", state: "School", attributes: ["friendly_name": .string("Mila")]),
+        HAEntityState(entityID: "person.grandma", state: "not_home", attributes: ["friendly_name": .string("Grandma")]),
+    ]
+
+    func states() async throws -> [HAEntityState] { Self.persons }
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
+    func callService(_ call: HAServiceCall) async throws {}
+
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
+        let followed = Dictionary(uniqueKeysWithValues: Self.persons.filter { entityIDs.contains($0.entityID) }.map { ($0.entityID, $0) })
+        // Stays open, as a live subscription does, until Home stops following.
+        return AsyncStream { $0.yield(.live(followed)) }
+    }
+}

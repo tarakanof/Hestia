@@ -13,13 +13,13 @@ import UIKit
 struct SettingsSnapshotTests {
     nonisolated static let names = [
         "settings-pin", "settings-main", "settings-main-full", "settings-family",
-        "settings-member", "settings-countdowns", "settings-countdown",
+        "settings-member", "settings-member-person-full", "settings-countdowns", "settings-countdown",
     ]
 
     @Test(arguments: names)
     func drawsTheSettingsPage(name: String) async throws {
         // The whole main page at once, to check the sections below the fold.
-        let height: CGFloat = name.hasPrefix("settings-main-") ? 3000 : 768
+        let height: CGFloat = name.hasSuffix("-full") ? 3000 : 768
         let size = CGSize(width: 1024, height: height)
         let view = try await Self.page(name)
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -52,6 +52,7 @@ struct SettingsSnapshotTests {
         panel.settings.family = FamilySample.family
         let toDo = ToDoModel(link: NoToDo(), onSignedOut: {})
         let calendarSources = CalendarSources(session: SampleHomeAssistant.session())
+        let people = PeopleModel(link: SamplePeopleLink())
 
         let holiday = Countdown(
             title: "Summer holiday", day: CountdownDay(year: 2027, month: 7, day: 3), emoji: "🏖"
@@ -70,14 +71,28 @@ struct SettingsSnapshotTests {
             })
         case "settings-family":
             return AnyView(NavigationStack {
-                FamilySettings(panel: panel, calendarSources: calendarSources, toDo: toDo, signedIn: true)
+                FamilySettings(
+                    panel: panel, calendarSources: calendarSources, toDo: toDo, people: people, signedIn: true
+                )
             })
         case "settings-member":
             let calendars = await calendarSources.choices()
             return AnyView(NavigationStack {
                 MemberEditor(
                     member: FamilySample.mila, isNew: false,
-                    calendars: calendars, toDo: toDo, signedIn: false,
+                    calendars: calendars, toDo: toDo, people: people, signedIn: false,
+                    onActivity: {}, save: { _ in }, remove: {}
+                )
+            })
+        case "settings-member-person-full":
+            // Signed in, with HA's people listed and Mila linked to hers.
+            let calendars = await calendarSources.choices()
+            var mila = FamilySample.mila
+            mila.person = "person.mila"
+            return AnyView(NavigationStack {
+                MemberEditor(
+                    member: mila, isNew: false,
+                    calendars: calendars, toDo: toDo, people: people, signedIn: true,
                     onActivity: {}, save: { _ in }, remove: {}
                 )
             })
@@ -98,6 +113,7 @@ struct SettingsSnapshotTests {
                 panel: panel,
                 haButtons: HAButtonsModel(link: NoEntities(), store: DefaultsButtonStore()),
                 toDo: toDo,
+                people: people,
                 haDashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
                 weather: WeatherModel.live(session: session),
                 calendarSources: CalendarSources(session: session)
