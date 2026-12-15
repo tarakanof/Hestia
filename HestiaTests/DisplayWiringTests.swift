@@ -115,11 +115,20 @@ struct DisplayModelTests {
         let model = DisplayModel()
         model.send(.touch)
         model.show(.calendar)
-        model.closeWeather()
+        model.leaveForSettings()
         #expect(model.screen == .calendar)
 
         model.show(.weather)
-        model.closeWeather()
+        model.leaveForSettings()
+        #expect(model.screen == .today)
+    }
+
+    /// SETUP is a rail item too: a member's page doesn't wait under Settings (#78).
+    @Test func openingSettingsClosesAMembersPage() {
+        let model = DisplayModel()
+        model.openMember(UUID())
+        model.leaveForSettings()
+        #expect(model.member == nil)
         #expect(model.screen == .today)
     }
 

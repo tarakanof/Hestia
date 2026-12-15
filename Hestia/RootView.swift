@@ -361,7 +361,7 @@ struct RootView: View {
 
     private func openSettings() {
         model.send(.touch)
-        model.closeWeather()
+        model.leaveForSettings()
         settingsIdle = SettingsIdle(openedAt: Date())
         showsSettings = true
         Log.app.notice("settings opened")

@@ -99,9 +99,11 @@ final class DisplayModel: ObservableObject {
         }
     }
 
-    /// Leaving for Settings, over whatever screen: the Weather window closes.
-    func closeWeather() {
+    /// Leaving for Settings (the rail's SETUP), over whatever screen: the
+    /// Weather window and a member's page close, as with any rail item.
+    func leaveForSettings() {
         if screen == .weather { show(.today) }
+        closeMember()
     }
 
     /// A tap that leads to a screen: that is a touch, and opens it.
