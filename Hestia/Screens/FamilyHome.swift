@@ -1,0 +1,291 @@
+import HestiaKit
+import SwiftUI
+
+/// Home's family strip (#78), along the foot of Home where a child reaches:
+/// one large button per member, linked to a Home Assistant person or not.
+/// One tap opens their page. Frame uses it now; Paper and Dial take it with
+/// their own `FamilyLook` (#80).
+struct FamilyStrip: View {
+    let tiles: [MemberTile]
+    let look: FamilyLook
+    let open: (UUID) -> Void
+
+    /// Up to this many buttons lay out side by side (picture, name, place);
+    /// more stack the picture over the name.
+    static let roomy = 4
+    static let height: CGFloat = 96
+
+    var body: some View {
+        let compact = tiles.count > Self.roomy
+        HStack(spacing: compact ? 10 : 14) {
+            ForEach(tiles) { tile in
+                MemberButton(tile: tile, compact: compact, look: look) { open(tile.id) }
+                    .frame(maxWidth: compact ? .infinity : 280)
+            }
+            if !compact { Spacer(minLength: 0) }
+        }
+        .frame(height: Self.height)
+    }
+}
+
+/// One member on Home: their picture in their colour and their name, where
+/// they are when linked to a person, and a big & simple member's chores left
+/// ("2 left", or a tick when all are done). The whole button is the target.
+struct MemberButton: View {
+    let tile: MemberTile
+    var compact = false
+    let look: FamilyLook
+    let action: () -> Void
+
+    private var member: FamilyMember { tile.member }
+
+    var body: some View {
+        Button(action: action) { face }
+        .buttonStyle(MemberPress())
+        // On Glance the first touch wakes the panel, and Active's screen
+        // replaces Glance's before the touch ends, so this button never sees
+        // it: `RootView` opens the member under the finger from these frames.
+        .background(GeometryReader { box in
+            Color.clear.preference(key: MemberFrames.self, value: [tile.id: box.frame(in: .global)])
+        })
+        .foregroundColor(look.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: accessibilityText))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Opens their page."))
+        .accessibilityAction(.default, action)
+    }
+
+    private var face: some View {
+        Group {
+            if compact { stacked } else { sideBySide }
+        }
+        .padding(.horizontal, compact ? 8 : 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(member.swatch.opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(member.swatch, lineWidth: 2.5))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var sideBySide: some View {
+        HStack(spacing: 18) {
+            picture(size: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: member.name)
+                    .font(look.text(24, .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                // The chores' words stay; the place gives way first.
+                HStack(spacing: 6) {
+                    if let chores = tile.chores {
+                        Text(chores.isComplete ? String(localized: "All done!") : ChoresBadge.left(chores))
+                            .font(look.text(15, .heavy))
+                            .foregroundColor(member.swatch)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .layoutPriority(1)
+                    }
+                    if let place = tile.place {
+                        Text(verbatim: place.shortLabel)
+                            .font(look.text(16, .medium))
+                            .foregroundColor(look.mute)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var stacked: some View {
+        // Pictures and names line up, with a place under them or not.
+        VStack(spacing: 3) {
+            picture(size: 46)
+            Text(verbatim: member.name)
+                .font(look.text(17, .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(verbatim: tile.place?.shortLabel ?? " ")
+                .font(look.text(13, .medium))
+                .foregroundColor(look.mute)
+                .lineLimit(1)
+        }
+    }
+
+    /// Their picture, with the chores left (or a tick) on its corner.
+    private func picture(size: CGFloat) -> some View {
+        MemberPicture(member: member, size: size)
+            .overlay(alignment: .topTrailing) {
+                if let chores = tile.chores {
+                    ChoresBadge(chores: chores, tint: member.swatch, look: look, size: size * 0.56)
+                        .offset(x: size * 0.2, y: -size * 0.12)
+                }
+            }
+    }
+
+    private var accessibilityText: String {
+        var parts = [member.name]
+        if let place = tile.place { parts.append(place.label) }
+        if let chores = tile.chores { parts.append(ChoresBadge.spoken(chores)) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Where each member's button is on screen, so a touch that wakes the panel
+/// from Glance can still open that member's page.
+struct MemberFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+
+    /// The member whose button is under `point`, if any.
+    static func member(at point: CGPoint, in frames: [UUID: CGRect]) -> UUID? {
+        frames.first { $0.value.contains(point) }?.key
+    }
+}
+
+/// A member's chores left on their picture's corner, in their colour: the
+/// number, or a tick when all are done.
+private struct ChoresBadge: View {
+    let chores: ChoreProgress
+    let tint: Color
+    let look: FamilyLook
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if chores.isComplete {
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.5, weight: .heavy))
+                    .frame(width: size, height: size)
+            } else {
+                Text(verbatim: "\(chores.left)")
+                    .font(look.text(size * 0.55, .heavy))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .padding(.horizontal, size * 0.28)
+                    .frame(minWidth: size, minHeight: size)
+            }
+        }
+        .background(tint, in: Capsule())
+        .overlay(Capsule().strokeBorder(look.background, lineWidth: 2))
+        .fixedSize()
+        .foregroundColor(.white)
+    }
+
+    /// "2 left".
+    static func left(_ chores: ChoreProgress) -> String {
+        String(localized: "\(chores.left) left", comment: "Chores still open, on a child's button on Home")
+    }
+
+    static func spoken(_ chores: ChoreProgress) -> String {
+        chores.isComplete
+            ? String(localized: "All chores done")
+            : String(localized: "\(chores.left) chores left")
+    }
+}
+
+/// A press dims the button: no motion, so Reduce Motion has nothing to stop.
+private struct MemberPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+// MARK: - Next, for a child
+
+extension ChildWhen {
+    /// "in 2 hours", "tomorrow at 19:00".
+    func text(until end: Date) -> String {
+        let time = Date.FormatStyle.dateTime.hour().minute()
+        switch self {
+        case .now: return String(localized: "until \(end.formatted(time))", comment: "A child's event on now: until when")
+        case .inMinutes(let minutes): return String(localized: "in \(minutes) minutes", comment: "A child's next event")
+        case .inHours(let hours): return String(localized: "in \(hours) hours", comment: "A child's next event")
+        case .today(let at): return String(localized: "today at \(at.formatted(time))", comment: "A child's next event")
+        case .tomorrow(let at): return String(localized: "tomorrow at \(at.formatted(time))", comment: "A child's next event")
+        case .later(let at): return at.formatted(.dateTime.weekday(.wide).hour().minute())
+        }
+    }
+}
+
+/// The big & simple page's first card: what's on now, or next, and when, in
+/// words a child reads.
+struct ChildNextCard: View {
+    let event: CalendarEvent
+    let now: Date
+    let calendar: Calendar
+    let tint: Color
+    let look: FamilyLook
+
+    var body: some View {
+        let when = ChildWhen.of(event, now: now, calendar: calendar)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(when == .now ? "Now" : "Up next")
+                .font(look.text(20, .heavy))
+                .textCase(.uppercase)
+                .foregroundColor(tint)
+            Text(event.title)
+                .font(look.text(40, .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            Text(when.text(until: event.end))
+                .font(look.text(32, .semibold))
+                .foregroundColor(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(tint, lineWidth: 3))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension PersonPlace {
+    /// Home, Away, the zone's name, or a dash.
+    var label: String {
+        switch self {
+        case .home: String(localized: "Home", comment: "Where a person is: at home")
+        case .away: String(localized: "Away", comment: "Where a person is: not at home, nor in a known zone")
+        case .zone(let name): name
+        case .unknown: "—"
+        }
+    }
+
+    /// The label cut to fit a button.
+    var shortLabel: String {
+        let label = label
+        return label.count > 14 ? label.prefix(13).trimmingCharacters(in: .whitespaces) + "…" : label
+    }
+}
+
+/// Fictional members for previews and screenshots: 1 to 8, Mila big & simple
+/// with chores, some linked to a person.
+@MainActor
+enum MemberSample {
+    static let names: [(String, Int, PersonPlace?)] = [
+        ("Mum", 1, .home), ("Dad", 0, .zone("Work")), ("Mila", 2, nil),
+        ("Grandma", 4, .away), ("Leo", 3, nil),
+        ("Grandpa", 5, .home), ("Nina", 6, .zone("School")), ("Oscar", 7, nil),
+    ]
+
+    static func tiles(_ count: Int, chores: ChoreProgress? = ChoreProgress(done: 1, total: 3)) -> [MemberTile] {
+        names.prefix(count).enumerated().map { index, entry in
+            let member = index == 2 ? FamilySample.mila : FamilyMember(
+                id: UUID(uuidString: "5A3B1E2C-0000-4000-8000-00000000010\(index)")!,
+                name: entry.0, color: entry.1, picture: index == 4 ? .emoji("🦖") : .default
+            )
+            return MemberTile(member: member, place: entry.2, chores: index == 2 ? chores : nil)
+        }
+    }
+}
+
+#Preview("Family strip") {
+    FamilyStrip(tiles: MemberSample.tiles(4), look: .of(.frame), open: { _ in })
+        .padding().background(Frame.paper)
+}

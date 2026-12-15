@@ -44,10 +44,14 @@ struct ThemedGlance: View {
     var family = Family()
     /// Who's home, on Frame's Home.
     let people: PeopleModel
+    /// A child's chores left, on Frame's Home.
+    let toDo: ToDoModel
     /// What Frame's Home counts down to.
     var countdowns: [Countdown] = []
     /// Set on Active's Today, where a tap on the weather opens its screen.
     var openWeather: (() -> Void)?
+    /// One tap on a member's button on Frame's Home.
+    var openMember: (UUID) -> Void = { _ in }
 
     var body: some View {
         content.liveAnimation(calendar.events)
@@ -56,8 +60,8 @@ struct ThemedGlance: View {
     @ViewBuilder private var content: some View {
         switch theme {
         case .frame: GlanceScreen(
-            calendar: calendar, weather: weather, family: family, people: people,
-            countdowns: countdowns, openWeather: openWeather
+            calendar: calendar, weather: weather, family: family, people: people, toDo: toDo,
+            countdowns: countdowns, openWeather: openWeather, openMember: openMember
         )
         case .paper, .dial:
             TimelineView(.everyMinute) { context in

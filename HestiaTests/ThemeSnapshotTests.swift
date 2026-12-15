@@ -54,6 +54,9 @@ struct ThemeSnapshotTests {
         "rail-dial-today", "rail-dial-week", "rail-dial-month",
         "rail-paper-week-across-months", "rail-dial-week-across-months",
         "paper-glance-no-weather", "dial-glance-no-weather", "paper-glance-stale", "dial-glance-stale",
+        "frame-glance-members-0", "frame-glance-members-1", "frame-glance-members-4", "frame-glance-members-8",
+        "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
+        "rail-frame-today-members-long", "frame-person-big-now", "rail-frame-person-big",
     ]
 
     /// An Active screen as `RootView` lays it out.
@@ -69,7 +72,8 @@ struct ThemeSnapshotTests {
     /// calendars with nothing in them.
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
-        loaded: Bool = true, countdowns: [Countdown] = [], sample: [CalendarEvent]? = nil
+        loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = [],
+        sample: [CalendarEvent]? = nil
     ) -> AnyView {
         let shown = events ? sample ?? GlanceSample.events : []
         return AnyView(GlanceContent(
@@ -77,8 +81,24 @@ struct ThemeSnapshotTests {
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
             next: Agenda.next(shown, now: time), calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
-            family: FamilySample.family, countdowns: countdowns, openWeather: {}
+            family: FamilySample.family, members: members, countdowns: countdowns, openWeather: {}
         ))
+    }
+
+    /// Frame's Home with `count` members along the foot (#78).
+    private static func members(_ count: Int, chores: ChoreProgress? = ChoreProgress(done: 1, total: 3)) -> AnyView {
+        home(at: now, members: MemberSample.tiles(count, chores: chores))
+    }
+
+    /// Names and zones too long for their buttons.
+    private static var longMembers: AnyView {
+        let tiles = MemberSample.tiles(4).enumerated().map { index, tile in
+            var member = tile.member
+            if index == 0 { member.name = "Alexandra-Konstantina" }
+            let place: PersonPlace? = index == 1 ? .zone("Grandma and Grandpa's summer house") : tile.place
+            return MemberTile(member: member, place: place, chores: tile.chores)
+        }
+        return home(at: now, members: tiles)
     }
 
     /// A countdown `days` after today, as Settings would keep it.
@@ -157,10 +177,10 @@ struct ThemeSnapshotTests {
     }
 
     private static func person(
-        _ theme: Theme, _ member: FamilyMember, items: [HAToDoItem] = FamilySample.items
+        _ theme: Theme, _ member: FamilyMember, items: [HAToDoItem] = FamilySample.items, at time: Date? = nil
     ) -> AnyView {
         AnyView(
-            PersonPage(shown: FamilySample.person(member, now: now, calendar: .current, items: items), look: .of(theme))
+            PersonPage(shown: FamilySample.person(member, now: time ?? now, calendar: .current, items: items), look: .of(theme))
                 .environment(\.calendarScrolls, false)
         )
     }
@@ -295,6 +315,16 @@ struct ThemeSnapshotTests {
         })),
         ("dial-person-big-chores", person(.dial, FamilySample.mila)),
         ("frame-person-big-long-list", person(.frame, FamilySample.mila, items: FamilySample.longList)),
+        ("frame-glance-members-0", members(0)),
+        ("frame-glance-members-1", members(1)),
+        ("frame-glance-members-4", members(4)),
+        ("frame-glance-members-8", members(8)),
+        ("frame-glance-members-chores-done", members(4, chores: ChoreProgress(done: 3, total: 3))),
+        ("rail-frame-today-members-4", rail(.today, members(4))),
+        ("rail-frame-today-members-8", rail(.today, members(8))),
+        ("rail-frame-today-members-long", rail(.today, longMembers)),
+        ("frame-person-big-now", person(.frame, FamilySample.mila, at: duringSwimming)),
+        ("rail-frame-person-big", rail(.today, person(.frame, FamilySample.mila))),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
             ("Living room", ["climate.living"]),

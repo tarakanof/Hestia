@@ -165,6 +165,9 @@ struct PersonShown {
     var close: () -> Void = {}
 
     var isBig: Bool { member.layout == .bigAndSimple }
+
+    /// The big & simple page's first card: on now, or next (#78).
+    var next: CalendarEvent? { isBig ? PersonAgenda.next(in: days, now: now) : nil }
 }
 
 /// A member's to-do list as the page shows it.
@@ -177,9 +180,11 @@ struct PersonToDo {
     var toggle: (String) -> Void = { _ in }
 }
 
-/// A member's page, opened by a long press on their chip: today and the next
-/// days from their calendars, and their to-do list. Big & simple (for a
-/// child) uses larger type and puts today first.
+/// A member's page, opened by one tap on their button on Home, or a long
+/// press on their Calendar chip: today and the next days from their
+/// calendars, and their to-do list. Big & simple (for a child) uses larger
+/// type, puts what's next first in words a child reads, and shows the
+/// chores' bar in their colour.
 struct PersonPage: View {
     let shown: PersonShown
     let look: FamilyLook
@@ -194,6 +199,12 @@ struct PersonPage: View {
                         if shown.access == .denied {
                             Text("Calendars are off").font(look.title(30)).foregroundColor(look.mute)
                         } else {
+                            if let next = shown.next {
+                                ChildNextCard(
+                                    event: next, now: shown.now, calendar: shown.calendar,
+                                    tint: shown.member.swatch, look: look
+                                )
+                            }
                             ForEach(Array(shown.days.enumerated()), id: \.element.day) { index, day in
                                 PersonDay(shown: shown, day: day, big: shown.isBig && index == 0, look: look)
                             }
@@ -203,7 +214,7 @@ struct PersonPage: View {
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 if let toDo = shown.toDo {
-                    PersonToDoList(toDo: toDo, big: shown.isBig, look: look)
+                    PersonToDoList(toDo: toDo, big: shown.isBig, tint: shown.member.swatch, look: look)
                         .frame(width: shown.isBig ? 420 : 340)
                         .padding(.top, 18)
                 }
@@ -227,8 +238,9 @@ struct PersonPage: View {
             Spacer(minLength: 12)
             Button(action: shown.close) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 20, weight: .bold))
-                    .frame(width: 52, height: 52)
+                    .font(.system(size: shown.isBig ? 24 : 20, weight: .bold))
+                    // A child closes their page too: a target they can hit.
+                    .frame(width: shown.isBig ? 64 : 52, height: shown.isBig ? 64 : 52)
                     .background(look.fill, in: Circle())
                     .contentShape(Circle())
             }
@@ -298,6 +310,8 @@ private struct PersonDay: View {
 private struct PersonToDoList: View {
     let toDo: PersonToDo
     let big: Bool
+    /// The member's colour: the bar, the ticks and the celebration take it.
+    let tint: Color
     let look: FamilyLook
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var celebrating = false
@@ -312,7 +326,7 @@ private struct PersonToDoList: View {
         VStack(alignment: .leading, spacing: big ? 10 : 4) {
             Text(big ? "Chores" : "To-do").font(look.text(big ? 30 : 20, .bold))
                 .padding(.bottom, big ? 6 : 4)
-            if big && progress.total > 0 { ChoreBar(progress: progress, look: look, reduceMotion: reduceMotion) }
+            if big && progress.total > 0 { ChoreBar(progress: progress, tint: tint, look: look, reduceMotion: reduceMotion) }
             // A list longer than the page scrolls inside the card.
             ViewThatFits(in: .vertical) {
                 rows
@@ -322,7 +336,7 @@ private struct PersonToDoList: View {
         .padding(big ? 24 : 18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
-        .overlay { if celebrating { Celebration(look: look, reduceMotion: reduceMotion) } }
+        .overlay { if celebrating { Celebration(tint: tint, look: look, reduceMotion: reduceMotion) } }
         .onChange(of: reading) { [reading] new in
             guard big, celebration.update(from: reading, to: new) else { return }
             Log.toDo.notice("chores: all done, celebrating")
@@ -341,7 +355,7 @@ private struct PersonToDoList: View {
                     HStack(spacing: big ? 16 : 12) {
                         Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: big ? 38 : 26, weight: .regular))
-                            .foregroundColor(item.isDone ? look.mute : look.ink)
+                            .foregroundColor(item.isDone ? (big ? tint : look.mute) : look.ink)
                         Text(item.summary)
                             .font(look.text(big ? 28 : 19, .medium))
                             .strikethrough(item.isDone)
@@ -369,6 +383,7 @@ private struct PersonToDoList: View {
 /// The chores' progress bar: it fills with each tick.
 private struct ChoreBar: View {
     let progress: ChoreProgress
+    let tint: Color
     let look: FamilyLook
     let reduceMotion: Bool
 
@@ -376,8 +391,8 @@ private struct ChoreBar: View {
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { box in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(look.line.opacity(0.18))
-                    Capsule().fill(look.ink)
+                    Capsule().fill(tint.opacity(0.18))
+                    Capsule().fill(tint)
                         .frame(width: box.size.width * progress.fraction)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: progress.fraction)
                 }
@@ -396,6 +411,7 @@ private struct ChoreBar: View {
 /// Shown for a few seconds when the last chore is ticked. Under Reduce
 /// Motion it is a still card; otherwise the stars burst and settle.
 private struct Celebration: View {
+    let tint: Color
     let look: FamilyLook
     let reduceMotion: Bool
     @State private var burst = false
@@ -409,14 +425,14 @@ private struct Celebration: View {
                 ForEach(Self.angles, id: \.self) { angle in
                     Image(systemName: "star.fill")
                         .font(.system(size: 26))
-                        .foregroundColor(look.ink.opacity(0.7))
+                        .foregroundColor(tint.opacity(0.85))
                         .offset(x: burst ? 150 * cos(angle * .pi / 180) : 0,
                                 y: burst ? 150 * sin(angle * .pi / 180) : 0)
                         .opacity(burst ? 0.9 : 0)
                 }
             }
             VStack(spacing: 12) {
-                Image(systemName: "star.fill").font(.system(size: 64))
+                Image(systemName: "star.fill").font(.system(size: 64)).foregroundColor(tint)
                 Text("All done!").font(look.title(40))
             }
             .scaleEffect(reduceMotion || burst ? 1 : 0.6)
@@ -427,8 +443,8 @@ private struct Celebration: View {
     }
 }
 
-/// The person page over the Calendar screen, fed by the calendar and the
-/// member's to-do list (followed while the page is open).
+/// The person page over Home or the Calendar screen, fed by the calendar and
+/// the member's to-do list (`RootView` follows every member's list).
 struct PersonScreen: View {
     let member: FamilyMember
     let family: Family
@@ -447,15 +463,6 @@ struct PersonScreen: View {
                 close: close
             ), look: .of(theme))
         }
-        // Again after a new sign-in: the old follow ends with it.
-        .task(id: Follow(list: member.toDoList, signIn: toDo.generation)) {
-            if let list = member.toDoList { await toDo.follow(list) }
-        }
-    }
-
-    private struct Follow: Equatable {
-        let list: String?
-        let signIn: Int
     }
 
     private func toDoShown(_ list: String) -> PersonToDo {
