@@ -11,6 +11,58 @@
         }
       }
     },
+    "%lld chores left" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chore left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chores left"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "осталось %lld дела"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "осталось %lld дел"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "осталось %lld дело"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "осталось %lld дела"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld DAYS" : {
       "localizations" : {
         "en" : {
@@ -83,12 +135,75 @@
         }
       }
     },
+    "%lld left" : {
+      "comment" : "Chores still open, on a child's button on Home",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld left"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ещё %lld дела"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ещё %lld дел"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ещё %lld дело"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ещё %lld дела"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld min" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld мин"
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld из %2$lld"
           }
         }
       }
@@ -219,6 +334,16 @@
         }
       }
     },
+    "All chores done" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все дела сделаны"
+          }
+        }
+      }
+    },
     "all day" : {
       "localizations" : {
         "ru" : {
@@ -245,6 +370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ВЕСЬ ДЕНЬ"
+          }
+        }
+      }
+    },
+    "All done!" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё готово!"
           }
         }
       }
@@ -520,6 +655,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Источник погоды выбирается в Настройках › Погода."
+          }
+        }
+      }
+    },
+    "Chores" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дела"
+          }
+        }
+      }
+    },
+    "Chores done" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дела выполнены"
+          }
+        }
+      }
+    },
+    "Chores with the progress bar and the celebration show on Big & simple." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дела с полосой прогресса и поздравлением показываются только в режиме «Крупно и просто»."
           }
         }
       }
@@ -1037,12 +1202,12 @@
         }
       }
     },
-    "Family members get a chip on the Calendar screen: a tap shows only their calendars, touch and hold opens their page." : {
+    "Family members get a button on Home that opens their page, and a chip on the Calendar screen that shows only their calendars." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "У каждого в семье есть кнопка на экране «Календарь»: нажатие оставляет только его календари, долгое нажатие открывает его страницу."
+            "value" : "У каждого в семье есть кнопка на главном экране, которая открывает его страницу, и кнопка на экране «Календарь», которая оставляет только его календари."
           }
         }
       }
@@ -1517,6 +1682,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Через %@"
+          }
+        }
+      }
+    },
+    "in %lld hours" : {
+      "comment" : "A child's next event",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld hours"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld часа"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld часов"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld час"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld часа"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "in %lld minutes" : {
+      "comment" : "A child's next event",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld minutes"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld минуты"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld минут"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld минуту"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld минуты"
+                }
+              }
+            }
           }
         }
       }
@@ -2037,6 +2308,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открывается…"
+          }
+        }
+      }
+    },
+    "Opens their page." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает страницу."
           }
         }
       }
@@ -2912,46 +3193,6 @@
         }
       }
     },
-    "Chores" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дела"
-          }
-        }
-      }
-    },
-    "Chores done" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дела выполнены"
-          }
-        }
-      }
-    },
-    "All done!" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Всё готово!"
-          }
-        }
-      }
-    },
-    "%lld of %lld" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld из %2$lld"
-          }
-        }
-      }
-    },
     "To-do" : {
       "localizations" : {
         "ru" : {
@@ -3012,6 +3253,17 @@
         }
       }
     },
+    "today at %@" : {
+      "comment" : "A child's next event",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сегодня в %@"
+          }
+        }
+      }
+    },
     "Tomorrow" : {
       "localizations" : {
         "ru" : {
@@ -3048,6 +3300,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завтра днём"
+          }
+        }
+      }
+    },
+    "tomorrow at %@" : {
+      "comment" : "A child's next event",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "завтра в %@"
           }
         }
       }
@@ -3170,6 +3433,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неизвестно"
+          }
+        }
+      }
+    },
+    "until %@" : {
+      "comment" : "A child's event on now: until when",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "до %@"
+          }
+        }
+      }
+    },
+    "Up next" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дальше"
           }
         }
       }

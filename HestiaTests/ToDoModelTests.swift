@@ -94,6 +94,30 @@ struct ToDoModelTests {
         following.cancel()
     }
 
+    /// The panel follows every member's list at once (#78), so Home's chore
+    /// counts stay live; a list counts only while it is live.
+    @Test func followsSeveralListsAndCountsOnlyLiveOnes() async {
+        let model = ToDoModel(link: link)
+        let following = Task { await model.follow(lists: ["todo.dasha", "todo.semia"]) }
+        await eventually { await Set(link.subscribed) == ["todo.dasha", "todo.semia"] }
+        #expect(model.liveItems(in: "todo.dasha") == nil)
+
+        await link.push(.live([milk, bread]), to: "todo.dasha")
+        await link.push(.live([bread]), to: "todo.semia")
+        await eventually { model.liveItems(in: "todo.semia") == [bread] }
+        #expect(model.liveItems(in: "todo.dasha") == [milk, bread])
+
+        // A tick anywhere shows at once in the count.
+        await model.toggle(milk.uid, in: "todo.dasha")
+        #expect(model.liveItems(in: "todo.dasha")?.first?.isDone == true)
+
+        // Offline: the count goes rather than show a stale one.
+        await link.push(.offline(.unreachable), to: "todo.dasha")
+        await eventually { model.connection(of: "todo.dasha") == .offline }
+        #expect(model.liveItems(in: "todo.dasha") == nil)
+        following.cancel()
+    }
+
     @Test func saysWhyAListShowsNothingOrCannotBeTicked() async {
         let model = ToDoModel(link: link)
         #expect(model.statusMessage(in: "todo.dasha") == String(localized: "Connecting to Home Assistant…"))

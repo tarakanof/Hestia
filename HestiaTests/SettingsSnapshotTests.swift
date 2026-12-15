@@ -13,7 +13,7 @@ import UIKit
 struct SettingsSnapshotTests {
     nonisolated static let names = [
         "settings-pin", "settings-main", "settings-main-full", "settings-family",
-        "settings-member", "settings-member-person-full", "settings-countdowns", "settings-countdown",
+        "settings-member", "settings-member-person-full", "settings-member-standard-list-full", "settings-countdowns", "settings-countdown",
     ]
 
     @Test(arguments: names)
@@ -80,6 +80,16 @@ struct SettingsSnapshotTests {
             return AnyView(NavigationStack {
                 MemberEditor(
                     member: FamilySample.mila, isNew: false,
+                    calendars: calendars, toDo: toDo, people: people, signedIn: false,
+                    onActivity: {}, save: { _ in }, remove: {}
+                )
+            })
+        case "settings-member-standard-list-full":
+            // A list on the standard page: the note says chores need Big & simple (#78).
+            let calendars = await calendarSources.choices()
+            return AnyView(NavigationStack {
+                MemberEditor(
+                    member: FamilySample.dad, isNew: false,
                     calendars: calendars, toDo: toDo, people: people, signedIn: false,
                     onActivity: {}, save: { _ in }, remove: {}
                 )
