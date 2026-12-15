@@ -301,8 +301,12 @@ private struct PersonToDoList: View {
     let look: FamilyLook
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var celebrating = false
+    @State private var celebration = ChoreCelebration()
 
     private var progress: ChoreProgress { ChoreProgress(toDo.items) }
+    private var reading: ChoreCelebration.Reading {
+        .init(progress: progress, live: toDo.canTick, settled: toDo.pending.isEmpty)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: big ? 10 : 4) {
@@ -319,8 +323,9 @@ private struct PersonToDoList: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
         .overlay { if celebrating { Celebration(look: look, reduceMotion: reduceMotion) } }
-        .onChange(of: progress) { [progress] new in
-            guard big, ChoreProgress.finishedTheLast(from: progress, to: new) else { return }
+        .onChange(of: reading) { [reading] new in
+            guard big, celebration.update(from: reading, to: new) else { return }
+            Log.toDo.notice("chores: all done, celebrating")
             celebrating = true
             Task {
                 try? await Task.sleep(nanoseconds: 3_500_000_000)

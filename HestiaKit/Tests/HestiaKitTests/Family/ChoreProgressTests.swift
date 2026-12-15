@@ -30,15 +30,52 @@ struct ChoreProgressTests {
         #expect(ChoreProgress(done: -1, total: -2) == ChoreProgress(done: 0, total: 0))
     }
 
-    @Test func celebratesOnlyTheTickThatFinishesTheLastChore() {
-        let open = ChoreProgress(done: 2, total: 3)
-        let all = ChoreProgress(done: 3, total: 3)
-        #expect(ChoreProgress.finishedTheLast(from: open, to: all))
-        // The page opened on a finished list, or the list just loaded.
-        #expect(!ChoreProgress.finishedTheLast(from: ChoreProgress(done: 0, total: 0), to: all))
-        // Still finished, or untick, or one more chore appeared.
-        #expect(!ChoreProgress.finishedTheLast(from: all, to: all))
-        #expect(!ChoreProgress.finishedTheLast(from: all, to: open))
-        #expect(!ChoreProgress.finishedTheLast(from: open, to: ChoreProgress(done: 2, total: 4)))
+    private typealias Reading = ChoreCelebration.Reading
+    private let partly = ChoreProgress(done: 2, total: 3)
+    private let all = ChoreProgress(done: 3, total: 3)
+
+    private func step(_ celebration: inout ChoreCelebration, _ old: Reading, _ new: Reading) -> Bool {
+        celebration.update(from: old, to: new)
+    }
+
+    private func reading(_ progress: ChoreProgress, live: Bool = true, settled: Bool = true) -> Reading {
+        Reading(progress: progress, live: live, settled: settled)
+    }
+
+    @Test func celebratesOnceTheLastTickIsConfirmed() {
+        var celebration = ChoreCelebration()
+        // The optimistic tick shows complete while HA hasn't answered.
+        #expect(!step(&celebration, reading(partly), reading(all, settled: false)))
+        #expect(step(&celebration, reading(all, settled: false), reading(all)))
+        // Nothing more on later updates.
+        #expect(!step(&celebration, reading(all), reading(all)))
+    }
+
+    @Test func aRefusedTickDoesNotCelebrate() {
+        var celebration = ChoreCelebration()
+        #expect(!step(&celebration, reading(partly), reading(all, settled: false)))
+        #expect(!step(&celebration, reading(all, settled: false), reading(partly)))
+        #expect(!step(&celebration, reading(partly), reading(partly)))
+    }
+
+    @Test func aListThatArrivesCompleteDoesNotCelebrate() {
+        var celebration = ChoreCelebration()
+        // Opened with no items yet.
+        #expect(!step(&celebration, reading(ChoreProgress(done: 0, total: 0), live: false), reading(all)))
+        // Opened on old items, then the first live update shows them done.
+        #expect(!step(&celebration, reading(partly, live: false), reading(all)))
+    }
+
+    @Test func unticksAndNewChoresDoNotCelebrate() {
+        var celebration = ChoreCelebration()
+        #expect(!step(&celebration, reading(all), reading(partly)))
+        #expect(!step(&celebration, reading(partly), reading(ChoreProgress(done: 2, total: 4))))
+    }
+
+    @Test func celebratesAgainAfterTheListIsReopened() {
+        var celebration = ChoreCelebration()
+        #expect(step(&celebration, reading(partly), reading(all)))
+        #expect(!step(&celebration, reading(all), reading(partly)))
+        #expect(step(&celebration, reading(partly), reading(all)))
     }
 }

@@ -22,10 +22,39 @@ public struct ChoreProgress: Equatable, Sendable {
     /// Every chore is ticked (and there is at least one).
     public var isComplete: Bool { total > 0 && done == total }
 
-    /// The tick that finished the last open chore: one that changes a list
-    /// that already had chores from open to complete. A list that arrives
-    /// complete (the page just opened) is not a celebration.
-    public static func finishedTheLast(from old: ChoreProgress, to new: ChoreProgress) -> Bool {
-        old.total > 0 && !old.isComplete && new.isComplete
+}
+
+/// When a chore list earns the celebration: the last open chore ticked while
+/// the list was live, and Home Assistant has accepted that tick. A list that
+/// arrives complete (the page opened on old items, or on a finished list) is
+/// not a celebration, and neither is a tick that HA refused and rolled back.
+public struct ChoreCelebration: Equatable, Sendable {
+    /// What the page shows at one moment.
+    public struct Reading: Equatable, Sendable {
+        public let progress: ChoreProgress
+        /// The list is followed live, so a change is one that happened.
+        public let live: Bool
+        /// No tick is still waiting for HA's answer.
+        public let settled: Bool
+
+        public init(progress: ChoreProgress, live: Bool, settled: Bool) {
+            self.progress = progress
+            self.live = live
+            self.settled = settled
+        }
+    }
+
+    /// A finishing change was seen and waits for HA to confirm it.
+    private var armed = false
+
+    public init() {}
+
+    /// Feeds one change of the page; true when to celebrate now.
+    public mutating func update(from old: Reading, to new: Reading) -> Bool {
+        let finishing = old.live && old.progress.total > 0 && !old.progress.isComplete
+        armed = new.progress.isComplete && new.live && (armed || finishing)
+        guard armed, new.settled else { return false }
+        armed = false
+        return true
     }
 }
