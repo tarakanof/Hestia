@@ -43,13 +43,24 @@ struct PaperCalendar: View {
 private struct PaperCalendarHeader: View {
     let shown: CalendarShown
 
+    private var title: some View {
+        Text(shown.title).font(Paper.serif(40, weight: .regular)).lineLimit(1)
+    }
+
+    private var subtitle: some View {
+        Text(shown.subtitle).font(Paper.text(16)).foregroundColor(Paper.mute).lineLimit(1)
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(shown.title).font(Paper.serif(40, weight: .regular)).lineLimit(1).minimumScaleFactor(0.6)
-                    .layoutPriority(1)
-                Text(shown.subtitle).font(Paper.text(16)).foregroundColor(Paper.mute).lineLimit(1)
-                    .minimumScaleFactor(0.7)
+            // The buttons keep their size; when title and subtitle don't fit
+            // side by side, the subtitle goes under the title (#48, as #44).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) { title; subtitle }
+                VStack(alignment: .leading, spacing: 0) {
+                    title.minimumScaleFactor(0.6)
+                    subtitle.minimumScaleFactor(0.8)
+                }
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
