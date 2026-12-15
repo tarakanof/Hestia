@@ -32,6 +32,9 @@ enum Log {
     /// Home Assistant's to-do lists: condition, counts and statuses. Never
     /// item text, list IDs or names.
     static let toDo = Logger(subsystem: subsystem, category: "ha-todo")
+    /// Home's People column: condition and how many people are where. Never
+    /// names, person IDs or zones.
+    static let people = Logger(subsystem: subsystem, category: "ha-people")
 
     static func haLink(_ event: HAEntityClient.Event) {
         switch event {

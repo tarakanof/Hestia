@@ -270,6 +270,17 @@
         }
       }
     },
+    "Away" : {
+      "comment" : "Where a person is: not at home, nor in a known zone",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не дома"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "ru" : {
@@ -660,6 +671,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось получить списки из Home Assistant."
+          }
+        }
+      }
+    },
+    "Couldn't get the people from Home Assistant." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось получить людей из Home Assistant."
           }
         }
       }
@@ -1124,6 +1145,17 @@
         }
       }
     },
+    "Home" : {
+      "comment" : "Where a person is: at home",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дома"
+          }
+        }
+      }
+    },
     "HOME" : {
       "localizations" : {
         "ru" : {
@@ -1270,6 +1302,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Home Assistant в этой сети"
+          }
+        }
+      }
+    },
+    "Home Assistant Person" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Человек в Home Assistant"
           }
         }
       }
@@ -1507,22 +1549,22 @@
         }
       }
     },
-    "NEXT 24 HOURS" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
-          }
-        }
-      }
-    },
     "Next 7 days" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ближайшие 7 дней"
+          }
+        }
+      }
+    },
+    "NEXT 24 HOURS" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
           }
         }
       }
@@ -1968,6 +2010,26 @@
         }
       }
     },
+    "People come from Home Assistant. Sign in to choose one." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Люди берутся из Home Assistant. Войдите, чтобы выбрать человека."
+          }
+        }
+      }
+    },
+    "Person" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Человек"
+          }
+        }
+      }
+    },
     "Picture" : {
       "localizations" : {
         "ru" : {
@@ -2234,6 +2296,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показано"
+          }
+        }
+      }
+    },
+    "Shown in the People column on Home: at home, away, or the zone they are in." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывается в колонке людей на главной: дома, не дома или в какой зоне."
           }
         }
       }

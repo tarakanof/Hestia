@@ -1,8 +1,8 @@
 import Foundation
 
 /// One person of the household (`CONTEXT.md` › Family member): a name, a
-/// colour, a picture, the calendars that are theirs, a to-do list and a
-/// layout for their page. Set in Settings › Family; kept with the panel
+/// colour, a picture, the calendars that are theirs, a to-do list, a layout
+/// for their page and the Home Assistant person that says where they are. Set in Settings › Family; kept with the panel
 /// settings. Names are personal data: never logged.
 public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
     /// An emoji or one of the SF Symbols Settings offers.
@@ -53,10 +53,12 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
     /// An HA `todo.*` entity.
     public var toDoList: String?
     public var layout: Layout
+    /// An HA `person.*` entity, for Home's People column.
+    public var person: String?
 
     public init(
         id: UUID = UUID(), name: String, color: Int, picture: Picture,
-        calendars: [String] = [], toDoList: String? = nil, layout: Layout = .standard
+        calendars: [String] = [], toDoList: String? = nil, layout: Layout = .standard, person: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -65,10 +67,11 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
         self.calendars = calendars
         self.toDoList = toDoList
         self.layout = layout
+        self.person = person
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, color, picture, calendars, toDoList, layout
+        case id, name, color, picture, calendars, toDoList, layout, person
     }
 
     /// A field this version doesn't have or know (from a later one) gets its
@@ -82,6 +85,7 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
         calendars = (try? values.decodeIfPresent([String].self, forKey: .calendars)) ?? []
         toDoList = try? values.decodeIfPresent(String.self, forKey: .toDoList)
         layout = (try? values.decodeIfPresent(Layout.self, forKey: .layout)) ?? .standard
+        person = try? values.decodeIfPresent(String.self, forKey: .person)
     }
 }
 
@@ -142,8 +146,9 @@ public struct Family: Equatable, Sendable, Codable {
     // MARK: Validation
 
     /// Fit to show: names trimmed and capped (members without one dropped),
-    /// colours in the palette, a known picture, a `todo.*` list, nothing
-    /// repeated, and no more members than there are chips.
+    /// colours in the palette, a known picture, a `todo.*` list, a
+    /// `person.*` entity, nothing repeated, and no more members than there
+    /// are chips.
     public func validated() -> Family {
         var seen = Set<UUID>()
         var valid: [FamilyMember] = []
@@ -154,6 +159,7 @@ public struct Family: Equatable, Sendable, Codable {
             member.picture = member.picture.validated()
             member.calendars = Self.unique(member.calendars)
             if let list = member.toDoList, !(list.hasPrefix("todo.") && list.count > 5) { member.toDoList = nil }
+            if let person = member.person, !FamilyMember.isPersonID(person) { member.person = nil }
             valid.append(member)
             if valid.count == Self.maxMembers { break }
         }

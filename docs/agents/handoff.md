@@ -778,3 +778,42 @@ iPad is the thing to look at.
 
 **Docs updated.** `CONTEXT.md` (Settings, Theme), this file, the vault design
 note.
+
+## People column (#51)
+
+**Summary.** Home's top row ends with a People column: one row per family
+member linked to a Home Assistant `person.*` (Settings › Family › a member ›
+Home Assistant Person). `PersonPlace` (HestiaKit, `Family/People.swift`) reads
+a person's state: `home` is Home, `not_home` Away, any other one-line state
+the zone's name (cut at 32), and unknown, unavailable, missing or malformed a
+dash. `PeopleModel` follows the linked persons over the shared
+`HAEntityClient` (a `subscribe_entities` of its own on the same socket) while
+Home shows, keeps the last places while the link retries, and hides the
+column while signed out. The log has counts by kind only. With
+`-sample-home-assistant`, `SamplePeopleLink` stands in (Mum home, Dad at Work,
+Mila at School, Grandma away).
+
+**Files changed.** `HestiaKit/…/Family/People.swift` (new), `Family.swift`
+(`FamilyMember.person`), `App/PeopleModel.swift` (new),
+`Screens/PeopleColumn.swift` and `Screens/MemberPersonSection.swift` (new),
+`GlanceScreen`, `HomeParts` (the weather's condition shrinks and cuts
+instead of overflowing beside the column), `ThemedScreens`, `RootView`,
+`SettingsSheet`,
+`FamilySettings`, `SampleHomeAssistant`, `Log`, `Localizable.xcstrings`;
+tests `PeopleTests`, `PeopleModelTests`, `PeopleSnapshotTests`, one more
+Settings snapshot.
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh`; snapshots
+with 1, 3 and 5 people looked at in en and ru; in the simulator with
+`-sample-home-assistant`, a member linked to `person.dad` in Settings showed
+on Home as "Dad · Work" and the log had counts only.
+
+**Risks.** Only Frame's Home has the column (Paper and Dial Home are #60).
+Places stay as last sent while the link retries. Beside the rail the weather
+condition is cut ("PARTLY CL…") to make room for the column.
+
+**Next action.** Owner check on the wall iPad with the real `person.*`
+entities (steps in the PR).
+
+**Docs updated.** `CONTEXT.md` (Home, Family member), this file, the vault
+design note.

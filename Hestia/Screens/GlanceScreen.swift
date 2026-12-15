@@ -8,9 +8,12 @@ struct GlanceScreen: View {
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var weather: WeatherModel
     var family = Family()
+    /// Who's home, for the People column.
+    @ObservedObject var people: PeopleModel
     var openWeather: (() -> Void)?
 
     var body: some View {
+        let rows = people.rows(for: family)
         TimelineView(.everyMinute) { context in
             GlanceContent(
                 now: context.date,
@@ -25,9 +28,20 @@ struct GlanceScreen: View {
                 weather: weather.shown(at: context.date),
                 weatherAge: weather.age(at: context.date),
                 family: family,
+                people: rows.isEmpty ? nil : AnyView(PeopleColumn(rows: rows)),
                 openWeather: openWeather
             )
         }
+        // Here, not on the column: it keeps following while the column is
+        // hidden, so it comes back after a new sign-in.
+        .task(id: PeopleFollowing(persons: family.personIDs, generation: people.generation)) {
+            await people.follow(family.personIDs)
+        }
+    }
+
+    private struct PeopleFollowing: Equatable {
+        let persons: [String]
+        let generation: Int
     }
 }
 
@@ -45,7 +59,8 @@ struct GlanceContent: View {
     var weatherAge: WeatherRefresh.Age?
     /// Whose each event is: the initial in its disc, the names on the card.
     var family = Family()
-    /// The People column at the right of the top row (#51); none until then.
+    /// The People column at the right of the top row (#51); none when nobody
+    /// is linked to a Home Assistant person, or while signed out.
     var people: AnyView?
     var openWeather: (() -> Void)?
 
