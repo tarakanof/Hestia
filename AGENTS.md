@@ -92,6 +92,17 @@ server.
 Camera, microphone and Guided Access/Single App Mode need a physical iPad; the
 simulator covers UI and logic only.
 
+Parallel agents each need their own simulator, so `check.sh` runs don't collide.
+Each one grows to 3–5 GB, so manage them only through `scripts/sim.sh`:
+
+```bash
+HESTIA_DESTINATION="id=$(scripts/sim.sh up <area>)" ./scripts/check.sh
+scripts/sim.sh down <area>   # when the slice is done
+scripts/sim.sh prune         # coordinator, after the merges
+```
+
+A coordinator puts `up` and `down` in every brief and runs `prune` at the end.
+
 The wall iPad (iPadOS 16, USB) can't be debugged from Xcode 27. Check it through
 its logs, not by asking the owner to watch it (`docs/testing/device-testing.md`):
 
