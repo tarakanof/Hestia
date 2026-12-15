@@ -166,8 +166,9 @@ struct CalendarShown {
         case .threeDays, .week:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
             // The locale orders the parts: "December 13 – 19", "13 – 19 декабря".
-            var style = Date.IntervalFormatStyle(calendar: calendar).day().month(.wide)
-            style.locale = calendar.locale ?? .current
+            let style = Date.IntervalFormatStyle(
+                locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone
+            ).day().month(.wide)
             return (page.anchor..<last).formatted(style)
         }
     }

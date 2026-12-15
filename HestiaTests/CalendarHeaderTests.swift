@@ -51,13 +51,13 @@ struct CalendarTitleTests {
 
     @Test func oneMonthWeek() throws {
         let start = DateComponents(year: 2026, month: 12, day: 13)
-        #expect(try Self.title("en_US", from: start).hasPrefix("December 13"))
-        #expect(try Self.title("ru_RU", from: start).hasPrefix("13"))
+        #expect(try Self.title("en_US", from: start) == "December 13\u{2009}–\u{2009}19")
+        #expect(try Self.title("ru_RU", from: start) == "13—19 декабря")
     }
 
     @Test func twoMonthWeek() throws {
         let start = DateComponents(year: 2026, month: 11, day: 29)
-        #expect(try Self.title("en_US", from: start).hasPrefix("November 29"))
-        #expect(try Self.title("ru_RU", from: start).hasPrefix("29 ноября"))
+        #expect(try Self.title("en_US", from: start) == "November 29\u{2009}–\u{2009}December 5")
+        #expect(try Self.title("ru_RU", from: start) == "29 ноября\u{2009}—\u{2009}5 декабря")
     }
 }
