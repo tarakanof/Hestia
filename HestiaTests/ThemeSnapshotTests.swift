@@ -251,6 +251,10 @@ struct ThemeSnapshotTests {
         ("paper-person-big", person(.paper, FamilySample.mila)),
         ("dial-person", person(.dial, FamilySample.dad)),
         ("dial-person-big", person(.dial, FamilySample.mila)),
+        ("paper-person-big-all-done", person(.paper, FamilySample.mila, items: FamilySample.items.map {
+            HAToDoItem(uid: $0.uid, summary: $0.summary, status: .completed)
+        })),
+        ("dial-person-big-chores", person(.dial, FamilySample.mila)),
         ("frame-person-big-long-list", person(.frame, FamilySample.mila, items: FamilySample.longList)),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),

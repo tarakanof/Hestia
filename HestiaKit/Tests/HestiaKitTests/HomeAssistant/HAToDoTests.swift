@@ -21,6 +21,18 @@ struct HAToDoTests {
         ])
     }
 
+    /// A chore's schedule line is its description: it is never read, so no
+    /// screen can show it.
+    @Test(arguments: ["каждый день", "пн ср пт", "раз в неделю", "1 числа"])
+    func neverReadsAChoresScheduleLine(_ line: String) throws {
+        let json = JSONValue(text: """
+            {"items": [{"uid": "u1", "summary": "Feed the cat", "status": "needs_action", "description": "\(line)"}]}
+            """)!
+        let items = try HAToDoItem.list(from: json)
+        #expect(items == [HAToDoItem(uid: "u1", summary: "Feed the cat", status: .needsAction)])
+        #expect(!String(describing: items).contains(line))
+    }
+
     @Test(arguments: [
         #"{"items": {"uid": "u1"}}"#,
         #"{"items": null}"#,
