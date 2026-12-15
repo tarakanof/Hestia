@@ -23,6 +23,9 @@ final class PeopleModel: ObservableObject {
 
     /// Places HA hasn't confirmed for this long show as dashes.
     static let staleAfter: TimeInterval = 5 * 60
+    /// Home's clock ticks each minute and passes the minute's start, so the
+    /// date `rows(for:at:)` gets trails the real time by up to this.
+    static let clockStep: TimeInterval = 60
 
     /// What HA sent last for the followed persons. Kept while the link is
     /// down and tries again, until `staleAfter`.
@@ -31,8 +34,8 @@ final class PeopleModel: ObservableObject {
     /// HA's `person.*` entities, for Settings › Family.
     @Published private(set) var catalog = Catalog.idle
     /// Which sign-in the model's data belongs to: `signInChanged` moves it on,
-    /// so work started under an earlier one never publishes. Home keys its
-    /// task on it, so it follows again after a new sign-in.
+    /// so work started under an earlier one never publishes. `RootView` keys
+    /// its follow task on it, so it follows again after a new sign-in.
     @Published private(set) var generation = 0
     /// When the feed stopped being live, after it was: the places shown are
     /// HA's as of then. Nil while live, and before the first live update.
@@ -60,8 +63,10 @@ final class PeopleModel: ObservableObject {
     /// dashes once the link has been down for `staleAfter`.
     func rows(for family: Family, at date: Date) -> [PersonRow] {
         guard connection != .signedOut, !family.personIDs.isEmpty else { return [] }
-        // A clock set back before the loss expires them too, never stretches it.
-        if let lostAt, date < lostAt || date.timeIntervalSince(lostAt) >= Self.staleAfter {
+        // A clock set back before the loss expires them too, never stretches
+        // it; a date from the minute the link dropped in is just Home's tick.
+        if let lostAt, date.timeIntervalSince(lostAt) < -Self.clockStep
+            || date.timeIntervalSince(lostAt) >= Self.staleAfter {
             return family.people([:])
         }
         return family.people(states)

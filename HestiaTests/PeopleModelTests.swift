@@ -162,6 +162,23 @@ struct PeopleModelTests {
         following.cancel()
     }
 
+    /// Home's clock ticks each minute: a loss partway through the minute
+    /// keeps the places, not a minute of dashes on every blip.
+    @Test func aLossLaterInTheMinuteKeepsThePlaces() async {
+        let minute = Date(timeIntervalSince1970: 1_797_206_400)
+        let lost = minute.addingTimeInterval(37)
+        let model = PeopleModel(link: link, now: { lost })
+        let following = Task { await model.follow(family.personIDs) }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live(["person.anna": person("person.anna", "home")]))
+        await eventually { model.connection == .live }
+        await link.push(.connecting)
+        await eventually { model.connection == .connecting }
+
+        #expect(model.rows(for: family, at: minute).map(\.place) == [.home, .unknown])
+        following.cancel()
+    }
+
     /// A new list of persons starts a new follow; an update the old one
     /// already had on its way must not overwrite the new one's.
     @Test func anUpdateFromASupersededFollowIsDropped() async {
