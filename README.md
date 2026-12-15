@@ -21,7 +21,7 @@ See [AGENTS.md](AGENTS.md) for how work is done here, and
 Requirements: Xcode 26 or later. The app targets iPadOS 16.
 
 ```bash
-git config core.hooksPath .githooks              # secret scanning, once per clone
+git config core.hooksPath .githooks              # secret scan + cleanup, once per clone
 cp Config/Local.xcconfig.example Config/Local.xcconfig   # set DEVELOPMENT_TEAM
 ./scripts/check.sh                               # HestiaKit + app tests
 open Hestia.xcodeproj

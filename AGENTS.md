@@ -80,8 +80,8 @@ server.
   stored or sent anywhere, except audio streamed to the user's own Home Assistant
   during an Assist conversation.
 - Dependency / supply-chain: pin and review new dependencies.
-- Secret scanning: enable the pre-commit hook once per clone:
-  `git config core.hooksPath .githooks` (needs gitleaks).
+- Secret scanning: enable the hooks once per clone (pre-commit secret scan,
+  post-merge cleanup): `git config core.hooksPath .githooks` (needs gitleaks).
 
 ## Build & test
 
@@ -102,6 +102,13 @@ scripts/sim.sh prune         # coordinator, after the merges
 ```
 
 A coordinator puts `up` and `down` in every brief and runs `prune` at the end.
+
+Cleanup after merges is automatic. GitHub deletes a PR's branch when it merges.
+The `.githooks/post-merge` hook runs `scripts/tidy.sh` after every pull into
+`main`: it prunes stale worktree records, deletes local branches merged into
+`main` (except `gh-pages` and `prototype/*`), and deletes Hestia simulators idle
+for 24 hours. Run `scripts/tidy.sh` by hand any time. With `pull.rebase` the hook
+does not run.
 
 The wall iPad (iPadOS 16, USB) can't be debugged from Xcode 27. Check it through
 its logs, not by asking the owner to watch it (`docs/testing/device-testing.md`):

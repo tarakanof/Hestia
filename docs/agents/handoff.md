@@ -23,7 +23,8 @@ Glance layout until the Calendar screens (Agenda / Week / Month, #6 part 2) exis
 - Device loop: `docs/testing/device-testing.md` and `scripts/device.sh`
   (build, install, stream and collect the iPad's logs; #15)
 - Parallel agents: one `Hestia <area>` simulator each, through `scripts/sim.sh`
-  (`up`, `down`, `prune`); see AGENTS.md → Build & test
+  (`up`, `down`, `prune`); `scripts/tidy.sh` (post-merge hook) removes merged
+  branches, stale worktrees and idle simulators; see AGENTS.md → Build & test
 
 ## Settings (#8 part 1)
 
