@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# After a pull into main, remove merged branches, stale worktree records and
+# simulators idle for a day (scripts/tidy.sh). Never blocks the merge.
+#
+# Activate once per clone:   git config core.hooksPath .githooks
+[ "$(git branch --show-current)" = "main" ] || exit 0
+./scripts/tidy.sh || echo "tidy.sh failed; run it by hand" >&2
+exit 0
