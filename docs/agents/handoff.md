@@ -787,9 +787,14 @@ Home Assistant Person). `PersonPlace` (HestiaKit, `Family/People.swift`) reads
 a person's state: `home` is Home, `not_home` Away, any other one-line state
 the zone's name (cut at 32), and unknown, unavailable, missing or malformed a
 dash. `PeopleModel` follows the linked persons over the shared
-`HAEntityClient` (a `subscribe_entities` of its own on the same socket) while
-Home shows, keeps the last places while the link retries, and hides the
-column while signed out. The log has counts by kind only. With
+`HAEntityClient` (a `subscribe_entities` of its own on the same socket) from
+`RootView`, keyed on the persons and the sign-in, not from Home: Home comes
+back with every walk-by, and each new subscription after a refused token
+would cost two failed logins. A refusal stops it until the sign-in changes.
+It keeps the last places while the link retries, shows dashes once the link
+has been down for 5 minutes (`lostAt`, compared with Home's minute clock),
+and hides the column while signed out. Six to eight rows get a compact
+layout. The log has counts by kind only. With
 `-sample-home-assistant`, `SamplePeopleLink` stands in (Mum home, Dad at Work,
 Mila at School, Grandma away).
 
@@ -809,7 +814,9 @@ with 1, 3 and 5 people looked at in en and ru; in the simulator with
 on Home as "Dad · Work" and the log had counts only.
 
 **Risks.** Only Frame's Home has the column (Paper and Dial Home are #60).
-Places stay as last sent while the link retries. Beside the rail the weather
+Places stay as last sent for up to 5 minutes while the link retries; a
+suspension the feed doesn't see (Hestia not in front) isn't counted. The
+People feed keeps one WebSocket open while signed in. Beside the rail the weather
 condition is cut ("PARTLY CL…") to make room for the column.
 
 **Next action.** Owner check on the wall iPad with the real `person.*`

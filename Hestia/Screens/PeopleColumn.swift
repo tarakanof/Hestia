@@ -8,14 +8,16 @@ import SwiftUI
 struct PeopleColumn: View {
     let rows: [PersonRow]
 
-    /// Five rows fit beside the clock.
-    private static let rowHeight: CGFloat = 34
+    /// Five rows fit beside the clock; six to eight (`Family.maxMembers`)
+    /// take smaller ones in the same height.
+    static let roomy = 5
 
     var body: some View {
+        let compact = rows.count > Self.roomy
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
-                PersonPlaceRow(row: row)
-                    .frame(height: Self.rowHeight)
+                PersonPlaceRow(row: row, compact: compact)
+                    .frame(height: compact ? 21 : 34)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -24,17 +26,18 @@ struct PeopleColumn: View {
 
 private struct PersonPlaceRow: View {
     let row: PersonRow
+    let compact: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            PlaceDisc(member: row.member, isHome: row.place == .home)
+        HStack(spacing: compact ? 8 : 10) {
+            PlaceDisc(member: row.member, isHome: row.place == .home, size: compact ? 18 : 26)
             Text(verbatim: row.member.name)
-                .font(Frame.text(19))
+                .font(Frame.text(compact ? 15 : 19))
                 .lineLimit(1)
             Spacer(minLength: 6)
             // Where they are wins over a long name: a long zone is cut first.
             Text(verbatim: row.place.shortLabel)
-                .font(Frame.text(15, weight: .medium))
+                .font(Frame.text(compact ? 13 : 15, weight: .medium))
                 .foregroundColor(Frame.mute)
                 .lineLimit(1)
                 .fixedSize()
@@ -49,7 +52,7 @@ private struct PersonPlaceRow: View {
 private struct PlaceDisc: View {
     let member: FamilyMember
     let isHome: Bool
-    private let size: CGFloat = 26
+    let size: CGFloat
 
     var body: some View {
         let initial = member.name.first.map { String($0).uppercased() } ?? ""
@@ -57,7 +60,7 @@ private struct PlaceDisc: View {
             if isHome {
                 Circle().fill(member.swatch)
             } else {
-                Circle().strokeBorder(member.swatch, lineWidth: 2.5)
+                Circle().strokeBorder(member.swatch, lineWidth: size / 10)
             }
             Text(verbatim: initial)
                 .font(.system(size: size * 0.5, weight: .heavy))
@@ -93,6 +96,7 @@ enum PeopleSample {
     static let names: [(String, Int, PersonPlace)] = [
         ("Mum", 1, .home), ("Dad", 0, .zone("Work")), ("Mila", 2, .home),
         ("Grandma", 4, .away), ("Leo", 3, .unknown),
+        ("Grandpa", 5, .home), ("Nina", 6, .zone("School")), ("Oscar", 7, .away),
     ]
 
     static func rows(_ count: Int) -> [PersonRow] {

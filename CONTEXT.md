@@ -49,8 +49,12 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **People** column: one row per family member linked to a Home Assistant
   person, their initial in a disc of their colour (filled while home, a ring
   while not), the name, and Home, Away, the zone's name, or a dash when HA
-  doesn't say. It follows the persons live over the buttons' WebSocket while
-  Home shows, and is left out while signed out or with nobody linked. Under a thick rule, on the left: the
+  doesn't say, or when the link has been down for five minutes. Up to five
+  rows, then smaller rows for six to eight. It follows the persons live over
+  the buttons' WebSocket for as long as the panel is signed in (not only
+  while Home shows, so a walk-by never resubscribes), stops for good when HA
+  refuses the sign-in twice, and is left out while signed out or with nobody
+  linked. Under a thick rule, on the left: the
   current or next event as a big card in its colour ("Now, 20 min left",
   "In 2 h", "Tomorrow, 09:00"), whose it is (a member by their calendar,
   **Everyone** for a shared one) and the day's timeline from 3 to 21 with NOW

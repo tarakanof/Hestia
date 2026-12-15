@@ -5,7 +5,7 @@ import UIKit
 @testable import Hestia
 
 /// Draws Frame's Home with the People column (#51) at the wall iPad's size
-/// (1024 × 768 points) at 14:35: 1, 3 and 5 people, beside the rail as
+/// (1024 × 768 points) at 14:35: 1, 3, 5 and 8 people, beside the rail as
 /// Active's Today, and with names and zones too long for the column. With
 /// `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` the pictures are written there,
 /// as in `ThemeSnapshotTests`.
@@ -18,7 +18,8 @@ struct PeopleSnapshotTests {
     }
 
     nonisolated static let names = [
-        "frame-glance-people-1", "frame-glance-people-3", "frame-glance-people-5",
+        "frame-glance-people-1", "frame-glance-people-3", "frame-glance-people-5", "frame-glance-people-8",
+        "rail-frame-today-people-8",
         "rail-frame-today-people-5", "rail-frame-today-people-long",
     ]
 
@@ -55,6 +56,8 @@ struct PeopleSnapshotTests {
         case "frame-glance-people-1": home(PeopleSample.rows(1))
         case "frame-glance-people-3": home(PeopleSample.rows(3))
         case "frame-glance-people-5": home(PeopleSample.rows(5))
+        case "frame-glance-people-8": home(PeopleSample.rows(8))
+        case "rail-frame-today-people-8": rail(home(PeopleSample.rows(8)))
         case "rail-frame-today-people-5": rail(home(PeopleSample.rows(5)))
         case "rail-frame-today-people-long": rail(home(long))
         default: nil

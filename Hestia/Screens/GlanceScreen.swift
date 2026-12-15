@@ -8,13 +8,13 @@ struct GlanceScreen: View {
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var weather: WeatherModel
     var family = Family()
-    /// Who's home, for the People column.
+    /// Who's home, for the People column (`RootView` keeps it following).
     @ObservedObject var people: PeopleModel
     var openWeather: (() -> Void)?
 
     var body: some View {
-        let rows = people.rows(for: family)
         TimelineView(.everyMinute) { context in
+            let rows = people.rows(for: family, at: context.date)
             GlanceContent(
                 now: context.date,
                 access: calendar.access,
@@ -32,16 +32,6 @@ struct GlanceScreen: View {
                 openWeather: openWeather
             )
         }
-        // Here, not on the column: it keeps following while the column is
-        // hidden, so it comes back after a new sign-in.
-        .task(id: PeopleFollowing(persons: family.personIDs, generation: people.generation)) {
-            await people.follow(family.personIDs)
-        }
-    }
-
-    private struct PeopleFollowing: Equatable {
-        let persons: [String]
-        let generation: Int
     }
 }
 

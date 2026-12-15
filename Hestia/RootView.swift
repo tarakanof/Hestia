@@ -155,6 +155,11 @@ struct RootView: View {
         .task {
             if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
         }
+        // Here, not on Home: Home comes and goes with every walk-by, and each
+        // new subscription after a refused token costs two failed logins.
+        .task(id: PeopleFollowing(persons: panelSettings.settings.family.personIDs, generation: people.generation)) {
+            await people.follow(panelSettings.settings.family.personIDs)
+        }
         .task(id: homeAssistant.status) {
             await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
         }
@@ -342,6 +347,13 @@ struct RootView: View {
             presence.brightnessChanged()
         }
     }
+}
+
+/// What the People feed follows: a new list of persons or a new sign-in
+/// starts it again.
+private struct PeopleFollowing: Equatable {
+    let persons: [String]
+    let generation: Int
 }
 
 #Preview {
