@@ -16,6 +16,7 @@ struct RootView: View {
     @StateObject private var homeAssistant: HomeAssistantModel
     @StateObject private var haButtons: HAButtonsModel
     @StateObject private var toDo: ToDoModel
+    @StateObject private var people: PeopleModel
     @StateObject private var haDashboard: HADashboardModel
     @StateObject private var weather: WeatherModel
     @StateObject private var panelFeed = PanelFeed()
@@ -48,7 +49,7 @@ struct RootView: View {
             ? HomeAssistantModel(session: session, web: SystemWebSignIn())
             : HomeAssistantModel.live(session: session, transport: Self.transport)
         _homeAssistant = StateObject(wrappedValue: homeAssistant)
-        // One WebSocket link for the buttons and the to-do lists.
+        // One WebSocket link for the buttons, the to-do lists and the people.
         let link = HAEntityClient(
             server: { await session.server },
             makeSocket: { server in
@@ -68,6 +69,11 @@ struct RootView: View {
         ))
         _toDo = StateObject(wrappedValue: ToDoModel(
             link: link,
+            onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
+        ))
+        _people = StateObject(wrappedValue: PeopleModel(
+            // The pretend HA has no WebSocket: its people come from samples.
+            link: DebugOptions.current.sampleHomeAssistant ? SamplePeopleLink() : link,
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
         _haDashboard = StateObject(wrappedValue: HADashboardModel(
@@ -107,6 +113,7 @@ struct RootView: View {
             if status != .signingIn {
                 haButtons.signInChanged()
                 toDo.signInChanged()
+                people.signInChanged()
             }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
@@ -147,6 +154,11 @@ struct RootView: View {
         .task { await presence.run() }
         .task {
             if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
+        }
+        // Here, not on Home: Home comes and goes with every walk-by, and each
+        // new subscription after a refused token costs two failed logins.
+        .task(id: PeopleFollowing(persons: panelSettings.settings.family.personIDs, generation: people.generation)) {
+            await people.follow(panelSettings.settings.family.personIDs)
         }
         .task(id: homeAssistant.status) {
             await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
@@ -226,7 +238,8 @@ struct RootView: View {
         case .glance:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                family: panelSettings.settings.family, countdowns: panelSettings.settings.countdowns
+                family: panelSettings.settings.family, people: people,
+                countdowns: panelSettings.settings.countdowns
             )
         case .active:
             RailLayout(rail: PanelRail(selected: model.screen, show: model.show, openSettings: openSettings)) {
@@ -275,7 +288,7 @@ struct RootView: View {
     private var settings: some View {
         SettingsSheet(
             lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
-            panel: panelSettings, haButtons: haButtons, toDo: toDo, haDashboard: haDashboard,
+            panel: panelSettings, haButtons: haButtons, toDo: toDo, people: people, haDashboard: haDashboard,
             weather: weather,
             onActivity: { settingsIdle?.activity(at: Date()) },
             calendarSources: Self.calendarSources,
@@ -292,7 +305,8 @@ struct RootView: View {
         case .today, .weather:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                family: panelSettings.settings.family, countdowns: panelSettings.settings.countdowns,
+                family: panelSettings.settings.family, people: people,
+                countdowns: panelSettings.settings.countdowns,
                 openWeather: { model.show(.weather) }
             )
         case .calendar:
@@ -336,6 +350,13 @@ struct RootView: View {
             presence.brightnessChanged()
         }
     }
+}
+
+/// What the People feed follows: a new list of persons or a new sign-in
+/// starts it again.
+private struct PeopleFollowing: Equatable {
+    let persons: [String]
+    let generation: Int
 }
 
 #Preview {

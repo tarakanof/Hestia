@@ -811,3 +811,49 @@ wall iPad. Titles are personal: only the count is logged.
 **Follow-ups.** Paper and Dial have no Countdown card (Frame first).
 
 **Docs updated.** `CONTEXT.md` (Home, Countdown), this file.
+
+## People column (#51)
+
+**Summary.** Home's top row ends with a People column: one row per family
+member linked to a Home Assistant `person.*` (Settings › Family › a member ›
+Home Assistant Person). `PersonPlace` (HestiaKit, `Family/People.swift`) reads
+a person's state: `home` is Home, `not_home` Away, any other one-line state
+the zone's name (cut at 32), and unknown, unavailable, missing or malformed a
+dash. `PeopleModel` follows the linked persons over the shared
+`HAEntityClient` (a `subscribe_entities` of its own on the same socket) from
+`RootView`, keyed on the persons and the sign-in, not from Home: Home comes
+back with every walk-by, and each new subscription after a refused token
+would cost two failed logins. A refusal stops it until the sign-in changes.
+It keeps the last places while the link retries, shows dashes once the link
+has been down for 5 minutes (`lostAt`, compared with Home's minute clock),
+and hides the column while signed out. Six to eight rows get a compact
+layout. The log has counts by kind only. With
+`-sample-home-assistant`, `SamplePeopleLink` stands in (Mum home, Dad at Work,
+Mila at School, Grandma away).
+
+**Files changed.** `HestiaKit/…/Family/People.swift` (new), `Family.swift`
+(`FamilyMember.person`), `App/PeopleModel.swift` (new),
+`Screens/PeopleColumn.swift` and `Screens/MemberPersonSection.swift` (new),
+`GlanceScreen`, `HomeParts` (the weather's condition shrinks and cuts
+instead of overflowing beside the column), `ThemedScreens`, `RootView`,
+`SettingsSheet`,
+`FamilySettings`, `SampleHomeAssistant`, `Log`, `Localizable.xcstrings`;
+tests `PeopleTests`, `PeopleModelTests`, `PeopleSnapshotTests`, one more
+Settings snapshot.
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh`; snapshots
+with 1, 3 and 5 people looked at in en and ru; in the simulator with
+`-sample-home-assistant`, a member linked to `person.dad` in Settings showed
+on Home as "Dad · Work" and the log had counts only.
+
+**Risks.** Only Frame's Home has the column (Paper and Dial Home are #60).
+Places stay as last sent for up to 5 minutes while the link retries; a
+suspension the feed doesn't see (Hestia not in front) isn't counted. The
+People feed keeps one WebSocket open while signed in. Beside the rail the weather
+condition is cut ("PARTLY CL…") to make room for the column.
+
+**Next action.** Owner check on the wall iPad with the real `person.*`
+entities (steps in the PR).
+
+**Docs updated.** `CONTEXT.md` (Home, Family member), this file, the vault
+design note.
