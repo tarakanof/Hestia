@@ -118,4 +118,16 @@ struct CountdownTests {
         let list = (0..<30).map { Countdown(title: "n\($0)", day: christmas) }
         #expect(Countdowns.validated(list).count == Countdown.maxCount)
     }
+
+    @Test func theIPadsOwnCalendarDoesNotChangeTheDay() {
+        var hebrew = Calendar(identifier: .hebrew)
+        hebrew.timeZone = TimeZone(identifier: "Europe/Belgrade")!
+        let belgrade = calendar("Europe/Belgrade")
+        let now = moment(2026, 12, 15, 14, in: belgrade)
+        let countdown = Countdown(title: "Christmas", day: christmas)
+
+        #expect(countdown.daysLeft(now: now, calendar: hebrew) == 10)
+        #expect(CountdownDay(moment(2026, 12, 25, 9, in: belgrade), calendar: hebrew) == christmas)
+        #expect(Countdowns.validated([countdown]).count == 1)
+    }
 }

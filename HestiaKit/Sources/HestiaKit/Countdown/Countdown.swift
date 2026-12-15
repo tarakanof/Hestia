@@ -1,7 +1,9 @@
 import Foundation
 
-/// A day on the calendar, with no time of day and no time zone: "25 December
-/// 2026" is the same day wherever the panel is.
+/// A day on the Gregorian calendar, with no time of day and no time zone:
+/// "25 December 2026" is the same day wherever the panel is. The iPad's own
+/// calendar (Hebrew, Buddhist…) only supplies the time zone, so a saved day
+/// means the same thing whichever calendar the iPad is set to.
 public struct CountdownDay: Equatable, Hashable, Sendable, Codable, Comparable {
     public var year: Int
     public var month: Int
@@ -13,9 +15,9 @@ public struct CountdownDay: Equatable, Hashable, Sendable, Codable, Comparable {
         self.day = day
     }
 
-    /// The day `date` falls on in `calendar`.
+    /// The day `date` falls on in `calendar`'s time zone.
     public init(_ date: Date, calendar: Calendar) {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let parts = Self.gregorian(like: calendar).dateComponents([.year, .month, .day], from: date)
         self.init(year: parts.year ?? 2000, month: parts.month ?? 1, day: parts.day ?? 1)
     }
 
@@ -23,9 +25,16 @@ public struct CountdownDay: Equatable, Hashable, Sendable, Codable, Comparable {
         (a.year, a.month, a.day) < (b.year, b.month, b.day)
     }
 
-    /// Noon of the day in `calendar` (nil for a day that doesn't exist, like
+    static func gregorian(like calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+
+    /// Noon of the day in `calendar`'s time zone (nil for a day that doesn't exist, like
     /// 31 February). Noon keeps clear of daylight-saving jumps at midnight.
     public func date(in calendar: Calendar) -> Date? {
+        let calendar = Self.gregorian(like: calendar)
         var parts = DateComponents(year: year, month: month, day: day, hour: 12)
         parts.calendar = calendar
         guard let date = calendar.date(from: parts),
@@ -60,7 +69,7 @@ public struct Countdown: Equatable, Identifiable, Sendable, Codable {
         guard let target = day.date(in: calendar),
               let today = CountdownDay(now, calendar: calendar).date(in: calendar)
         else { return nil }
-        return calendar.dateComponents([.day], from: today, to: target).day
+        return CountdownDay.gregorian(like: calendar).dateComponents([.day], from: today, to: target).day
     }
 }
 
