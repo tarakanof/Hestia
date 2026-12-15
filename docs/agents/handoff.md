@@ -281,6 +281,11 @@ shrink to 75 % before they cut off. Not yet seen on the wall iPad.
 
 **Docs updated.** `CONTEXT.md` (Home, Glance), this file.
 
+**Next-event card (#79).** The card's 3–21 bar is always today's
+(`HomeLayout.cardTimeline`): an event on another day is named by the line over
+its title and gets no pill. Tests: `HomeCardTimelineTests`, the
+`frame-glance-tomorrow-afternoon` snapshot. Simulator only; no owner step.
+
 ## Weather window (#54)
 
 **Summary.** The Weather screen is gone; a tap on Home's weather opens a

@@ -119,6 +119,36 @@ struct HomeTimelineTests {
     }
 }
 
+struct HomeCardTimelineTests {
+    private func days(_ events: [CalendarEvent], now: Date) -> [AgendaDay] {
+        Agenda.days(events, now: now, count: 2, calendar: utc)
+    }
+
+    @Test func marksOnlyTodaysEvents() {
+        let swim = event("Swimming", at(16, 30), at(17, 30))
+        let capoeira = event("Capoeira", at(19, day: 1), at(20, day: 1))
+
+        let today = HomeLayout.cardTimeline(days([swim, capoeira], now: at(14)), now: at(14), calendar: utc)
+        #expect(today.pills.map(\.id) == ["Swimming"])
+
+        let dentist = event("Dentist", at(9), at(10))
+        let tomorrow = HomeLayout.cardTimeline(days([dentist, capoeira], now: at(14)), now: at(14), calendar: utc)
+        #expect(tomorrow.pills.map(\.id) == ["Dentist"])
+        #expect(close(tomorrow.now, 11.0 / 18))
+    }
+
+    @Test func drawsAnEmptyTodayWithoutItsDay() {
+        let tomorrow = Agenda.days(
+            [event("Capoeira", at(19, day: 1), at(20, day: 1))], from: at(0, day: 1), count: 1, now: at(14), calendar: utc
+        )
+
+        let line = HomeLayout.cardTimeline(tomorrow, now: at(14), calendar: utc)
+
+        #expect(line.pills.isEmpty)
+        #expect(close(line.now, 11.0 / 18))
+    }
+}
+
 struct HomeHoursTests {
     private func hour(_ h: Int, _ temperature: Double, _ condition: WeatherCondition = .cloudy, chance: Double? = nil) -> HourForecast {
         HourForecast(date: at(h), temperature: temperature, condition: condition, precipitationChance: chance)
