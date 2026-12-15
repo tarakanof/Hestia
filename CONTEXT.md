@@ -141,6 +141,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **person page**: today and the next days from their calendars, and their
   to-do list, tickable. Big & simple shows two days, only their own events
   and nothing already over, in larger type.
+  On big & simple the to-do list is **chores**: a progress bar (done ÷ all
+  items) and a short celebration when the last open one is ticked (a still
+  card under Reduce Motion). A chore's schedule line (its HA description) is
+  never read or shown; Home Assistant reopens the done chores
+  (`docs/chores.md`).
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. They stay on the Calendar, faded, while a
   member's chip is on; calendars that are neither the member's nor shared

@@ -299,11 +299,20 @@ private struct PersonToDoList: View {
     let toDo: PersonToDo
     let big: Bool
     let look: FamilyLook
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var celebrating = false
+    @State private var celebration = ChoreCelebration()
+
+    private var progress: ChoreProgress { ChoreProgress(toDo.items) }
+    private var reading: ChoreCelebration.Reading {
+        .init(progress: progress, live: toDo.canTick, settled: toDo.pending.isEmpty)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: big ? 10 : 4) {
-            Text("To-do").font(look.text(big ? 30 : 20, .bold))
+            Text(big ? "Chores" : "To-do").font(look.text(big ? 30 : 20, .bold))
                 .padding(.bottom, big ? 6 : 4)
+            if big && progress.total > 0 { ChoreBar(progress: progress, look: look, reduceMotion: reduceMotion) }
             // A list longer than the page scrolls inside the card.
             ViewThatFits(in: .vertical) {
                 rows
@@ -313,6 +322,16 @@ private struct PersonToDoList: View {
         .padding(big ? 24 : 18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+        .overlay { if celebrating { Celebration(look: look, reduceMotion: reduceMotion) } }
+        .onChange(of: reading) { [reading] new in
+            guard big, celebration.update(from: reading, to: new) else { return }
+            Log.toDo.notice("chores: all done, celebrating")
+            celebrating = true
+            Task {
+                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                celebrating = false
+            }
+        }
     }
 
     private var rows: some View {
@@ -344,6 +363,67 @@ private struct PersonToDoList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The chores' progress bar: it fills with each tick.
+private struct ChoreBar: View {
+    let progress: ChoreProgress
+    let look: FamilyLook
+    let reduceMotion: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { box in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(look.line.opacity(0.18))
+                    Capsule().fill(look.ink)
+                        .frame(width: box.size.width * progress.fraction)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: progress.fraction)
+                }
+            }
+            .frame(height: 22)
+            Text("\(progress.done) of \(progress.total)")
+                .font(look.text(20, .semibold)).foregroundColor(look.mute).monospacedDigit()
+        }
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Chores done"))
+        .accessibilityValue(Text("\(progress.done) of \(progress.total)"))
+    }
+}
+
+/// Shown for a few seconds when the last chore is ticked. Under Reduce
+/// Motion it is a still card; otherwise the stars burst and settle.
+private struct Celebration: View {
+    let look: FamilyLook
+    let reduceMotion: Bool
+    @State private var burst = false
+
+    private static let angles = Array(stride(from: 0.0, to: 360.0, by: 45.0))
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16).fill(look.background.opacity(0.94))
+            if !reduceMotion {
+                ForEach(Self.angles, id: \.self) { angle in
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 26))
+                        .foregroundColor(look.ink.opacity(0.7))
+                        .offset(x: burst ? 150 * cos(angle * .pi / 180) : 0,
+                                y: burst ? 150 * sin(angle * .pi / 180) : 0)
+                        .opacity(burst ? 0.9 : 0)
+                }
+            }
+            VStack(spacing: 12) {
+                Image(systemName: "star.fill").font(.system(size: 64))
+                Text("All done!").font(look.title(40))
+            }
+            .scaleEffect(reduceMotion || burst ? 1 : 0.6)
+        }
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.6)) { burst = true } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("All done!"))
     }
 }
 

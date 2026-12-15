@@ -41,7 +41,8 @@ struct ThemeSnapshotTests {
         "dial-agenda", "dial-week", "dial-month", "paper-calendar-off", "dial-calendar-off",
         "frame-week-family", "frame-three-days-filtered", "paper-week-filtered", "dial-agenda-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
-        "dial-person", "dial-person-big", "frame-person-big-long-list",
+        "dial-person", "dial-person-big", "paper-person-big-all-done", "dial-person-big-chores",
+        "frame-person-big-long-list",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
         "rail-frame-today", "rail-frame-today-now", "rail-frame-today-no-events",
         "rail-frame-weather", "rail-frame-weather-dry", "rail-frame-weather-negative",
@@ -274,6 +275,10 @@ struct ThemeSnapshotTests {
         ("paper-person-big", person(.paper, FamilySample.mila)),
         ("dial-person", person(.dial, FamilySample.dad)),
         ("dial-person-big", person(.dial, FamilySample.mila)),
+        ("paper-person-big-all-done", person(.paper, FamilySample.mila, items: FamilySample.items.map {
+            HAToDoItem(uid: $0.uid, summary: $0.summary, status: .completed)
+        })),
+        ("dial-person-big-chores", person(.dial, FamilySample.mila)),
         ("frame-person-big-long-list", person(.frame, FamilySample.mila, items: FamilySample.longList)),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),

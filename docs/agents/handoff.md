@@ -881,3 +881,16 @@ entities (steps in the PR).
 
 **Docs updated.** `CONTEXT.md` (Home, Family member), this file, the vault
 design note.
+
+## Chores (#39)
+
+On a big & simple person page the to-do list is chores: `ChoreProgress`
+(HestiaKit `Family/`), a progress bar and a celebration (`FamilyViews.swift`;
+still under Reduce Motion). The schedule line (item description) is never
+parsed or shown (`HAToDoTests`). Reset is a Home Assistant automation, not
+Hestia. Owner guide: `docs/chores.md`.
+
+- Tests: `ChoreProgressTests`, `HAToDoTests`, person snapshots.
+- Risks: celebration timing and look untried on the iPad; owner check with
+  Даша's real list still open (`todo.dasha` is empty until the owner adds chores).
+- **Next action:** owner adds chores to `todo.dasha` and checks the page on the wall iPad.
