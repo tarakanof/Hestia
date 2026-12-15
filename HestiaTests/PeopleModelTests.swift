@@ -6,7 +6,8 @@ import Testing
 /// Plays Home Assistant's side of the link: the test pushes feed updates.
 private actor FakeLink: HAEntityLink {
     private(set) var subscribed: [[String]] = []
-    private var feed: AsyncStream<HAEntityFeed>.Continuation?
+    /// Every subscription's feed, oldest first.
+    private var feeds: [AsyncStream<HAEntityFeed>.Continuation] = []
     private var catalog: Result<[HAEntityState], HALinkError> = .success([])
 
     func states() async throws -> [HAEntityState] { try catalog.get() }
@@ -16,11 +17,14 @@ private actor FakeLink: HAEntityLink {
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
         subscribed.append(entityIDs)
         let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
-        feed = continuation
+        feeds.append(continuation)
         return stream
     }
 
-    func push(_ update: HAEntityFeed) { feed?.yield(update) }
+    /// To the newest subscription, or to the one at `index`.
+    func push(_ update: HAEntityFeed, to index: Int? = nil) {
+        (index.map { feeds[$0] } ?? feeds.last)?.yield(update)
+    }
     func set(catalog: Result<[HAEntityState], HALinkError>) { self.catalog = catalog }
 }
 
@@ -141,6 +145,39 @@ struct PeopleModelTests {
         await eventually { model.connection == .live }
         #expect(model.rows(for: family, at: now).map(\.place) == [.away, .unknown])
         following.cancel()
+    }
+
+    /// A clock set backwards must not keep old places on the wall.
+    @Test func aClockSetBackwardsExpiresThePlaces() async {
+        let lost = Date(timeIntervalSince1970: 1_797_206_400)
+        let model = PeopleModel(link: link, now: { lost })
+        let following = Task { await model.follow(family.personIDs) }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live(["person.anna": person("person.anna", "home")]))
+        await eventually { model.connection == .live }
+        await link.push(.offline(.unreachable))
+        await eventually { model.connection == .offline }
+
+        #expect(model.rows(for: family, at: lost.addingTimeInterval(-3600)).map(\.place) == [.unknown, .unknown])
+        following.cancel()
+    }
+
+    /// A new list of persons starts a new follow; an update the old one
+    /// already had on its way must not overwrite the new one's.
+    @Test func anUpdateFromASupersededFollowIsDropped() async {
+        let model = PeopleModel(link: link)
+        let first = Task { await model.follow(["person.anna"]) }
+        await eventually { await link.subscribed.count == 1 }
+        let second = Task { await model.follow(family.personIDs) }
+        await eventually { await link.subscribed.count == 2 }
+        await link.push(.live(["person.anna": person("person.anna", "home"), "person.boris": person("person.boris", "Work")]), to: 1)
+        await eventually { model.connection == .live }
+
+        await link.push(.live(["person.anna": person("person.anna", "not_home")]), to: 0)
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        #expect(model.rows(for: family, at: .now).map(\.place) == [.home, .zone("Work")])
+        first.cancel()
+        second.cancel()
     }
 
     @Test func settingsListsHAsPersonsByName() async {

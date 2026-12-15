@@ -39,6 +39,9 @@ final class PeopleModel: ObservableObject {
     @Published private(set) var lostAt: Date?
     /// The sign-in HA refused twice: no more following until it changes.
     private var refusedIn: Int?
+    /// The newest `follow`: an older one, superseded by a new list of
+    /// persons, drops whatever it still had on its way.
+    private var following: UUID?
 
     private let link: HAEntityLink
     /// The link found the panel signed out: Settings must catch up.
@@ -57,7 +60,8 @@ final class PeopleModel: ObservableObject {
     /// dashes once the link has been down for `staleAfter`.
     func rows(for family: Family, at date: Date) -> [PersonRow] {
         guard connection != .signedOut, !family.personIDs.isEmpty else { return [] }
-        if let lostAt, date.timeIntervalSince(lostAt) >= Self.staleAfter {
+        // A clock set back before the loss expires them too, never stretches it.
+        if let lostAt, date < lostAt || date.timeIntervalSince(lostAt) >= Self.staleAfter {
             return family.people([:])
         }
         return family.people(states)
@@ -70,10 +74,13 @@ final class PeopleModel: ObservableObject {
     func follow(_ persons: [String]) async {
         guard !persons.isEmpty, refusedIn != generation else { return }
         let started = generation
+        let me = UUID()
+        following = me
         connection = .connecting
         logged = nil
         for await update in await link.subscribe(persons) {
-            guard generation == started else { return }
+            // Signed in elsewhere, or a newer follow took over.
+            guard generation == started, following == me, !Task.isCancelled else { return }
             if case .live = update {} else if lostAt == nil, !states.isEmpty {
                 // The places shown stop being current here, whatever follows.
                 lostAt = now()
