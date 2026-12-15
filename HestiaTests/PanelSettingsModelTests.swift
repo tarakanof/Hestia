@@ -26,6 +26,14 @@ struct PanelSettingsModelTests {
         cleanUp()
     }
 
+    @Test func countdownsSurviveARelaunch() {
+        let model = PanelSettingsModel(store: store())
+        model.settings.countdowns = [Countdown(title: "Trip", day: CountdownDay(year: 2027, month: 5, day: 9))]
+
+        #expect(PanelSettingsModel(store: store()).settings.countdowns == model.settings.countdowns)
+        cleanUp()
+    }
+
     @Test func aBrightnessSliderPreviewsUntilItIsLetGo() {
         let model = PanelSettingsModel(store: store())
         #expect(model.brightness(for: .active) == 0.8)
