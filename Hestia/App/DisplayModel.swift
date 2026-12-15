@@ -23,6 +23,10 @@ final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today
+    /// The family member whose page is open over Home (#78): opened by one
+    /// tap on their button, closed by its ✕, any rail tap, and when Active
+    /// ends, so the panel never sits on a child's page.
+    @Published private(set) var member: UUID?
     /// The latest presence result, for the HA presence sensor.
     @Published private(set) var personSeen = false
 
@@ -64,7 +68,13 @@ final class DisplayModel: ObservableObject {
         if state != machine.state {
             let change = DisplayChange(from: state, to: machine.state, cause: cause)
             state = machine.state
-            if state != .active { screen = .today }
+            if state != .active {
+                screen = .today
+                if member != nil {
+                    member = nil
+                    Log.display.notice("member page closed: active ended")
+                }
+            }
             onChange(change)
         }
     }
@@ -82,6 +92,7 @@ final class DisplayModel: ObservableObject {
     /// Home Assistant woke the panel, on a screen when given.
     func wake(on screen: PanelScreen?) {
         send(.wake)
+        if screen != nil, member != nil { member = nil }
         if let screen, state == .active, self.screen != screen {
             self.screen = screen
             Log.display.notice("screen \(screen.rawValue, privacy: .public)")
@@ -96,9 +107,28 @@ final class DisplayModel: ObservableObject {
     /// A tap that leads to a screen: that is a touch, and opens it.
     func show(_ screen: PanelScreen) {
         send(.touch)
+        if member != nil { member = nil }
         if self.screen != screen {
             self.screen = screen
             Log.display.notice("screen \(screen.rawValue, privacy: .public)")
         }
+    }
+
+    /// One tap on a member's button on Home: that is a touch, and opens their
+    /// page over Home.
+    func openMember(_ id: UUID) {
+        send(.touch)
+        if screen != .today {
+            screen = .today
+            Log.display.notice("screen \(PanelScreen.today.rawValue, privacy: .public)")
+        }
+        member = id
+    }
+
+    /// The page's ✕.
+    func closeMember() {
+        guard member != nil else { return }
+        member = nil
+        Log.display.notice("member page closed")
     }
 }

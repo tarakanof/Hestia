@@ -8,14 +8,17 @@ struct GlanceScreen: View {
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var weather: WeatherModel
     var family = Family()
-    /// Who's home, for the People column (`RootView` keeps it following).
+    /// Who's home, on the members' buttons (`RootView` keeps it following).
     @ObservedObject var people: PeopleModel
+    /// The members' lists, for a child's chores left (`RootView` follows them).
+    @ObservedObject var toDo: ToDoModel
     var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
+    /// One tap on a member's button.
+    var openMember: (UUID) -> Void = { _ in }
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let rows = people.rows(for: family, at: context.date)
             GlanceContent(
                 now: context.date,
                 access: calendar.access,
@@ -29,9 +32,13 @@ struct GlanceScreen: View {
                 weather: weather.shown(at: context.date),
                 weatherAge: weather.age(at: context.date),
                 family: family,
-                people: rows.isEmpty ? nil : AnyView(PeopleColumn(rows: rows)),
+                members: family.tiles(
+                    people: people.rows(for: family, at: context.date),
+                    chores: toDo.liveItems(in:)
+                ),
                 countdowns: countdowns,
-                openWeather: openWeather
+                openWeather: openWeather,
+                openMember: openMember
             )
         }
     }
@@ -51,12 +58,13 @@ struct GlanceContent: View {
     var weatherAge: WeatherRefresh.Age?
     /// Whose each event is: the initial in its disc, the names on the card.
     var family = Family()
-    /// The People column at the right of the top row (#51); none when nobody
-    /// is linked to a Home Assistant person, or while signed out.
-    var people: AnyView?
+    /// The family strip along the foot (#78): every member, one tap to their
+    /// page. None without members.
+    var members: [MemberTile] = []
     /// Settings › Countdowns: the Countdown card shows the nearest to come.
     var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
+    var openMember: (UUID) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -80,9 +88,14 @@ struct GlanceContent: View {
             }
             .padding(.top, 18)
             .frame(maxHeight: .infinity, alignment: .top)
+            if !members.isEmpty {
+                FamilyStrip(tiles: members, look: .of(.frame), open: openMember)
+                    .padding(.top, 14)
+            }
         }
         .padding(.horizontal, 28)
         .padding(.top, 16)
+        .padding(.bottom, members.isEmpty ? 0 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
@@ -106,9 +119,6 @@ struct GlanceContent: View {
                     .opensWeather(openWeather)
             } else {
                 Spacer(minLength: 0)
-            }
-            if let people {
-                people.frame(width: 230)
             }
         }
     }

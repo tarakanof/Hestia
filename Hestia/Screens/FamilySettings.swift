@@ -12,7 +12,7 @@ struct FamilySection: View {
 
     var body: some View {
         SettingsSection(
-            footer: Text("Family members get a chip on the Calendar screen: a tap shows only their calendars, touch and hold opens their page.")
+            footer: Text("Family members get a button on Home that opens their page, and a chip on the Calendar screen that shows only their calendars.")
         ) {
             SettingsLink("Family", value: "\(panel.settings.family.members.count)") {
                 FamilySettings(
@@ -307,6 +307,10 @@ struct MemberEditor: View {
                     (.standard, "Standard"), (.bigAndSimple, "Big & simple"),
                 ])
                 .settingsRow()
+                // A list on the standard page is a plain to-do list (#78).
+                if draft.choresNeedBigLayout {
+                    SettingsNote(text: Text("Chores with the progress bar and the celebration show on Big & simple."))
+                }
             }
             if let remove {
                 Button("Remove Member") { confirmsRemove = true }

@@ -894,3 +894,53 @@ Hestia. Owner guide: `docs/chores.md`.
 - Risks: celebration timing and look untried on the iPad; owner check with
   Даша's real list still open (`todo.dasha` is empty until the owner adds chores).
 - **Next action:** owner adds chores to `todo.dasha` and checks the page on the wall iPad.
+
+## Family on Home (#78)
+
+**Summary.** Frame's Home has a **family strip** along its foot: one large
+button per member (96 pt tall), linked to an HA person or not, so a member
+without a `person.*` (Даша) shows too. #51's People column is gone; its places
+show on the buttons (nothing when HA doesn't know). A big & simple member with
+a list shows chores left ("2 left" and a number on the picture, or a tick),
+counted only while the list is live. One tap opens the member's page over Home
+(`DisplayModel.member`): from Active through the button, and from Glance
+through `RootView`'s touch observer, which opens the member under the waking
+touch (`MemberFrames`), because Active's screen replaces Glance's before a
+button sees the touch end. The page closes with its ×, any rail item, HA's
+wake on a screen, and when Active ends. `RootView` follows every member's
+to-do list (`ToDoModel.follow(lists:)`, keyed on the lists and the sign-in);
+the person page no longer follows its own. The big & simple page opens with
+what's on now or next in words a child reads (`ChildWhen`: "in 25 minutes",
+"in 2 hours" up to three hours, "today at 19:00", "tomorrow at 09:00"); the
+bar, the ticks and the celebration take the member's colour; its × is 64 pt.
+Settings › Family › member says chores with the bar need Big & simple when a
+list is chosen on the standard page.
+
+**Files changed.** `HestiaKit/…/Family/HomeFamily.swift` (new: `MemberTile`,
+`Family.tiles`, `Family.toDoLists`, `ChildWhen`, `PersonAgenda.next`),
+`Hestia/Screens/FamilyHome.swift` (new: `FamilyStrip`, `MemberButton`,
+`MemberFrames`, `ChildNextCard`), `PeopleColumn.swift` removed,
+`GlanceScreen`, `ThemedScreens`, `FamilyViews`, `FamilySettings`, `RootView`,
+`DisplayModel`, `ToDoModel`, `TouchObserver` (reports the point),
+`Localizable.xcstrings`, `CONTEXT.md`; tests `HomeFamilyTests`,
+`DisplayModelTests`, `MemberFramesTests`, `ToDoModelTests`, snapshots (Home
+with 0, 1, 4, 8 members, chores done, long names beside the rail, the child
+page next and now, a Settings member with the hint); `PeopleSnapshotTests`
+removed (its states moved to `ThemeSnapshotTests`).
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh`; snapshots
+looked at in en and ru; in the simulator (`-simulate-person`) one tap on a
+member's button on Glance opened their page (log: `member page opened from
+Home: bigAndSimple, chores on`).
+
+**Risks.** The strip takes ~110 pt from Home's day list. A Glance touch on a
+button opens the page from its touch-down, so a brush of a button opens it.
+Chore counts and the pages hold one more subscription per member list for as
+long as the panel is signed in. Paper and Dial Home have no strip yet (#80).
+
+**Next action.** Owner check on the wall iPad (steps in the PR), then #80.
+
+**Follow-ups.** #80 (Paper and Dial Home). The design note's "no marker on
+today's hour bar for an event on another day" is not part of #78.
+
+**Docs updated.** `CONTEXT.md` (Home, Family member), this file.

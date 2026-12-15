@@ -79,6 +79,12 @@ final class ToDoModel: ObservableObject {
         problems[list]
     }
 
+    /// A list's items while it is live; nil otherwise, so a count on Home is
+    /// never a stale one.
+    func liveItems(in list: String) -> [HAToDoItem]? {
+        connection(of: list) == .live ? items(in: list) : nil
+    }
+
     func connection(of list: String) -> Connection {
         lists[list]?.connection ?? .connecting
     }
@@ -141,6 +147,16 @@ final class ToDoModel: ObservableObject {
             case .signedOut:
                 lists[list, default: ListState()].connection = .signedOut
                 onSignedOut()
+            }
+        }
+    }
+
+    /// Follows several lists at once (every member's, from `RootView`), until
+    /// the calling task is cancelled.
+    func follow(lists: [String]) async {
+        await withTaskGroup(of: Void.self) { group in
+            for list in lists {
+                group.addTask { await self.follow(list) }
             }
         }
     }

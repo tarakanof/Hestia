@@ -5,7 +5,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// Reports every touch anywhere in the window, without taking it away from the
 /// view under the finger.
 struct TouchObserver: UIViewRepresentable {
-    let onTouch: @MainActor () -> Void
+    /// Where the finger landed, in the window's (SwiftUI's global) coordinates.
+    let onTouch: @MainActor (CGPoint) -> Void
 
     func makeUIView(context: Context) -> TouchObserverView {
         TouchObserverView(onTouch: onTouch)
@@ -20,7 +21,7 @@ struct TouchObserver: UIViewRepresentable {
 final class TouchObserverView: UIView {
     let recognizer: AnyTouchRecognizer
 
-    init(onTouch: @escaping @MainActor () -> Void) {
+    init(onTouch: @escaping @MainActor (CGPoint) -> Void) {
         recognizer = AnyTouchRecognizer(onTouch: onTouch)
         super.init(frame: .zero)
         isUserInteractionEnabled = false
@@ -40,9 +41,9 @@ final class TouchObserverView: UIView {
 
 /// Fails as soon as a touch begins, so it never competes with other gestures.
 final class AnyTouchRecognizer: UIGestureRecognizer {
-    var onTouch: @MainActor () -> Void
+    var onTouch: @MainActor (CGPoint) -> Void
 
-    init(onTouch: @escaping @MainActor () -> Void) {
+    init(onTouch: @escaping @MainActor (CGPoint) -> Void) {
         self.onTouch = onTouch
         super.init(target: nil, action: nil)
         cancelsTouchesInView = false
@@ -50,7 +51,7 @@ final class AnyTouchRecognizer: UIGestureRecognizer {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        onTouch()
+        onTouch(touches.first?.location(in: view) ?? .zero)
         state = .failed
     }
 }

@@ -45,16 +45,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Home**: Frame's Glance and Active's Today, after ha-frame-starter's home
   page. Top row: the clock and date, the temperature with the condition,
   high, low and feels, the serif weather note, and every other hour for the
-  next twelve (rain columns tinted, a temperature curve behind); then the
-  **People** column: one row per family member linked to a Home Assistant
-  person, their initial in a disc of their colour (filled while home, a ring
-  while not), the name, and Home, Away, the zone's name, or a dash when HA
-  doesn't say, or when the link has been down for five minutes. Up to five
-  rows, then smaller rows for six to eight. It follows the persons live over
-  the buttons' WebSocket for as long as the panel is signed in (not only
-  while Home shows, so a walk-by never resubscribes), stops for good when HA
-  refuses the sign-in twice, and is left out while signed out or with nobody
-  linked. Under a thick rule, on the left: the
+  next twelve (rain columns tinted, a temperature curve behind). Under a
+  thick rule, on the left: the
   current or next event as a big card in its colour ("Now, 20 min left",
   "In 2 h", "Tomorrow, 09:00"), whose it is (a member by their calendar,
   **Everyone** for a shared one) and the day's timeline from 3 to 21 with NOW
@@ -63,7 +55,21 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   disc (a star for Everyone), the title and the place; finished events fade.
   On the right, a column of cards: **Countdown** (the nearest countdown still
   to come, a tap shows the next; hidden when none) above the next days' weather.
-  Layout logic is `HomeLayout` in HestiaKit.
+  Along the foot, the **family strip** (#78): one large button per family
+  member, linked to a Home Assistant person or not (none without members):
+  their picture in their colour and their name, where they are when linked
+  (Home, Away or the zone; nothing when HA doesn't know), and for a big &
+  simple member with a list their chores left ("2 left" and a number on the
+  picture, or a tick when all are done), counted only while the list is live.
+  Up to four sit side by side; five to eight stack the picture over the name.
+  One tap, from Glance too, opens their **person page** over Home (HOME still
+  marked); it closes with its ×, any rail item, and whenever Active ends. The
+  places follow the persons live over the buttons' WebSocket for as long as
+  the panel is signed in (not only while Home shows, so a walk-by never
+  resubscribes), stop for good when HA refuses the sign-in twice, and show
+  nothing while signed out or once the link has been down for five minutes.
+  Every member's to-do list is followed the same way, from `RootView`.
+  Layout logic is `HomeLayout` in HestiaKit; the strip's is `Family.tiles`.
 - **Countdown**: a title, a calendar day (no time, no time zone) and an optional
   emoji, set in Settings › Countdowns and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
@@ -133,17 +139,22 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   palette colour that their calendars take too), a picture (an emoji or an SF
   Symbol), the calendars that are theirs, a to-do list, a page layout
   (standard, or **big & simple** for a child) and a Home Assistant `person.*`
-  for Home's People column (names and zones are never logged either). Set in Settings › Family,
+  for where they are on Home's family strip (names and zones are never logged either). Set in Settings › Family,
   behind the PIN, and kept in the panel settings; names are never logged.
   Each member has a **chip** on the Calendar screen (only there): a tap
   filters the calendar views to their calendars, a second tap shows
-  everyone, and the filter ends when Active ends. A long press opens their
+  everyone, and the filter ends when Active ends. One tap on their button on
+  Home, or a long press on their chip, opens their
   **person page**: today and the next days from their calendars, and their
   to-do list, tickable. Big & simple shows two days, only their own events
-  and nothing already over, in larger type.
+  and nothing already over, in larger type, under a first card with what is
+  on now or next in words a child reads ("in 2 hours", "tomorrow at 19:00";
+  `ChildWhen` in HestiaKit).
   On big & simple the to-do list is **chores**: a progress bar (done ÷ all
   items) and a short celebration when the last open one is ticked (a still
-  card under Reduce Motion). A chore's schedule line (its HA description) is
+  card under Reduce Motion), both in the member's colour; the whole row
+  ticks, and a second tap opens it again. A list on the standard page is a
+  plain to-do list, and Settings says so. A chore's schedule line (its HA description) is
   never read or shown; Home Assistant reopens the done chores
   (`docs/chores.md`).
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),

@@ -34,6 +34,8 @@ struct RootView: View {
     @State private var showsSettings = false
     /// The family member whose chip is on in the Calendar; ends with Active.
     @State private var familyFilter = FamilyFilter()
+    /// Where Home's member buttons are, for a touch on Glance.
+    @State private var memberFrames: [UUID: CGRect] = [:]
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
@@ -104,7 +106,13 @@ struct RootView: View {
         .overlay(alignment: .bottomLeading) {
             if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
         }
-        .background(TouchObserver {
+        .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
+        .background(TouchObserver { point in
+            // On Glance the touch that wakes the panel also opens the member
+            // under it: Active replaces Glance before their button sees it.
+            if model.state == .glance, let member = MemberFrames.member(at: point, in: memberFrames) {
+                openMember(member)
+            }
             model.send(.touch)
             settingsIdle?.activity(at: Date())
         })
@@ -159,6 +167,11 @@ struct RootView: View {
         // new subscription after a refused token costs two failed logins.
         .task(id: PeopleFollowing(persons: panelSettings.settings.family.personIDs, generation: people.generation)) {
             await people.follow(panelSettings.settings.family.personIDs)
+        }
+        // Every member's list, for as long as the panel runs: Home's chore
+        // counts and the pages stay live, and a walk-by subscribes nothing new.
+        .task(id: ToDoFollowing(lists: panelSettings.settings.family.toDoLists, generation: toDo.generation)) {
+            await toDo.follow(lists: panelSettings.settings.family.toDoLists)
         }
         .task(id: homeAssistant.status) {
             await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
@@ -238,8 +251,9 @@ struct RootView: View {
         case .glance:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                family: panelSettings.settings.family, people: people,
-                countdowns: panelSettings.settings.countdowns
+                family: panelSettings.settings.family, people: people, toDo: toDo,
+                countdowns: panelSettings.settings.countdowns,
+                openMember: openMember
             )
         case .active:
             RailLayout(rail: PanelRail(
@@ -256,9 +270,20 @@ struct RootView: View {
                             .transition(.opacity)
                             .zIndex(1)
                     }
+                    // A member's page over Home, opened by one tap on their button.
+                    if model.screen == .today, let member = panelSettings.settings.family.member(model.member) {
+                        PersonScreen(
+                            member: member, family: panelSettings.settings.family,
+                            theme: panelSettings.settings.theme, calendar: calendar, toDo: toDo,
+                            close: { model.closeMember() }
+                        )
+                        .transition(.opacity)
+                        .zIndex(2)
+                    }
                 }
                 .background(backdrop)
                 .animation(.easeInOut(duration: Motion.tab), value: model.screen)
+                .animation(.easeInOut(duration: Motion.tab), value: model.member)
             }
         case .night: ThemedNight(theme: panelSettings.settings.theme)
         }
@@ -308,9 +333,10 @@ struct RootView: View {
         case .today, .weather:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
-                family: panelSettings.settings.family, people: people,
+                family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
-                openWeather: { model.show(.weather) }
+                openWeather: { model.show(.weather) },
+                openMember: openMember
             )
         case .calendar:
             CalendarScreen(
@@ -322,6 +348,15 @@ struct RootView: View {
                 homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings
             )
         }
+    }
+
+    /// One tap on a member's button on Home: their page, over Home.
+    private func openMember(_ id: UUID) {
+        // Glance's fading button may also see the touch end: one opening.
+        guard model.member != id, let member = panelSettings.settings.family.member(id) else { return }
+        model.openMember(id)
+        // No name: the layout and whether chores show, for the owner's check.
+        Log.display.notice("member page opened from Home: \(member.layout.rawValue, privacy: .public), chores \(member.hasChores ? "on" : "off", privacy: .public)")
     }
 
     private func openSettings() {
@@ -353,6 +388,13 @@ struct RootView: View {
             presence.brightnessChanged()
         }
     }
+}
+
+/// What the to-do feed follows: a new set of lists or a new sign-in starts
+/// it again.
+private struct ToDoFollowing: Equatable {
+    let lists: [String]
+    let generation: Int
 }
 
 /// What the People feed follows: a new list of persons or a new sign-in
