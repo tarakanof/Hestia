@@ -16,6 +16,8 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public var theme: Theme
     /// The household's members and shared calendars (Settings › Family).
     public var family: Family
+    /// What Frame's Home counts down to (Settings › Countdowns).
+    public var countdowns: [Countdown]
 
     public static let defaults = PanelSettings(
         brightness: .defaults, nightHours: .default, activeTimeout: 120, glanceTimeout: 120, theme: .frame
@@ -30,7 +32,8 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         activeTimeout: TimeInterval,
         glanceTimeout: TimeInterval,
         theme: Theme = .frame,
-        family: Family = Family()
+        family: Family = Family(),
+        countdowns: [Countdown] = []
     ) {
         self.brightness = brightness
         self.nightHours = nightHours
@@ -38,6 +41,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         self.glanceTimeout = glanceTimeout
         self.theme = theme
         self.family = family
+        self.countdowns = countdowns
     }
 
     /// What the display state machine needs.
@@ -54,6 +58,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         valid.activeTimeout = Self.timeout(activeTimeout, else: Self.defaults.activeTimeout)
         valid.glanceTimeout = Self.timeout(glanceTimeout, else: Self.defaults.glanceTimeout)
         valid.family = family.validated()
+        valid.countdowns = Countdowns.validated(countdowns)
         return valid
     }
 
@@ -62,7 +67,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case brightness, nightHours, activeTimeout, glanceTimeout, theme, family
+        case brightness, nightHours, activeTimeout, glanceTimeout, theme, family, countdowns
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,6 +81,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         theme = (try? values.decodeIfPresent(Theme.self, forKey: .theme)) ?? defaults.theme
         // A damaged family loses only the family, not the other settings.
         family = (try? values.decodeIfPresent(Family.self, forKey: .family)) ?? defaults.family
+        countdowns = (try? values.decodeIfPresent([Countdown].self, forKey: .countdowns)) ?? defaults.countdowns
     }
 }
 

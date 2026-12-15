@@ -33,6 +33,7 @@ struct ThemeSnapshotTests {
     nonisolated static let names = [
         "frame-glance", "frame-glance-now", "frame-glance-tomorrow", "frame-glance-no-events",
         "frame-glance-not-read-yet", "frame-glance-calendars-off", "frame-glance-no-weather",
+        "frame-glance-countdown", "frame-glance-countdown-today", "frame-glance-countdown-no-weather",
         "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
@@ -66,7 +67,7 @@ struct ThemeSnapshotTests {
     /// calendars with nothing in them.
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
-        loaded: Bool = true
+        loaded: Bool = true, countdowns: [Countdown] = []
     ) -> AnyView {
         let shown = events ? GlanceSample.events : []
         return AnyView(GlanceContent(
@@ -74,8 +75,14 @@ struct ThemeSnapshotTests {
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
             next: Agenda.next(shown, now: time), calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
-            family: FamilySample.family, openWeather: {}
+            family: FamilySample.family, countdowns: countdowns, openWeather: {}
         ))
+    }
+
+    /// A countdown `days` after today, as Settings would keep it.
+    private static func countdown(_ title: String, in days: Int, emoji: String? = nil) -> Countdown {
+        let date = Calendar.current.date(byAdding: .day, value: days, to: now)!
+        return Countdown(title: title, day: CountdownDay(date, calendar: .current), emoji: emoji)
     }
 
     /// Swimming is on (16:30–17:30).
@@ -215,6 +222,16 @@ struct ThemeSnapshotTests {
         ("frame-glance-not-read-yet", home(at: now, events: false, loaded: false)),
         ("frame-glance-calendars-off", home(at: now, events: false, access: .denied)),
         ("frame-glance-no-weather", home(at: now, weather: false)),
+        ("frame-glance-countdown", home(at: now, countdowns: [
+            countdown("Summer holiday", in: 17, emoji: "🏖"), countdown("Past", in: -3),
+            countdown("Birthday", in: 40, emoji: "🎂"),
+        ])),
+        ("frame-glance-countdown-today", home(at: now, countdowns: [
+            countdown("Mila's birthday", in: 0, emoji: "🎂"),
+        ])),
+        ("frame-glance-countdown-no-weather", home(at: now, weather: false, countdowns: [
+            countdown("Summer holiday", in: 1, emoji: "🏖"),
+        ])),
         ("frame-night", AnyView(NightScreen())),
         ("paper-ambient", AnyView(PaperAmbient(now: now, next: Agenda.next(GlanceSample.events, now: now), calendar: .current))),
         ("paper-glance", AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {}))),

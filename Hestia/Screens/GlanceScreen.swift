@@ -8,6 +8,7 @@ struct GlanceScreen: View {
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var weather: WeatherModel
     var family = Family()
+    var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
 
     var body: some View {
@@ -25,6 +26,7 @@ struct GlanceScreen: View {
                 weather: weather.shown(at: context.date),
                 weatherAge: weather.age(at: context.date),
                 family: family,
+                countdowns: countdowns,
                 openWeather: openWeather
             )
         }
@@ -47,6 +49,8 @@ struct GlanceContent: View {
     var family = Family()
     /// The People column at the right of the top row (#51); none until then.
     var people: AnyView?
+    /// Settings › Countdowns: the Countdown card shows the nearest to come.
+    var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
 
     var body: some View {
@@ -63,7 +67,10 @@ struct GlanceContent: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                HomeCardColumn(weather: weather, now: now, openWeather: openWeather)
+                HomeCardColumn(
+                    countdowns: countdowns, weather: weather, now: now, calendar: calendar,
+                    openWeather: openWeather
+                )
                     .frame(width: 300, alignment: .top)
             }
             .padding(.top, 18)
@@ -119,12 +126,15 @@ struct GlanceContent: View {
 /// The right column's cards, top to bottom: Countdown (#52) goes first, then
 /// the next days' weather. Later cards go below.
 struct HomeCardColumn: View {
+    let countdowns: [Countdown]
     let weather: WeatherReport?
     let now: Date
+    let calendar: Calendar
     var openWeather: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 14) {
+            CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
             if let weather {
                 NextDaysCard(report: weather, now: now)
                     .opensWeather(openWeather)
