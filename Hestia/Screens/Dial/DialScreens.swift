@@ -139,6 +139,7 @@ struct DialGlance: View {
     let calendar: Calendar
     /// Nil hides the temperature; a tap on it opens the Weather window.
     var weather: WeatherReport?
+    var weatherAge: WeatherRefresh.Age?
     var openWeather: (() -> Void)?
     private let hours = 7...23
 
@@ -150,10 +151,14 @@ struct DialGlance: View {
                     .foregroundColor(DialPalette.day.dim)
                 Spacer(minLength: 0)
                 if let weather {
-                    Text(degrees(weather.now.temperature))
-                        .font(DialPalette.font(44, weight: .regular))
-                        .lineLimit(1)
-                        .opensWeather(openWeather)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(degrees(weather.now.temperature))
+                            .font(DialPalette.font(44, weight: .regular))
+                            .lineLimit(1)
+                        WeatherAgeMark(age: weatherAge, font: DialPalette.font(14, weight: .regular), tint: DialPalette.day.dim)
+                        WeatherAttributionView(report: weather, tint: DialPalette.day.dim, onDark: true)
+                    }
+                    .opensWeather(openWeather)
                         .accessibilityIdentifier("dial-temperature")
                 }
             }

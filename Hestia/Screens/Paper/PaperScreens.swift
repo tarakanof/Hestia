@@ -80,6 +80,7 @@ struct PaperGlance: View {
     let days: [AgendaDay]
     /// Nil hides the temperature; a tap on it opens the Weather window.
     var weather: WeatherReport?
+    var weatherAge: WeatherRefresh.Age?
     var openWeather: (() -> Void)?
 
     var body: some View {
@@ -88,10 +89,14 @@ struct PaperGlance: View {
                 Text(Paper.time(now)).rollingDigits(Paper.time(now)).font(Paper.serif(64))
                 Spacer()
                 if let weather {
-                    Text(degrees(weather.now.temperature))
-                        .font(Paper.serif(44, weight: .regular))
-                        .lineLimit(1)
-                        .opensWeather(openWeather)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(degrees(weather.now.temperature))
+                            .font(Paper.serif(44, weight: .regular))
+                            .lineLimit(1)
+                        WeatherAgeMark(age: weatherAge, font: Paper.text(14), tint: Paper.mute)
+                        WeatherAttributionView(report: weather, tint: Paper.mute)
+                    }
+                    .opensWeather(openWeather)
                         .accessibilityIdentifier("paper-temperature")
                 }
                 Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)

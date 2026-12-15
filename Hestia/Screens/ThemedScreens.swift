@@ -39,7 +39,7 @@ struct ThemedGlance: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
     /// Frame shows the weather; Paper and Dial show the temperature.
-    let weather: WeatherModel
+    @ObservedObject var weather: WeatherModel
     /// Whose each event is, on Frame's Home.
     var family = Family()
     /// Set on Active's Today, where a tap on the weather opens its screen.
@@ -60,12 +60,14 @@ struct ThemedGlance: View {
                 if theme == .paper {
                     PaperGlance(
                         now: context.date, access: calendar.access, days: days,
-                        weather: weather.shown(at: context.date), openWeather: openWeather
+                        weather: weather.shown(at: context.date), weatherAge: weather.age(at: context.date),
+                        openWeather: openWeather
                     )
                 } else {
                     DialGlance(
                         now: context.date, access: calendar.access, days: days, calendar: calendar.calendar,
-                        weather: weather.shown(at: context.date), openWeather: openWeather
+                        weather: weather.shown(at: context.date), weatherAge: weather.age(at: context.date),
+                        openWeather: openWeather
                     )
                 }
             }
