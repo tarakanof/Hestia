@@ -1,10 +1,10 @@
 import HestiaKit
 import SwiftUI
 
-/// Frame's Home page (Glance, and Active's Today), after ha-frame-starter's:
-/// the clock and the weather over a thick rule, the current or next event
-/// with the day's timeline, the coming days, and a column of cards.
+/// Home (Glance, and Active's Today) with its live data, in the chosen theme.
+/// Every theme shows the family's buttons, the countdown and the next days.
 struct GlanceScreen: View {
+    var theme: Theme = .frame
     @ObservedObject var calendar: CalendarModel
     @ObservedObject var weather: WeatherModel
     var family = Family()
@@ -19,27 +19,37 @@ struct GlanceScreen: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            GlanceContent(
-                now: context.date,
-                access: calendar.access,
-                isLoaded: calendar.hasLoaded,
-                days: Agenda.days(
-                    calendar.events, now: context.date,
-                    count: CalendarModel.dayCount, calendar: calendar.calendar
-                ),
-                next: Agenda.next(calendar.events, now: context.date),
-                calendar: calendar.calendar,
-                weather: weather.shown(at: context.date),
-                weatherAge: weather.age(at: context.date),
-                family: family,
-                members: family.tiles(
-                    people: people.rows(for: family, at: context.date),
-                    chores: toDo.liveItems(in:)
-                ),
-                countdowns: countdowns,
-                openWeather: openWeather,
-                openMember: openMember
+            let days = Agenda.days(
+                calendar.events, now: context.date,
+                count: CalendarModel.dayCount, calendar: calendar.calendar
             )
+            let report = weather.shown(at: context.date)
+            let age = weather.age(at: context.date)
+            let members = family.tiles(
+                people: people.rows(for: family, at: context.date),
+                chores: toDo.liveItems(in:)
+            )
+            switch theme {
+            case .frame:
+                GlanceContent(
+                    now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
+                    next: Agenda.next(calendar.events, now: context.date), calendar: calendar.calendar,
+                    weather: report, weatherAge: age, family: family, members: members,
+                    countdowns: countdowns, openWeather: openWeather, openMember: openMember
+                )
+            case .paper:
+                PaperGlance(
+                    now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
+                    calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
+                    countdowns: countdowns, openWeather: openWeather, openMember: openMember
+                )
+            case .dial:
+                DialGlance(
+                    now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
+                    calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
+                    countdowns: countdowns, openWeather: openWeather, openMember: openMember
+                )
+            }
         }
     }
 }
@@ -139,20 +149,28 @@ struct GlanceContent: View {
     }
 }
 
-/// The right column's cards, top to bottom: Countdown (#52) goes first, then
-/// the next days' weather. Later cards go below.
+/// Home's right column, top to bottom: Countdown (#52) goes first, then the
+/// next days' weather. Later cards go below. Each theme draws its own.
 struct HomeCardColumn: View {
+    var theme: Theme = .frame
     let countdowns: [Countdown]
     let weather: WeatherReport?
     let now: Date
     let calendar: Calendar
     var openWeather: (() -> Void)?
 
+    /// Whether there is anything to draw: Paper and Dial give the whole width
+    /// to the days when there isn't.
+    static func hasCards(countdowns: [Countdown], weather: WeatherReport?, now: Date, calendar: Calendar) -> Bool {
+        !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
+            || (weather.map { $0.days(from: now, calendar: .autoupdatingCurrent).count > 1 } ?? false)
+    }
+
     var body: some View {
         VStack(spacing: 14) {
-            CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
+            CountdownCard(theme: theme, countdowns: countdowns, now: now, calendar: calendar)
             if let weather {
-                NextDaysCard(report: weather, now: now)
+                NextDaysCard(theme: theme, report: weather, now: now)
                     .opensWeather(openWeather)
             }
         }

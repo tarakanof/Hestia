@@ -57,6 +57,13 @@ struct ThemeSnapshotTests {
         "frame-glance-members-0", "frame-glance-members-1", "frame-glance-members-4", "frame-glance-members-8",
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
         "rail-frame-today-members-long", "frame-person-big-now", "rail-frame-person-big",
+    ] + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
+
+    /// Paper's and Dial's Home (#80): the family with chores left or all done,
+    /// none, eight, a countdown, one on its day, no Home Assistant, no cards,
+    /// and busy days that run out of room.
+    nonisolated static let homeStates = [
+        "full", "chores-done", "members-0", "members-8", "no-home-assistant", "countdown-today", "no-cards", "busy",
     ]
 
     /// An Active screen as `RootView` lays it out.
@@ -164,6 +171,43 @@ struct ThemeSnapshotTests {
         ))
     }
 
+    private static func homeScreen(_ theme: Theme, _ state: String) -> AnyView {
+        var tiles = MemberSample.tiles(4)
+        var countdowns = [countdown("Summer holiday", in: 17, emoji: "🏖")]
+        var report: WeatherReport? = SampleWeather.report(now: now)
+        var events = GlanceSample.events
+        switch state {
+        case "chores-done": tiles = MemberSample.tiles(4, chores: ChoreProgress(done: 3, total: 3))
+        case "members-0": tiles = []
+        case "members-8": tiles = MemberSample.tiles(8)
+        // Without HA nobody has a place or chores.
+        case "no-home-assistant": tiles = tiles.map { MemberTile(member: $0.member) }
+        case "countdown-today": countdowns = [countdown("Mila's birthday", in: 0, emoji: "🎂")]
+        case "no-cards": countdowns = []; report = nil
+        case "busy":
+            events += (8...19).map { hour in
+                let start = Calendar.current.date(bySettingHour: hour, minute: 15, second: 0, of: now)!
+                return CalendarEvent(
+                    id: "busy-\(hour)", title: "Parent and teacher meeting at the school", start: start,
+                    end: start.addingTimeInterval(1800), isAllDay: false,
+                    calendarID: "home", color: EventColor(red: 0.2, green: 0.5, blue: 0.8)
+                )
+            }
+        default: break
+        }
+        let days = Agenda.days(events, now: now, count: 2, calendar: .current)
+        if theme == .paper {
+            return AnyView(PaperGlance(
+                now: now, access: .granted, days: days, weather: report, members: tiles,
+                countdowns: countdowns, openWeather: {}
+            ))
+        }
+        return AnyView(DialGlance(
+            now: now, access: .granted, days: days, calendar: .current, weather: report, members: tiles,
+            countdowns: countdowns, openWeather: {}
+        ))
+    }
+
     /// The Calendar with the sample family's chips, filtered to `member`.
     private static func family(_ theme: Theme, _ mode: CalendarMode, filter member: FamilyMember? = nil) -> AnyView {
         let sample = CalendarSample.shown(mode, now: now, calendar: .current)
@@ -250,7 +294,14 @@ struct ThemeSnapshotTests {
         )
     }
 
-    private static var screens: [(String, AnyView)] { [
+    private static var screens: [(String, AnyView)] { homeStates.flatMap { state in
+        [Theme.paper, .dial].flatMap { theme in
+            [
+                ("\(theme.rawValue)-home-\(state)", homeScreen(theme, state)),
+                ("rail-\(theme.rawValue)-home-\(state)", rail(.today, homeScreen(theme, state), theme: theme)),
+            ]
+        }
+    } + [
         ("frame-glance", home(at: now)),
         ("frame-glance-now", home(at: duringSwimming)),
         ("frame-glance-tomorrow", home(at: lateEvening)),

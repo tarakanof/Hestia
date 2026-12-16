@@ -130,17 +130,23 @@ struct DialAmbient: View {
     }
 }
 
-/// Dial Glance: the clock, then today and tomorrow as timelines, one lane per
-/// calendar, with a line at the current time. The temperature curve joins with #5.
+/// Dial's Home (Glance, and Active's Today): the clock, then today and
+/// tomorrow as timelines, one lane per calendar, with a line at the current
+/// time; the countdown and the next days beside them, the family at the foot.
 struct DialGlance: View {
     let now: Date
     let access: CalendarAccess
+    /// The calendars have been read: only then is an empty day a free one.
+    var isLoaded = true
     let days: [AgendaDay]
     let calendar: Calendar
     /// Nil hides the temperature; a tap on it opens the Weather window.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    var members: [MemberTile] = []
+    var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
+    var openMember: (UUID) -> Void = { _ in }
     private let hours = 7...23
 
     var body: some View {
@@ -162,31 +168,53 @@ struct DialGlance: View {
                         .accessibilityIdentifier("dial-temperature")
                 }
             }
-            if access == .denied {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Calendars are off").font(DialPalette.font(30, weight: .regular))
-                    Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
-                        .font(DialPalette.font(17, weight: .regular)).foregroundColor(DialPalette.day.dim)
+            HStack(alignment: .top, spacing: 28) {
+                timelines
+                if HomeCardColumn.hasCards(countdowns: countdowns, weather: weather, now: now, calendar: calendar) {
+                    HomeCardColumn(
+                        theme: .dial, countdowns: countdowns, weather: weather, now: now, calendar: calendar,
+                        openWeather: openWeather
+                    )
+                    .frame(width: 260, alignment: .top)
                 }
-                .padding(.top, 40)
-            } else {
+            }
+            .padding(.top, 24)
+            .frame(maxHeight: .infinity, alignment: .top)
+            if !members.isEmpty {
+                FamilyStrip(tiles: members, look: .of(.dial), open: openMember)
+                    .padding(.top, 14)
+            }
+        }
+        .padding(.horizontal, 36)
+        .padding(.top, 30)
+        .padding(.bottom, members.isEmpty ? 0 : 16)
+        .foregroundColor(DialPalette.day.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(DialPalette.day.background.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var timelines: some View {
+        if access == .denied {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Calendars are off").font(DialPalette.font(30, weight: .regular))
+                Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
+                    .font(DialPalette.font(17, weight: .regular)).foregroundColor(DialPalette.day.dim)
+            }
+            .padding(.top, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
                 if let today = days.first {
-                    label("TODAY", today).padding(.top, 34)
-                    DialTimeline(day: today, hours: hours, calendar: calendar, now: now, height: 230)
+                    label("TODAY", today)
+                    DialTimeline(day: today, hours: hours, calendar: calendar, now: now, height: 240, shortLabels: true)
                 }
                 Rectangle().fill(DialPalette.day.track).frame(height: 1).padding(.vertical, 18)
                 if days.count > 1 {
                     label("TOMORROW", days[1])
-                    DialTimeline(day: days[1], hours: hours, calendar: calendar, now: nil, height: 130)
+                    DialTimeline(day: days[1], hours: hours, calendar: calendar, now: nil, height: 150, shortLabels: true)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 60)
-        .padding(.top, 30)
-        .foregroundColor(DialPalette.day.ink)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(DialPalette.day.background.ignoresSafeArea())
     }
 
     /// "TODAY · RECYCLING DAY": the day and its all-day events.
@@ -216,6 +244,9 @@ struct DialTimeline: View {
     let height: CGFloat
     /// Hour numbers under the lines; stacked timelines show them on the last.
     var labels = true
+    /// Where little room follows a bar, its label is the title alone: Home's
+    /// timelines are narrowed by the column beside them.
+    var shortLabels = false
 
     var body: some View {
         let layout = DialLayout.timeline(day, hours: hours, calendar: calendar)
@@ -247,7 +278,7 @@ struct DialTimeline: View {
                     // next bar in its lane; otherwise inside a wide enough bar.
                     let after = width * span.room - 16
                     if after >= 60 {
-                        label(span, size: bar)
+                        label(span, size: bar, timed: !shortLabels || after >= 110)
                             .foregroundColor(DialPalette.day.ink.opacity(0.85))
                             .frame(maxWidth: after, alignment: .leading)
                             .frame(height: bar)
@@ -259,6 +290,13 @@ struct DialTimeline: View {
                             .frame(maxWidth: barWidth - 16, alignment: .leading)
                             .frame(height: bar)
                             .offset(x: x + 8, y: y)
+                            .opacity(span.event.shade)
+                    } else if shortLabels, x >= 70, !layout.spans.contains(where: { $0.lane == span.lane && $0.start < span.start }) {
+                        // Late in the day, alone in its lane: before the bar.
+                        label(span, size: bar, timed: false)
+                            .foregroundColor(DialPalette.day.ink.opacity(0.85))
+                            .frame(width: x - 8, height: bar, alignment: .trailing)
+                            .offset(y: y)
                             .opacity(span.event.shade)
                     }
                 }
@@ -275,9 +313,9 @@ struct DialTimeline: View {
         .frame(height: height)
     }
 
-    private func label(_ span: DialLayout.Span, size: CGFloat) -> some View {
+    private func label(_ span: DialLayout.Span, size: CGFloat, timed: Bool = true) -> some View {
         HStack(spacing: 5) {
-            Text(time(of: span)).opacity(0.6)
+            if timed { Text(time(of: span)).opacity(0.6) }
             Text(span.event.title)
         }
         .font(DialPalette.font(size >= 18 ? 14 : 12, weight: .regular))
@@ -291,6 +329,112 @@ struct DialTimeline: View {
         let style = Date.FormatStyle.dateTime.hour().minute()
         guard span.startsBeforeDay else { return span.event.start.formatted(style) }
         return span.endsAfterDay ? "…" : "…" + span.event.end.formatted(style)
+    }
+}
+
+/// Dial's countdown: the days left inside a ring, the title and date beside it.
+struct DialCountdown: View {
+    let title: String
+    let date: Date?
+    let days: Int
+    let unit: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().stroke(DialPalette.day.tick, lineWidth: 6)
+                if days == 0 {
+                    Text("TODAY").font(DialPalette.font(17, weight: .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.5).padding(8)
+                } else {
+                    VStack(spacing: -2) {
+                        Text(verbatim: "\(days)").font(DialPalette.font(36))
+                        Text(unit).font(DialPalette.font(11, weight: .medium)).foregroundColor(DialPalette.day.dim)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(8)
+                }
+            }
+            .frame(width: 92, height: 92)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("COUNTDOWN").font(DialPalette.font(12, weight: .medium)).tracking(1.4)
+                    .foregroundColor(DialPalette.day.dim)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(title)
+                    .font(DialPalette.font(19, weight: .medium))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                if let date {
+                    Text(date, format: .dateTime.day().month(.abbreviated).year())
+                        .font(DialPalette.font(14, weight: .regular)).foregroundColor(DialPalette.day.dim)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DialPalette.day.track, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
+/// Dial's next days: a pill per day with its temperature range as a track.
+struct DialNextDays: View {
+    let report: WeatherReport
+    let days: [DayForecast]
+    let range: ClosedRange<Double>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("NEXT DAYS").font(DialPalette.font(12, weight: .medium)).tracking(1.4)
+                    .foregroundColor(DialPalette.day.dim)
+                Spacer()
+                WeatherAttributionView(report: report, tint: DialPalette.day.dim, onDark: true)
+            }
+            ForEach(days, id: \.date) { day in
+                HStack(spacing: 8) {
+                    Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(DialPalette.font(15, weight: .medium))
+                        .frame(width: 34, alignment: .leading)
+                    Image(systemName: day.condition.symbol())
+                        .font(.system(size: 15))
+                        .frame(width: 24)
+                    Text(day.low.map(degrees) ?? "")
+                        .font(DialPalette.font(14, weight: .regular)).foregroundColor(DialPalette.day.dim)
+                        .frame(width: 34, alignment: .trailing)
+                    track(day)
+                    Text(degrees(day.high))
+                        .font(DialPalette.font(14, weight: .medium))
+                        .frame(width: 34, alignment: .leading)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(DialPalette.day.track, in: Capsule())
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func track(_ day: DayForecast) -> some View {
+        GeometryReader { geometry in
+            let span = max(range.upperBound - range.lowerBound, 1)
+            let start = ((day.low ?? day.high) - range.lowerBound) / span * geometry.size.width
+            let end = (day.high - range.lowerBound) / span * geometry.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(DialPalette.day.tick.opacity(0.5))
+                Capsule()
+                    .fill(LinearGradient(colors: [Frame.cold, Frame.warm], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(end - start, 6))
+                    .offset(x: start)
+            }
+        }
+        .frame(height: 6)
     }
 }
 

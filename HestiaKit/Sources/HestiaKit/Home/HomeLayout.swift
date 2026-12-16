@@ -66,6 +66,23 @@ public struct HomeHourColumn: Equatable, Sendable {
 
 /// Layout logic for Frame's Home page (Active's Today and Glance).
 public enum HomeLayout {
+    // MARK: Short lists
+
+    /// `day` cut to `limit` rows, all-day events first: finished events give
+    /// way first, the earliest one before the rest, then the latest to come.
+    public static func trimmed(_ day: AgendaDay, limit: Int) -> AgendaDay {
+        var excess = day.allDay.count + day.timed.count - limit
+        var trimmed = day
+        trimmed.timed.removeAll { entry in
+            guard entry.isOver, excess > 0 else { return false }
+            excess -= 1
+            return true
+        }
+        trimmed.timed = Array(trimmed.timed.prefix(max(limit - trimmed.allDay.count, 0)))
+        trimmed.allDay = Array(trimmed.allDay.prefix(max(limit, 0)))
+        return trimmed
+    }
+
     // MARK: The featured event
 
     public static func lead(_ event: CalendarEvent, now: Date, calendar: Calendar) -> HomeLead {

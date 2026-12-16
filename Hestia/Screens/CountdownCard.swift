@@ -1,12 +1,13 @@
 import HestiaKit
 import SwiftUI
 
-/// Frame's Countdown card (#52), first in Home's right column: a caps
-/// COUNTDOWN label, the emoji and title in bold, the date in grey, and the
-/// days left big on the right (TODAY on the day). It shows the nearest
-/// countdown still to come; a tap shows the next one, then the first again.
-/// Nothing shows when none is left to come.
+/// Home's Countdown card (#52), first in the right column: a COUNTDOWN label,
+/// the emoji and title, the date, and the days left big (TODAY on the day). It
+/// shows the nearest countdown still to come; a tap shows the next one, then
+/// the first again. Nothing shows when none is left to come. Paper and Dial
+/// draw it their own way (#80).
 struct CountdownCard: View {
+    var theme: Theme = .frame
     let countdowns: [Countdown]
     let now: Date
     let calendar: Calendar
@@ -21,14 +22,30 @@ struct CountdownCard: View {
                 // Which one is shown is counted from the list as it is now.
                 shown = (shown % upcoming.count + 1) % upcoming.count
             } label: {
-                content(current, of: upcoming.count)
+                face(current)
             }
             .buttonStyle(.plain)
             .accessibilityHint(upcoming.count > 1 ? Text("Shows the next countdown.") : Text(verbatim: ""))
         }
     }
 
-    private func content(_ item: Countdowns.Upcoming, of count: Int) -> some View {
+    @ViewBuilder private func face(_ item: Countdowns.Upcoming) -> some View {
+        switch theme {
+        case .frame: content(item)
+        case .paper:
+            PaperCountdown(
+                title: title(item.countdown), date: item.countdown.day.date(in: calendar),
+                days: item.daysLeft, unit: Self.unit(item.daysLeft)
+            )
+        case .dial:
+            DialCountdown(
+                title: title(item.countdown), date: item.countdown.day.date(in: calendar),
+                days: item.daysLeft, unit: Self.unit(item.daysLeft)
+            )
+        }
+    }
+
+    private func content(_ item: Countdowns.Upcoming) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("COUNTDOWN").font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)

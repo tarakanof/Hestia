@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Home's family strip (#78), along the foot of Home where a child reaches:
 /// one large button per member, linked to a Home Assistant person or not.
-/// One tap opens their page. Frame uses it now; Paper and Dial take it with
-/// their own `FamilyLook` (#80).
+/// One tap opens their page. Every theme's Home has it, drawn as its
+/// `FamilyLook` says.
 struct FamilyStrip: View {
     let tiles: [MemberTile]
     let look: FamilyLook
@@ -62,9 +62,12 @@ struct MemberButton: View {
         }
         .padding(.horizontal, compact ? 8 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(member.swatch.opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(member.swatch, lineWidth: 2.5))
-        .contentShape(RoundedRectangle(cornerRadius: 20))
+        .modifier(MemberPlate(shape: look.button, tint: member.swatch, fill: look.fill, line: look.line, compact: compact))
+    }
+
+    /// The name: serif in Paper, the theme's text otherwise.
+    private func nameFont(_ size: CGFloat) -> Font {
+        look.button == .ruled ? look.title(size + 2) : look.text(size, .bold)
     }
 
     private var sideBySide: some View {
@@ -72,7 +75,7 @@ struct MemberButton: View {
             picture(size: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: member.name)
-                    .font(look.text(24, .bold))
+                    .font(nameFont(24))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 // The chores' words stay; the place gives way first.
@@ -100,9 +103,11 @@ struct MemberButton: View {
     private var stacked: some View {
         // Pictures and names line up, with a place under them or not.
         VStack(spacing: 3) {
-            picture(size: 46)
+            // Dial's ring needs its room inside the pill.
+            picture(size: look.button == .pill ? 40 : 46)
+                .padding(.top, look.button == .pill ? 4 : 0)
             Text(verbatim: member.name)
-                .font(look.text(17, .bold))
+                .font(nameFont(17))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(verbatim: tile.place?.shortLabel ?? " ")
@@ -115,6 +120,9 @@ struct MemberButton: View {
     /// Their picture, with the chores left (or a tick) on its corner.
     private func picture(size: CGFloat) -> some View {
         MemberPicture(member: member, size: size)
+            .background {
+                if look.button == .pill { ring(around: size) }
+            }
             .overlay(alignment: .topTrailing) {
                 if let chores = tile.chores {
                     ChoresBadge(chores: chores, tint: member.swatch, look: look, size: size * 0.56)
@@ -123,11 +131,54 @@ struct MemberButton: View {
             }
     }
 
+    /// Dial's ring: whole in their colour, or filled as far as their chores.
+    private func ring(around size: CGFloat) -> some View {
+        let done = tile.chores.map { $0.total > 0 ? Double($0.done) / Double($0.total) : 1 } ?? 1
+        return ZStack {
+            Circle().stroke(member.swatch.opacity(0.25), lineWidth: 3)
+            Circle().trim(from: 0, to: done)
+                .stroke(member.swatch, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: size + 9, height: size + 9)
+    }
+
     private var accessibilityText: String {
         var parts = [member.name]
         if let place = tile.place { parts.append(place.label) }
         if let chores = tile.chores { parts.append(ChoresBadge.spoken(chores)) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// The button's outline, per theme. The whole of it takes the touch.
+private struct MemberPlate: ViewModifier {
+    let shape: FamilyLook.ButtonShape
+    let tint: Color
+    let fill: Color
+    let line: Color
+    let compact: Bool
+
+    func body(content: Content) -> some View {
+        switch shape {
+        case .card:
+            let card = RoundedRectangle(cornerRadius: 20)
+            content
+                .background(tint.opacity(0.14), in: card)
+                .overlay(card.strokeBorder(tint, lineWidth: 2.5))
+                .contentShape(card)
+        case .ruled:
+            content
+                .overlay(alignment: .top) { Rectangle().fill(tint).frame(height: 3) }
+                .overlay(Rectangle().strokeBorder(line, lineWidth: 1))
+                .contentShape(Rectangle())
+        case .pill:
+            // Stacked buttons are nearly square: a full capsule would cut them.
+            let pill = RoundedRectangle(cornerRadius: compact ? 30 : FamilyStrip.height / 2, style: .continuous)
+            content
+                .background(fill, in: pill)
+                .contentShape(pill)
+        }
     }
 }
 

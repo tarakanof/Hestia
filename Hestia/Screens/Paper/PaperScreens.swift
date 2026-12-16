@@ -72,16 +72,23 @@ struct PaperAmbient: View {
     }
 }
 
-/// Paper Glance: clock and date over a hairline, then Today and Tomorrow side
-/// by side as quiet lists. The hourly forecast joins the bottom with #5.
+/// Paper's Home (Glance, and Active's Today): clock and date over a hairline,
+/// Today and then Tomorrow as quiet lists, the countdown and the next days
+/// beside them, and the family along the foot.
 struct PaperGlance: View {
     let now: Date
     let access: CalendarAccess
+    /// The calendars have been read: only then is an empty day a free one.
+    var isLoaded = true
     let days: [AgendaDay]
+    var calendar: Calendar = .autoupdatingCurrent
     /// Nil hides the temperature; a tap on it opens the Weather window.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    var members: [MemberTile] = []
+    var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
+    var openMember: (UUID) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -102,48 +109,84 @@ struct PaperGlance: View {
                 Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
             }
             Rectangle().fill(Paper.rule).frame(height: 1).padding(.top, 14)
-            if access == .denied {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Calendars are off").font(Paper.serif(34, weight: .regular))
-                    Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
-                        .font(Paper.text(18)).foregroundColor(Paper.mute)
+            HStack(alignment: .top, spacing: 0) {
+                agenda
+                if HomeCardColumn.hasCards(countdowns: countdowns, weather: weather, now: now, calendar: calendar) {
+                    Rectangle().fill(Paper.hairline).frame(width: 1).padding(.horizontal, 28)
+                    HomeCardColumn(
+                        theme: .paper, countdowns: countdowns, weather: weather, now: now, calendar: calendar,
+                        openWeather: openWeather
+                    )
+                    .frame(width: 260, alignment: .top)
                 }
-                .padding(.top, 28)
-            } else {
-                HStack(alignment: .top, spacing: 56) {
-                    if let today = days.first {
-                        PaperDayList(title: "Today", day: today)
-                    }
-                    if days.count > 1 {
-                        PaperDayList(title: "Tomorrow", day: days[1])
-                    }
-                }
-                .padding(.top, 28)
             }
-            Spacer(minLength: 0)
+            .padding(.top, 20)
+            .frame(maxHeight: .infinity, alignment: .top)
+            if !members.isEmpty {
+                FamilyStrip(tiles: members, look: .of(.paper), open: openMember)
+                    .padding(.top, 14)
+            }
         }
-        .padding(.horizontal, 56)
-        .padding(.top, 36)
+        .padding(.horizontal, 40)
+        .padding(.top, 28)
+        .padding(.bottom, members.isEmpty ? 0 : 16)
         .foregroundColor(Paper.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Paper.paper.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var agenda: some View {
+        if access == .denied {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Calendars are off").font(Paper.serif(34, weight: .regular))
+                Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
+                    .font(Paper.text(18)).foregroundColor(Paper.mute)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            // An overlay, so long days take the room left and never push the
+            // family off the screen; they fade out at the bottom.
+            Color.clear
+                .overlay(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let today = days.first {
+                            PaperDayList(title: "Today", day: today, showsEmpty: isLoaded)
+                        }
+                        if days.count > 1 {
+                            PaperDayList(title: "Tomorrow", day: days[1], showsEmpty: isLoaded)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .clipped()
+                .mask(
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 36)
+                    }
+                )
+        }
     }
 }
 
 private struct PaperDayList: View {
     let title: LocalizedStringKey
     let day: AgendaDay
-    private let maxRows = 9
+    var showsEmpty = true
+    /// Few enough that Tomorrow still shows under a busy Today.
+    private let maxRows = 5
 
     var body: some View {
-        let rows = day.allDay.map { ($0, nil as AgendaEntry?) } + day.timed.map { ($0.event, $0 as AgendaEntry?) }
+        let shown = HomeLayout.trimmed(day, limit: maxRows)
+        let rows = shown.allDay.map { ($0, nil as AgendaEntry?) } + shown.timed.map { ($0.event, $0 as AgendaEntry?) }
+        let hidden = day.allDay.count + day.timed.count - rows.count
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Paper.serif(34, weight: .regular)).padding(.bottom, 14)
-            if rows.isEmpty {
+            Text(title).font(Paper.serif(30, weight: .regular)).padding(.bottom, 10)
+            if rows.isEmpty && showsEmpty {
                 Text("Nothing planned").font(Paper.text(20)).foregroundColor(Paper.mute)
                     .padding(.top, 10)
             }
-            ForEach(rows.prefix(maxRows), id: \.0.id) { event, entry in
+            ForEach(rows, id: \.0.id) { event, entry in
                 VStack(spacing: 0) {
                     Rectangle().fill(Paper.hairline).frame(height: 1)
                     HStack(alignment: .firstTextBaseline, spacing: 16) {
@@ -158,12 +201,12 @@ private struct PaperDayList: View {
                         Spacer(minLength: 8)
                         Text(event.calendarTitle).font(Paper.text(16)).foregroundColor(Paper.mute).lineLimit(1)
                     }
-                    .padding(.vertical, 11)
+                    .padding(.vertical, 8)
                     .opacity(entry?.isOver == true ? 0.4 : 1)
                 }
             }
-            if rows.count > maxRows {
-                Text("+ \(rows.count - maxRows) more").font(Paper.text(15)).foregroundColor(Paper.mute)
+            if hidden > 0 {
+                Text("+ \(hidden) more").font(Paper.text(15)).foregroundColor(Paper.mute)
                     .padding(.top, 8)
             }
         }
@@ -188,6 +231,80 @@ struct PaperNight: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
+    }
+}
+
+/// Paper's countdown: a small label, the title in serif, the date, and the
+/// days left in a thin serif, over a hairline.
+struct PaperCountdown: View {
+    let title: String
+    let date: Date?
+    let days: Int
+    let unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Countdown").font(Paper.serif(19, weight: .regular).italic()).foregroundColor(Paper.mute)
+            Text(title)
+                .font(Paper.serif(24, weight: .regular))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            if days == 0 {
+                Text("TODAY").font(Paper.serif(44)).foregroundColor(Paper.accent)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: "\(days)").font(Paper.serif(64)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(unit.lowercased()).font(Paper.text(17)).foregroundColor(Paper.mute)
+                }
+            }
+            if let date {
+                Text(date, format: .dateTime.day().month(.wide).year())
+                    .font(Paper.text(15)).foregroundColor(Paper.mute)
+                    .lineLimit(1)
+            }
+            Rectangle().fill(Paper.rule).frame(height: 1).padding(.top, 10)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Paper's next days: hairline rows of day, sky, low and high.
+struct PaperNextDays: View {
+    let report: WeatherReport
+    let days: [DayForecast]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Next days").font(Paper.serif(19, weight: .regular).italic()).foregroundColor(Paper.mute)
+                Spacer()
+                WeatherAttributionView(report: report, tint: Paper.mute)
+            }
+            .padding(.bottom, 8)
+            ForEach(days, id: \.date) { day in
+                Rectangle().fill(Paper.hairline).frame(height: 1)
+                HStack(spacing: 10) {
+                    Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(Paper.text(17))
+                        .lineLimit(1)
+                        .frame(width: 44, alignment: .leading)
+                    Image(systemName: day.condition.symbol())
+                        .font(.system(size: 17, weight: .light))
+                        .frame(width: 28)
+                    Spacer(minLength: 4)
+                    Text(day.low.map(degrees) ?? "")
+                        .font(Paper.serif(19)).foregroundColor(Paper.mute)
+                    Text(degrees(day.high))
+                        .font(Paper.serif(19, weight: .regular))
+                        .frame(minWidth: 40, alignment: .trailing)
+                }
+                .lineLimit(1)
+                .padding(.vertical, 8)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 

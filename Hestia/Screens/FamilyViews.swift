@@ -10,24 +10,37 @@ struct FamilyLook {
     let line: Color
     let title: (CGFloat) -> Font
     let text: (CGFloat, Font.Weight) -> Font
+    /// How Home's member buttons are drawn.
+    let button: ButtonShape
+
+    enum ButtonShape {
+        /// Frame: a rounded card edged in the member's colour.
+        case card
+        /// Paper: a hairline box with a thin bar of their colour, serif name.
+        case ruled
+        /// Dial: a pill, their picture in a ring that fills with their chores.
+        case pill
+    }
 
     static func of(_ theme: Theme) -> FamilyLook {
         switch theme {
         case .frame:
             FamilyLook(
                 background: Frame.paper, ink: Frame.ink, mute: Frame.mute, fill: Frame.fill,
-                line: Frame.ink, title: { Frame.serif($0) }, text: { Frame.text($0, weight: $1) }
+                line: Frame.ink, title: { Frame.serif($0) }, text: { Frame.text($0, weight: $1) }, button: .card
             )
         case .paper:
             FamilyLook(
                 background: Paper.paper, ink: Paper.ink, mute: Paper.mute, fill: Paper.hairline,
-                line: Paper.rule, title: { Paper.serif($0, weight: .regular) }, text: { Paper.text($0, weight: $1) }
+                line: Paper.rule, title: { Paper.serif($0, weight: .regular) }, text: { Paper.text($0, weight: $1) },
+                button: .ruled
             )
         case .dial:
             FamilyLook(
                 background: DialPalette.day.background, ink: DialPalette.day.ink, mute: DialPalette.day.dim,
                 fill: DialPalette.day.track, line: DialPalette.day.tick,
-                title: { DialPalette.font($0, weight: .regular) }, text: { DialPalette.font($0, weight: $1) }
+                title: { DialPalette.font($0, weight: .regular) }, text: { DialPalette.font($0, weight: $1) },
+                button: .pill
             )
         }
     }

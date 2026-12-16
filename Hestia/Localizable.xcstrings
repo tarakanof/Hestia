@@ -1002,6 +1002,16 @@
         }
       }
     },
+    "Countdown" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обратный отсчёт"
+          }
+        }
+      }
+    },
     "Countdowns" : {
       "localizations" : {
         "ru" : {
