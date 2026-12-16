@@ -43,6 +43,9 @@ struct ThemeSnapshotTests {
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "paper-person-big-all-done", "dial-person-big-chores",
         "frame-person-big-long-list",
+        "frame-week-overlaps", "frame-three-days-overlaps", "paper-week-overlaps", "dial-week-overlaps",
+        "rail-frame-week-overlaps", "rail-frame-three-days-overlaps", "rail-paper-week-overlaps",
+        "rail-dial-week-overlaps", "frame-week-stack-card", "paper-week-stack-card",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
         "rail-frame-today", "rail-frame-today-now", "rail-frame-today-no-events",
         "rail-frame-weather", "rail-frame-weather-dry", "rail-frame-weather-negative",
@@ -248,8 +251,49 @@ struct ThemeSnapshotTests {
     private static func card(_ mode: CalendarMode, _ title: String) -> AnyView {
         var shown = CalendarSample.shown(mode, now: now, calendar: .current)
         shown.family = FamilySample.family
-        shown.opened = shown.events.first { $0.title == title }
+        shown.opened = shown.events.first { $0.title == title }.map { .event($0) }
         return AnyView(ThemedCalendar(theme: .frame, shown: shown))
+    }
+
+    /// The page's first days with 2, 3 and 5 overlapping events (#86), the
+    /// first also with a half-hour pair; `card` opens the five's stack.
+    private static func overlaps(_ theme: Theme, _ mode: CalendarMode, card: Bool = false) -> AnyView {
+        let calendar = Calendar.current
+        let page = CalendarPage.current(mode, now: now, calendar: calendar)
+        let colors = SampleEvents.people.map(\.color)
+        func event(_ title: String, day: Int, _ from: (Int, Int), _ to: (Int, Int)) -> CalendarEvent {
+            let base = calendar.date(byAdding: .day, value: day, to: page.anchor)!
+            func at(_ time: (Int, Int)) -> Date {
+                calendar.date(bySettingHour: time.0, minute: time.1, second: 0, of: base)!
+            }
+            let person = title.count % colors.count
+            return CalendarEvent(
+                id: "\(day) \(title)", title: title, start: at(from), end: at(to), isAllDay: false,
+                calendarID: "calendar \(person)", color: colors[person]
+            )
+        }
+        let five = [
+            event("Piano lesson", day: 2, (17, 0), (18, 0)),
+            event("Football", day: 2, (17, 0), (18, 30)),
+            event("Parent meeting", day: 2, (17, 30), (19, 0)),
+            event("Choir", day: 2, (17, 45), (19, 15)),
+            event("Dinner with Oleg", day: 2, (18, 0), (19, 30)),
+        ]
+        let events = [
+            event("Football", day: 0, (18, 0), (19, 0)),
+            event("Parent meeting", day: 0, (18, 30), (19, 30)),
+            event("Coffee", day: 0, (10, 0), (10, 30)),
+            event("Call mum", day: 0, (10, 0), (10, 30)),
+            event("Football", day: 1, (18, 0), (19, 0)),
+            event("Parent meeting", day: 1, (18, 30), (19, 30)),
+            event("Choir", day: 1, (18, 45), (20, 15)),
+        ] + five
+        var shown = CalendarShown(page: page, now: now, events: events, access: .granted, calendar: calendar)
+        if card {
+            let day = calendar.date(byAdding: .day, value: 2, to: page.anchor)!
+            shown.opened = .group(day: day, events: five)
+        }
+        return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
     }
 
     private static func calendar(_ theme: Theme, _ mode: CalendarMode, access: CalendarAccess = .granted) -> AnyView {
@@ -360,6 +404,16 @@ struct ThemeSnapshotTests {
         ("frame-day", calendar(.frame, .day)),
         ("frame-three-days", calendar(.frame, .threeDays)),
         ("frame-week", calendar(.frame, .week)),
+        ("frame-week-overlaps", overlaps(.frame, .week)),
+        ("frame-three-days-overlaps", overlaps(.frame, .threeDays)),
+        ("paper-week-overlaps", overlaps(.paper, .week)),
+        ("dial-week-overlaps", overlaps(.dial, .week)),
+        ("rail-frame-week-overlaps", rail(.calendar, overlaps(.frame, .week))),
+        ("rail-frame-three-days-overlaps", rail(.calendar, overlaps(.frame, .threeDays))),
+        ("rail-paper-week-overlaps", rail(.calendar, overlaps(.paper, .week), theme: .paper)),
+        ("rail-dial-week-overlaps", rail(.calendar, overlaps(.dial, .week), theme: .dial)),
+        ("frame-week-stack-card", overlaps(.frame, .week, card: true)),
+        ("paper-week-stack-card", overlaps(.paper, .week, card: true)),
         ("frame-week-across-months", AnyView(
             ThemedCalendar(theme: .frame, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
         )),

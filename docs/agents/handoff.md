@@ -995,3 +995,30 @@ PR); #80 stays open until it passes.
 **Follow-ups.** None new.
 
 **Docs updated.** `CONTEXT.md` (Home, Weather window), this file.
+
+## Overlapping events in the week grid (#86)
+
+**Summary.** A week or 3-days column shares its width between overlapping
+events only while each gets 72 pt (`WeekLayout.minimumBlockWidth`). Narrower,
+the group is one stack (`WeekDay.items(width:)`, `WeekStack`): a row per event,
+title first, "+N" when not all fit. A tap lists the group (`EventGroupCard`);
+in Frame a row opens that event's card. Frame and Paper share this. Dial keeps
+its lanes and adds more while one calendar's events overlap.
+
+**Files changed.** `WeekLayout`, `DialLayout`; `Screens/WeekStack.swift` (new),
+`CalendarScreen`, `Paper/PaperCalendar`; tests `CalendarLayoutTests`,
+`DialLayoutTests`, `EventCardTests`, `ThemeSnapshotTests` (`*-overlaps`,
+`*-stack-card`).
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh`; snapshots
+looked at in en and ru; stack, list and event card tapped in the simulator
+with `-sample-calendar`.
+
+**Risks.** A long chain of overlaps becomes one tall stack, which shows order
+and start times but not each event's length.
+
+**Next action.** None; no owner check.
+
+**Follow-ups.** None new.
+
+**Docs updated.** This file.

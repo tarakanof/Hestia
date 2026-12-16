@@ -9,8 +9,8 @@ public enum DialLayout {
         public var event: CalendarEvent
         public var start: Double
         public var end: Double
-        /// Timelines: one lane per calendar, in order of each calendar's first
-        /// event. Always 0 on the ring.
+        /// Timelines: a lane per calendar, and more while its events overlap,
+        /// in order of first use. Always 0 on the ring.
         public var lane: Int
         /// Timelines: the room after the span for its label, up to the next
         /// span in its lane or the end of the timeline. 0 on the ring.
@@ -124,7 +124,8 @@ public enum DialLayout {
     private static func spans(_ day: AgendaDay, from: Date, to: Date) -> [Span] {
         let length = to.timeIntervalSince(from)
         guard length > 0 else { return [] }
-        var lanes: [String: Int] = [:]
+        // Each lane's calendar, and where its last span ends.
+        var lanes: [(calendarID: String, end: Double)] = []
         return day.timed.compactMap { entry in
             let event = entry.event
             let start = max(event.start, from)
@@ -132,12 +133,24 @@ public enum DialLayout {
             // A zero-length event counts when it is inside; others must overlap.
             let inside = event.end <= event.start ? (event.start >= from && event.start < to) : start < end
             guard inside else { return nil }
-            let lane = lanes[event.calendarID] ?? lanes.count
-            lanes[event.calendarID] = lane
+            let left = start.timeIntervalSince(from) / length
+            let right = end.timeIntervalSince(from) / length
+            // A calendar with one lane runs events back to back in it. Once it
+            // has more, a lane is taken again only after a gap, so the title
+            // after its last bar still shows.
+            let stacked = lanes.filter { $0.calendarID == event.calendarID }.count > 1
+            let lane = lanes.firstIndex {
+                $0.calendarID == event.calendarID && (stacked ? $0.end < left : $0.end <= left)
+            } ?? lanes.count
+            if lane == lanes.count {
+                lanes.append((event.calendarID, right))
+            } else {
+                lanes[lane].end = right
+            }
             return Span(
                 event: event,
-                start: start.timeIntervalSince(from) / length,
-                end: end.timeIntervalSince(from) / length,
+                start: left,
+                end: right,
                 lane: lane,
                 room: 0,
                 startsBeforeDay: entry.startsBeforeDay,
