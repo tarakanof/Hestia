@@ -24,10 +24,22 @@ struct ThemedHomeTests {
             for frame in frames.values {
                 // A child's target, wholly on the screen.
                 #expect(frame.width >= 60 && frame.height >= 60)
+                // One slim row (#84).
+                #expect(frame.height <= 68)
                 #expect(frame.minX >= 0 && frame.maxX <= size.width)
                 #expect(frame.minY >= 0 && frame.maxY <= size.height)
             }
         }
+    }
+
+    @Test func theRailKeepsItsClockOnlyWhereHomesBigClockIsNotShown() {
+        #expect(!PanelRail.showsClock(on: .today, memberPage: false))
+        // The Weather window is over Home.
+        #expect(!PanelRail.showsClock(on: .weather, memberPage: false))
+        #expect(PanelRail.showsClock(on: .calendar, memberPage: false))
+        #expect(PanelRail.showsClock(on: .dashboard, memberPage: false))
+        // A member's page covers Home and shows no time of its own.
+        #expect(PanelRail.showsClock(on: .today, memberPage: true))
     }
 
     private static func memberFrames(theme: Theme, family: Family, size: CGSize) async throws -> [UUID: CGRect] {

@@ -84,17 +84,13 @@ struct GlanceContent: View {
                 VStack(alignment: .leading, spacing: 16) {
                     featured
                     HomeDayList(
-                        days: days, now: now, calendar: calendar, family: family,
-                        showsEmpty: access != .denied && isLoaded
+                        days: HomeLayout.listDays(days), now: now, calendar: calendar, family: family,
+                        showsEmpty: calendarsRead
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                HomeCardColumn(
-                    countdowns: countdowns, weather: weather, now: now, calendar: calendar,
-                    openWeather: openWeather
-                )
-                    .frame(width: 300, alignment: .top)
+                sideColumn
             }
             .padding(.top, 18)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -109,6 +105,26 @@ struct GlanceContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
+    }
+
+    /// An empty day means a free one, not one that couldn't be read.
+    private var calendarsRead: Bool { access != .denied && isLoaded }
+
+    /// Countdown (#52) over tomorrow's short list (#84); the days' weather is
+    /// one tap on the weather away.
+    @ViewBuilder private var sideColumn: some View {
+        let tomorrow = HomeLayout.tomorrow(days).flatMap { day in
+            calendarsRead || !(day.allDay.isEmpty && day.timed.isEmpty) ? day : nil
+        }
+        if tomorrow != nil || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty {
+            VStack(spacing: 14) {
+                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
+                if let tomorrow {
+                    HomeTomorrowCard(day: tomorrow, now: now, calendar: calendar, family: family)
+                }
+            }
+            .frame(width: 300, alignment: .top)
+        }
     }
 
     private var topRow: some View {
@@ -149,10 +165,10 @@ struct GlanceContent: View {
     }
 }
 
-/// Home's right column, top to bottom: Countdown (#52) goes first, then the
-/// next days' weather. Later cards go below. Each theme draws its own.
+/// Paper's and Dial's right column, top to bottom: Countdown (#52), then the
+/// next days' weather. Each theme draws its own.
 struct HomeCardColumn: View {
-    var theme: Theme = .frame
+    let theme: Theme
     let countdowns: [Countdown]
     let weather: WeatherReport?
     let now: Date

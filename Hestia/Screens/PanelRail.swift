@@ -2,7 +2,8 @@ import HestiaKit
 import SwiftUI
 
 /// The navigation rail down the left edge while the panel is Active: one item
-/// per place, Settings last, and a small clock at the foot. Weather has no item:
+/// per place, Settings last, and a small clock at the foot (not on Frame's Home,
+/// which has its own, #84). Weather has no item:
 /// it opens from Home's weather. Frame, Paper and Dial each draw it their own
 /// way (`PaperRail`, `DialRail`); the items, width and behaviour are the same.
 struct PanelRail: View {
@@ -16,6 +17,14 @@ struct PanelRail: View {
     /// A time for the clock to stand at, for snapshots.
     var fixedNow: Date?
     var theme: Theme = .frame
+    /// A member's page is over Home.
+    var memberPageOpen = false
+
+    /// The time shows once on a page: the rail's clock hides where Home's big
+    /// one is in view, and stays where nothing else tells the time.
+    static func showsClock(on screen: PanelScreen, memberPage: Bool) -> Bool {
+        screen.railItem != .today || memberPage
+    }
 
     /// The places, in order; Settings follows them.
     static let places: [(title: LocalizedStringKey, symbol: String, screen: PanelScreen)] = [
@@ -52,7 +61,9 @@ struct PanelRail: View {
             }
             RailItem(title: Self.settings.title, symbol: Self.settings.symbol, selected: false, action: openSettings)
             Spacer(minLength: 0)
-            clock { RailClock(now: $0) }
+            if Self.showsClock(on: selected, memberPage: memberPageOpen) {
+                clock { RailClock(now: $0) }
+            }
         }
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)

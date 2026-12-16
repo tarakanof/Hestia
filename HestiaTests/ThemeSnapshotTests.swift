@@ -34,7 +34,7 @@ struct ThemeSnapshotTests {
         "frame-glance", "frame-glance-now", "frame-glance-tomorrow", "frame-glance-tomorrow-afternoon", "frame-glance-no-events",
         "frame-glance-not-read-yet", "frame-glance-calendars-off", "frame-glance-no-weather",
         "frame-glance-countdown", "frame-glance-countdown-today", "frame-glance-countdown-no-weather",
-        "frame-night", "paper-ambient", "paper-glance", "paper-night",
+        "frame-glance-busy", "rail-frame-today-busy", "rail-frame-today-over", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
         "frame-event-card", "frame-event-card-all-day", "paper-agenda", "paper-week", "paper-month",
@@ -89,7 +89,7 @@ struct ThemeSnapshotTests {
             next: Agenda.next(shown, now: time), calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
             family: FamilySample.family, members: members, countdowns: countdowns, openWeather: {}
-        ))
+        ).environment(\.calendarScrolls, false))
     }
 
     /// Frame's Home with `count` members along the foot (#78).
@@ -131,6 +131,21 @@ struct ThemeSnapshotTests {
             )
         }
         return [event("Dentist", day: 0, hour: 9), event("Capoeira", day: 1, hour: 19)]
+    }
+
+    /// A morning of finished events, more to come today and a full tomorrow.
+    private static var busy: [CalendarEvent] {
+        GlanceSample.events + [0, 1].flatMap { day in
+            [8, 9, 10, 11, 12, 15, 17, 18, 20].map { hour in
+                let midnight = Calendar.current.date(byAdding: .day, value: day, to: Calendar.current.startOfDay(for: now))!
+                let start = Calendar.current.date(bySettingHour: hour, minute: 15, second: 0, of: midnight)!
+                return CalendarEvent(
+                    id: "busy-\(day)-\(hour)", title: "Parent and teacher meeting at the school", start: start,
+                    end: start.addingTimeInterval(1800), isAllDay: false,
+                    calendarID: "home", color: EventColor(red: 0.2, green: 0.5, blue: 0.8), location: "School hall"
+                )
+            }
+        }
     }
 
     /// Today is over; the next event is tomorrow.
@@ -320,6 +335,15 @@ struct ThemeSnapshotTests {
         ("frame-glance-countdown-no-weather", home(at: now, weather: false, countdowns: [
             countdown("Summer holiday", in: 1, emoji: "🏖"),
         ])),
+        ("frame-glance-busy", home(
+            at: now, countdowns: [countdown("Summer holiday", in: 17, emoji: "🏖")],
+            members: MemberSample.tiles(4), sample: busy
+        )),
+        ("rail-frame-today-busy", rail(.today, home(
+            at: now, countdowns: [countdown("Summer holiday", in: 17, emoji: "🏖")],
+            members: MemberSample.tiles(8), sample: busy
+        ))),
+        ("rail-frame-today-over", rail(.today, home(at: lateEvening))),
         ("frame-night", AnyView(NightScreen())),
         ("paper-ambient", AnyView(PaperAmbient(now: now, next: Agenda.next(GlanceSample.events, now: now), calendar: .current))),
         ("paper-glance", AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {}))),

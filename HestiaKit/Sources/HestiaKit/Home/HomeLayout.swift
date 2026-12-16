@@ -64,6 +64,17 @@ public struct HomeHourColumn: Equatable, Sendable {
     public var isWet: Bool
 }
 
+/// A place in Home's scrolling list: an event's row on a day, or the end of
+/// today's rows once all its timed events are over.
+public enum HomeScrollTarget: Hashable, Sendable {
+    case row(day: Date, id: String)
+    case endOfToday
+}
+
+public enum HomeTemperatureTone: Sendable {
+    case warm, cool
+}
+
 /// Layout logic for Frame's Home page (Active's Today and Glance).
 public enum HomeLayout {
     // MARK: Short lists
@@ -81,6 +92,51 @@ public enum HomeLayout {
         trimmed.timed = Array(trimmed.timed.prefix(max(limit - trimmed.allDay.count, 0)))
         trimmed.allDay = Array(trimmed.allDay.prefix(max(limit, 0)))
         return trimmed
+    }
+
+    // MARK: Today's list
+
+    /// Where today's list opens (#84): at the event on now or next, so finished
+    /// ones sit above, a scroll up away; at today's end when all are over. Nil
+    /// (the top) while nothing is over.
+    public static func scrollTarget(_ days: [AgendaDay]) -> HomeScrollTarget? {
+        guard let today = days.first, today.timed.contains(where: \.isOver) else { return nil }
+        if let entry = today.timed.first(where: { !$0.isOver }) {
+            return .row(day: today.day, id: entry.id)
+        }
+        return .endOfToday
+    }
+
+    /// The days Home's scrolling list shows: all but tomorrow, which has its
+    /// own card.
+    public static func listDays(_ days: [AgendaDay]) -> [AgendaDay] {
+        days.enumerated().filter { $0.offset != 1 }.map(\.element)
+    }
+
+    public static func tomorrow(_ days: [AgendaDay]) -> AgendaDay? {
+        days.count > 1 ? days[1] : nil
+    }
+
+    /// The days from `target` on: what a list opened there shows.
+    public static func from(_ target: HomeScrollTarget?, in days: [AgendaDay]) -> [AgendaDay] {
+        var rest = days
+        guard let target, !rest.isEmpty else { return days }
+        switch target {
+        case .endOfToday:
+            rest[0].timed = []
+        case .row(_, let id):
+            guard let index = rest[0].timed.firstIndex(where: { $0.id == id }) else { return days }
+            rest[0].timed.removeFirst(index)
+        }
+        rest[0].allDay = []
+        return rest
+    }
+
+    // MARK: The temperature
+
+    /// From 15° on the temperature reads warm, below it cool.
+    public static func tone(celsius: Double) -> HomeTemperatureTone {
+        celsius.rounded() >= 15 ? .warm : .cool
     }
 
     // MARK: The featured event

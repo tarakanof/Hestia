@@ -3,6 +3,20 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Calmer Frame Home (#84)
+
+After the first wall check, Frame's Home shows one clock (the rail's hides on
+HOME) and one date, a smaller toned temperature, today's list scrolling from the
+event on now or next (`HomeLayout.scrollTarget`), and Countdown + Tomorrow on
+the right; the next days' weather is in the Weather window only. Member buttons
+are 64 pt in every theme. Paper's and Dial's Home are otherwise unchanged.
+
+- Tests run: `./scripts/check.sh` green; snapshots en/ru at 1024 × 768;
+  simulator: scrolling and one tap on a member from Glance.
+- Risks: the scroll opening is untested on iPadOS 16 (log line
+  `home list opened at …`).
+- Next action: the owner's wall-iPad check in #84's PR; then close #84.
+
 ## Summary
 
 v1 design agreed (2026-12-08) and split into GitHub issues #1 (PRD) and #2–#11.
