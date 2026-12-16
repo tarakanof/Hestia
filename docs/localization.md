@@ -36,6 +36,9 @@ To draw every screen in a chosen language, whatever the test run's:
 `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` with `TEST_RUNNER_HESTIA_SNAPSHOT_DIR`,
 and `-only-testing` the two snapshot suites.
 
+The tests assume **System**: if you chose a language in the app on the
+simulator you test on, delete Hestia there first.
+
 ## Adding a string
 
 1. Write the English text in code so the compiler can extract it:
