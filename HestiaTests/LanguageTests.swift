@@ -66,14 +66,15 @@ struct LanguageTests {
     }
 
     /// Each theme's Home, drawn, then switched while it stays on screen.
-    /// The date is what Dial abbreviates, the rest spell out.
+    /// The date is what Dial abbreviates, the rest spell out. The iPad's region
+    /// orders it ("Wed, 16 Dec" or "Wed, Dec 16"), so only its words count.
     @Test(arguments: Theme.allCases)
     func homeChangesLanguageWithoutARestart(theme: Theme) throws {
         defer { AppText.use(.system) }
         let model = LanguageModel(defaults: try Self.defaults())
         let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 14, minute: 35)))
         let screen = try HostedScreen(model: model) { Self.home(theme, at: now) }
-        let english = theme == .dial ? ["WED, 16 DEC", "TODAY"] : ["WEDNESDAY", "DECEMBER", "TODAY"]
+        let english = theme == .dial ? ["WED", "DEC", "TODAY"] : ["WEDNESDAY", "DECEMBER", "TODAY"]
         let russian = theme == .dial ? ["СР, 16 ДЕК", "СЕГОДНЯ"] : ["СРЕДА", "ДЕКАБРЯ", "СЕГОДНЯ"]
 
         for language in [AppLanguage.english, .russian, .english] {
