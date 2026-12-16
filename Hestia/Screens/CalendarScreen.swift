@@ -18,17 +18,17 @@ struct CalendarScreen: View {
     @State private var screenID = UUID()
     /// The member whose person page is open.
     @State private var person: UUID?
-    /// The event whose card is open, by ID. Cleared when the page or theme
-    /// changes and when the event is no longer shown (a reload, the chips),
+    /// What the open card shows, by ID. Cleared when the page or theme
+    /// changes and when its events are no longer shown (a reload, the chips),
     /// so it never comes back on its own later.
-    @State private var opened: String?
+    @State private var opened: CalendarSelection?
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = shownPage(now: now)
             let events = family.events(calendar.events, for: filter.member)
-            let card = opened.flatMap { id in events.first { $0.id == id } }
+            let card = opened.flatMap { CalendarCard($0, events: events) }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
                 access: calendar.access,
@@ -53,9 +53,9 @@ struct CalendarScreen: View {
                     Log.calendar.notice("person page opened")
                 },
                 opened: card,
-                open: { id in
-                    opened = id
-                    Log.calendar.notice("event card \(id == nil ? "closed" : "opened", privacy: .public)")
+                open: { selection in
+                    opened = selection
+                    Log.calendar.notice("event card \(selection?.logName ?? "closed", privacy: .public)")
                 }
             ))
             .onChange(of: card == nil) { gone in
@@ -123,6 +123,39 @@ struct CalendarScreen: View {
     }
 }
 
+/// What a tap on the page asks to see, by event ID.
+enum CalendarSelection: Equatable {
+    case event(String)
+    /// Overlapping events stacked on `day`.
+    case group(day: Date, ids: [String])
+
+    var logName: String {
+        switch self {
+        case .event: "opened"
+        case .group(_, let ids): "opened for \(ids.count) events"
+        }
+    }
+}
+
+/// An open card's events, as they are now.
+enum CalendarCard: Equatable {
+    case event(CalendarEvent)
+    case group(day: Date, events: [CalendarEvent])
+
+    /// Nil when nothing it was opened for is shown any more.
+    init?(_ selection: CalendarSelection, events: [CalendarEvent]) {
+        switch selection {
+        case .event(let id):
+            guard let event = events.first(where: { $0.id == id }) else { return nil }
+            self = .event(event)
+        case .group(let day, let ids):
+            let members = ids.compactMap { id in events.first { $0.id == id } }
+            guard !members.isEmpty else { return nil }
+            self = .group(day: day, events: members)
+        }
+    }
+}
+
 /// What every theme's Calendar page shows, and what its controls do, so
 /// previews and snapshots feed the pages directly.
 struct CalendarShown {
@@ -144,10 +177,10 @@ struct CalendarShown {
     var today: () -> Void = {}
     var tapMember: (UUID) -> Void = { _ in }
     var openMember: (UUID) -> Void = { _ in }
-    /// The event whose card is open (Frame).
-    var opened: CalendarEvent?
-    /// Opens an event's card, by ID; nil closes it.
-    var open: (String?) -> Void = { _ in }
+    /// The card that is open: an event's (Frame), or a stack's (#86).
+    var opened: CalendarCard?
+    /// Opens a card; nil closes it.
+    var open: (CalendarSelection?) -> Void = { _ in }
 
     var range: DateInterval { page.range(calendar: calendar) }
 
@@ -326,15 +359,7 @@ struct CalendarContent: View {
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
         .calendarSwipe(shown.move)
-        .overlay {
-            if let event = shown.opened {
-                EventCardLayer(event: event, owner: shown.owner(of: event), calendar: shown.calendar) {
-                    shown.open(nil)
-                }
-                .transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: Motion.tab), value: shown.opened?.id)
+        .calendarCard(shown, theme: .frame)
     }
 }
 
@@ -343,6 +368,33 @@ extension CalendarShown {
     /// calendar, else the calendar's name.
     func owner(of event: CalendarEvent) -> String {
         family.owner(of: event.calendarID)?.name ?? event.calendarTitle
+    }
+}
+
+extension View {
+    /// The open card over a page: an event's, or a stack's list (#86).
+    func calendarCard(_ shown: CalendarShown, theme: Theme) -> some View {
+        overlay {
+            if let card = shown.opened {
+                CalendarCardLayer(close: { shown.open(nil) }) {
+                    switch card {
+                    case .event(let event):
+                        EventCard(event: event, owner: shown.owner(of: event), calendar: shown.calendar) {
+                            shown.open(nil)
+                        }
+                    case .group(let day, let events):
+                        EventGroupCard(
+                            day: day, events: events, calendar: shown.calendar, look: .of(theme),
+                            // Only Frame has event cards.
+                            open: theme == .frame ? { shown.open(.event($0)) } : nil,
+                            close: { shown.open(nil) }
+                        )
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: Motion.tab), value: shown.opened)
     }
 }
 
@@ -485,8 +537,8 @@ extension CalendarMode {
 // MARK: - Time grid
 
 /// Day, 3 days or Week: a column per day on a time grid, all-day events on
-/// top, timed ones as blocks (overlapping ones side by side), today shaded,
-/// a red line for now. Columns share the width the page is given.
+/// top, timed ones as blocks (overlapping ones side by side, or stacked where
+/// that is too narrow to read), today shaded, a red line for now. Columns share the width the page is given.
 private struct TimeGridPage: View {
     let shown: CalendarShown
 
@@ -545,7 +597,7 @@ private struct TimeGridPage: View {
                     ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.element.id) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
-                        Button { shown.open(event.id) } label: {
+                        Button { shown.open(.event(event.id)) } label: {
                             Text(isLast ? String(localized: "+ \(more + 1) more", bundle: .app, locale: .app) : event.title)
                                 .font(Frame.text(11, weight: .heavy))
                                 .foregroundColor(isLast ? Frame.ink : .white)
@@ -559,16 +611,27 @@ private struct TimeGridPage: View {
                         .disabled(isLast)
                         .offset(x: left + 3, y: headerHeight + CGFloat(row) * allDayRow)
                     }
-                    ForEach(day.blocks) { block in
-                        let top = y(block.start, day.day)
-                        let height = max(16, y(block.end, day.day) - top)
-                        let columnWidth = (width - 6) / CGFloat(block.columns)
-                        Button { shown.open(block.event.id) } label: {
-                            WeekBlockView(block: block, height: height, showsPlace: count == 1)
-                                .frame(width: columnWidth - 2, height: height - 2)
+                    ForEach(day.items(width: Double(width - 6))) { item in
+                        switch item {
+                        case .block(let block):
+                            let top = y(block.start, day.day)
+                            let height = max(16, y(block.end, day.day) - top)
+                            let columnWidth = (width - 6) / CGFloat(block.columns)
+                            Button { shown.open(.event(block.event.id)) } label: {
+                                WeekBlockView(block: block, height: height, showsPlace: count == 1)
+                                    .frame(width: columnWidth - 2, height: height - 2)
+                            }
+                            .buttonStyle(.plain)
+                            .offset(x: left + 3 + CGFloat(block.column) * columnWidth, y: top + 1)
+                        case .stack(let stack):
+                            let top = y(stack.start, day.day)
+                            let height = max(16, y(stack.end, day.day) - top)
+                            WeekStackView(stack: stack, height: height - 2, theme: .frame) {
+                                shown.open(.group(day: day.day, ids: stack.blocks.map(\.id)))
+                            }
+                            .frame(width: width - 8, height: height - 2)
+                            .offset(x: left + 3, y: top + 1)
                         }
-                        .buttonStyle(.plain)
-                        .offset(x: left + 3 + CGFloat(block.column) * columnWidth, y: top + 1)
                     }
                 }
                 // Now.
@@ -706,7 +769,7 @@ private struct MonthCellView: View {
     let cell: MonthCell
     let height: CGFloat
     let calendar: Calendar
-    let open: (String?) -> Void
+    let open: (CalendarSelection?) -> Void
 
     private let lineHeight: CGFloat = 17
 
@@ -721,7 +784,7 @@ private struct MonthCellView: View {
                 .padding(.vertical, cell.isToday ? 1 : 0)
                 .background(cell.isToday ? Frame.ink : Color.clear, in: RoundedRectangle(cornerRadius: 7))
             ForEach(cell.events.prefix(shown)) { event in
-                Button { open(event.id) } label: { row(event) }
+                Button { open(.event(event.id)) } label: { row(event) }
                     .buttonStyle(.plain)
             }
             if cell.events.count > shown {
@@ -778,26 +841,6 @@ private struct MonthCellView: View {
 /// A tapped event, read only (calendar data is never changed here): whose it
 /// is, the serif title, the date and times, the place, and Close. The page
 /// behind is dimmed; a tap there closes it too.
-private struct EventCardLayer: View {
-    let event: CalendarEvent
-    let owner: String
-    let calendar: Calendar
-    let close: () -> Void
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            Color.black.opacity(0.35)
-                .ignoresSafeArea()
-                .onTapGesture(perform: close)
-                .accessibilityHidden(true)
-            EventCard(event: event, owner: owner, calendar: calendar, close: close)
-                .frame(maxWidth: 640)
-                .padding(.horizontal, 32)
-                .padding(.top, 96)
-        }
-    }
-}
-
 struct EventCard: View {
     let event: CalendarEvent
     let owner: String
@@ -855,6 +898,18 @@ struct EventCard: View {
 
 /// The event card's text, built outside the view so it can be tested.
 enum EventCardText {
+    /// "18:00–19:00" for a row of a stack's card on `day`; "…" stands for a
+    /// start or end on another day.
+    static func hours(
+        _ event: CalendarEvent, on day: Date, calendar: Calendar, locale: Locale = .app
+    ) -> String {
+        let time = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
+        let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+        let start = event.start < day ? "…" : event.start.formatted(time)
+        let end = event.end > next ? "…" : event.end.formatted(time)
+        return "\(start)–\(end)"
+    }
+
     /// "Wednesday 9 December · 16:30–18:00"; an all-day event says "All day",
     /// and one over several days names its first and last day.
     static func when(_ event: CalendarEvent, calendar: Calendar, locale: Locale = .app) -> String {

@@ -66,3 +66,49 @@ struct EventCardTests {
         #expect(shown.owner(of: event) == "Robin J.")
     }
 }
+
+/// A stack's card (#86): each row's hours, and what stays of it when events go.
+struct StackCardTests {
+    private static let locale = Locale(identifier: "en_GB")
+
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = locale
+        return calendar
+    }
+
+    private static func date(_ day: Int, _ hour: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+    }
+
+    private static func event(_ id: String, _ start: Date, _ end: Date) -> CalendarEvent {
+        CalendarEvent(
+            id: id, title: id, start: start, end: end, isAllDay: false,
+            calendarID: "home", color: EventColor(red: 0.2, green: 0.3, blue: 0.9)
+        )
+    }
+
+    private static func hours(_ start: Date, _ end: Date) -> String {
+        EventCardText.hours(event("e", start, end), on: date(9), calendar: calendar, locale: locale)
+    }
+
+    @Test func namesTheHoursAndMarksTheOtherDays() {
+        #expect(Self.hours(Self.date(9, 18), Self.date(9, 19)) == "18:00–19:00")
+        #expect(Self.hours(Self.date(8, 22), Self.date(9, 6)) == "…–06:00")
+        #expect(Self.hours(Self.date(9, 22), Self.date(10, 6)) == "22:00–…")
+        // Ending at midnight ends on the day.
+        #expect(Self.hours(Self.date(9, 22), Self.date(10, 0)) == "22:00–00:00")
+    }
+
+    @Test func keepsOnlyTheEventsStillShownAndClosesWithoutAny() {
+        let one = Self.event("one", Self.date(9, 18), Self.date(9, 19))
+        let two = Self.event("two", Self.date(9, 18), Self.date(9, 20))
+        let selection = CalendarSelection.group(day: Self.date(9), ids: ["one", "two"])
+
+        #expect(CalendarCard(selection, events: [two, one]) == .group(day: Self.date(9), events: [one, two]))
+        #expect(CalendarCard(selection, events: [two]) == .group(day: Self.date(9), events: [two]))
+        #expect(CalendarCard(selection, events: []) == nil)
+        #expect(CalendarCard(.event("one"), events: [two]) == nil)
+    }
+}

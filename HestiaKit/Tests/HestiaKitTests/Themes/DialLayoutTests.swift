@@ -182,3 +182,25 @@ struct DialLaneTests {
         }
     }
 }
+
+/// Two events of one calendar at once would print over each other (#86).
+struct DialOverlapLaneTests {
+    @Test func givesOverlappingEventsOfOneCalendarLanesOfTheirOwn() {
+        let day = today([
+            event("football", at(17), at(18, 30)),
+            event("piano", at(17), at(18)),
+            event("choir", at(17, 45), at(19), calendar: "mum"),
+            event("dinner", at(18), at(19, 30)),
+            event("late", at(20), at(21)),
+        ])
+        let timeline = DialLayout.timeline(day, calendar: utc)
+        let lanes = Dictionary(uniqueKeysWithValues: timeline.spans.map { ($0.event.id, $0.lane) })
+
+        #expect(lanes["football"] != lanes["piano"])
+        // Dinner starting as piano ends would cover piano's title.
+        #expect(![lanes["football"], lanes["piano"]].contains(lanes["dinner"]))
+        #expect(![lanes["football"], lanes["piano"], lanes["dinner"]].contains(lanes["choir"]))
+        // After a gap a lane is taken again: no fifth one for the late event.
+        #expect(timeline.lanes == 4)
+    }
+}

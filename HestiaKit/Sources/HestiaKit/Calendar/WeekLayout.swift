@@ -12,8 +12,44 @@ public struct WeekBlock: Equatable, Identifiable, Sendable {
     public var startsBeforeDay: Bool
     public var endsAfterDay: Bool
     public var isOver: Bool
+    /// Blocks that overlap, directly or through others, share a group.
+    var group = 0
 
     public var id: String { event.id }
+}
+
+/// Overlapping events too narrow to read side by side: one box over the hours
+/// they span, a row per event (#86).
+public struct WeekStack: Equatable, Identifiable, Sendable {
+    /// By start.
+    public var blocks: [WeekBlock]
+    public var start: Date
+    public var end: Date
+
+    public var id: String { blocks.first?.id ?? "" }
+    public var isOver: Bool { blocks.allSatisfy(\.isOver) }
+
+    /// The events to name in a box with room for `count` rows, and how many
+    /// are left to count in a "+N". The count takes a row of its own, except
+    /// in a single row, where it sits beside the first title.
+    public func rows(fitting count: Int) -> (blocks: [WeekBlock], more: Int) {
+        guard blocks.count > max(count, 1) else { return (blocks, 0) }
+        let named = max(count - 1, 1)
+        return (Array(blocks.prefix(named)), blocks.count - named)
+    }
+}
+
+/// What a day's column draws: an event's own block, or a stack of them.
+public enum WeekItem: Identifiable, Sendable {
+    case block(WeekBlock)
+    case stack(WeekStack)
+
+    public var id: String {
+        switch self {
+        case .block(let block): block.id
+        case .stack(let stack): "stack " + stack.id
+        }
+    }
 }
 
 /// One day's column of the time grid.
@@ -24,6 +60,22 @@ public struct WeekDay: Equatable, Sendable {
     /// All-day events, and timed ones that cover the whole day.
     public var allDay: [CalendarEvent]
     public var blocks: [WeekBlock]
+
+    /// The day's blocks as a column `width` points wide shows them: an
+    /// overlapping group stays side by side while each block gets at least
+    /// `minimumBlockWidth`, and becomes a stack when it wouldn't.
+    public func items(width: Double, minimumBlockWidth: Double = WeekLayout.minimumBlockWidth) -> [WeekItem] {
+        let groups = Dictionary(grouping: blocks, by: \.group)
+        return groups.keys.sorted().flatMap { key -> [WeekItem] in
+            let group = groups[key]!
+            guard group[0].columns > 1, width / Double(group[0].columns) < minimumBlockWidth else {
+                return group.map(WeekItem.block)
+            }
+            return [.stack(WeekStack(
+                blocks: group, start: group.map(\.start).min()!, end: group.map(\.end).max()!
+            ))]
+        }
+    }
 }
 
 /// The time grid of the Week, 3 days and Day views: a column per day.
@@ -33,6 +85,9 @@ public struct WeekLayout: Equatable, Sendable {
     /// A block is drawn at least this tall, so it also takes this long when
     /// deciding what overlaps.
     static let shortest: TimeInterval = 15 * 60
+    /// Narrower than this, a title is cut to a letter or two from across the
+    /// room.
+    public static let minimumBlockWidth: Double = 72
 
     public var days: [WeekDay]
     /// The first and last hour lines: the grid runs from `lowerBound`:00 to
@@ -99,11 +154,16 @@ public struct WeekLayout: Equatable, Sendable {
     /// the first column free at its start; a group shares out the width.
     private static func placeSideBySide(_ blocks: inout [WeekBlock]) {
         var group: [Int] = []
+        var groups = 0
         var groupEnd = Date.distantPast
         var columnEnds: [Date] = []
 
         func close() {
-            for i in group { blocks[i].columns = columnEnds.count }
+            for i in group {
+                blocks[i].columns = columnEnds.count
+                blocks[i].group = groups
+            }
+            groups += 1
             group = []
             columnEnds = []
         }

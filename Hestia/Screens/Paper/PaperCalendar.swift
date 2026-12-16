@@ -37,6 +37,7 @@ struct PaperCalendar: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Paper.paper.ignoresSafeArea())
         .calendarSwipe(shown.move)
+        .calendarCard(shown, theme: .paper)
     }
 }
 
@@ -185,7 +186,7 @@ private struct PaperAgenda: View {
 
 /// Seven days on a time grid of hairlines: all-day events as tinted labels on
 /// top, timed ones as tinted blocks with a colour edge (overlapping ones side
-/// by side), a red line for now.
+/// by side, or stacked where that is too narrow to read), a red line for now.
 private struct PaperWeek: View {
     let shown: CalendarShown
 
@@ -234,13 +235,24 @@ private struct PaperWeek: View {
                             .opacity(isLast ? 1 : event.shade)
                             .offset(x: left + 3, y: headerHeight + CGFloat(row) * allDayRow)
                     }
-                    ForEach(day.blocks) { block in
-                        let top = y(block.start, day.day)
-                        let height = max(16, y(block.end, day.day) - top)
-                        let columnWidth = (width - 6) / CGFloat(block.columns)
-                        PaperBlock(block: block, height: height)
-                            .frame(width: columnWidth - 2, height: height - 2)
-                            .offset(x: left + 3 + CGFloat(block.column) * columnWidth, y: top + 1)
+                    ForEach(day.items(width: Double(width - 6))) { item in
+                        switch item {
+                        case .block(let block):
+                            let top = y(block.start, day.day)
+                            let height = max(16, y(block.end, day.day) - top)
+                            let columnWidth = (width - 6) / CGFloat(block.columns)
+                            PaperBlock(block: block, height: height)
+                                .frame(width: columnWidth - 2, height: height - 2)
+                                .offset(x: left + 3 + CGFloat(block.column) * columnWidth, y: top + 1)
+                        case .stack(let stack):
+                            let top = y(stack.start, day.day)
+                            let height = max(16, y(stack.end, day.day) - top)
+                            WeekStackView(stack: stack, height: height - 2, theme: .paper) {
+                                shown.open(.group(day: day.day, ids: stack.blocks.map(\.id)))
+                            }
+                            .frame(width: width - 8, height: height - 2)
+                            .offset(x: left + 3, y: top + 1)
+                        }
                     }
                 }
                 if let todayIndex = layout.days.firstIndex(where: \.isToday) {

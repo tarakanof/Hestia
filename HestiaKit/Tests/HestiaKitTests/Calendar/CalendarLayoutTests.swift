@@ -458,3 +458,105 @@ struct CalendarLegendTests {
         #expect(entries.isEmpty)
     }
 }
+
+/// Overlapping events that would be too narrow to read stack instead (#86).
+struct WeekStackTests {
+    private let monday8 = day(8)
+
+    private func weekDay(_ events: [CalendarEvent]) -> WeekDay {
+        WeekLayout.make(events, start: day(8), days: 1, now: day(8, 7), calendar: monday).days[0]
+    }
+
+    private var evening: [CalendarEvent] {
+        [
+            event("Football", day(8, 18), day(8, 19)),
+            event("Parent meeting", day(8, 18, 30), day(8, 19, 30)),
+            event("Choir", day(8, 18, 45), day(8, 20, 15)),
+        ]
+    }
+
+    /// Titles per item: a block is one name, a stack several.
+    private func titles(_ items: [WeekItem]) -> [[String]] {
+        items.map { item in
+            switch item {
+            case .block(let block): [block.event.title]
+            case .stack(let stack): stack.blocks.map(\.event.title)
+            }
+        }
+    }
+
+    @Test func keepsOverlapsSideBySideWhileEachIsWideEnough() {
+        let items = weekDay(evening).items(width: 300, minimumBlockWidth: 72)
+
+        #expect(titles(items) == [["Football"], ["Parent meeting"], ["Choir"]])
+        #expect(items.allSatisfy { if case .block = $0 { true } else { false } })
+    }
+
+    @Test func stacksAGroupWhoseColumnsWouldBeTooNarrow() {
+        let items = weekDay(evening + [event("Dentist", day(8, 9), day(8, 10))]).items(width: 120, minimumBlockWidth: 72)
+
+        #expect(titles(items) == [["Dentist"], ["Football", "Parent meeting", "Choir"]])
+        guard case .stack(let stack) = items[1] else { return }
+        #expect(stack.start == day(8, 18))
+        #expect(stack.end == day(8, 20, 15))
+    }
+
+    @Test func decidesEachGroupOnItsOwn() {
+        let items = weekDay(evening + [
+            event("Team call", day(8, 9), day(8, 10)),
+            event("Physio", day(8, 9, 30), day(8, 10, 15)),
+        ]).items(width: 160, minimumBlockWidth: 72)
+
+        // Two columns of 80 fit; three of 53 don't.
+        #expect(titles(items) == [["Team call"], ["Physio"], ["Football", "Parent meeting", "Choir"]])
+    }
+
+    @Test func neverStacksAnEventOnItsOwn() {
+        let items = weekDay([event("Dentist", day(8, 9), day(8, 10))]).items(width: 40, minimumBlockWidth: 72)
+
+        #expect(titles(items) == [["Dentist"]])
+        #expect(items.allSatisfy { if case .block = $0 { true } else { false } })
+    }
+
+    @Test func aStackIsOverOnlyWhenAllItsEventsAre() {
+        let layout = WeekLayout.make(evening, start: day(8), days: 1, now: day(8, 19, 45), calendar: monday)
+        guard case .stack(let stack) = layout.days[0].items(width: 100).first else {
+            Issue.record("no stack")
+            return
+        }
+        #expect(!stack.isOver)
+        #expect(stack.blocks.map(\.isOver) == [true, true, false])
+    }
+
+    private var five: WeekStack {
+        let events = (0..<5).map { event("Event \($0)", day(8, 17, $0), day(8, 19)) }
+        guard case .stack(let stack) = weekDay(events).items(width: 100).first else {
+            fatalError("no stack")
+        }
+        return stack
+    }
+
+    @Test func listsEveryEventWhenTheyAllFit() {
+        let rows = five.rows(fitting: 5)
+
+        #expect(rows.blocks.count == 5)
+        #expect(rows.more == 0)
+    }
+
+    @Test func givesUpTheLastRowToCountTheRest() {
+        let rows = five.rows(fitting: 3)
+
+        #expect(rows.blocks.map(\.event.title) == ["Event 0", "Event 1"])
+        #expect(rows.more == 3)
+    }
+
+    @Test func keepsTheFirstTitleInASingleRow() {
+        // Not even one row's height: the title still shows, with the count.
+        for fitting in [0, 1] {
+            let rows = five.rows(fitting: fitting)
+
+            #expect(rows.blocks.map(\.event.title) == ["Event 0"])
+            #expect(rows.more == 4)
+        }
+    }
+}
