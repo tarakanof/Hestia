@@ -23,12 +23,12 @@ enum Paper {
     }
 
     static func time(_ date: Date) -> String {
-        ClockText.time(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+        ClockText.time(date, locale: .app, timeZone: .autoupdatingCurrent)
     }
 
     /// "Tuesday, 8 December", in the iPad's language and region.
     static func longDate(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        date.formatted(.appDateTime.weekday(.wide).day().month(.wide))
     }
 }
 
@@ -259,7 +259,7 @@ struct PaperCountdown: View {
                 }
             }
             if let date {
-                Text(date, format: .dateTime.day().month(.wide).year())
+                Text(date, format: .appDateTime.day().month(.wide).year())
                     .font(Paper.text(15)).foregroundColor(Paper.mute)
                     .lineLimit(1)
             }
@@ -286,7 +286,7 @@ struct PaperNextDays: View {
             ForEach(days, id: \.date) { day in
                 Rectangle().fill(Paper.hairline).frame(height: 1)
                 HStack(spacing: 10) {
-                    Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
+                    Text(day.date.formatted(.appDateTime.weekday(.abbreviated)))
                         .font(Paper.text(17))
                         .lineLimit(1)
                         .frame(width: 44, alignment: .leading)
@@ -311,22 +311,22 @@ struct PaperNextDays: View {
 /// Paper's words for times: lower-case and plain.
 enum PaperWhen {
     static func row(_ entry: AgendaEntry?) -> String {
-        guard let entry else { return String(localized: "all day") }
-        let time = Date.FormatStyle.dateTime.hour().minute()
+        guard let entry else { return String(localized: "all day", bundle: .app, locale: .app) }
+        let time = Date.FormatStyle.appDateTime.hour().minute()
         switch entry.time {
         case .starts(let start): return start.formatted(time)
         case .ends(let end): return "…" + end.formatted(time)
-        case .allDay: return String(localized: "all day")
+        case .allDay: return String(localized: "all day", bundle: .app, locale: .app)
         }
     }
 
     static func text(_ when: AgendaWhen, calendar title: String) -> String {
-        let time = Date.FormatStyle.dateTime.hour().minute()
+        let time = Date.FormatStyle.appDateTime.hour().minute()
         let when: String = switch when {
-        case .now(let until): String(localized: "Now, until \(until.formatted(time))")
+        case .now(let until): String(localized: "Now, until \(until.formatted(time))", bundle: .app, locale: .app)
         case .today(let at): at.formatted(time)
-        case .tomorrow(let at): String(localized: "Tomorrow \(at.formatted(time))")
-        case .later(let at): at.formatted(.dateTime.weekday().day().hour().minute())
+        case .tomorrow(let at): String(localized: "Tomorrow \(at.formatted(time))", bundle: .app, locale: .app)
+        case .later(let at): at.formatted(.appDateTime.weekday().day().hour().minute())
         }
         return [when, title].filter { !$0.isEmpty }.joined(separator: " · ")
     }

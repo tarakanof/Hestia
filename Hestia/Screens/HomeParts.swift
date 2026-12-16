@@ -115,7 +115,7 @@ extension EventOwner {
     /// "Everyone", or the name.
     var name: String {
         switch self {
-        case .everyone: String(localized: "Everyone")
+        case .everyone: String(localized: "Everyone", bundle: .app, locale: .app)
         case .named(let name): name
         }
     }
@@ -196,10 +196,10 @@ struct HomeEventCard: View {
 
     private var leadText: String {
         switch HomeLayout.lead(event, now: now, calendar: calendar) {
-        case .now(let left): String(localized: "Now, \(left.text) left")
-        case .soon(let wait): String(localized: "In \(wait.text)")
-        case .tomorrow(let at): String(localized: "Tomorrow, \(at.formatted(Self.time))")
-        case .later(let at): at.formatted(.dateTime.weekday(.wide).hour().minute()).capitalizedFirst
+        case .now(let left): String(localized: "Now, \(left.text) left", bundle: .app, locale: .app)
+        case .soon(let wait): String(localized: "In \(wait.text)", bundle: .app, locale: .app)
+        case .tomorrow(let at): String(localized: "Tomorrow, \(at.formatted(Self.time))", bundle: .app, locale: .app)
+        case .later(let at): at.formatted(.appDateTime.weekday(.wide).hour().minute()).capitalizedFirst
         }
     }
 
@@ -208,7 +208,7 @@ struct HomeEventCard: View {
         let who = family.whose(event).name
         let (start, end) = (shown(event.start), shown(event.end))
         let when = event.start <= now
-            ? String(localized: "since \(start), until \(end)")
+            ? String(localized: "since \(start), until \(end)", bundle: .app, locale: .app)
             : "\(start)–\(end)"
         return who.isEmpty ? when : "\(who) · \(when)"
     }
@@ -218,10 +218,10 @@ struct HomeEventCard: View {
     private func shown(_ date: Date) -> String {
         calendar.isDate(date, inSameDayAs: day.day)
             ? date.formatted(Self.time)
-            : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+            : date.formatted(.appDateTime.weekday(.abbreviated).hour().minute())
     }
 
-    static let time = Date.FormatStyle.dateTime.hour().minute()
+    static var time: Date.FormatStyle { Date.FormatStyle.appDateTime.hour().minute() }
 }
 
 /// Nothing left to come in the calendars: a quiet card with today's timeline.
@@ -384,7 +384,7 @@ struct HomeDayList: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(label(day, index: index).uppercased()).font(Frame.caps(15)).tracking(1)
-                Text(day.day.formatted(.dateTime.day().month(.wide)))
+                Text(day.day.formatted(.appDateTime.day().month(.wide)))
                     .font(Frame.serif(22)).foregroundColor(Frame.mute)
             }
             .padding(.bottom, 4)
@@ -408,9 +408,9 @@ struct HomeDayList: View {
 
     private func label(_ day: AgendaDay, index: Int) -> String {
         switch index {
-        case 0: String(localized: "Today")
-        case 1: String(localized: "Tomorrow")
-        default: day.day.formatted(.dateTime.weekday(.wide))
+        case 0: String(localized: "Today", bundle: .app, locale: .app)
+        case 1: String(localized: "Tomorrow", bundle: .app, locale: .app)
+        default: day.day.formatted(.appDateTime.weekday(.wide))
         }
     }
 
@@ -476,9 +476,9 @@ extension HomeDuration {
     /// "20 min", "1 h 35 min", "4 h".
     var text: String {
         switch (hours, minutes) {
-        case (0, let m): String(localized: "\(m) min")
-        case (let h, 0): String(localized: "\(h) h")
-        case (let h, let m): String(localized: "\(h) h \(m) min")
+        case (0, let m): String(localized: "\(m) min", bundle: .app, locale: .app)
+        case (let h, 0): String(localized: "\(h) h", bundle: .app, locale: .app)
+        case (let h, let m): String(localized: "\(h) h \(m) min", bundle: .app, locale: .app)
         }
     }
 }

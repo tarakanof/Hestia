@@ -11,7 +11,7 @@ struct AmbientScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let report = weather.shown(at: context.date)
-            let time = ClockText.time(context.date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+            let time = ClockText.time(context.date, locale: .app, timeZone: .autoupdatingCurrent)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     FrameDateLine(date: context.date, size: 22)
@@ -70,12 +70,12 @@ struct UpNext: View {
     }
 
     private var timeText: String {
-        let time = Date.FormatStyle.dateTime.hour().minute()
+        let time = Date.FormatStyle.appDateTime.hour().minute()
         switch when {
-        case .now(let until): return String(localized: "Now, until \(until.formatted(time))")
+        case .now(let until): return String(localized: "Now, until \(until.formatted(time))", bundle: .app, locale: .app)
         case .today(let at): return at.formatted(time)
-        case .tomorrow(let at): return String(localized: "Tomorrow \(at.formatted(time))")
-        case .later(let at): return at.formatted(.dateTime.weekday().day().hour().minute())
+        case .tomorrow(let at): return String(localized: "Tomorrow \(at.formatted(time))", bundle: .app, locale: .app)
+        case .later(let at): return at.formatted(.appDateTime.weekday().day().hour().minute())
         }
     }
 }

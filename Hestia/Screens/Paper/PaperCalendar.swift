@@ -153,7 +153,7 @@ private struct PaperAgenda: View {
         let isToday = shown.calendar.isDate(day.day, inSameDayAs: shown.now)
         let rows = day.allDay.map { ($0, nil as AgendaEntry?) } + day.timed.map { ($0.event, $0 as AgendaEntry?) }
         return VStack(alignment: .leading, spacing: 0) {
-            Text("\(shown.dayName(day.day)) \(day.day.formatted(.dateTime.day()))".uppercased())
+            Text("\(shown.dayName(day.day)) \(day.day.formatted(.appDateTime.day()))".uppercased())
                 .font(Paper.text(14, weight: isToday ? .semibold : .regular)).tracking(1.1)
                 .foregroundColor(isToday ? Paper.ink : Paper.mute)
                 .padding(.bottom, 4)
@@ -224,7 +224,7 @@ private struct PaperWeek: View {
                     ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.element.id) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
-                        Text(isLast ? String(localized: "+ \(more + 1) more") : event.title)
+                        Text(isLast ? String(localized: "+ \(more + 1) more", bundle: .app, locale: .app) : event.title)
                             .font(Paper.text(11, weight: .medium))
                             .foregroundColor(isLast ? Paper.mute : event.color.color)
                             .lineLimit(1)
@@ -261,10 +261,10 @@ private struct PaperWeek: View {
     /// "Tue 8", today's number in red.
     private func dayLabel(_ day: WeekDay) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(day.day.formatted(.dateTime.weekday(.abbreviated)))
+            Text(day.day.formatted(.appDateTime.weekday(.abbreviated)))
                 .font(Paper.text(15, weight: day.isToday ? .medium : .regular))
                 .foregroundColor(day.isToday ? Paper.ink : Paper.mute)
-            Text(day.day.formatted(.dateTime.day()))
+            Text(day.day.formatted(.appDateTime.day()))
                 .font(Paper.serif(24, weight: .regular))
                 .foregroundColor(day.isToday ? Paper.accent : Paper.ink)
         }
@@ -292,7 +292,7 @@ private struct PaperBlock: View {
     }
 
     private var start: String {
-        block.startsBeforeDay ? "…" : block.event.start.formatted(.dateTime.hour().minute())
+        block.startsBeforeDay ? "…" : block.event.start.formatted(.appDateTime.hour().minute())
     }
 }
 
@@ -308,7 +308,7 @@ private struct PaperMonth: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(layout.weeks.first ?? [], id: \.day) { cell in
-                    Text(cell.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                    Text(cell.day.formatted(.appDateTime.weekday(.abbreviated)).uppercased())
                         .font(Paper.text(13)).tracking(1).foregroundColor(Paper.mute)
                         .padding(.leading, 10)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +342,7 @@ private struct PaperMonthCell: View {
         let room = max(0, Int((height - 40) / lineHeight))
         let shown = cell.events.count > room ? max(0, room - 1) : cell.events.count
         VStack(alignment: .leading, spacing: 2) {
-            Text(cell.day.formatted(.dateTime.day()))
+            Text(cell.day.formatted(.appDateTime.day()))
                 .font(Paper.serif(22, weight: .regular))
                 .foregroundColor(cell.isToday ? Paper.accent : Paper.ink)
                 .opacity(cell.inMonth ? 1 : 0.3)

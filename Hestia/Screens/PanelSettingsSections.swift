@@ -55,7 +55,7 @@ private struct BrightnessRow: View {
             HStack {
                 Text(state.settingsTitle)
                 Spacer()
-                Text(level.formatted(.percent.precision(.fractionLength(0))))
+                Text(level.formatted(.percent.precision(.fractionLength(0)).locale(.app)))
                     .font(Frame.number(22))
             }
             Slider(value: value, in: 0...1) {
@@ -103,7 +103,7 @@ private struct TimeoutPicker: View {
     }
 
     static func label(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(.app))
     }
 }
 
@@ -153,7 +153,7 @@ private struct PinChangeScreen: View {
     }
 
     private var hint: String {
-        change.stage == .new ? String(localized: "4 to 8 digits.") : " "
+        change.stage == .new ? String(localized: "4 to 8 digits.", bundle: .app, locale: .app) : " "
     }
 
     private func submit() {

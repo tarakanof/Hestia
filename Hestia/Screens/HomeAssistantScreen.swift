@@ -177,35 +177,35 @@ extension HAEntityState {
     /// The state in words, as a button shows it.
     var stateText: String {
         switch state {
-        case "unavailable": return String(localized: "Unavailable")
-        case "unknown": return String(localized: "Unknown")
+        case "unavailable": return String(localized: "Unavailable", bundle: .app, locale: .app)
+        case "unknown": return String(localized: "Unknown", bundle: .app, locale: .app)
         default: break
         }
         switch domain {
         case "light", "switch", "fan", "input_boolean", "binary_sensor":
-            if state == "on" { return String(localized: "On") }
-            if state == "off" { return String(localized: "Off") }
+            if state == "on" { return String(localized: "On", bundle: .app, locale: .app) }
+            if state == "off" { return String(localized: "Off", bundle: .app, locale: .app) }
         case "scene":
-            return String(localized: "Tap to start")
+            return String(localized: "Tap to start", bundle: .app, locale: .app)
         case "script":
-            return state == "on" ? String(localized: "Running") : String(localized: "Tap to run")
+            return state == "on" ? String(localized: "Running", bundle: .app, locale: .app) : String(localized: "Tap to run", bundle: .app, locale: .app)
         case "climate":
             switch state {
-            case "off": return String(localized: "Off")
-            case "heat": return String(localized: "Heat")
-            case "cool": return String(localized: "Cool")
-            case "heat_cool": return String(localized: "Heat/Cool")
-            case "auto": return String(localized: "Auto")
-            case "dry": return String(localized: "Dry")
-            case "fan_only": return String(localized: "Fan only")
+            case "off": return String(localized: "Off", bundle: .app, locale: .app)
+            case "heat": return String(localized: "Heat", bundle: .app, locale: .app)
+            case "cool": return String(localized: "Cool", bundle: .app, locale: .app)
+            case "heat_cool": return String(localized: "Heat/Cool", bundle: .app, locale: .app)
+            case "auto": return String(localized: "Auto", bundle: .app, locale: .app)
+            case "dry": return String(localized: "Dry", bundle: .app, locale: .app)
+            case "fan_only": return String(localized: "Fan only", bundle: .app, locale: .app)
             default: break
             }
         case "cover":
             switch state {
-            case "open": return String(localized: "Open")
-            case "closed": return String(localized: "Closed")
-            case "opening": return String(localized: "Opening…")
-            case "closing": return String(localized: "Closing…")
+            case "open": return String(localized: "Open", bundle: .app, locale: .app)
+            case "closed": return String(localized: "Closed", bundle: .app, locale: .app)
+            case "opening": return String(localized: "Opening…", bundle: .app, locale: .app)
+            case "closing": return String(localized: "Closing…", bundle: .app, locale: .app)
             default: break
             }
         default:

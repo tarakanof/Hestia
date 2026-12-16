@@ -5,6 +5,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+echo "== In-app language (scripts/l10n-app-language.sh) =="
+./scripts/l10n-app-language.sh
+
 if [ -f HestiaKit/Package.swift ]; then
   echo "== HestiaKit (swift test) =="
   swift test --package-path HestiaKit

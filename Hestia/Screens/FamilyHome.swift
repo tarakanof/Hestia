@@ -81,7 +81,7 @@ struct MemberButton: View {
                 // The chores' words stay; the place gives way first.
                 HStack(spacing: 6) {
                     if let chores = tile.chores {
-                        Text(chores.isComplete ? String(localized: "All done!") : ChoresBadge.left(chores))
+                        Text(chores.isComplete ? String(localized: "All done!", bundle: .app, locale: .app) : ChoresBadge.left(chores))
                             .font(look.text(15, .heavy))
                             .foregroundColor(member.swatch)
                             .lineLimit(1)
@@ -228,13 +228,13 @@ private struct ChoresBadge: View {
 
     /// "2 left".
     static func left(_ chores: ChoreProgress) -> String {
-        String(localized: "\(chores.left) left", comment: "Chores still open, on a child's button on Home")
+        String(localized: "\(chores.left) left", bundle: .app, locale: .app, comment: "Chores still open, on a child's button on Home")
     }
 
     static func spoken(_ chores: ChoreProgress) -> String {
         chores.isComplete
-            ? String(localized: "All chores done")
-            : String(localized: "\(chores.left) chores left")
+            ? String(localized: "All chores done", bundle: .app, locale: .app)
+            : String(localized: "\(chores.left) chores left", bundle: .app, locale: .app)
     }
 }
 
@@ -250,14 +250,14 @@ private struct MemberPress: ButtonStyle {
 extension ChildWhen {
     /// "in 2 hours", "tomorrow at 19:00".
     func text(until end: Date) -> String {
-        let time = Date.FormatStyle.dateTime.hour().minute()
+        let time = Date.FormatStyle.appDateTime.hour().minute()
         switch self {
-        case .now: return String(localized: "until \(end.formatted(time))", comment: "A child's event on now: until when")
-        case .inMinutes(let minutes): return String(localized: "in \(minutes) minutes", comment: "A child's next event")
-        case .inHours(let hours): return String(localized: "in \(hours) hours", comment: "A child's next event")
-        case .today(let at): return String(localized: "today at \(at.formatted(time))", comment: "A child's next event")
-        case .tomorrow(let at): return String(localized: "tomorrow at \(at.formatted(time))", comment: "A child's next event")
-        case .later(let at): return at.formatted(.dateTime.weekday(.wide).hour().minute())
+        case .now: return String(localized: "until \(end.formatted(time))", bundle: .app, locale: .app, comment: "A child's event on now: until when")
+        case .inMinutes(let minutes): return String(localized: "in \(minutes) minutes", bundle: .app, locale: .app, comment: "A child's next event")
+        case .inHours(let hours): return String(localized: "in \(hours) hours", bundle: .app, locale: .app, comment: "A child's next event")
+        case .today(let at): return String(localized: "today at \(at.formatted(time))", bundle: .app, locale: .app, comment: "A child's next event")
+        case .tomorrow(let at): return String(localized: "tomorrow at \(at.formatted(time))", bundle: .app, locale: .app, comment: "A child's next event")
+        case .later(let at): return at.formatted(.appDateTime.weekday(.wide).hour().minute())
         }
     }
 }
@@ -301,8 +301,8 @@ extension PersonPlace {
     /// Home, Away, the zone's name, or a dash.
     var label: String {
         switch self {
-        case .home: String(localized: "Home", comment: "Where a person is: at home")
-        case .away: String(localized: "Away", comment: "Where a person is: not at home, nor in a known zone")
+        case .home: String(localized: "Home", bundle: .app, locale: .app, comment: "Where a person is: at home")
+        case .away: String(localized: "Away", bundle: .app, locale: .app, comment: "Where a person is: not at home, nor in a known zone")
         case .zone(let name): name
         case .unknown: "—"
         }

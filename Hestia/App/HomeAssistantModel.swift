@@ -32,12 +32,12 @@ final class HomeAssistantModel: ObservableObject {
         var message: String {
             switch self {
             case .badAddress:
-                String(localized: "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address.")
-            case .refused: String(localized: "Home Assistant didn't accept the sign-in. Try again.")
-            case .unreachable: String(localized: "Couldn't reach Home Assistant at that address.")
-            case .notHomeAssistant: String(localized: "That address didn't answer like Home Assistant.")
-            case .serverError: String(localized: "Home Assistant answered with an error. Try again later.")
-            case .couldNotSave: String(localized: "Couldn't update the sign-in stored on this iPad. Try again.")
+                String(localized: "Use the address of Home Assistant on your home network, like http://192.168.1.10:8123 or http://homeassistant.local:8123, or an https:// address.", bundle: .app, locale: .app)
+            case .refused: String(localized: "Home Assistant didn't accept the sign-in. Try again.", bundle: .app, locale: .app)
+            case .unreachable: String(localized: "Couldn't reach Home Assistant at that address.", bundle: .app, locale: .app)
+            case .notHomeAssistant: String(localized: "That address didn't answer like Home Assistant.", bundle: .app, locale: .app)
+            case .serverError: String(localized: "Home Assistant answered with an error. Try again later.", bundle: .app, locale: .app)
+            case .couldNotSave: String(localized: "Couldn't update the sign-in stored on this iPad. Try again.", bundle: .app, locale: .app)
             }
         }
     }
@@ -242,17 +242,17 @@ extension HAPanelDevice.Status {
     /// Settings' line about the panel as a device in HA.
     var message: String {
         switch self {
-        case .off: String(localized: "Not registered")
-        case .registering: String(localized: "Registering…")
-        case .reporting: String(localized: "Sends battery, charging, presence and display state")
+        case .off: String(localized: "Not registered", bundle: .app, locale: .app)
+        case .registering: String(localized: "Registering…", bundle: .app, locale: .app)
+        case .reporting: String(localized: "Sends battery, charging, presence and display state", bundle: .app, locale: .app)
         case .problem(let problem):
             switch problem {
-            case .unreachable: String(localized: "Couldn't reach Home Assistant. Trying again.")
-            case .notLoaded: String(localized: "Home Assistant's Mobile App integration isn't loaded. Add mobile_app or default_config to its configuration.")
-            case .refused: String(localized: "Home Assistant refused the registration. Sign out and sign in again.")
-            case .serverError: String(localized: "Home Assistant answered with an error. Trying again.")
-            case .malformed: String(localized: "Home Assistant's answer wasn't what Hestia expects. Trying again.")
-            case .storage: String(localized: "Couldn't keep the registration on this iPad. Trying again.")
+            case .unreachable: String(localized: "Couldn't reach Home Assistant. Trying again.", bundle: .app, locale: .app)
+            case .notLoaded: String(localized: "Home Assistant's Mobile App integration isn't loaded. Add mobile_app or default_config to its configuration.", bundle: .app, locale: .app)
+            case .refused: String(localized: "Home Assistant refused the registration. Sign out and sign in again.", bundle: .app, locale: .app)
+            case .serverError: String(localized: "Home Assistant answered with an error. Trying again.", bundle: .app, locale: .app)
+            case .malformed: String(localized: "Home Assistant's answer wasn't what Hestia expects. Trying again.", bundle: .app, locale: .app)
+            case .storage: String(localized: "Couldn't keep the registration on this iPad. Trying again.", bundle: .app, locale: .app)
             }
         }
     }

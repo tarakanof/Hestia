@@ -31,6 +31,7 @@ struct RootView: View {
     }()
     @StateObject private var settingsLock = SettingsLock(store: KeychainPinStore(), attempts: DefaultsPinAttempts())
     @StateObject private var panelSettings = PanelSettingsModel()
+    @StateObject private var language = LanguageModel()
     @State private var showsSettings = false
     /// The family member whose chip is on in the Calendar; ends with Active.
     @State private var familyFilter = FamilyFilter()
@@ -90,12 +91,14 @@ struct RootView: View {
         // it stays in the window, and with it the touch observer below.
         ZStack {
             panel
+                .appLanguage(language.language)
                 // A screen too tall for the room above Settings' keyboard must
                 // not size the stack: that pushes Settings off the top.
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .ignoresSafeArea(.keyboard)
             if showsSettings {
                 settings
+                    .appLanguage(language.language)
                     .transition(.opacity)
                     .zIndex(1)
             }
@@ -315,7 +318,7 @@ struct RootView: View {
 
     private var settings: some View {
         SettingsSheet(
-            lock: settingsLock, homeAssistant: homeAssistant, presence: presence,
+            lock: settingsLock, language: language, homeAssistant: homeAssistant, presence: presence,
             panel: panelSettings, haButtons: haButtons, toDo: toDo, people: people, haDashboard: haDashboard,
             weather: weather,
             onActivity: { settingsIdle?.activity(at: Date()) },

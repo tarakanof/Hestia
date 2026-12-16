@@ -125,7 +125,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Settings**: a full page in Frame's look in every theme, opened from the
   rail's SETUP, behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
   then a lock from 1 to 15 minutes). It closes and locks when the display
-  leaves Active. Sections: Brightness (one level per display state, previewed
+  leaves Active. Sections: Language (**System**, the iPad's; English; or
+  Russian. It applies to every string and format at once; the region, so the
+  12-/24-hour clock, units and first weekday, stays the iPad's), Brightness (one level per display state, previewed
   live while a slider is dragged), Night hours, Timeouts, Theme, Family, Presence, Home Assistant
   and Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
   HestiaKit, UserDefaults); the PIN stays in the Keychain. Every change applies

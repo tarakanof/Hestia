@@ -21,12 +21,17 @@ struct SettingsSnapshotTests {
         // The whole main page at once, to check the sections below the fold.
         let height: CGFloat = name.hasSuffix("-full") ? 3000 : 768
         let size = CGSize(width: 1024, height: height)
+        // As in `ThemeSnapshotTests`: the language chosen in Settings.
+        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
+        // Kept: every snapshot of such a run has the same language, and
+        // resetting would change it under one that is still waiting.
+        if chosen != .system { AppText.use(chosen) }
         let view = try await Self.page(name)
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.overrideUserInterfaceStyle = .light
-        window.rootViewController = UIHostingController(rootView: view)
+        window.rootViewController = UIHostingController(rootView: view.appLanguage(chosen))
         window.isHidden = false
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 800_000_000)
@@ -39,7 +44,7 @@ struct SettingsSnapshotTests {
         #expect(image.size == size)
 
         if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
-            let language = Locale.current.language.languageCode?.identifier ?? "en"
+            let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
             let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png")
             try #require(image.pngData()).write(to: url)
         }
@@ -48,6 +53,8 @@ struct SettingsSnapshotTests {
     private static func page(_ name: String) async throws -> AnyView {
         let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
         defaults.removePersistentDomain(forName: "settings-snapshots")
+        // The sheet's model reads the run's language; an empty store would reset it.
+        defaults.set(AppText.language.rawValue, forKey: AppText.key)
         let panel = PanelSettingsModel(store: PanelSettingsStore(defaults: defaults))
         panel.settings.family = FamilySample.family
         let toDo = ToDoModel(link: NoToDo(), onSignedOut: {})
@@ -118,7 +125,7 @@ struct SettingsSnapshotTests {
             let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
             await homeAssistant.load()
             return AnyView(SettingsSheet(
-                lock: lock, homeAssistant: homeAssistant,
+                lock: lock, language: LanguageModel(defaults: defaults), homeAssistant: homeAssistant,
                 presence: PresenceModel(camera: FakeCamera(fallback: "nobody"), permission: FakeCameraPermission(), defaults: defaults),
                 panel: panel,
                 haButtons: HAButtonsModel(link: NoEntities(), store: DefaultsButtonStore()),

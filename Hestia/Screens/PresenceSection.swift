@@ -29,9 +29,9 @@ struct PresenceSection: View {
         guard presence.enabled else { return nil }
         switch presence.access {
         case .denied:
-            return String(localized: "Hestia isn't allowed to use the camera. Turn on Camera for Hestia in the iPad's Settings \u{203A} Privacy & Security \u{203A} Camera.")
+            return String(localized: "Hestia isn't allowed to use the camera. Turn on Camera for Hestia in the iPad's Settings \u{203A} Privacy & Security \u{203A} Camera.", bundle: .app, locale: .app)
         case .unavailable:
-            return String(localized: "This iPad's front camera isn't available to Hestia.")
+            return String(localized: "This iPad's front camera isn't available to Hestia.", bundle: .app, locale: .app)
         case .granted, .notDetermined:
             return nil
         }
@@ -70,7 +70,7 @@ struct PresenceOverlay: View {
         let seen = presence.personSeen ? "person seen" : "nobody seen"
         let frame = sample.observation?.logName ?? "failed"
         let decision = sample.decision == .ignored ? " (ignored)" : ""
-        let time = sample.takenAt.formatted(date: .omitted, time: .standard)
-        return "\(seen) · frame \(frame)\(decision) · \(String(format: "%.2f", sample.duration)) s · \(time)"
+        let time = sample.takenAt.formatted(Date.FormatStyle(date: .omitted, time: .standard, locale: .app))
+        return "\(seen) · frame \(frame)\(decision) · \(String(format: "%.2f", locale: .app, sample.duration)) s · \(time)"
     }
 }

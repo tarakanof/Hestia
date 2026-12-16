@@ -7,7 +7,7 @@ enum CityFinder {
     static func find(_ text: String) async -> WeatherCity? {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty,
-              let placemark = try? await CLGeocoder().geocodeAddressString(query).first,
+              let placemark = try? await CLGeocoder().geocodeAddressString(query, in: nil, preferredLocale: .app).first,
               let coordinate = placemark.location?.coordinate,
               let location = WeatherLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         else { return nil }

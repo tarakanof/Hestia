@@ -145,7 +145,7 @@ private struct DialWeek: View {
     var body: some View {
         let days = Agenda.days(shown.events, from: shown.page.anchor, count: 7, now: shown.now, calendar: shown.calendar)
         DialDayRows(shown: shown, days: days, hours: hours(shown), minimumRows: 7) { day in
-            Text(day.formatted(.dateTime.weekday(.abbreviated)))
+            Text(day.formatted(.appDateTime.weekday(.abbreviated)))
         }
     }
 }
@@ -195,7 +195,7 @@ private struct DialDayRows<Name: View>: View {
     private func label(_ day: AgendaDay, isToday: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(day.day.formatted(.dateTime.day()))
+                Text(day.day.formatted(.appDateTime.day()))
                     .font(DialPalette.font(28, weight: isToday ? .regular : .light))
                     .foregroundColor(isToday ? DialPalette.day.now : DialPalette.day.ink)
                 name(day.day)
@@ -228,7 +228,7 @@ private struct DialMonth: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(layout.weeks.first ?? [], id: \.day) { cell in
-                    Text(cell.day.formatted(.dateTime.weekday(.abbreviated)))
+                    Text(cell.day.formatted(.appDateTime.weekday(.abbreviated)))
                         .font(DialPalette.font(13, weight: .regular)).foregroundColor(DialPalette.day.dim)
                         .frame(maxWidth: .infinity)
                 }
@@ -272,13 +272,13 @@ private struct DialMonthCell: View {
             if cell.isToday {
                 Circle().fill(DialPalette.day.ink).frame(width: radius * 1.45, height: radius * 1.45)
             }
-            Text(cell.day.formatted(.dateTime.day()))
+            Text(cell.day.formatted(.appDateTime.day()))
                 .font(DialPalette.font(20, weight: cell.isToday ? .semibold : .regular))
                 .foregroundColor(cell.isToday ? DialPalette.day.background : DialPalette.day.ink)
         }
         .opacity(cell.inMonth ? 1 : 0.25)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(cell.day.formatted(.dateTime.weekday(.wide).day().month(.wide))))
+        .accessibilityLabel(Text(cell.day.formatted(.appDateTime.weekday(.wide).day().month(.wide))))
         .accessibilityValue(Text(cell.events.map(\.title).joined(separator: ", ")))
     }
 }

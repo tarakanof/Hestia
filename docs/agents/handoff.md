@@ -64,6 +64,31 @@ strings without Russian (exit 1).
 - Risks: other threads' new strings stay English until someone adds Russian
   (`l10n-missing.sh` shows them).
 
+## Language choice (#85)
+
+**Summary.** Settings › Language (first section): System, English, Русский,
+applied at once. `AppLanguage` (HestiaKit `Settings/`) keeps the iPad's
+region, clock and units under the chosen language. `App/AppLanguage.swift`
+holds the choice (`UserDefaults` `app.language`), `Bundle.app`, `Locale.app`
+and `.appDateTime`; `RootView` puts `.appLanguage(_:)` on the panel and
+Settings, which also rebuilds them, since text built in code doesn't follow the
+environment. **New code must use `bundle: .app, locale: .app` and
+`.appDateTime`** (`docs/localization.md`); `check.sh` fails otherwise. Log:
+`language <system|en|ru>`.
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh` prints nothing;
+`LanguageTests` switches each theme's Home and Settings while on screen and
+reads the drawing back with text recognition; every snapshot looked at with
+the in-app choice set to ru, a sample with en in a ru run; the switch and a
+restart in the simulator.
+
+**Risks.** iOS 16 itself is unchecked (no runtime installed): that `Text`
+follows the environment's locale there is the thing to look at on the wall
+iPad.
+
+**Next action.** Owner check on the wall iPad (steps in the PR); #85 stays open
+until it passes.
+
 ## Themes (#14 part 1)
 
 Settings › Theme switches between Frame (default), Paper and Dial at once

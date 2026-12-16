@@ -271,20 +271,20 @@ private struct PersonDay: View {
     let look: FamilyLook
 
     var body: some View {
-        let rows = day.allDay.map { (event: $0, time: String(localized: "All day"), isOver: false) }
+        let rows = day.allDay.map { (event: $0, time: String(localized: "All day", bundle: .app, locale: .app), isOver: false) }
             + day.timed.map { (event: $0.event, time: time(of: $0), isOver: $0.isOver) }
         VStack(alignment: .leading, spacing: big ? 12 : 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(CalendarShown.dayName(day.day, now: shown.now, calendar: shown.calendar))
                     .font(look.text(big ? 34 : (shown.isBig ? 24 : 20), .bold))
                 if !shown.isBig {
-                    Text(day.day.formatted(.dateTime.day().month(.wide)))
+                    Text(day.day.formatted(.appDateTime.day().month(.wide)))
                         .font(look.title(20)).foregroundColor(look.mute)
                 }
             }
             if rows.isEmpty {
                 Text(shown.isBig && shown.calendar.isDate(day.day, inSameDayAs: shown.now)
-                     ? String(localized: "Nothing more today") : String(localized: "Nothing planned"))
+                     ? String(localized: "Nothing more today", bundle: .app, locale: .app) : String(localized: "Nothing planned", bundle: .app, locale: .app))
                     .font(look.title(big ? 30 : 20)).foregroundColor(look.mute)
             }
             ForEach(rows, id: \.event.id) { row in
@@ -311,11 +311,11 @@ private struct PersonDay: View {
     }
 
     private func time(of entry: AgendaEntry) -> String {
-        let style = Date.FormatStyle.dateTime.hour().minute()
+        let style = Date.FormatStyle.appDateTime.hour().minute()
         switch entry.time {
         case .starts(let start): return start.formatted(style)
         case .ends(let end): return "…" + end.formatted(style)
-        case .allDay: return String(localized: "All day")
+        case .allDay: return String(localized: "All day", bundle: .app, locale: .app)
         }
     }
 }

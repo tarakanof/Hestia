@@ -40,12 +40,12 @@ enum WeatherProblem: Equatable {
 
     var message: String {
         switch self {
-        case .notAllowed: String(localized: "Not set up for this build of Hestia yet (WeatherKit is off for its App ID).")
-        case .noLocation: String(localized: "Type a city below, or sign in to Home Assistant, so Apple Weather knows where the panel is.")
-        case .noEntity: String(localized: "Home Assistant has no weather entity. Add a weather integration in Home Assistant.")
-        case .signedOut: String(localized: "Sign in to Home Assistant to use its weather.")
-        case .unreachable: String(localized: "Couldn't reach the weather service.")
-        case .malformed: String(localized: "The weather service answered with something unexpected.")
+        case .notAllowed: String(localized: "Not set up for this build of Hestia yet (WeatherKit is off for its App ID).", bundle: .app, locale: .app)
+        case .noLocation: String(localized: "Type a city below, or sign in to Home Assistant, so Apple Weather knows where the panel is.", bundle: .app, locale: .app)
+        case .noEntity: String(localized: "Home Assistant has no weather entity. Add a weather integration in Home Assistant.", bundle: .app, locale: .app)
+        case .signedOut: String(localized: "Sign in to Home Assistant to use its weather.", bundle: .app, locale: .app)
+        case .unreachable: String(localized: "Couldn't reach the weather service.", bundle: .app, locale: .app)
+        case .malformed: String(localized: "The weather service answered with something unexpected.", bundle: .app, locale: .app)
         }
     }
 

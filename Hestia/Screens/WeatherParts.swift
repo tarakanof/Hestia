@@ -33,19 +33,19 @@ extension WeatherCondition {
 
     var title: String {
         switch self {
-        case .clear: String(localized: "Clear")
-        case .partlyCloudy: String(localized: "Partly cloudy")
-        case .cloudy: String(localized: "Cloudy")
-        case .fog: String(localized: "Fog")
-        case .windy: String(localized: "Windy")
-        case .lightning: String(localized: "Lightning")
-        case .drizzle: String(localized: "Drizzle")
-        case .rain: String(localized: "Rain")
-        case .heavyRain: String(localized: "Heavy rain")
-        case .thunderstorm: String(localized: "Thunderstorm")
-        case .snow: String(localized: "Snow")
-        case .sleet: String(localized: "Sleet")
-        case .hail: String(localized: "Hail")
+        case .clear: String(localized: "Clear", bundle: .app, locale: .app)
+        case .partlyCloudy: String(localized: "Partly cloudy", bundle: .app, locale: .app)
+        case .cloudy: String(localized: "Cloudy", bundle: .app, locale: .app)
+        case .fog: String(localized: "Fog", bundle: .app, locale: .app)
+        case .windy: String(localized: "Windy", bundle: .app, locale: .app)
+        case .lightning: String(localized: "Lightning", bundle: .app, locale: .app)
+        case .drizzle: String(localized: "Drizzle", bundle: .app, locale: .app)
+        case .rain: String(localized: "Rain", bundle: .app, locale: .app)
+        case .heavyRain: String(localized: "Heavy rain", bundle: .app, locale: .app)
+        case .thunderstorm: String(localized: "Thunderstorm", bundle: .app, locale: .app)
+        case .snow: String(localized: "Snow", bundle: .app, locale: .app)
+        case .sleet: String(localized: "Sleet", bundle: .app, locale: .app)
+        case .hail: String(localized: "Hail", bundle: .app, locale: .app)
         case .unknown: "—"
         }
     }
@@ -53,11 +53,11 @@ extension WeatherCondition {
 
 /// Degrees in the region's unit.
 func degrees(_ celsius: Double) -> String {
-    WeatherText.temperature(celsius, locale: .autoupdatingCurrent)
+    WeatherText.temperature(celsius, locale: .app)
 }
 
 func hourText(_ date: Date) -> String {
-    date.formatted(.dateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))
+    date.formatted(.appDateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))
 }
 
 extension WeatherNote {
@@ -65,22 +65,22 @@ extension WeatherNote {
     var lines: [String] {
         var lines: [String] = []
         switch wear {
-        case .warmCoat: lines.append(String(localized: "Warm coat."))
-        case .coat: lines.append(String(localized: "Coat."))
-        case .jacket: lines.append(String(localized: "Jacket."))
+        case .warmCoat: lines.append(String(localized: "Warm coat.", bundle: .app, locale: .app))
+        case .coat: lines.append(String(localized: "Coat.", bundle: .app, locale: .app))
+        case .jacket: lines.append(String(localized: "Jacket.", bundle: .app, locale: .app))
         case nil: break
         }
         // Whole sentences: Russian can't be built from a word and a time.
         switch sky {
         case .from(let kind, let date):
             let time = hourText(date)
-            lines.append(kind == .snow ? String(localized: "Snow from \(time).") : String(localized: "Rain from \(time)."))
+            lines.append(kind == .snow ? String(localized: "Snow from \(time).", bundle: .app, locale: .app) : String(localized: "Rain from \(time).", bundle: .app, locale: .app))
         case .until(let kind, let date):
             let time = hourText(date)
-            lines.append(kind == .snow ? String(localized: "Snow until \(time).") : String(localized: "Rain until \(time)."))
+            lines.append(kind == .snow ? String(localized: "Snow until \(time).", bundle: .app, locale: .app) : String(localized: "Rain until \(time).", bundle: .app, locale: .app))
         case .continues(let kind):
-            lines.append(kind == .snow ? String(localized: "Snow for hours.") : String(localized: "Rain for hours."))
-        case .dry: lines.append(String(localized: "No rain ahead."))
+            lines.append(kind == .snow ? String(localized: "Snow for hours.", bundle: .app, locale: .app) : String(localized: "Rain for hours.", bundle: .app, locale: .app))
+        case .dry: lines.append(String(localized: "No rain ahead.", bundle: .app, locale: .app))
         case nil: break
         }
         return lines
@@ -126,10 +126,10 @@ struct ConditionLabel: View {
 func highLowText(today: DayForecast?, feelsLike: Double?) -> String {
     var parts: [String] = []
     if let today {
-        parts.append(String(localized: "High \(degrees(today.high))"))
-        if let low = today.low { parts.append(String(localized: "Low \(degrees(low))")) }
+        parts.append(String(localized: "High \(degrees(today.high))", bundle: .app, locale: .app))
+        if let low = today.low { parts.append(String(localized: "Low \(degrees(low))", bundle: .app, locale: .app)) }
     }
-    if let feelsLike { parts.append(String(localized: "Feels \(degrees(feelsLike))")) }
+    if let feelsLike { parts.append(String(localized: "Feels \(degrees(feelsLike))", bundle: .app, locale: .app)) }
     return parts.joined(separator: " · ")
 }
 
@@ -153,10 +153,10 @@ struct WeatherAgeMark: View {
 
     private var text: String? {
         switch age {
-        case .fresh: always ? String(localized: "Updated just now") : nil
-        case .minutes(let n): String(localized: "Updated \(n) min ago")
-        case .hours(let n): n == 1 ? String(localized: "Updated 1 hour ago") : String(localized: "Updated \(n) hours ago")
-        case .days(let n): n == 1 ? String(localized: "Updated 1 day ago") : String(localized: "Updated \(n) days ago")
+        case .fresh: always ? String(localized: "Updated just now", bundle: .app, locale: .app) : nil
+        case .minutes(let n): String(localized: "Updated \(n) min ago", bundle: .app, locale: .app)
+        case .hours(let n): n == 1 ? String(localized: "Updated 1 hour ago", bundle: .app, locale: .app) : String(localized: "Updated \(n) hours ago", bundle: .app, locale: .app)
+        case .days(let n): n == 1 ? String(localized: "Updated 1 day ago", bundle: .app, locale: .app) : String(localized: "Updated \(n) days ago", bundle: .app, locale: .app)
         case nil: nil
         }
     }
@@ -272,7 +272,7 @@ struct DayBarRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(isToday ? String(localized: "Today") : day.date.formatted(.dateTime.weekday(.abbreviated)))
+            Text(isToday ? String(localized: "Today", bundle: .app, locale: .app) : day.date.formatted(.appDateTime.weekday(.abbreviated)))
                 .font(Frame.text(size))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

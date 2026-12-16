@@ -9,9 +9,32 @@ strings live in two String Catalogs in the app target:
   setting or `Config/Hestia-Info.plist`; without it Xcode marks the Russian
   as needing review.
 
-Dates and times are not in the catalogs: they follow the iPad's language and
-region through `Date.FormatStyle`, `ClockText` and `Duration` formatting, so
-never build a date out of words.
+Dates and times are not in the catalogs: they come from `Date.FormatStyle`,
+`ClockText` and `Duration` formatting, so never build a date out of words.
+
+## The language chosen in Settings
+
+Settings › Language (System, English, Русский) applies without a restart
+(`Hestia/App/AppLanguage.swift`). Only SwiftUI's `Text` and friends follow it
+by themselves, through the environment. Everything else defaults to the
+process's language, so in the app target:
+
+- `String(localized: "…", bundle: .app, locale: .app)`, on one line;
+- dates: `date.formatted(.appDateTime.weekday(.wide))`, not `.dateTime`;
+- numbers, durations, percents: end the style with `.locale(.app)`;
+- a function that takes a `locale:` gets `.app`.
+
+`scripts/l10n-app-language.sh` (part of `check.sh`) lists code that doesn't.
+Don't keep a localized string in a `static let`: it would stay in the first
+language. The iPad's region still decides the 12-/24-hour clock, units, the
+first weekday and, for some pairs, the decimal sign. Not Hestia's to change:
+the Home Assistant dashboard (its own profile language), the system keyboard
+and iPadOS's own prompts, and names that came from elsewhere (calendar titles,
+a saved city).
+
+To draw every screen in a chosen language, whatever the test run's:
+`TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` with `TEST_RUNNER_HESTIA_SNAPSHOT_DIR`,
+and `-only-testing` the two snapshot suites.
 
 ## Adding a string
 

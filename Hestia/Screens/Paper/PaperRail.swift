@@ -24,7 +24,7 @@ struct PaperRail: View {
                 let time = Paper.time(now)
                 VStack(spacing: 2) {
                     Text(time).rollingDigits(time).font(Paper.serif(30))
-                    Text(now.formatted(.dateTime.weekday(.abbreviated).day()).uppercased())
+                    Text(now.formatted(.appDateTime.weekday(.abbreviated).day()).uppercased())
                         .font(Paper.text(11, weight: .medium))
                         .tracking(1)
                         .foregroundColor(Paper.mute)

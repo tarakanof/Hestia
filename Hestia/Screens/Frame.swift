@@ -49,10 +49,10 @@ struct FrameDateLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.4) {
-            Text(date.formatted(.dateTime.weekday(.wide)).uppercased())
+            Text(date.formatted(.appDateTime.weekday(.wide)).uppercased())
                 .font(Frame.caps(size))
                 .tracking(size * 0.07)
-            Text(date.formatted(.dateTime.day().month(.wide)))
+            Text(date.formatted(.appDateTime.day().month(.wide)))
                 .font(Frame.serif(size * 1.45))
         }
     }

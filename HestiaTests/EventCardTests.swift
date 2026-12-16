@@ -5,6 +5,7 @@ import Testing
 
 /// The event card's date line (#53), in British English and UTC so it reads
 /// the same on every Mac.
+@MainActor
 struct EventCardTests {
     private static let locale = Locale(identifier: "en_GB")
 

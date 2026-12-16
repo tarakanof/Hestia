@@ -115,7 +115,7 @@ struct GlanceContent: View {
         HStack(alignment: .top, spacing: 22) {
             // The digits' line is taller than they are: the date tucks under them.
             VStack(alignment: .leading, spacing: -14) {
-                let time = ClockText.time(now, locale: .autoupdatingCurrent, timeZone: calendar.timeZone)
+                let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
                 Text(time)
                     .rollingDigits(time)
                     // A 12-hour time is half as wide again.
