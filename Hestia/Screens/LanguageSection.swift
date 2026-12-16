@@ -9,7 +9,7 @@ struct LanguageSection: View {
     var body: some View {
         SettingsSection(title: "Language") {
             SettingsSegments(
-                selection: Binding(get: { language.language }, set: language.choose),
+                selection: Binding(get: { language.language }, set: { language.choose($0) }),
                 // A language is named in itself, to be found by its reader.
                 options: [(.system, "System"), (.english, "English"), (.russian, "Русский")]
             )
