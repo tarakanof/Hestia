@@ -363,9 +363,9 @@ struct CalendarModelTests {
         )
         await model.start()
 
-        await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 6)))
+        await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 8)))
 
-        #expect(source.asked.last == DateInterval(start: at(0, day: -1), end: at(0, day: 6)))
+        #expect(source.asked.last == DateInterval(start: at(0, day: -1), end: at(0, day: 8)))
     }
 
     @Test func loadsAFarPageOnItsOwnHoweverFarItIs() async {

@@ -111,10 +111,16 @@ struct RootView: View {
         }
         .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
         .background(TouchObserver { point in
-            // On Glance the touch that wakes the panel also opens the member
+            // On Glance the touch that wakes the panel also takes the member
             // under it: Active replaces Glance before their button sees it.
+            // Frame's chip picks them in the filter (#91), the others open their page.
             if model.state == .glance, let member = MemberFrames.member(at: point, in: memberFrames) {
-                openMember(member)
+                if panelSettings.settings.theme == .frame {
+                    familyFilter.tap(member)
+                    Log.display.notice("home filter on from glance")
+                } else {
+                    openMember(member)
+                }
             }
             model.send(.touch)
             settingsIdle?.activity(at: Date())
@@ -338,6 +344,7 @@ struct RootView: View {
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
+                filter: $familyFilter,
                 openWeather: { model.show(.weather) },
                 openMember: openMember
             )

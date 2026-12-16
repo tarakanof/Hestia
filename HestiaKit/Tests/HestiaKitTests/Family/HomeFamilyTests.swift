@@ -52,15 +52,6 @@ struct MemberTileTests {
         #expect(tiles[2].chores?.left == 2)
     }
 
-    /// Home's chores card lists what is still open, in list order.
-    @Test func aBigAndSimpleMemberCarriesTheirOpenChores() {
-        let tiles = family.tiles(people: [], chores: { _ in
-            [item("1", done: true), item("2", done: false), item("3", done: false)]
-        })
-        #expect(tiles[2].openChores == ["Chore 2", "Chore 3"])
-        #expect(tiles[0].openChores.isEmpty)
-    }
-
     /// Chores are the child page's: a standard member's list stays off Home.
     @Test func aStandardMembersListShowsNoChores() {
         let tiles = family.tiles(people: [], chores: { _ in [item("1", done: false)] })

@@ -21,7 +21,7 @@ final class CalendarModel: ObservableObject {
 
     /// Days the agenda shows, from today: Home lists today and the four
     /// days after it.
-    static let dayCount = 5
+    static let dayCount = 7
     /// After a failed read, try again this soon.
     static let retryAfter: TimeInterval = 60
 

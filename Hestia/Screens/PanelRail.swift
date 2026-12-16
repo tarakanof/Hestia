@@ -7,7 +7,10 @@ import SwiftUI
 /// it opens from Home's weather. Frame, Paper and Dial each draw it their own
 /// way (`PaperRail`, `DialRail`); the items, width and behaviour are the same.
 struct PanelRail: View {
-    static let width: CGFloat = 92
+    /// Icons only (owner, #91): the labels are for VoiceOver.
+    static let width: CGFloat = 64
+    /// Each item: a square the width of the rail.
+    static let itemHeight: CGFloat = 64
     /// The rule between the rail and the screen.
     static let ruleWidth: CGFloat = 3
 
@@ -72,7 +75,7 @@ struct PanelRail: View {
     }
 }
 
-/// An icon over a caps label; the selected one is an ink block.
+/// An icon; the selected one is an ink block.
 private struct RailItem: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -81,24 +84,15 @@ private struct RailItem: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 28, weight: .semibold))
-                    .frame(height: 32)
-                    // VoiceOver reads the label, not the symbol's name.
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(Frame.caps(12))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 4)
-            }
-            .frame(width: PanelRail.width, height: 92)
+            Image(systemName: symbol)
+                .font(.system(size: 26, weight: .semibold))
+                .frame(width: PanelRail.width, height: PanelRail.itemHeight)
             .foregroundColor(selected ? Frame.paper : Frame.ink)
             .background(selected ? Frame.ink : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -112,14 +106,14 @@ private struct RailClock: View {
         VStack(spacing: 0) {
             Text(time)
                 .rollingDigits(time)
-                .font(Frame.number(34))
+                .font(Frame.number(24))
             Text(now.formatted(.appDateTime.weekday(.abbreviated).day()).uppercased())
                 .font(Frame.caps(12))
                 .foregroundColor(Frame.mute)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 4)
         .padding(.bottom, 14)
     }
 }

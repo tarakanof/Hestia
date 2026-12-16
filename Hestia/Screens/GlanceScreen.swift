@@ -2,7 +2,8 @@ import HestiaKit
 import SwiftUI
 
 /// Home (Glance, and Active's Today) with its live data, in the chosen theme.
-/// Every theme shows the family's buttons, the countdown and the next days.
+/// Frame filters it by the name chips (#91); Paper and Dial show the family's
+/// buttons, the countdown and the next days.
 struct GlanceScreen: View {
     var theme: Theme = .frame
     @ObservedObject var calendar: CalendarModel
@@ -10,17 +11,21 @@ struct GlanceScreen: View {
     var family = Family()
     /// Who's home, on the members' buttons (`RootView` keeps it following).
     @ObservedObject var people: PeopleModel
-    /// The members' lists, for a child's chores left (`RootView` follows them).
+    /// The members' lists, for a child's chores (`RootView` follows them).
     @ObservedObject var toDo: ToDoModel
     var countdowns: [Countdown] = []
+    /// The member whose chip is on, shared with the Calendar screen.
+    var filter: Binding<FamilyFilter> = .constant(FamilyFilter())
     var openWeather: (() -> Void)?
-    /// One tap on a member's button.
+    /// One tap on a member's button (Paper, Dial), a long press on a chip (Frame).
     var openMember: (UUID) -> Void = { _ in }
 
     var body: some View {
         TimelineView(.everyMinute) { context in
+            let picked = theme == .frame ? filter.wrappedValue.member : nil
+            let events = family.events(calendar.events, for: picked)
             let days = Agenda.days(
-                calendar.events, now: context.date,
+                events, now: context.date,
                 count: CalendarModel.dayCount, calendar: calendar.calendar
             )
             let report = weather.shown(at: context.date)
@@ -33,9 +38,15 @@ struct GlanceScreen: View {
             case .frame:
                 GlanceContent(
                     now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
-                    next: Agenda.next(calendar.events, now: context.date), calendar: calendar.calendar,
+                    next: Agenda.next(events, now: context.date), calendar: calendar.calendar,
                     weather: report, weatherAge: age, family: family, members: members,
-                    countdowns: countdowns, openWeather: openWeather, openMember: openMember
+                    countdowns: countdowns, filter: picked, chores: chores(of: picked),
+                    openWeather: openWeather,
+                    tapMember: { id in
+                        filter.wrappedValue.tap(id)
+                        Log.display.notice("home filter \(filter.wrappedValue.member == nil ? "off" : "on", privacy: .public)")
+                    },
+                    openMember: openMember
                 )
             case .paper:
                 PaperGlance(
@@ -52,45 +63,59 @@ struct GlanceScreen: View {
             }
         }
     }
+
+    /// The picked member's chores, when they have a child's list.
+    private func chores(of id: UUID?) -> PersonToDo? {
+        guard let member = family.member(id), member.hasChores, let list = member.toDoList else { return nil }
+        return toDo.personToDo(list)
+    }
 }
 
-/// The Home layout for given data, so previews and tests can feed it directly.
+/// Frame's Home for given data, so previews and tests can feed it directly:
+/// the clock and weather across the top, then one scroll of the days opened
+/// by the Today card on the left, and on the right the name filter over a
+/// picked child's chores or the countdown (#91).
 struct GlanceContent: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let now: Date
     let access: CalendarAccess
     /// The calendars have been read: only then is an empty agenda a free one.
     var isLoaded = true
-    /// Today first, then the coming days.
+    /// Today first, then the coming days, already filtered.
     let days: [AgendaDay]
+    /// The next event, whenever it is: the free card names it.
     let next: CalendarEvent?
     let calendar: Calendar
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
     /// Whose each event is: the initial in its disc, the names on the card.
     var family = Family()
-    /// The people at the top of the right column: every member, one tap to
-    /// their page. None without members.
+    /// A chip per member on the top right. None without members.
     var members: [MemberTile] = []
     /// Settings › Countdowns: the Countdown card shows the nearest to come.
     var countdowns: [Countdown] = []
+    /// The member whose chip is on.
+    var filter: UUID?
+    /// Their chores, when they have a child's list: shown on the right.
+    var chores: PersonToDo?
     var openWeather: (() -> Void)?
+    var tapMember: (UUID) -> Void = { _ in }
     var openMember: (UUID) -> Void = { _ in }
+
+    static let sideWidth: CGFloat = 330
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             topRow
             FrameRule().padding(.top, 10)
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 16) {
-                    featured
-                    HomeDayList(
-                        days: days, now: now, calendar: calendar, family: family,
-                        showsEmpty: calendarsRead
-                    )
+            HStack(alignment: .top, spacing: 28) {
+                HomeDayList(
+                    days: days, now: now, calendar: calendar, family: family
+                ) {
+                    todayCard.padding(.bottom, 22)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                sideColumn
+                .frame(maxWidth: .infinity)
+                if hasSide { sideColumn }
             }
             .padding(.top, 18)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -100,30 +125,30 @@ struct GlanceContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
+        // The filter swaps the days and the right side: a glide, or a fade
+        // under Reduce Motion.
+        .animation(reduceMotion ? .linear(duration: 0.15) : .spring(response: 0.45, dampingFraction: 0.9), value: filter)
     }
 
-    /// An empty day means a free one, not one that couldn't be read.
-    private var calendarsRead: Bool { access != .denied && isLoaded }
+    private var hasSide: Bool {
+        !members.isEmpty || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
+    }
 
-    /// The people, a child's chores, then the countdown, after the prototype; the days' weather is
-    /// one tap on the weather away.
-    @ViewBuilder private var sideColumn: some View {
-        if !members.isEmpty || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty {
-            VStack(spacing: 14) {
-                if !members.isEmpty {
-                    HomePeople(tiles: members, open: openMember)
-                }
-                ForEach(members.filter { $0.chores != nil }) { tile in
-                    HomeChoresCard(tile: tile) { openMember(tile.id) }
-                }
-                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
+    private var sideColumn: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if !members.isEmpty {
+                HomeNameFilter(tiles: members, selected: filter, tap: tapMember, open: openMember)
             }
-            // A big family runs off the foot (the countdown first), never
-            // pushing the page.
-            .frame(width: 300)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .clipped()
+            if let chores, let member = family.member(filter) {
+                PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
+            } else {
+                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
+                    .transition(.opacity)
+            }
         }
+        .frame(width: Self.sideWidth, alignment: .topLeading)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var topRow: some View {
@@ -148,18 +173,15 @@ struct GlanceContent: View {
         }
     }
 
-    @ViewBuilder private var featured: some View {
+    /// Today, always: the event on now or next today with today's hours, or
+    /// a free card naming what comes next.
+    @ViewBuilder private var todayCard: some View {
         if access == .denied {
             AccessOffCard()
-        } else if let next {
-            let day = days.first { calendar.isDate($0.day, inSameDayAs: max(next.start, now)) }
-            HomeEventCard(
-                event: next, now: now, calendar: calendar, family: family,
-                day: day ?? Agenda.days([next], from: max(next.start, now), count: 1, now: now, calendar: calendar)[0],
-                days: days
-            )
-        } else if isLoaded, HomeLayout.isFree(days), let today = days.first {
-            HomeFreeCard(today: today, now: now, calendar: calendar)
+        } else if let today = days.first, let event = HomeLayout.today(days) {
+            HomeEventCard(event: event, now: now, calendar: calendar, family: family, day: today, days: days)
+        } else if isLoaded, let today = days.first {
+            HomeFreeCard(today: today, days: days, next: next, now: now, calendar: calendar)
         }
     }
 }

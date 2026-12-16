@@ -103,6 +103,12 @@ public enum HomeLayout {
         return ahead
     }
 
+    /// What the Today card names (#91): the event on now, or the next one
+    /// today; nil once today has nothing left (tomorrow is the list's).
+    public static func today(_ days: [AgendaDay]) -> CalendarEvent? {
+        days.first.flatMap { unfinished($0).first?.event }
+    }
+
     /// Today had timed events and all of them are over: "Nothing more today".
     public static func isTodayDone(_ days: [AgendaDay]) -> Bool {
         guard let today = days.first else { return false }

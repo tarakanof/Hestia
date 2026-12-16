@@ -3,28 +3,27 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
-## Frame Home laid out like the prototype
+## Frame Home as the owner laid it out (#91)
 
-The owner found #84's Home still cramped: the same event in the green card, a
-Tomorrow box and a short scrolling list, with the family strip along the foot.
-Frame's Home now follows ha-frame-starter's layout: the next event's card, then
-one list from what is left of today through tomorrow and the days after
-(`HomeLayout.ahead`), down to the foot of the page; finished events leave it.
-The right column holds the people (one row per member, 64 pt, 60 pt over four
-members), a big & simple member's open chores (`HomeChoresCard`, one tap opens
-their page) and the countdown. The card's hour bar shows only for an event of
-today. The Tomorrow card and the list's scroll opening are gone. Paper and Dial
-are unchanged.
+The owner's own layout after the prototype-like rebuild still read cramped:
+the clock and weather across the top; the left a scroll of 7 days opened by a
+colourful Today card (the event on now or next today, or "Nothing more today"
+in deep indigo naming what comes next, with today's hours and the now-line);
+the right the name chips (60 pt) that filter the days (`FamilyFilter`, shared
+with the Calendar screen; a tap on Glance picks a chip) over a picked child's
+chores, tickable with the celebration, or the countdown. The rail is icons only,
+64 pt, in every theme. Paper and Dial Home are otherwise unchanged. #90 adds
+Home Assistant's messages to the right side.
 
 - Files: `Hestia/Screens/GlanceScreen.swift`, `HomeParts.swift`,
-  `FamilyHome.swift`; `HestiaKit/…/Home/HomeLayout.swift`,
-  `HestiaKit/…/Family/HomeFamily.swift` (`MemberTile.openChores`); tests.
-- Tests run: `./scripts/check.sh` green; snapshots at 1024 × 768 (1 and 8
-  members, chores, busy day); simulator with the owner's HA calendars.
-- Risks: a family of 8 with chores pushes the countdown off the column.
-- Next action: install on the wall iPad and get the owner's verdict.
-- Follow-ups: Glance one-tap on the chores card (it only wakes the panel).
-- Docs updated: this file.
+  `FamilyHome.swift` (`HomeNameFilter`, `ChipFlow`), `FamilyViews.swift`
+  (`PersonToDoList` shared, `ToDoModel.personToDo`), the three rails,
+  `RootView.swift`; `HomeLayout.ahead/today/isTodayDone`; `CalendarModel.dayCount` 7.
+- Tests run: `./scripts/check.sh` green; snapshots at 1024 × 768; simulator with
+  the owner's HA: the filter, ticking and unticking Даша's chores on Home.
+- Risks: the right side is empty below the chips until #90 when no countdown is set.
+- Next action: the owner's look on the wall iPad; then #90.
+- Docs updated: this file; design note "Home as the owner sees it".
 
 ## Calmer Frame Home (#84)
 

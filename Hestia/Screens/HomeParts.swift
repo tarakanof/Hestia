@@ -168,7 +168,7 @@ struct HomeEventCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top, spacing: 12) {
-                Text(leadText)
+                Text(Self.lead(event, now: now, calendar: calendar))
                     .font(Frame.serif(26))
                     .opacity(0.92)
                     .lineLimit(1)
@@ -188,14 +188,11 @@ struct HomeEventCard: View {
                 .font(Frame.text(16, weight: .medium))
                 .opacity(0.92)
                 .lineLimit(1)
-            // Today's hours, so only beside an event of today.
-            if calendar.isDate(day.day, inSameDayAs: now) {
-                HomeTimelineView(
-                    timeline: HomeLayout.cardTimeline(days, now: now, calendar: calendar),
-                    featured: event.id, tint: .white
-                )
-                .padding(.top, 12)
-            }
+            HomeTimelineView(
+                timeline: HomeLayout.cardTimeline(days, now: now, calendar: calendar),
+                featured: event.id, tint: .white
+            )
+            .padding(.top, 12)
         }
         .foregroundColor(.white)
         .padding(.horizontal, 24)
@@ -205,7 +202,8 @@ struct HomeEventCard: View {
         .background(event.color.color, in: RoundedRectangle(cornerRadius: 22))
     }
 
-    private var leadText: String {
+    /// "Now, 20 min left", "In 40 min", "Tomorrow, 12:00", or the weekday and time.
+    static func lead(_ event: CalendarEvent, now: Date, calendar: Calendar) -> String {
         switch HomeLayout.lead(event, now: now, calendar: calendar) {
         case .now(let left): String(localized: "Now, \(left.text) left", bundle: .app, locale: .app)
         case .soon(let wait): String(localized: "In \(wait.text)", bundle: .app, locale: .app)
@@ -235,29 +233,40 @@ struct HomeEventCard: View {
     static var time: Date.FormatStyle { Date.FormatStyle.appDateTime.hour().minute() }
 }
 
-/// Nothing left to come in the calendars: a quiet card with today's timeline.
+/// Nothing left today: still today's card, in a deep colour, saying so, with
+/// what comes next and today's hours.
 struct HomeFreeCard: View {
     let today: AgendaDay
+    let days: [AgendaDay]
+    /// The next event, whenever it is.
+    let next: CalendarEvent?
     let now: Date
     let calendar: Calendar
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Nothing coming up").font(Frame.serif(40).italic())
-            Text("The calendars are clear for the next few days.")
-                .font(Frame.text(16, weight: .medium))
-                .foregroundColor(Frame.mute)
+            Text(HomeLayout.isTodayDone(days) ? "Nothing more today" : "Nothing planned today")
+                .font(Frame.serif(40).italic())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if let next {
+                Text(verbatim: HomeEventCard.lead(next, now: now, calendar: calendar) + " · " + next.title)
+                    .font(Frame.text(16, weight: .medium))
+                    .opacity(0.85)
+                    .lineLimit(1)
+            }
             HomeTimelineView(
                 timeline: HomeLayout.timeline(today, now: now, calendar: calendar),
-                featured: nil, tint: Frame.ink
+                featured: nil, tint: .white
             )
             .padding(.top, 12)
         }
+        .foregroundColor(.white)
         .padding(.horizontal, 24)
         .padding(.top, 16)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Frame.card, in: RoundedRectangle(cornerRadius: 22))
+        .background(Frame.deep, in: RoundedRectangle(cornerRadius: 22))
     }
 }
 
@@ -356,32 +365,41 @@ struct HomeTimelineView: View {
 
 // MARK: The coming days
 
-/// Home's one list, as in the prototype: what is left of today, then
-/// tomorrow and the days after with events, each under its caps label and a
+/// Home's one scroll (#91): the lead (the Today card), then what is left of
+/// today, tomorrow and the days after with events, each under its caps label and a
 /// thick rule. Runs to the foot of the page and scrolls when it runs over.
-struct HomeDayList: View {
+struct HomeDayList<Lead: View>: View {
     @Environment(\.calendarScrolls) private var scrolls
     /// Today first.
     let days: [AgendaDay]
     let now: Date
     let calendar: Calendar
     let family: Family
-    /// Says "Nothing planned" for an empty today; off when calendars can't
-    /// be read, so an empty day isn't mistaken for a free one.
-    var showsEmpty = true
+    /// What opens the scroll and leaves with it: the Today card (#91).
+    @ViewBuilder var lead: Lead
 
     var body: some View {
         Group {
             if scrolls {
                 ScrollView(.vertical, showsIndicators: false) {
-                    rows.padding(.bottom, 24)
+                    VStack(alignment: .leading, spacing: 0) {
+                        lead
+                        rows
+                    }
+                    .padding(.bottom, 24)
                 }
                 // A new day starts from the top.
                 .id(days.first?.day)
             } else {
                 // Snapshots: `ImageRenderer` draws nothing inside a `ScrollView`.
                 Color.clear
-                    .overlay(alignment: .top) { rows.fixedSize(horizontal: false, vertical: true) }
+                    .overlay(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            lead
+                            rows
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                     .clipped()
             }
         }
@@ -395,29 +413,15 @@ struct HomeDayList: View {
     }
 
     private var rows: some View {
-        let isDone = HomeLayout.isTodayDone(days)
+        // A day with nothing (today included: the Today card says so) is left out.
+        let shown = HomeLayout.ahead(days).filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
         return VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(HomeLayout.ahead(days).enumerated()), id: \.element.day) { index, day in
-                let isEmpty = day.allDay.isEmpty && day.timed.isEmpty
-                if index == 0 {
-                    header(day)
-                    events(day)
-                    if isDone {
-                        note("Nothing more today")
-                    } else if isEmpty && showsEmpty {
-                        note("Nothing planned")
-                    }
-                } else if !isEmpty {
-                    header(day).padding(.top, 20)
-                    events(day)
-                }
+            ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
+                header(day).padding(.top, index == 0 ? 0 : 20)
+                events(day)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(Frame.serif(22)).foregroundColor(Frame.mute).padding(.top, 10)
     }
 
     /// TODAY, TOMORROW, then the weekday, with the date in serif beside it.

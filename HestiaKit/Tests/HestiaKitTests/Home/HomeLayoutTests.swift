@@ -302,3 +302,28 @@ struct HomeAheadTests {
         #expect(!HomeLayout.isTodayDone([]))
     }
 }
+
+/// The Today card names the event on now, or the next one today (#91).
+struct HomeTodayCardTests {
+    private let school = event("School", at(8), at(15))
+    private let swim = event("Swimming", at(16), at(17))
+    private let piano = event("Piano", at(9, day: 1), at(10, day: 1))
+
+    private func featured(now: Date) -> String? {
+        HomeLayout.today(Agenda.days([school, swim, piano], now: now, count: 2, calendar: utc))?.title
+    }
+
+    @Test func theEventOnNowComesFirst() {
+        #expect(featured(now: at(10)) == "School")
+    }
+
+    @Test func thenTheNextOneToday() {
+        #expect(featured(now: at(15, 30)) == "Swimming")
+    }
+
+    /// Tomorrow's events are the list's; the card is today's.
+    @Test func nothingLeftTodayNamesNothing() {
+        #expect(featured(now: at(18)) == nil)
+        #expect(HomeLayout.today([]) == nil)
+    }
+}
