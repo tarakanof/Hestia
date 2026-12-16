@@ -131,6 +131,138 @@ struct MemberButton: View {
     }
 }
 
+/// Frame's people, at the top of Home's right column as in the prototype: a
+/// row per member with their picture, name, chores left in their colour, and
+/// where they are on the right. Each row is one button, tall enough for a
+/// child's finger; one tap opens their page.
+struct HomePeople: View {
+    let tiles: [MemberTile]
+    let open: (UUID) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
+                if index > 0 { Divider().overlay(Frame.hairline) }
+                HomePersonRow(tile: tile, height: tiles.count > FamilyStrip.roomy ? 60 : FamilyStrip.height) { open(tile.id) }
+            }
+            FrameRule()
+        }
+    }
+}
+
+private struct HomePersonRow: View {
+    let tile: MemberTile
+    let height: CGFloat
+    let action: () -> Void
+
+    private var member: FamilyMember { tile.member }
+    private let look = FamilyLook.of(.frame)
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                MemberPicture(member: member, size: height > 50 ? 40 : 32)
+                    .overlay(alignment: .topTrailing) {
+                        if let chores = tile.chores {
+                            ChoresBadge(chores: chores, tint: member.swatch, look: look, size: 22)
+                                .offset(x: 8, y: -5)
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: member.name)
+                        .font(Frame.text(20, weight: .heavy))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if let chores = tile.chores {
+                        Text(chores.isComplete ? String(localized: "All done!", bundle: .app, locale: .app) : ChoresBadge.left(chores))
+                            .font(Frame.text(14, weight: .heavy))
+                            .foregroundColor(member.swatch)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let place = tile.place {
+                    Text(verbatim: place.shortLabel)
+                        .font(Frame.text(16, weight: .medium))
+                        .foregroundColor(Frame.mute)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minHeight: height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MemberPress())
+        // Glance's first touch wakes the panel: `RootView` opens the member
+        // under the finger from these frames (#80).
+        .background(GeometryReader { box in
+            Color.clear.preference(key: MemberFrames.self, value: [tile.id: box.frame(in: .global)])
+        })
+        .foregroundColor(Frame.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: accessibilityText))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Opens their page."))
+        .accessibilityAction(.default, action)
+    }
+
+    private var accessibilityText: String {
+        var parts = [member.name]
+        if let place = tile.place { parts.append(place.label) }
+        if let chores = tile.chores { parts.append(ChoresBadge.spoken(chores)) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// A big & simple member's open chores on Home's right column, in their
+/// colour, like the prototype's cards there: so a child sees what is left
+/// without opening their page. One tap anywhere opens it, to tick them.
+struct HomeChoresCard: View {
+    static let limit = 5
+
+    let tile: MemberTile
+    let open: () -> Void
+
+    var body: some View {
+        let chores = tile.openChores
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: tile.member.name.uppercased() + " · " + String(localized: "Chores", bundle: .app, locale: .app).uppercased())
+                    .font(Frame.caps(14)).tracking(1)
+                    .opacity(0.85)
+                    .lineLimit(1)
+                    .padding(.bottom, 6)
+                if chores.isEmpty {
+                    Text("All done!")
+                        .font(Frame.serif(30).italic())
+                        .padding(.vertical, 4)
+                }
+                ForEach(Array(chores.prefix(Self.limit).enumerated()), id: \.offset) { index, title in
+                    if index > 0 { Rectangle().fill(.white.opacity(0.2)).frame(height: 1) }
+                    HStack(spacing: 12) {
+                        Circle().strokeBorder(.white, lineWidth: 2.5).frame(width: 24, height: 24)
+                        Text(verbatim: title).font(Frame.text(19)).lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 9)
+                }
+                if chores.count > Self.limit {
+                    Text("+ \(chores.count - Self.limit) more")
+                        .font(Frame.text(15, weight: .semibold)).opacity(0.85)
+                        .padding(.top, 4)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(tile.member.swatch, in: RoundedRectangle(cornerRadius: 22))
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(MemberPress())
+        .foregroundColor(.white)
+        .accessibilityHint(Text("Opens their page."))
+    }
+}
+
 /// The button's outline, per theme. The whole of it takes the touch.
 private struct MemberPlate: ViewModifier {
     let shape: FamilyLook.ButtonShape
@@ -309,7 +441,10 @@ enum MemberSample {
                 id: UUID(uuidString: "5A3B1E2C-0000-4000-8000-00000000010\(index)")!,
                 name: entry.0, color: entry.1, picture: index == 4 ? .emoji("🦖") : .default
             )
-            return MemberTile(member: member, place: entry.2, chores: index == 2 ? chores : nil)
+            let open = (chores.map { Array(["Make the bed", "Feed the fish", "Pack the school bag"].prefix($0.left)) }) ?? []
+            return MemberTile(
+                member: member, place: entry.2, chores: index == 2 ? chores : nil, openChores: index == 2 ? open : []
+            )
         }
     }
 }

@@ -3,19 +3,40 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home laid out like the prototype
+
+The owner found #84's Home still cramped: the same event in the green card, a
+Tomorrow box and a short scrolling list, with the family strip along the foot.
+Frame's Home now follows ha-frame-starter's layout: the next event's card, then
+one list from what is left of today through tomorrow and the days after
+(`HomeLayout.ahead`), down to the foot of the page; finished events leave it.
+The right column holds the people (one row per member, 64 pt, 60 pt over four
+members), a big & simple member's open chores (`HomeChoresCard`, one tap opens
+their page) and the countdown. The card's hour bar shows only for an event of
+today. The Tomorrow card and the list's scroll opening are gone. Paper and Dial
+are unchanged.
+
+- Files: `Hestia/Screens/GlanceScreen.swift`, `HomeParts.swift`,
+  `FamilyHome.swift`; `HestiaKit/…/Home/HomeLayout.swift`,
+  `HestiaKit/…/Family/HomeFamily.swift` (`MemberTile.openChores`); tests.
+- Tests run: `./scripts/check.sh` green; snapshots at 1024 × 768 (1 and 8
+  members, chores, busy day); simulator with the owner's HA calendars.
+- Risks: a family of 8 with chores pushes the countdown off the column.
+- Next action: install on the wall iPad and get the owner's verdict.
+- Follow-ups: Glance one-tap on the chores card (it only wakes the panel).
+- Docs updated: this file.
+
 ## Calmer Frame Home (#84)
 
 After the first wall check, Frame's Home shows one clock (the rail's hides on
 HOME) and one date, a smaller toned temperature, today's list scrolling from the
-event on now or next (`HomeLayout.scrollTarget`), and Countdown + Tomorrow on
-the right; the next days' weather is in the Weather window only. Member buttons
+event on now or next, and Countdown + Tomorrow on the right (all three replaced
+above); the next days' weather is in the Weather window only. Member buttons
 are 64 pt in every theme. Paper's and Dial's Home are otherwise unchanged.
 
 - Tests run: `./scripts/check.sh` green; snapshots en/ru at 1024 × 768;
   simulator: scrolling and one tap on a member from Glance.
-- Risks: the scroll opening is untested on iPadOS 16 (log line
-  `home list opened at …`).
-- Next action: the owner's wall-iPad check in #84's PR; then close #84.
+- Superseded by the prototype layout above.
 
 ## Summary
 

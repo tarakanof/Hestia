@@ -68,8 +68,8 @@ struct GlanceContent: View {
     var weatherAge: WeatherRefresh.Age?
     /// Whose each event is: the initial in its disc, the names on the card.
     var family = Family()
-    /// The family strip along the foot (#78): every member, one tap to their
-    /// page. None without members.
+    /// The people at the top of the right column: every member, one tap to
+    /// their page. None without members.
     var members: [MemberTile] = []
     /// Settings › Countdowns: the Countdown card shows the nearest to come.
     var countdowns: [Countdown] = []
@@ -84,7 +84,7 @@ struct GlanceContent: View {
                 VStack(alignment: .leading, spacing: 16) {
                     featured
                     HomeDayList(
-                        days: HomeLayout.listDays(days), now: now, calendar: calendar, family: family,
+                        days: days, now: now, calendar: calendar, family: family,
                         showsEmpty: calendarsRead
                     )
                 }
@@ -94,14 +94,9 @@ struct GlanceContent: View {
             }
             .padding(.top, 18)
             .frame(maxHeight: .infinity, alignment: .top)
-            if !members.isEmpty {
-                FamilyStrip(tiles: members, look: .of(.frame), open: openMember)
-                    .padding(.top, 14)
-            }
         }
         .padding(.horizontal, 28)
         .padding(.top, 16)
-        .padding(.bottom, members.isEmpty ? 0 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
@@ -110,20 +105,24 @@ struct GlanceContent: View {
     /// An empty day means a free one, not one that couldn't be read.
     private var calendarsRead: Bool { access != .denied && isLoaded }
 
-    /// Countdown (#52) over tomorrow's short list (#84); the days' weather is
+    /// The people, a child's chores, then the countdown, after the prototype; the days' weather is
     /// one tap on the weather away.
     @ViewBuilder private var sideColumn: some View {
-        let tomorrow = HomeLayout.tomorrow(days).flatMap { day in
-            calendarsRead || !(day.allDay.isEmpty && day.timed.isEmpty) ? day : nil
-        }
-        if tomorrow != nil || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty {
+        if !members.isEmpty || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty {
             VStack(spacing: 14) {
-                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
-                if let tomorrow {
-                    HomeTomorrowCard(day: tomorrow, now: now, calendar: calendar, family: family)
+                if !members.isEmpty {
+                    HomePeople(tiles: members, open: openMember)
                 }
+                ForEach(members.filter { $0.chores != nil }) { tile in
+                    HomeChoresCard(tile: tile) { openMember(tile.id) }
+                }
+                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
             }
-            .frame(width: 300, alignment: .top)
+            // A big family runs off the foot (the countdown first), never
+            // pushing the page.
+            .frame(width: 300)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .clipped()
         }
     }
 

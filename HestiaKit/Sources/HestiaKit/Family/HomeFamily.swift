@@ -10,11 +10,15 @@ public struct MemberTile: Equatable, Identifiable, Sendable {
     /// A big & simple member's chores, from their list followed live; nil
     /// otherwise, and while the list has nothing to count.
     public let chores: ChoreProgress?
+    /// The titles of those chores still open, in list order, for Home's
+    /// chores card; empty when `chores` is nil.
+    public let openChores: [String]
 
-    public init(member: FamilyMember, place: PersonPlace? = nil, chores: ChoreProgress? = nil) {
+    public init(member: FamilyMember, place: PersonPlace? = nil, chores: ChoreProgress? = nil, openChores: [String] = []) {
         self.member = member
         self.place = place
         self.chores = chores
+        self.openChores = openChores
     }
 
     public var id: UUID { member.id }
@@ -41,10 +45,12 @@ extension Family {
         members.map { member in
             let place = people.first { $0.member.id == member.id }?.place
             var progress: ChoreProgress?
+            var open: [String] = []
             if member.hasChores, let list = member.toDoList, let items = chores(list), !items.isEmpty {
                 progress = ChoreProgress(items)
+                open = items.filter { !$0.isDone }.map(\.summary)
             }
-            return MemberTile(member: member, place: place == .unknown ? nil : place, chores: progress)
+            return MemberTile(member: member, place: place == .unknown ? nil : place, chores: progress, openChores: open)
         }
     }
 
