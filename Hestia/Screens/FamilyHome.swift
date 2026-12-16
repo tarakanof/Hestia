@@ -155,14 +155,18 @@ private struct HomeNameChip: View {
     let selected: Bool
     let tap: () -> Void
     let open: () -> Void
+    @State private var pressed = false
 
     private var member: FamilyMember { tile.member }
     private let look = FamilyLook.of(.frame)
 
     var body: some View {
-        Button(action: tap) { face }
-            .buttonStyle(MemberPress())
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in open() })
+        // Tap and long press are exclusive, as on the Calendar's chips: a
+        // Button would also fire its tap when a long press lifts (#92 review).
+        face
+            .opacity(pressed ? 0.6 : 1)
+            .onTapGesture(perform: tap)
+            .onLongPressGesture(minimumDuration: 0.5, perform: open) { pressed = $0 }
             .background(GeometryReader { box in
                 Color.clear.preference(key: MemberFrames.self, value: [tile.id: box.frame(in: .global)])
             })
@@ -214,7 +218,7 @@ struct ChipFlow: Layout {
         for row in rows(for: subviews, width: bounds.width) {
             var x = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = Self.size(of: subviews[index], width: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
@@ -232,7 +236,7 @@ struct ChipFlow: Layout {
         var rows: [Row] = []
         var row = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = Self.size(of: subviews[index], width: width)
             let wider = row.indices.isEmpty ? size.width : row.width + spacing + size.width
             if !row.indices.isEmpty && wider > width {
                 rows.append(row)
@@ -244,6 +248,14 @@ struct ChipFlow: Layout {
         }
         if !row.indices.isEmpty { rows.append(row) }
         return rows
+    }
+
+    /// A chip at its own width, but never wider than the row: a long name
+    /// shrinks or truncates instead of running off the column (#92 review).
+    private static func size(of subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let room = width.isFinite ? width : nil
+        let size = subview.sizeThatFits(ProposedViewSize(width: room, height: nil))
+        return CGSize(width: min(size.width, room ?? size.width), height: size.height)
     }
 }
 

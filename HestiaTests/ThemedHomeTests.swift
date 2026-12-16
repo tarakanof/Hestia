@@ -32,6 +32,21 @@ struct ThemedHomeTests {
         }
     }
 
+    /// A long name shrinks or truncates in its chip; it never pushes the
+    /// chip off the column or the screen (#92 review).
+    @Test(arguments: Theme.allCases)
+    func aLongNameStaysOnTheScreen(theme: Theme) async throws {
+        var members = MemberSample.tiles(2).map(\.member)
+        members[0].name = "Александра-Мария Константиновна Длинная"
+        let size = Self.glance
+        let frames = try await Self.memberFrames(theme: theme, family: Family(members: members), size: size)
+
+        #expect(frames.count == 2)
+        for frame in frames.values {
+            #expect(frame.minX >= 0 && frame.maxX <= size.width, "\(theme): \(frame)")
+        }
+    }
+
     @Test func theRailKeepsItsClockOnlyWhereHomesBigClockIsNotShown() {
         #expect(!PanelRail.showsClock(on: .today, memberPage: false))
         // The Weather window is over Home.

@@ -245,10 +245,19 @@ struct HomeFreeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(HomeLayout.isTodayDone(days) ? "Nothing more today" : "Nothing planned today")
+            headline
                 .font(Frame.serif(40).italic())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            if case .allDay(_, let more) = HomeLayout.free(days) {
+                HStack(spacing: 6) {
+                    Text("ALL DAY")
+                    if more > 0 { Text(verbatim: "+\(more)") }
+                }
+                .font(Frame.text(14, weight: .bold))
+                .tracking(1.2)
+                .opacity(0.85)
+            }
             if let next {
                 Text(verbatim: HomeEventCard.lead(next, now: now, calendar: calendar) + " · " + next.title)
                     .font(Frame.text(16, weight: .medium))
@@ -267,6 +276,16 @@ struct HomeFreeCard: View {
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Frame.deep, in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    /// Today's all-day event when it has one, so the card never says
+    /// nothing is planned above a birthday in the list.
+    private var headline: Text {
+        switch HomeLayout.free(days) {
+        case .allDay(let title, _): return Text(verbatim: title)
+        case .done: return Text("Nothing more today")
+        case .empty: return Text("Nothing planned today")
+        }
     }
 }
 

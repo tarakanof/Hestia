@@ -105,14 +105,21 @@ public enum HomeLayout {
 
     /// What the Today card names (#91): the event on now, or the next one
     /// today; nil once today has nothing left (tomorrow is the list's).
+    /// With a name picked, their own event comes before a shared one, which
+    /// the list shows dimmed (#92 review).
     public static func today(_ days: [AgendaDay]) -> CalendarEvent? {
-        days.first.flatMap { unfinished($0).first?.event }
+        guard let today = days.first else { return nil }
+        let left = unfinished(today).map(\.event)
+        return left.first { !$0.isDimmed } ?? left.first
     }
 
-    /// Today had timed events and all of them are over: "Nothing more today".
-    public static func isTodayDone(_ days: [AgendaDay]) -> Bool {
-        guard let today = days.first else { return false }
-        return !today.timed.isEmpty && unfinished(today).isEmpty
+    /// What the Today card says when nothing timed is left today: today's
+    /// all-day event when it has one, else whether the day is done or was
+    /// empty. Only asked when `today(_:)` is nil.
+    public static func free(_ days: [AgendaDay]) -> HomeFreeDay {
+        guard let today = days.first else { return .empty }
+        if let first = today.allDay.first { return .allDay(first.title, more: today.allDay.count - 1) }
+        return today.timed.isEmpty ? .empty : .done
     }
 
     // MARK: The temperature
@@ -242,4 +249,14 @@ public enum HomeLayout {
         guard high > low else { return temperatures.map { _ in 0.5 } }
         return temperatures.map { inset + ($0 - low) / (high - low) * (1 - 2 * inset) }
     }
+}
+
+/// The Today card's headline when nothing timed is left today.
+public enum HomeFreeDay: Equatable, Sendable {
+    /// Today's first all-day event, and how many more there are.
+    case allDay(String, more: Int)
+    /// Today had timed events and all of them are over: "Nothing more today".
+    case done
+    /// Today has nothing at all: "Nothing planned today".
+    case empty
 }

@@ -295,11 +295,19 @@ struct HomeAheadTests {
         #expect(ahead(now: at(14))[1].timed.map(\.id) == ["Piano"])
     }
 
-    @Test func todayIsDoneOnlyWhenItHadTimedEventsAndAllAreOver() {
-        #expect(HomeLayout.isTodayDone(Agenda.days([school, swim], now: at(21), count: 1, calendar: utc)))
-        #expect(!HomeLayout.isTodayDone(Agenda.days([school, swim], now: at(14), count: 1, calendar: utc)))
-        #expect(!HomeLayout.isTodayDone(Agenda.days([], now: at(14), count: 1, calendar: utc)))
-        #expect(!HomeLayout.isTodayDone([]))
+    @Test func theFreeCardSaysWhetherTodayIsDoneOrWasEmpty() {
+        #expect(HomeLayout.free(Agenda.days([school, swim], now: at(21), count: 1, calendar: utc)) == .done)
+        #expect(HomeLayout.free(Agenda.days([], now: at(14), count: 1, calendar: utc)) == .empty)
+        #expect(HomeLayout.free([]) == .empty)
+    }
+
+    /// A birthday or bin day is in the list under TODAY: the card names it
+    /// rather than say nothing is planned (#92 review).
+    @Test func theFreeCardNamesTodaysAllDayEvents() {
+        let bins = event("Bins", at(0), at(0, day: 1), allDay: true)
+        let fair = event("Fair", at(0), at(0, day: 1), allDay: true)
+        #expect(HomeLayout.free(Agenda.days([bins], now: at(9), count: 1, calendar: utc)) == .allDay("Bins", more: 0))
+        #expect(HomeLayout.free(Agenda.days([bins, fair, school], now: at(21), count: 1, calendar: utc)) == .allDay("Bins", more: 1))
     }
 }
 
@@ -325,5 +333,14 @@ struct HomeTodayCardTests {
     @Test func nothingLeftTodayNamesNothing() {
         #expect(featured(now: at(18)) == nil)
         #expect(HomeLayout.today([]) == nil)
+    }
+
+    /// With Даша picked, the family dinner is dimmed in the list: her own
+    /// swimming is the card's, and the dinner only when nothing of hers is left.
+    @Test func aPickedMembersOwnEventComesBeforeASharedOne() {
+        var dinner = event("Dinner", at(13), at(14))
+        dinner.isDimmed = true
+        #expect(HomeLayout.today(Agenda.days([dinner, swim], now: at(12), count: 1, calendar: utc))?.title == "Swimming")
+        #expect(HomeLayout.today(Agenda.days([dinner], now: at(12), count: 1, calendar: utc))?.title == "Dinner")
     }
 }
