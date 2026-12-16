@@ -261,7 +261,7 @@ struct RootView: View {
         case .active:
             RailLayout(rail: PanelRail(
                 selected: model.screen, show: model.show, openSettings: openSettings,
-                theme: panelSettings.settings.theme
+                theme: panelSettings.settings.theme, memberPageOpen: model.member != nil
             )) {
                 ZStack {
                     activeScreen

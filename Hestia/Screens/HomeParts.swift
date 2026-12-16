@@ -16,8 +16,12 @@ struct HomeWeather: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 14) {
+                // Smaller than the clock and toned by the weather, so the two
+                // don't read as one number (#84).
                 Text(degrees(report.now.temperature))
-                    .font(Frame.number(88))
+                    .font(Frame.number(64))
+                    .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
+                        ? Frame.warmNumber : Frame.coldNumber)
                     .lineLimit(1)
                     .fixedSize()
                 VStack(alignment: .leading, spacing: 3) {
@@ -35,10 +39,14 @@ struct HomeWeather: View {
                 // room (a long condition in Russian beside the rail).
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
+                .padding(.top, 6)
                 Spacer(minLength: 8)
-                WeatherNoteView(note: WeatherNote(report, now: now), size: 28)
-                    .padding(.top, 6)
+                VStack(alignment: .trailing, spacing: 4) {
+                    WeatherNoteView(note: WeatherNote(report, now: now), size: 28)
+                    // The source's credit goes wherever its data shows.
+                    WeatherAttributionView(report: report)
+                }
+                .padding(.top, 6)
             }
             HomeHourStrip(columns: HomeLayout.columns(report.hours(from: now, count: 12), step: 2, count: 6))
         }
@@ -345,9 +353,12 @@ struct HomeTimelineView: View {
 
 // MARK: The coming days
 
-/// Today and the coming days with events, each under a caps label and a
-/// thick rule. Runs off the bottom of the page, fading.
+/// Today under its caps label and a thick rule, scrolling, opened at the
+/// event on now or next (#84); then the days after tomorrow with events
+/// (tomorrow has its own card). Runs off the bottom of the page, fading.
 struct HomeDayList: View {
+    @Environment(\.calendarScrolls) private var scrolls
+    /// Today first.
     let days: [AgendaDay]
     let now: Date
     let calendar: Calendar
@@ -357,69 +368,184 @@ struct HomeDayList: View {
     var showsEmpty = true
 
     var body: some View {
-        // An overlay, so the list takes the room left and never pushes the
-        // page taller.
-        Color.clear
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .top) {
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach(Array(days.enumerated()), id: \.element.day) { index, day in
-                        if index == 0 || !(day.allDay.isEmpty && day.timed.isEmpty) {
-                            section(day, index: index)
-                        }
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .clipped()
-            .mask(
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 36)
-            }
-        )
-    }
-
-    private func section(_ day: AgendaDay, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(label(day, index: index).uppercased()).font(Frame.caps(15)).tracking(1)
-                Text(day.day.formatted(.appDateTime.day().month(.wide)))
-                    .font(Frame.serif(22)).foregroundColor(Frame.mute)
-            }
-            .padding(.bottom, 4)
-            FrameRule()
-            if day.allDay.isEmpty && day.timed.isEmpty && showsEmpty {
-                Text("Nothing planned")
-                    .font(Frame.serif(22)).foregroundColor(Frame.mute)
-                    .padding(.top, 10)
-            }
-            ForEach(day.allDay) { event in
-                HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
-            }
-            ForEach(day.timed) { entry in
-                HomeDayRow(
-                    event: entry.event, time: time(entry, on: day), isOver: entry.isOver, family: family
+            if let today = days.first {
+                header(today)
+                list.mask(
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                    }
                 )
             }
         }
-        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func label(_ day: AgendaDay, index: Int) -> String {
-        switch index {
-        case 0: String(localized: "Today", bundle: .app, locale: .app)
-        case 1: String(localized: "Tomorrow", bundle: .app, locale: .app)
-        default: day.day.formatted(.appDateTime.weekday(.wide))
+    @ViewBuilder private var list: some View {
+        let target = HomeLayout.scrollTarget(days)
+        // Every timed event over, which the list says.
+        let isDone = days.first.map { !$0.timed.isEmpty && HomeLayout.unfinished($0).isEmpty } ?? false
+        if scrolls {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    rows(days, isDone: isDone).padding(.bottom, 24)
+                }
+                // Again only when it moves (an event ends), so a finger
+                // reading the morning isn't pulled back every minute.
+                .onAppear {
+                    if let target { proxy.scrollTo(target, anchor: .top) }
+                    // Where it opened, no titles: for the check on the iPad.
+                    Log.display.notice("home list opened at \(Self.place(target), privacy: .public)")
+                }
+                .onChange(of: target) { target in
+                    if let target { proxy.scrollTo(target, anchor: .top) }
+                }
+            }
+            // A new day starts from a fresh list: no offset carries over midnight.
+            .id(days.first?.day)
+        } else {
+            // Snapshots: `ImageRenderer` draws nothing inside a `ScrollView`,
+            // so the rows above the opening place are left out instead.
+            Color.clear
+                .overlay(alignment: .top) {
+                    rows(HomeLayout.from(target, in: days), isDone: isDone)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .clipped()
         }
     }
 
-    private func time(_ entry: AgendaEntry, on day: AgendaDay) -> HomeDayRow.Time {
-        if HomeLayout.isNow(entry, on: day, now: now, calendar: calendar) { return .now }
-        switch entry.time {
-        case .starts(let start): return .at(start.formatted(HomeEventCard.time))
-        case .ends(let end): return .at("…" + end.formatted(HomeEventCard.time))
-        case .allDay: return .allDay
+    private static func place(_ target: HomeScrollTarget?) -> String {
+        switch target {
+        case nil: "the top"
+        case .row: "now or next"
+        case .endOfToday: "today's end"
+        case .allDay: "today's all-day events"
+        }
+    }
+
+    /// `isDone`: today's timed events are all over.
+    private func rows(_ days: [AgendaDay], isDone: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(days, id: \.day) { day in
+                if calendar.isDate(day.day, inSameDayAs: now) {
+                    events(day, isDone: isDone)
+                    if isDone {
+                        Text("Nothing more today")
+                            .font(Frame.serif(22)).foregroundColor(Frame.mute)
+                            .padding(.top, 10)
+                            .id(HomeScrollTarget.endOfToday)
+                    }
+                } else if !(day.allDay.isEmpty && day.timed.isEmpty) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        header(day)
+                        events(day)
+                    }
+                    .padding(.top, 20)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Today needs no date: it is under the clock (#84).
+    private func header(_ day: AgendaDay) -> some View {
+        let isToday = calendar.isDate(day.day, inSameDayAs: now)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text((isToday ? String(localized: "Today", bundle: .app, locale: .app) : day.day.formatted(.appDateTime.weekday(.wide))).uppercased())
+                    .font(Frame.caps(15)).tracking(1)
+                if !isToday {
+                    Text(day.day.formatted(.appDateTime.day().month(.wide)))
+                        .font(Frame.serif(22)).foregroundColor(Frame.mute)
+                }
+            }
+            FrameRule()
+        }
+    }
+
+    /// All-day events come after the finished timed ones, so the list can
+    /// open with them in view (`HomeLayout.scrollTarget`).
+    @ViewBuilder private func events(_ day: AgendaDay, isDone: Bool = false) -> some View {
+        if day.allDay.isEmpty && day.timed.isEmpty && showsEmpty && !isDone {
+            Text("Nothing planned")
+                .font(Frame.serif(22)).foregroundColor(Frame.mute)
+                .padding(.top, 10)
+        }
+        let finished = HomeLayout.finished(day)
+        ForEach(finished) { row($0, on: day) }
+        if !day.allDay.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(day.allDay) { event in
+                    HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
+                }
+            }
+            .id(HomeScrollTarget.allDay(finished: finished.count))
+        }
+        ForEach(HomeLayout.unfinished(day)) { row($0, on: day) }
+    }
+
+    private func row(_ entry: AgendaEntry, on day: AgendaDay) -> some View {
+        HomeDayRow(
+            event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
+            isOver: entry.isOver, family: family
+        )
+        .id(HomeScrollTarget.row(day: day.day, id: entry.id))
+    }
+}
+
+/// Tomorrow, short, in the right column (#84): a few rows and how many more.
+struct HomeTomorrowCard: View {
+    static let limit = 5
+
+    let day: AgendaDay
+    let now: Date
+    let calendar: Calendar
+    let family: Family
+
+    var body: some View {
+        let shown = HomeLayout.trimmed(day, limit: Self.limit)
+        let more = day.allDay.count + day.timed.count - shown.allDay.count - shown.timed.count
+        VStack(alignment: .leading, spacing: 0) {
+            Text(String(localized: "Tomorrow", bundle: .app, locale: .app).uppercased())
+                .font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)
+                .padding(.bottom, 6)
+            ForEach(shown.allDay) { event in
+                row(event, time: .allDay)
+            }
+            ForEach(shown.timed) { entry in
+                row(entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar))
+            }
+            if more > 0 {
+                Text("+ \(more) more")
+                    .font(Frame.text(14, weight: .semibold)).foregroundColor(Frame.mute)
+                    .padding(.top, 4)
+            } else if day.allDay.isEmpty && day.timed.isEmpty {
+                Text("Nothing planned").font(Frame.serif(20)).foregroundColor(Frame.mute)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func row(_ event: CalendarEvent, time: HomeDayRow.Time) -> some View {
+        VStack(spacing: 0) {
+            Divider().overlay(Frame.hairline)
+            HStack(spacing: 8) {
+                time.text
+                    .font(Frame.caps(13))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: 54, alignment: .leading)
+                PersonDisc(owner: family.whose(event), color: event.color.color, size: 20)
+                Text(event.title).font(Frame.text(15)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 6)
+            .opacity(event.shade)
         }
     }
 }
@@ -430,6 +556,27 @@ struct HomeDayRow: View {
     enum Time {
         case allDay, now
         case at(String)
+
+        /// A timed event's time column on `day`.
+        init(_ entry: AgendaEntry, on day: AgendaDay, now: Date, calendar: Calendar) {
+            if HomeLayout.isNow(entry, on: day, now: now, calendar: calendar) {
+                self = .now
+                return
+            }
+            switch entry.time {
+            case .starts(let start): self = .at(start.formatted(HomeEventCard.time))
+            case .ends(let end): self = .at("…" + end.formatted(HomeEventCard.time))
+            case .allDay: self = .allDay
+            }
+        }
+
+        var text: Text {
+            switch self {
+            case .allDay: Text("ALL DAY")
+            case .now: Text("NOW").foregroundColor(Frame.alert)
+            case .at(let text): Text(verbatim: text)
+            }
+        }
     }
 
     let event: CalendarEvent
@@ -439,7 +586,7 @@ struct HomeDayRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            timeText
+            time.text
                 .font(Frame.caps(14))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -459,14 +606,6 @@ struct HomeDayRow: View {
         }
         .padding(.vertical, 6)
         .opacity(isOver ? 0.4 : event.shade)
-    }
-
-    @ViewBuilder private var timeText: some View {
-        switch time {
-        case .allDay: Text("ALL DAY")
-        case .now: Text("NOW").foregroundColor(Frame.alert)
-        case .at(let text): Text(verbatim: text)
-        }
     }
 }
 

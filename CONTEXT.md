@@ -43,7 +43,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   theme's **calendar views**), House. Picked from the **rail**, which Active
   always shows; it returns to Today whenever Active ends.
 - **Home**: Glance and Active's Today. Every theme's Home has the family
-  strip, the Countdown and the next days (below). Frame's follows
+  strip and the Countdown, and Paper's and Dial's the next days. Frame's follows
   ha-frame-starter's home page. Top row: the clock and date, the temperature with the condition,
   high, low and feels, the serif weather note, and every other hour for the
   next twelve (rain columns tinted, a temperature curve behind). Under a
@@ -51,18 +51,23 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   current or next event as a big card in its colour ("Now, 20 min left",
   "In 2 h", "Tomorrow, 09:00"), whose it is (a member by their calendar,
   **Everyone** for a shared one) and the day's timeline from 3 to 21 with NOW
-  marked; then today and the coming days with events (up to five days), each
-  row with the time (ALL DAY, NOW in red), the person's initial in a colour
-  disc (a star for Everyone), the title and the place; finished events fade.
+  marked; then today and the days after tomorrow with events, each row with the
+  time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
+  Everyone), the title and the place; finished events fade. That list scrolls
+  and opens at the event on now or next, or at "Nothing more today", with
+  today's all-day events; finished ones are drawn above, a scroll up away when
+  the rest fills the list (#84). Only later days show their date.
+  The temperature is smaller than the clock, warm from 15 °C and cool below.
   On the right, a column of cards: **Countdown** (the nearest countdown still
-  to come, a tap shows the next; hidden when none) above the next days' weather.
-  Along the foot, the **family strip** (#78): one large button per family
+  to come, a tap shows the next; hidden when none) above **Tomorrow** (five
+  rows, then "+ N more"). The days' weather is one tap on the weather away.
+  Along the foot, the **family strip** (#78): one slim button (64 pt) per family
   member, linked to a Home Assistant person or not (none without members):
   their picture in their colour and their name, where they are when linked
-  (Home, Away or the zone; nothing when HA doesn't know), and for a big &
-  simple member with a list their chores left ("2 left" and a number on the
-  picture, or a tick when all are done), counted only while the list is live.
-  Up to four sit side by side; five to eight stack the picture over the name.
+  (Home, Away or the zone, small under the name; nothing when HA doesn't know),
+  and for a big & simple member with a list their chores left ("2 left" and a
+  number on the picture, or a tick when all are done), counted only while the
+  list is live. With five to eight members the chores are the number only.
   One tap, from Glance too, opens their **person page** over Home (HOME still
   marked); it closes with its ×, any rail item, and whenever Active ends. The
   places follow the persons live over the buttons' WebSocket for as long as
@@ -83,8 +88,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   count calendar days in the iPad's time zone; the day itself reads TODAY and
   past ones hide. `Countdowns.upcoming` in HestiaKit.
 - **Rail**: the column down the left edge while Active: HOME (Today), CALENDAR,
-  HOUSE (House) and SETUP (Settings), then a small clock and date. Weather
-  has no item: it is a window over Home.
+  HOUSE (House) and SETUP (Settings), then a small clock and date (Frame's
+  hides it while Home shows its own clock, #84; a person page brings it back).
+  Weather has no item: it is a window over Home.
 - **Weather window**: a modal over Home, opened by a tap on the weather on
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
   closed with × or a rail item, and whenever Active ends. It shows now, four
