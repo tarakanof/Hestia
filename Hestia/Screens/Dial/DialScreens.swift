@@ -136,8 +136,6 @@ struct DialAmbient: View {
 struct DialGlance: View {
     let now: Date
     let access: CalendarAccess
-    /// The calendars have been read: only then is an empty day a free one.
-    var isLoaded = true
     let days: [AgendaDay]
     let calendar: Calendar
     /// Nil hides the temperature; a tap on it opens the Weather window.

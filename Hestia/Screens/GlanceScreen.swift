@@ -45,7 +45,7 @@ struct GlanceScreen: View {
                 )
             case .dial:
                 DialGlance(
-                    now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
+                    now: context.date, access: calendar.access, days: days,
                     calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
                     countdowns: countdowns, openWeather: openWeather, openMember: openMember
                 )
