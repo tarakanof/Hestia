@@ -26,10 +26,11 @@ struct AmbientWeather: View {
     }
 }
 
-/// Home's "Next days" card: the coming days, as temperature bars in Frame and
-/// Dial and as ruled figures in Paper.
+/// The "Next days" card on Paper's and Dial's Home: the coming days, as ruled
+/// figures or temperature bars. Frame's Home leaves them to the Weather window
+/// (#84).
 struct NextDaysCard: View {
-    var theme: Theme = .frame
+    let theme: Theme
     let report: WeatherReport
     let now: Date
     var count = 5
@@ -37,31 +38,12 @@ struct NextDaysCard: View {
     var body: some View {
         let days = Array(report.days(from: now, calendar: .autoupdatingCurrent).dropFirst().prefix(count))
         if let range = WeatherReport.temperatureRange(days), !days.isEmpty {
-            switch theme {
-            case .frame: frame(days, range: range)
-            case .paper: PaperNextDays(report: report, days: days)
-            case .dial: DialNextDays(report: report, days: days, range: range)
+            if theme == .paper {
+                PaperNextDays(report: report, days: days)
+            } else {
+                DialNextDays(report: report, days: days, range: range)
             }
         }
-    }
-
-    private func frame(_ days: [DayForecast], range: ClosedRange<Double>) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("NEXT DAYS").font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)
-                Spacer()
-                WeatherAttributionView(report: report)
-            }
-            .padding(.bottom, 6)
-            ForEach(days, id: \.date) { day in
-                Divider().overlay(Frame.hairline)
-                DayBarRow(day: day, range: range, isToday: false, size: 15)
-                    .padding(.vertical, 6)
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
