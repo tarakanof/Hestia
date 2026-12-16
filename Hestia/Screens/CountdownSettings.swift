@@ -39,7 +39,7 @@ struct CountdownsSettings: View {
                             Text(verbatim: [countdown.emoji, countdown.title].compactMap { $0 }.joined(separator: " "))
                                 .lineLimit(1)
                             Spacer(minLength: 8)
-                            Text(countdown.day.date(in: .autoupdatingCurrent) ?? .now, format: .dateTime.day().month().year())
+                            Text(countdown.day.date(in: .autoupdatingCurrent) ?? .now, format: .appDateTime.day().month().year())
                                 .font(Frame.serif(16))
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 15, weight: .heavy))

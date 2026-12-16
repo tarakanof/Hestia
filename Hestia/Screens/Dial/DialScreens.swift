@@ -42,12 +42,12 @@ struct DialPalette {
     }
 
     static func time(_ date: Date) -> String {
-        ClockText.time(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+        ClockText.time(date, locale: .app, timeZone: .autoupdatingCurrent)
     }
 
     /// "Tue 8 Dec", in the iPad's language and region.
     static func shortDate(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        date.formatted(.appDateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 }
 
@@ -324,7 +324,7 @@ struct DialTimeline: View {
     /// Its start; on a later day of an event that began earlier, "…" and the
     /// time it ends that day.
     private func time(of span: DialLayout.Span) -> String {
-        let style = Date.FormatStyle.dateTime.hour().minute()
+        let style = Date.FormatStyle.appDateTime.hour().minute()
         guard span.startsBeforeDay else { return span.event.start.formatted(style) }
         return span.endsAfterDay ? "…" : "…" + span.event.end.formatted(style)
     }
@@ -365,7 +365,7 @@ struct DialCountdown: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 if let date {
-                    Text(date, format: .dateTime.day().month(.abbreviated).year())
+                    Text(date, format: .appDateTime.day().month(.abbreviated).year())
                         .font(DialPalette.font(14, weight: .regular)).foregroundColor(DialPalette.day.dim)
                         .lineLimit(1)
                 }
@@ -395,7 +395,7 @@ struct DialNextDays: View {
             }
             ForEach(days, id: \.date) { day in
                 HStack(spacing: 8) {
-                    Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
+                    Text(day.date.formatted(.appDateTime.weekday(.abbreviated)))
                         .font(DialPalette.font(15, weight: .medium))
                         .frame(width: 34, alignment: .leading)
                     Image(systemName: day.condition.symbol())

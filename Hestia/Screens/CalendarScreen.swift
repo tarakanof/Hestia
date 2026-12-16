@@ -164,6 +164,8 @@ struct CalendarShown {
     let events: [CalendarEvent]
     let access: CalendarAccess
     let calendar: Calendar
+    /// Orders the title's parts.
+    var locale = Locale.app
     /// How this page replaced the last one.
     var direction = PageDirection()
     /// The household, for the chips.
@@ -191,16 +193,16 @@ struct CalendarShown {
     var title: String {
         switch page.mode {
         case .agenda, .month:
-            return page.anchor.formatted(.dateTime.month(.wide))
+            return page.anchor.formatted(.appDateTime.month(.wide))
         case .day:
             // The weekday goes in the subtitle, so the title fits beside the
             // buttons on a narrow page.
-            return page.anchor.formatted(.dateTime.day().month(.wide))
+            return page.anchor.formatted(.appDateTime.day().month(.wide))
         case .threeDays, .week:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
             // The locale orders the parts: "December 13 – 19", "13 – 19 декабря".
             let style = Date.IntervalFormatStyle(
-                locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone
+                locale: locale, calendar: calendar, timeZone: calendar.timeZone
             ).day().month(.wide)
             return (page.anchor..<last).formatted(style)
         }
@@ -212,24 +214,24 @@ struct CalendarShown {
         let week = calendar.component(.weekOfYear, from: page.anchor)
         switch page.mode {
         case .month:
-            return page.anchor.formatted(.dateTime.year())
+            return page.anchor.formatted(.appDateTime.year())
         case .day:
             let today = calendar.startOfDay(for: now)
             let offset = calendar.dateComponents([.day], from: today, to: page.anchor).day ?? 0
-            let weekday = page.anchor.formatted(.dateTime.weekday(.wide))
+            let weekday = page.anchor.formatted(.appDateTime.weekday(.wide))
             switch offset {
-            case -1: return "\(weekday) · \(String(localized: "Yesterday"))"
+            case -1: return "\(weekday) · \(String(localized: "Yesterday", bundle: .app, locale: .app))"
             case 0, 1: return "\(weekday) · \(dayName(page.anchor))"
-            default: return "\(weekday) · \(page.anchor.formatted(.dateTime.year()))"
+            default: return "\(weekday) · \(page.anchor.formatted(.appDateTime.year()))"
             }
         case .threeDays:
-            return isCurrent ? String(localized: "Week \(week) · From today") : String(localized: "Week \(week)")
+            return isCurrent ? String(localized: "Week \(week) · From today", bundle: .app, locale: .app) : String(localized: "Week \(week)", bundle: .app, locale: .app)
         case .week:
-            return isCurrent ? String(localized: "Week \(week) · This week") : String(localized: "Week \(week)")
+            return isCurrent ? String(localized: "Week \(week) · This week", bundle: .app, locale: .app) : String(localized: "Week \(week)", bundle: .app, locale: .app)
         case .agenda:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
-            let span = "\(page.anchor.formatted(.dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))"
-            return isCurrent ? String(localized: "Next 7 days") : span
+            let span = "\(page.anchor.formatted(.appDateTime.day().month(.abbreviated))) – \(last.formatted(.appDateTime.day().month(.abbreviated)))"
+            return isCurrent ? String(localized: "Next 7 days", bundle: .app, locale: .app) : span
         }
     }
 
@@ -239,10 +241,10 @@ struct CalendarShown {
     }
 
     static func dayName(_ day: Date, now: Date, calendar: Calendar) -> String {
-        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
+        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today", bundle: .app, locale: .app) }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
-        if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow") }
-        return day.formatted(.dateTime.weekday(.wide))
+        if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow", bundle: .app, locale: .app) }
+        return day.formatted(.appDateTime.weekday(.wide))
     }
 }
 
@@ -596,7 +598,7 @@ private struct TimeGridPage: View {
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
                         Button { shown.open(.event(event.id)) } label: {
-                            Text(isLast ? String(localized: "+ \(more + 1) more") : event.title)
+                            Text(isLast ? String(localized: "+ \(more + 1) more", bundle: .app, locale: .app) : event.title)
                                 .font(Frame.text(11, weight: .heavy))
                                 .foregroundColor(isLast ? Frame.ink : .white)
                                 .lineLimit(1)
@@ -659,8 +661,8 @@ private struct TimeGridPage: View {
 
     private func dayLabel(_ day: WeekDay) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(day.day.formatted(.dateTime.weekday(.abbreviated)).uppercased()).font(Frame.caps(12))
-            Text(day.day.formatted(.dateTime.day())).font(Frame.number(22))
+            Text(day.day.formatted(.appDateTime.weekday(.abbreviated)).uppercased()).font(Frame.caps(12))
+            Text(day.day.formatted(.appDateTime.day())).font(Frame.number(22))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 7)
@@ -713,11 +715,11 @@ private struct WeekBlockView: View {
     }
 
     private var startTime: String {
-        block.startsBeforeDay ? "…" : block.event.start.formatted(.dateTime.hour().minute())
+        block.startsBeforeDay ? "…" : block.event.start.formatted(.appDateTime.hour().minute())
     }
 
     private var details: String {
-        let style = Date.FormatStyle.dateTime.hour().minute()
+        let style = Date.FormatStyle.appDateTime.hour().minute()
         let end = block.endsAfterDay ? "…" : block.event.end.formatted(style)
         guard showsPlace, let place = block.event.location else { return "\(startTime)–\(end)" }
         return "\(startTime)–\(end) · \(place)"
@@ -737,7 +739,7 @@ private struct MonthPage: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(layout.weeks.first ?? [], id: \.day) { cell in
-                    Text(cell.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                    Text(cell.day.formatted(.appDateTime.weekday(.abbreviated)).uppercased())
                         .font(Frame.caps(12)).tracking(0.8).foregroundColor(Frame.mute)
                         .padding(.leading, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -775,7 +777,7 @@ private struct MonthCellView: View {
         let room = max(0, Int((height - 38) / lineHeight))
         let shown = cell.events.count > room ? max(0, room - 1) : cell.events.count
         VStack(alignment: .leading, spacing: 2) {
-            Text(cell.day.formatted(.dateTime.day()))
+            Text(cell.day.formatted(.appDateTime.day()))
                 .font(Frame.number(22))
                 .foregroundColor(cell.isToday ? Frame.paper : (cell.inMonth ? Frame.ink : Frame.mute))
                 .padding(.horizontal, cell.isToday ? 6 : 0)
@@ -827,7 +829,7 @@ private struct MonthCellView: View {
     /// Its start time; for an event carried over from the day before, "…"
     /// and the time it ends that day.
     private func time(of event: CalendarEvent) -> String {
-        let style = Date.FormatStyle.dateTime.hour().minute()
+        let style = Date.FormatStyle.appDateTime.hour().minute()
         guard event.start < cell.day else { return event.start.formatted(style) }
         let next = calendar.date(byAdding: .day, value: 1, to: cell.day) ?? cell.day
         return event.end <= next ? "…\(event.end.formatted(style))" : "…"
@@ -899,7 +901,7 @@ enum EventCardText {
     /// "18:00–19:00" for a row of a stack's card on `day`; "…" stands for a
     /// start or end on another day.
     static func hours(
-        _ event: CalendarEvent, on day: Date, calendar: Calendar, locale: Locale = .autoupdatingCurrent
+        _ event: CalendarEvent, on day: Date, calendar: Calendar, locale: Locale = .app
     ) -> String {
         let time = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
         let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
@@ -910,7 +912,7 @@ enum EventCardText {
 
     /// "Wednesday 9 December · 16:30–18:00"; an all-day event says "All day",
     /// and one over several days names its first and last day.
-    static func when(_ event: CalendarEvent, calendar: Calendar, locale: Locale = .autoupdatingCurrent) -> String {
+    static func when(_ event: CalendarEvent, calendar: Calendar, locale: Locale = .app) -> String {
         var base = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
         base.capitalizationContext = .beginningOfSentence
         let day = base.weekday(.wide).day().month(.wide)
@@ -920,7 +922,7 @@ enum EventCardText {
             let days = calendar.isDate(event.start, inSameDayAs: last) || last < event.start
                 ? event.start.formatted(day)
                 : "\(event.start.formatted(day)) – \(last.formatted(day))"
-            return "\(days) · \(String(localized: "All day", locale: locale))"
+            return "\(days) · \(String(localized: "All day", bundle: .app, locale: locale))"
         }
         // An event ending at midnight ends on the day it started.
         let lastMoment = max(event.start, event.end.addingTimeInterval(-1))

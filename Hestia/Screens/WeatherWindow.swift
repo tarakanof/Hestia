@@ -69,8 +69,8 @@ struct WeatherWindowContent: View {
     }
 
     private var title: some View {
-        let date = now.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        return Text(verbatim: "\(String(localized: "Weather")) · \(date)".uppercased())
+        let date = now.formatted(.appDateTime.weekday(.wide).day().month(.wide))
+        return Text(verbatim: "\(String(localized: "Weather", bundle: .app, locale: .app)) · \(date)".uppercased())
             .font(Frame.caps(14))
             .tracking(1)
     }
@@ -123,14 +123,14 @@ struct WeatherWindowContent: View {
     /// "High 9° · Low 2° · Feels like 4°"
     private func summary(_ report: WeatherReport) -> String {
         var parts = [highLowText(today: report.today(now, calendar: calendar), feelsLike: nil)]
-        if let feelsLike = report.now.feelsLike { parts.append(String(localized: "Feels like \(degrees(feelsLike))")) }
+        if let feelsLike = report.now.feelsLike { parts.append(String(localized: "Feels like \(degrees(feelsLike))", bundle: .app, locale: .app)) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func days(_ report: WeatherReport) -> some View {
         let days = Array(report.days(from: now, calendar: calendar).prefix(6))
         return VStack(alignment: .leading, spacing: 0) {
-            sectionLabel(String(localized: "Next days")).padding(.bottom, 4)
+            sectionLabel(String(localized: "Next days", bundle: .app, locale: .app)).padding(.bottom, 4)
             if let range = WeatherReport.temperatureRange(days) {
                 ForEach(days, id: \.date) { day in
                     Rectangle().fill(Frame.hairline).frame(height: 1)
@@ -145,18 +145,18 @@ struct WeatherWindowContent: View {
     }
 
     private func name(of day: Date) -> String {
-        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
+        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today", bundle: .app, locale: .app) }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(day, inSameDayAs: tomorrow) {
-            return String(localized: "Tomorrow")
+            return String(localized: "Tomorrow", bundle: .app, locale: .app)
         }
-        let name = day.formatted(.dateTime.weekday(.wide))
+        let name = day.formatted(.appDateTime.weekday(.wide))
         // Russian writes weekdays in lower case; this one starts its row.
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     private func today(_ report: WeatherReport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel(String(localized: "Today"))
+            sectionLabel(String(localized: "Today", bundle: .app, locale: .app))
             if let outlook = RainOutlook.today(report, now: now, calendar: calendar) {
                 RainTodayCard(outlook: outlook)
             }
@@ -196,17 +196,17 @@ struct WeatherWindowContent: View {
 private func percent(_ chance: Double) -> String { "\(Int((chance * 100).rounded()))%" }
 
 private func millimetres(_ amount: Double) -> String {
-    WeatherText.rain(amount, locale: .autoupdatingCurrent)
+    WeatherText.rain(amount, locale: .app)
 }
 
 /// Its own key: "Dry" alone is also a climate mode, another word in Russian.
 private var dryWord: String {
-    String(localized: "weather.dry", defaultValue: "Dry")
+    String(localized: "weather.dry", defaultValue: "Dry", bundle: .app, locale: .app)
 }
 
 extension Precipitation {
     fileprivate var word: String {
-        self == .snow ? String(localized: "Snow") : String(localized: "Rain")
+        self == .snow ? String(localized: "Snow", bundle: .app, locale: .app) : String(localized: "Rain", bundle: .app, locale: .app)
     }
 }
 
@@ -227,7 +227,7 @@ private struct PeriodCard: View {
                     .font(.system(size: 26))
                     .foregroundColor(forecast.condition.precipitation != nil ? Frame.rain : Frame.ink)
                     .frame(height: 32)
-                Text(WeatherText.range(forecast.low, forecast.high, locale: .autoupdatingCurrent))
+                Text(WeatherText.range(forecast.low, forecast.high, locale: .app))
                     .font(Frame.number(32))
                 Text(forecast.condition.title)
                     .font(Frame.text(15))
@@ -259,11 +259,11 @@ private struct PeriodCard: View {
     private var label: String {
         switch period.part {
         case .morning:
-            period.isTomorrow ? String(localized: "Tomorrow morning") : String(localized: "This morning")
+            period.isTomorrow ? String(localized: "Tomorrow morning", bundle: .app, locale: .app) : String(localized: "This morning", bundle: .app, locale: .app)
         case .afternoon:
-            period.isTomorrow ? String(localized: "Tomorrow afternoon") : String(localized: "This afternoon")
-        case .evening: String(localized: "Evening")
-        case .night: String(localized: "Overnight")
+            period.isTomorrow ? String(localized: "Tomorrow afternoon", bundle: .app, locale: .app) : String(localized: "This afternoon", bundle: .app, locale: .app)
+        case .evening: String(localized: "Evening", bundle: .app, locale: .app)
+        case .night: String(localized: "Overnight", bundle: .app, locale: .app)
         }
     }
 }
@@ -294,9 +294,9 @@ private struct NextHours: View {
         let newDay = index > 0 && !calendar.isDate(hour.date, inSameDayAs: hours[index - 1].date)
         let wet = hour.expected != nil
         let underway = hour.isUnderway(at: now)
-        let time = underway ? String(localized: "Now")
-            : newDay ? hour.date.formatted(.dateTime.weekday(.abbreviated))
-            : hour.date.formatted(.dateTime.hour(.defaultDigits(amPM: .narrow)))
+        let time = underway ? String(localized: "Now", bundle: .app, locale: .app)
+            : newDay ? hour.date.formatted(.appDateTime.weekday(.abbreviated))
+            : hour.date.formatted(.appDateTime.hour(.defaultDigits(amPM: .narrow)))
         return VStack(spacing: 3) {
             Text(time.uppercased())
                 .font(Frame.caps(11))
@@ -410,8 +410,8 @@ private struct RainTodayCard: View {
     }
 
     private var label: String {
-        if case .wet(.snow, _, _) = outlook { return String(localized: "Snow today") }
-        return String(localized: "Rain today")
+        if case .wet(.snow, _, _) = outlook { return String(localized: "Snow today", bundle: .app, locale: .app) }
+        return String(localized: "Rain today", bundle: .app, locale: .app)
     }
 
     private var value: String {

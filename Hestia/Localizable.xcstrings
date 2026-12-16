@@ -1132,6 +1132,9 @@
         }
       }
     },
+    "English" : {
+      "shouldTranslate" : false
+    },
     "Enter the current PIN" : {
       "localizations" : {
         "ru" : {
@@ -1808,6 +1811,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Куртка."
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Язык"
           }
         }
       }
@@ -2953,6 +2966,16 @@
         }
       }
     },
+    "System" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системный"
+          }
+        }
+      }
+    },
     "Tap to run" : {
       "localizations" : {
         "ru" : {
@@ -3841,6 +3864,9 @@
           }
         }
       }
+    },
+    "Русский" : {
+      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

@@ -108,12 +108,12 @@ private struct RailClock: View {
     let now: Date
 
     var body: some View {
-        let time = ClockText.time(now, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+        let time = ClockText.time(now, locale: .app, timeZone: .autoupdatingCurrent)
         VStack(spacing: 0) {
             Text(time)
                 .rollingDigits(time)
                 .font(Frame.number(34))
-            Text(now.formatted(.dateTime.weekday(.abbreviated).day()).uppercased())
+            Text(now.formatted(.appDateTime.weekday(.abbreviated).day()).uppercased())
                 .font(Frame.caps(12))
                 .foregroundColor(Frame.mute)
         }

@@ -26,7 +26,7 @@ struct DialRail: View {
                 let time = DialPalette.time(now)
                 VStack(spacing: 2) {
                     Text(time).rollingDigits(time).font(DialPalette.font(30))
-                    Text(now.formatted(.dateTime.weekday(.abbreviated).day()).uppercased())
+                    Text(now.formatted(.appDateTime.weekday(.abbreviated).day()).uppercased())
                         .font(DialPalette.font(11, weight: .medium))
                         .foregroundColor(palette.dim)
                 }

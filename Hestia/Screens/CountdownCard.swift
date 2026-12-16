@@ -54,7 +54,7 @@ struct CountdownCard: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 if let date = item.countdown.day.date(in: calendar) {
-                    Text(date, format: .dateTime.day().month(.wide).year())
+                    Text(date, format: .appDateTime.day().month(.wide).year())
                         .font(Frame.text(15, weight: .regular))
                         .foregroundColor(Frame.mute)
                         .lineLimit(1)
@@ -77,7 +77,7 @@ struct CountdownCard: View {
     /// "DAYS" in the plural the count needs ("ДЕНЬ", "ДНЯ", "ДНЕЙ"): the
     /// catalog entry holds the number too, which the big figure already shows.
     private static func unit(_ days: Int) -> String {
-        String(String(localized: "\(days) DAYS").drop { $0.isNumber || $0.isWhitespace })
+        String(String(localized: "\(days) DAYS", bundle: .app, locale: .app).drop { $0.isNumber || $0.isWhitespace })
     }
 
     @ViewBuilder private func daysLeft(_ days: Int) -> some View {

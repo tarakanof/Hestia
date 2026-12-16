@@ -55,7 +55,7 @@ struct WeekStackView: View {
     private func row(_ block: WeekBlock, height: CGFloat, more: Int) -> some View {
         let color = block.event.color.color
         let title = Text(block.event.title).font(font(12, strong: theme == .frame))
-        let time = Text(block.startsBeforeDay ? "…" : block.event.start.formatted(.dateTime.hour().minute()))
+        let time = Text(block.startsBeforeDay ? "…" : block.event.start.formatted(.appDateTime.hour().minute()))
             .font(font(10, strong: true).monospacedDigit())
         HStack(spacing: 4) {
             Group {
@@ -103,7 +103,7 @@ struct EventGroupCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            Text(day.formatted(.appDateTime.weekday(.wide).day().month(.wide)))
                 .font(look.title(34))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

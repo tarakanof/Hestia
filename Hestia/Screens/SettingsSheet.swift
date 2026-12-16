@@ -6,6 +6,7 @@ import SwiftUI
 /// its own file; this page only lists them.
 struct SettingsSheet: View {
     @ObservedObject var lock: SettingsLock
+    @ObservedObject var language: LanguageModel
     @ObservedObject var homeAssistant: HomeAssistantModel
     @ObservedObject var presence: PresenceModel
     @ObservedObject var panel: PanelSettingsModel
@@ -32,6 +33,7 @@ struct SettingsSheet: View {
             Group {
                 if lock.stage == .unlocked {
                     page {
+                        LanguageSection(language: language)
                         PanelDisplaySections(panel: panel)
                         ThemeSection(panel: panel)
                         FamilySection(
@@ -179,7 +181,7 @@ struct SettingsSheet: View {
     }
 
     private var footer: String {
-        String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard.")
+        String(localized: "Optional. Hestia signs in through Home Assistant's own login page and keeps the sign-in in this iPad's Keychain. Home Assistant brings the family calendars, buttons and the dashboard.", bundle: .app, locale: .app)
     }
 
     private var signedInSession: HASession? {
@@ -222,8 +224,8 @@ struct PinEntry: View {
 
     private var hint: String {
         switch lock.stage {
-        case .choose: String(localized: "4 to 8 digits. Anyone at the panel will need it to change settings.")
-        case .enter: String(localized: "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad.")
+        case .choose: String(localized: "4 to 8 digits. Anyone at the panel will need it to change settings.", bundle: .app, locale: .app)
+        case .enter: String(localized: "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad.", bundle: .app, locale: .app)
         case .confirm, .unlocked: " "
         }
     }

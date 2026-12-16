@@ -159,7 +159,7 @@ struct HouseCard: View {
     private var entity: HAEntityState? { button.state }
     private var on: Bool { live && entity?.showsOn == true }
     private var name: String { entity?.name ?? button.entityID }
-    private var stateText: String { entity?.stateText ?? String(localized: "Not in Home Assistant") }
+    private var stateText: String { entity?.stateText ?? String(localized: "Not in Home Assistant", bundle: .app, locale: .app) }
 
     var body: some View {
         Group {
@@ -223,7 +223,7 @@ struct HouseCard: View {
                 .lineLimit(2)
                 .foregroundColor(on ? Frame.ink.opacity(0.65) : Frame.mute)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(reading.value, format: .number.precision(.fractionLength(reading.decimals)))
+                Text(reading.value, format: .number.precision(.fractionLength(reading.decimals)).locale(.app))
                     .font(Frame.number(46))
                 if let unit = reading.unit {
                     Text(verbatim: unit).font(Frame.text(18))
@@ -287,6 +287,6 @@ extension HAEntityState {
     var climateDetail: String? {
         guard domain == "climate" else { return nil }
         guard state != "off", let target = attributes["temperature"]?.double else { return stateText }
-        return "\(stateText) → \(target.formatted(.number.precision(.fractionLength(0...1))))°"
+        return "\(stateText) → \(target.formatted(.number.precision(.fractionLength(0...1)).locale(.app)))°"
     }
 }

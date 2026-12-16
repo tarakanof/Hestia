@@ -66,12 +66,11 @@ struct ThemeCalendarHeaderTests {
 struct CalendarTitleTests {
     private static func title(_ locale: String, from start: DateComponents) throws -> String {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: locale)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let day = try #require(calendar.date(from: start))
         let shown = CalendarShown(
             page: CalendarPage(mode: .week, anchor: day), now: day, events: [],
-            access: .granted, calendar: calendar)
+            access: .granted, calendar: calendar, locale: Locale(identifier: locale))
         return shown.title
     }
 

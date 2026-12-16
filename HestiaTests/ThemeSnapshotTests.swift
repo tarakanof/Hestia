@@ -519,14 +519,20 @@ struct ThemeSnapshotTests {
 
     @Test(arguments: names)
     func drawsAtTheWallIPadsSize(name: String) throws {
-        let view = try #require(Self.screens.first { $0.0 == name }?.1)
-        let renderer = ImageRenderer(content: view.frame(width: Self.size.width, height: Self.size.height))
+        // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language
+        // chosen in Settings (#85), the process staying as it was.
+        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
+        // Kept: every snapshot of such a run has the same language, and
+        // resetting would change it under one that is still waiting.
+        if chosen != .system { AppText.use(chosen) }
+        let content = try #require(Self.screens.first { $0.0 == name }?.1)
+        let renderer = ImageRenderer(content: content.appLanguage(chosen).frame(width: Self.size.width, height: Self.size.height))
         renderer.scale = 2
         let image = try #require(renderer.uiImage)
         #expect(image.size == Self.size)
 
         if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
-            let language = Locale.current.language.languageCode?.identifier ?? "en"
+            let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
             let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png")
             try #require(image.pngData()).write(to: url)
         }

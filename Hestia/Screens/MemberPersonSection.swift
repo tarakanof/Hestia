@@ -47,7 +47,7 @@ struct MemberPersonSection: View {
     }
 
     private func title(in persons: [HAEntityState]) -> String {
-        guard let person else { return String(localized: "None") }
+        guard let person else { return String(localized: "None", bundle: .app, locale: .app) }
         return persons.first { $0.entityID == person }?.name ?? person
     }
 }

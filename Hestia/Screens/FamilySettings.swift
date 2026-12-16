@@ -354,7 +354,7 @@ struct MemberEditor: View {
     }
 
     private func listTitle(in lists: [HAToDoList]) -> String {
-        guard let chosen = draft.toDoList else { return String(localized: "None") }
+        guard let chosen = draft.toDoList else { return String(localized: "None", bundle: .app, locale: .app) }
         return lists.first { $0.entityID == chosen }?.name ?? chosen
     }
 }

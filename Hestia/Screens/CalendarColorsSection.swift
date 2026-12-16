@@ -91,14 +91,14 @@ extension CalendarPalette.Swatch {
     /// The colour's name for VoiceOver; HestiaKit keeps it in English.
     var localizedName: String {
         switch name {
-        case "Blue": String(localized: "Blue")
-        case "Pink": String(localized: "Pink")
-        case "Green": String(localized: "Green")
-        case "Violet": String(localized: "Violet")
-        case "Orange": String(localized: "Orange")
-        case "Teal": String(localized: "Teal")
-        case "Brown": String(localized: "Brown")
-        case "Slate": String(localized: "Slate")
+        case "Blue": String(localized: "Blue", bundle: .app, locale: .app)
+        case "Pink": String(localized: "Pink", bundle: .app, locale: .app)
+        case "Green": String(localized: "Green", bundle: .app, locale: .app)
+        case "Violet": String(localized: "Violet", bundle: .app, locale: .app)
+        case "Orange": String(localized: "Orange", bundle: .app, locale: .app)
+        case "Teal": String(localized: "Teal", bundle: .app, locale: .app)
+        case "Brown": String(localized: "Brown", bundle: .app, locale: .app)
+        case "Slate": String(localized: "Slate", bundle: .app, locale: .app)
         default: name
         }
     }
