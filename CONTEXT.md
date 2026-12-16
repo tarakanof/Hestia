@@ -54,8 +54,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   marked; then today and the days after tomorrow with events, each row with the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and the place; finished events fade. That list scrolls
-  and opens at the event on now or next, or at "Nothing more today", so
-  finished events are a scroll up away (#84). Only later days show their date.
+  and opens at the event on now or next, or at "Nothing more today", with
+  today's all-day events; finished ones are drawn above, a scroll up away when
+  the rest fills the list (#84). Only later days show their date.
   The temperature is smaller than the clock, warm from 15 °C and cool below.
   On the right, a column of cards: **Countdown** (the nearest countdown still
   to come, a tap shows the next; hidden when none) above **Tomorrow** (five

@@ -289,6 +289,30 @@ struct HomeScrollTargetTests {
     }
 }
 
+/// All-day events still apply, so the list never opens below them.
+struct HomeAllDayOpeningTests {
+    private let birthday = event("Birthday", at(0), at(0, day: 1), allDay: true)
+    private let school = event("School", at(8), at(9))
+    private let dinner = event("Dinner", at(19), at(20))
+
+    private func days(now: Date) -> [AgendaDay] {
+        Agenda.days([birthday, school, dinner], now: now, count: 1, calendar: utc)
+    }
+
+    @Test func theListOpensAtTheAllDayRowsOnceSomethingIsOver() {
+        #expect(HomeLayout.scrollTarget(days(now: at(10))) == .allDay(finished: 1))
+        // Another one finished: it moves above them, and the list opens anew.
+        #expect(HomeLayout.scrollTarget(days(now: at(21))) == .allDay(finished: 2))
+        #expect(HomeLayout.scrollTarget(days(now: at(7))) == nil)
+    }
+
+    @Test func theRowsAboveTheOpeningPlaceAreTheFinishedOnes() {
+        let shown = HomeLayout.from(.allDay(finished: 1), in: days(now: at(10)))
+        #expect(shown.first?.allDay.map(\.id) == ["Birthday"])
+        #expect(shown.first?.timed.map(\.id) == ["Dinner"])
+    }
+}
+
 /// The temperature beside the clock takes a weather tone (#84).
 struct HomeTemperatureToneTests {
     @Test(arguments: [(-10.0, HomeTemperatureTone.cool), (6, .cool), (14.4, .cool), (14.6, .warm), (28, .warm)])
@@ -320,9 +344,22 @@ struct HomeListDaysTests {
     }
 
     @Test func aListOpenedAtTheEndOfTodayKeepsTheDaysAfter() {
-        let shown = HomeLayout.from(.endOfToday, in: days)
-        #expect(shown.map(\.day) == days.map(\.day))
-        #expect(shown.first?.timed.isEmpty == true && shown.first?.allDay.isEmpty == true)
+        let over = Agenda.days([school, piano], now: at(21), count: 3, calendar: utc)
+        let shown = HomeLayout.from(.endOfToday, in: over)
+        #expect(shown.map(\.day) == over.map(\.day))
+        #expect(shown.first?.timed.isEmpty == true)
         #expect(HomeLayout.from(nil, in: days) == days)
+    }
+}
+
+struct HomeOverlapOpeningTests {
+    @Test func aFinishedEventInsideOneStillOnGoesAboveTheOpeningPlace() {
+        let fair = event("Fair", at(8), at(17))
+        let call = event("Call", at(9), at(10))
+        let day = Agenda.days([fair, call], now: at(11), count: 1, calendar: utc)
+
+        #expect(HomeLayout.scrollTarget(day) == .row(day: at(0), id: "Fair"))
+        #expect(HomeLayout.finished(day[0]).map(\.id) == ["Call"])
+        #expect(HomeLayout.unfinished(day[0]).map(\.id) == ["Fair"])
     }
 }

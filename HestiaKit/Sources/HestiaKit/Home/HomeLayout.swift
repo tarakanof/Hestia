@@ -64,11 +64,13 @@ public struct HomeHourColumn: Equatable, Sendable {
     public var isWet: Bool
 }
 
-/// A place in Home's scrolling list: an event's row on a day, or the end of
-/// today's rows once all its timed events are over.
+/// A place in Home's scrolling list: an event's row on a day, the end of
+/// today's rows once all its timed events are over, or today's all-day rows,
+/// which sit before either (`finished` rows above them).
 public enum HomeScrollTarget: Hashable, Sendable {
     case row(day: Date, id: String)
     case endOfToday
+    case allDay(finished: Int)
 }
 
 public enum HomeTemperatureTone: Sendable {
@@ -96,15 +98,27 @@ public enum HomeLayout {
 
     // MARK: Today's list
 
+    /// The finished timed events, which the list draws first, above where it
+    /// opens, wherever they started.
+    public static func finished(_ day: AgendaDay) -> [AgendaEntry] {
+        day.timed.filter(\.isOver)
+    }
+
+    /// The events on now or still to come.
+    public static func unfinished(_ day: AgendaDay) -> [AgendaEntry] {
+        day.timed.filter { !$0.isOver }
+    }
+
     /// Where today's list opens (#84): at the event on now or next, so finished
-    /// ones sit above, a scroll up away; at today's end when all are over. Nil
-    /// (the top) while nothing is over.
+    /// ones sit above, a scroll up away; at today's end when all are over.
+    /// All-day events still apply, so they are drawn after the finished ones
+    /// and the list opens at them. Nil (the top) while nothing is over.
     public static func scrollTarget(_ days: [AgendaDay]) -> HomeScrollTarget? {
-        guard let today = days.first, today.timed.contains(where: \.isOver) else { return nil }
-        if let entry = today.timed.first(where: { !$0.isOver }) {
-            return .row(day: today.day, id: entry.id)
-        }
-        return .endOfToday
+        guard let today = days.first else { return nil }
+        let over = finished(today).count
+        guard over > 0 else { return nil }
+        if !today.allDay.isEmpty { return .allDay(finished: over) }
+        return unfinished(today).first.map { .row(day: today.day, id: $0.id) } ?? .endOfToday
     }
 
     /// The days Home's scrolling list shows: all but tomorrow, which has its
@@ -120,15 +134,8 @@ public enum HomeLayout {
     /// The days from `target` on: what a list opened there shows.
     public static func from(_ target: HomeScrollTarget?, in days: [AgendaDay]) -> [AgendaDay] {
         var rest = days
-        guard let target, !rest.isEmpty else { return days }
-        switch target {
-        case .endOfToday:
-            rest[0].timed = []
-        case .row(_, let id):
-            guard let index = rest[0].timed.firstIndex(where: { $0.id == id }) else { return days }
-            rest[0].timed.removeFirst(index)
-        }
-        rest[0].allDay = []
+        guard target != nil, !rest.isEmpty else { return days }
+        rest[0].timed = unfinished(rest[0])
         return rest
     }
 

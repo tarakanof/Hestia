@@ -384,7 +384,8 @@ struct HomeDayList: View {
 
     @ViewBuilder private var list: some View {
         let target = HomeLayout.scrollTarget(days)
-        let isDone = target == .endOfToday
+        // Every timed event over, which the list says.
+        let isDone = days.first.map { !$0.timed.isEmpty && HomeLayout.unfinished($0).isEmpty } ?? false
         if scrolls {
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
@@ -401,6 +402,8 @@ struct HomeDayList: View {
                     if let target { proxy.scrollTo(target, anchor: .top) }
                 }
             }
+            // A new day starts from a fresh list: no offset carries over midnight.
+            .id(days.first?.day)
         } else {
             // Snapshots: `ImageRenderer` draws nothing inside a `ScrollView`,
             // so the rows above the opening place are left out instead.
@@ -418,10 +421,11 @@ struct HomeDayList: View {
         case nil: "the top"
         case .row: "now or next"
         case .endOfToday: "today's end"
+        case .allDay: "today's all-day events"
         }
     }
 
-    /// `isDone`: today's timed events are all over, which the list says.
+    /// `isDone`: today's timed events are all over.
     private func rows(_ days: [AgendaDay], isDone: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(days, id: \.day) { day in
@@ -461,22 +465,33 @@ struct HomeDayList: View {
         }
     }
 
+    /// All-day events come after the finished timed ones, so the list can
+    /// open with them in view (`HomeLayout.scrollTarget`).
     @ViewBuilder private func events(_ day: AgendaDay, isDone: Bool = false) -> some View {
         if day.allDay.isEmpty && day.timed.isEmpty && showsEmpty && !isDone {
             Text("Nothing planned")
                 .font(Frame.serif(22)).foregroundColor(Frame.mute)
                 .padding(.top, 10)
         }
-        ForEach(day.allDay) { event in
-            HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
+        let finished = HomeLayout.finished(day)
+        ForEach(finished) { row($0, on: day) }
+        if !day.allDay.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(day.allDay) { event in
+                    HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
+                }
+            }
+            .id(HomeScrollTarget.allDay(finished: finished.count))
         }
-        ForEach(day.timed) { entry in
-            HomeDayRow(
-                event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
-                isOver: entry.isOver, family: family
-            )
-            .id(HomeScrollTarget.row(day: day.day, id: entry.id))
-        }
+        ForEach(HomeLayout.unfinished(day)) { row($0, on: day) }
+    }
+
+    private func row(_ entry: AgendaEntry, on day: AgendaDay) -> some View {
+        HomeDayRow(
+            event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
+            isOver: entry.isOver, family: family
+        )
+        .id(HomeScrollTarget.row(day: day.day, id: entry.id))
     }
 }
 
