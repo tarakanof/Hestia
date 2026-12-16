@@ -18,6 +18,15 @@ struct LanguageTests {
         return defaults
     }
 
+    /// The suite rests on this: spinning the run loop to draw lets no other
+    /// main-actor test run, since the main queue isn't re-entered.
+    @Test func spinningTheRunLoopRunsNothingElseOnTheMainActor() {
+        let ran = Ran()
+        Task { @MainActor in ran.value = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(!ran.value)
+    }
+
     @Test func followsTheSystemUntilChosen() throws {
         defer { AppText.use(.system) }
         #expect(LanguageModel(defaults: try Self.defaults()).language == .system)
@@ -119,6 +128,11 @@ struct LanguageTests {
             ))
         }
     }
+}
+
+@MainActor
+private final class Ran {
+    var value = false
 }
 
 /// A view in a real window at the wall iPad's size, under the chosen
