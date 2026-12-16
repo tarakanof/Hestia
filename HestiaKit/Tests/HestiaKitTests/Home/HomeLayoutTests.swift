@@ -220,3 +220,35 @@ struct HomeAgendaTests {
         #expect(!HomeLayout.isFree(Agenda.days([swim], now: at(9), count: 3, calendar: utc)))
     }
 }
+
+/// Paper's Home lists fit a few rows: finished events give way first (#80).
+struct HomeTrimmedDayTests {
+    private let events = [
+        event("Bins", at(0), at(0, day: 1), allDay: true),
+        event("School", at(8), at(9)),
+        event("Dentist", at(10), at(11)),
+        event("Swimming", at(16), at(17)),
+        event("Dinner", at(19), at(20)),
+    ]
+
+    private func titles(_ limit: Int) -> [String] {
+        let day = Agenda.days(events, now: at(14), count: 1, calendar: utc)[0]
+        let trimmed = HomeLayout.trimmed(day, limit: limit)
+        return (trimmed.allDay + trimmed.timed.map(\.event)).map(\.title)
+    }
+
+    @Test func aDayThatFitsIsLeftAlone() {
+        #expect(titles(5) == ["Bins", "School", "Dentist", "Swimming", "Dinner"])
+    }
+
+    @Test func theEarliestFinishedEventsGoFirst() {
+        #expect(titles(4) == ["Bins", "Dentist", "Swimming", "Dinner"])
+        #expect(titles(3) == ["Bins", "Swimming", "Dinner"])
+    }
+
+    @Test func thenTheLatestToComeAreCut() {
+        #expect(titles(2) == ["Bins", "Swimming"])
+        #expect(titles(1) == ["Bins"])
+        #expect(titles(0) == [])
+    }
+}

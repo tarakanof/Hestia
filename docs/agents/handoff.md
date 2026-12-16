@@ -949,3 +949,35 @@ long as the panel is signed in. Paper and Dial Home have no strip yet (#80).
 today's hour bar for an event on another day" is not part of #78.
 
 **Docs updated.** `CONTEXT.md` (Home, Family member), this file.
+
+## Paper and Dial Home (#80)
+
+**Summary.** Paper and Dial Home (Glance and Active's Today) now show the
+family strip from #78, the next countdown and the next days, each drawn in the
+theme: Paper with hairlines and serif, Dial with rings and pills.
+`GlanceScreen(theme:)` feeds all three themes from the same live data, so the
+member buttons report `MemberFrames` and one tap on Glance opens the page in
+every theme. `CountdownCard` and `NextDaysCard` take a theme; `FamilyLook`
+picks the button's shape. Paper lists cut to five rows a day, dropping
+finished events first (`HomeLayout.trimmed`). Dial's Home timelines label a
+bar with the title alone where room is short, or before the bar.
+
+**Files changed.** `GlanceScreen`, `ThemedScreens`, `Paper/PaperScreens`,
+`Dial/DialScreens`, `FamilyHome`, `FamilyViews`, `CountdownCard`,
+`WeatherOnScreens`, `HomeLayout`, `Localizable.xcstrings` ("Countdown"),
+`CONTEXT.md`; tests `ThemedHomeTests` (new: a button per member on screen, at
+least 60 pt, 0/1/4/8 members, Glance and beside the rail),
+`HomeLayoutTests`, `ThemeSnapshotTests` (Paper and Dial Home states).
+
+**Tests run.** `./scripts/check.sh`; `scripts/l10n-missing.sh`; snapshots
+looked at in en and ru.
+
+**Risks.** Not yet seen on the wall iPad. Paper's Tomorrow list fades out
+under a full Today. Dial's timelines are narrower beside the column.
+
+**Next action.** Owner check on the wall iPad in Paper and Dial (steps in the
+PR); #80 stays open until it passes.
+
+**Follow-ups.** None new.
+
+**Docs updated.** `CONTEXT.md` (Home, Weather window), this file.

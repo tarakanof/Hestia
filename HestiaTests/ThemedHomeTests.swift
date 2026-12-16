@@ -1,0 +1,68 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+/// Every theme's Home puts a button on screen for every family member (#80),
+/// and reports where it is, so one touch on Glance opens that member's page.
+@MainActor
+@Suite(.serialized)
+struct ThemedHomeTests {
+    /// The wall iPad, and what Active leaves beside the rail.
+    private static let glance = CGSize(width: 1024, height: 768)
+    private static let active = CGSize(width: 1024 - PanelRail.width - PanelRail.ruleWidth, height: 768)
+
+    @Test(arguments: Theme.allCases, [0, 1, 4, 8])
+    func homeShowsAButtonForEveryMember(theme: Theme, count: Int) async throws {
+        for size in [Self.glance, Self.active] {
+            let tiles = MemberSample.tiles(count)
+            let frames = try await Self.memberFrames(theme: theme, family: Family(members: tiles.map(\.member)), size: size)
+
+            #expect(frames.count == count, "\(theme) at \(size.width)")
+            #expect(Set(frames.keys) == Set(tiles.map(\.id)))
+            for frame in frames.values {
+                // A child's target, wholly on the screen.
+                #expect(frame.width >= 60 && frame.height >= 60)
+                #expect(frame.minX >= 0 && frame.maxX <= size.width)
+                #expect(frame.minY >= 0 && frame.maxY <= size.height)
+            }
+        }
+    }
+
+    private static func memberFrames(theme: Theme, family: Family, size: CGSize) async throws -> [UUID: CGRect] {
+        let session = SampleHomeAssistant.session()
+        let found = Found()
+        let home = ThemedGlance(
+            theme: theme,
+            calendar: CalendarSources(session: session).makeModel(),
+            weather: WeatherModel.live(session: session),
+            family: family,
+            people: PeopleModel(link: SamplePeopleLink()),
+            toDo: ToDoModel(link: NoLists(), onSignedOut: {})
+        )
+        .frame(width: size.width, height: size.height)
+        .onPreferenceChange(MemberFrames.self) { found.frames = $0 }
+        .ignoresSafeArea()
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = UIHostingController(rootView: home)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 500_000_000)
+        return found.frames
+    }
+}
+
+private final class Found {
+    var frames: [UUID: CGRect] = [:]
+}
+
+private struct NoLists: HAToDoLink {
+    func toDoLists() async throws -> [HAToDoList] { [] }
+    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
+    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
+    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
+}

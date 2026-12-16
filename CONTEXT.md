@@ -42,8 +42,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
   theme's **calendar views**), House. Picked from the **rail**, which Active
   always shows; it returns to Today whenever Active ends.
-- **Home**: Frame's Glance and Active's Today, after ha-frame-starter's home
-  page. Top row: the clock and date, the temperature with the condition,
+- **Home**: Glance and Active's Today. Every theme's Home has the family
+  strip, the Countdown and the next days (below). Frame's follows
+  ha-frame-starter's home page. Top row: the clock and date, the temperature with the condition,
   high, low and feels, the serif weather note, and every other hour for the
   next twelve (rain columns tinted, a temperature curve behind). Under a
   thick rule, on the left: the
@@ -70,6 +71,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   nothing while signed out or once the link has been down for five minutes.
   Every member's to-do list is followed the same way, from `RootView`.
   Layout logic is `HomeLayout` in HestiaKit; the strip's is `Family.tiles`.
+  **Paper**'s Home (#80): clock, temperature and date over a hairline, Today
+  over Tomorrow as ruled lists (five rows each; finished events give way
+  first), a ruled right column, and ruled member buttons with a bar of their
+  colour and a serif name. **Dial**'s: today and tomorrow as timelines, the
+  right column with the days left in a ring and a pill per day, and pill
+  buttons whose ring round the picture fills with a child's chores. In both,
+  the days take the whole width when there is no countdown or forecast.
 - **Countdown**: a title, a calendar day (no time, no time zone) and an optional
   emoji, set in Settings › Countdowns and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
@@ -81,8 +89,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
   closed with × or a rail item, and whenever Active ends. It shows now, four
   **day periods**, the next 24 hours (temperature line, rain bars), the next
-  days and today's rain. Only Frame's Today shows weather, so Paper and Dial
-  have no way there yet. Frame's look in every theme.
+  days and today's rain. Paper and Dial Today open it from their temperature
+  or next days. Frame's look in every theme.
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
   overnight); the window shows the one underway and the next three, from the
   hours still to come. **Dry** means none of them expects rain or snow.
