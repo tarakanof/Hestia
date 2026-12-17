@@ -1,8 +1,8 @@
 import HestiaKit
 import SwiftUI
 
-/// The House screen (Frame theme): the entities chosen in Settings as cards by
-/// area, readable from across the room, or the HA dashboard.
+/// The House screen in the chosen theme: the entities chosen in Settings as
+/// cards by area, readable from across the room, or the HA dashboard.
 struct HomeAssistantScreen: View {
     enum Mode: String {
         case buttons, dashboard
@@ -12,16 +12,19 @@ struct HomeAssistantScreen: View {
     @ObservedObject var buttons: HAButtonsModel
     @ObservedObject var dashboard: HADashboardModel
     let openSettings: () -> Void
+    var theme: Theme = .frame
     @AppStorage("ha.screenMode") private var mode = Mode.buttons
+
+    private var look: HouseLook { .of(theme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HouseHeader {
+            HouseHeader(look: look) {
                 if isSignedIn {
                     if mode == .buttons, !buttons.chosen.ids.isEmpty {
                         connectionText
                     }
-                    ModeSwitch(mode: $mode)
+                    HouseModeSwitch(mode: $mode, look: look)
                 }
             }
             Group {
@@ -37,8 +40,8 @@ struct HomeAssistantScreen: View {
         .padding(.top, 20)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Frame.paper.ignoresSafeArea())
-        .foregroundColor(Frame.ink)
+        .background(look.background.ignoresSafeArea())
+        .foregroundColor(look.ink)
         // A new choice, or a new sign-in, starts a new subscription.
         // The dashboard has its own connection: the buttons' only runs while
         // they show.
@@ -64,24 +67,27 @@ struct HomeAssistantScreen: View {
             HouseMessage(
                 title: "Sign in to Home Assistant in Settings",
                 detail: "Then choose the buttons this screen shows.",
+                look: look,
                 action: openSettings
             )
         } else if buttons.chosen.ids.isEmpty {
             HouseMessage(
                 title: "No buttons yet",
                 detail: "Choose them in Settings › Home Assistant › Buttons.",
+                look: look,
                 action: openSettings
             )
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 if let note {
-                    Text(note).font(Frame.serif(24)).foregroundColor(Frame.alert)
+                    Text(note).font(look.note(24)).foregroundColor(look.alert)
                 }
                 HouseSections(
                     sections: buttons.sections,
                     buttons: Dictionary(uniqueKeysWithValues: buttons.buttons.map { ($0.id, $0) }),
                     live: buttons.connection == .live,
-                    pending: buttons.pending
+                    pending: buttons.pending,
+                    look: look
                 ) { id in
                     Task { await buttons.tap(id) }
                 }
@@ -92,12 +98,12 @@ struct HomeAssistantScreen: View {
     private var connectionText: some View {
         Group {
             switch buttons.connection {
-            case .live: Text("Connected").foregroundColor(Frame.mute)
-            case .connecting: Text("Connecting…").foregroundColor(Frame.mute)
-            case .offline, .signedOut, .refused: Text("Offline").foregroundColor(Frame.alert)
+            case .live: Text("Connected").foregroundColor(look.mute)
+            case .connecting: Text("Connecting…").foregroundColor(look.mute)
+            case .offline, .signedOut, .refused: Text("Offline").foregroundColor(look.alert)
             }
         }
-        .font(Frame.serif(26))
+        .font(look.note(26))
     }
 
     private var note: LocalizedStringKey? {
@@ -114,37 +120,73 @@ struct HomeAssistantScreen: View {
     }
 }
 
-/// Buttons | Dashboard.
-private struct ModeSwitch: View {
+/// Buttons | Dashboard: Frame's an outlined capsule with the choice in ink,
+/// Paper's text tabs with an underline, Dial's pills.
+struct HouseModeSwitch: View {
     @Binding var mode: HomeAssistantScreen.Mode
+    var look: HouseLook = .frame
 
     var body: some View {
-        HStack(spacing: 0) {
-            item("Buttons", .buttons)
-            item("Dashboard", .dashboard)
+        switch look.theme {
+        case .frame:
+            HStack(spacing: 0) {
+                item("Buttons", .buttons)
+                item("Dashboard", .dashboard)
+            }
+            .padding(4)
+            .background(Frame.card, in: Capsule())
+            .overlay(Capsule().stroke(Frame.ink, lineWidth: 2))
+        case .paper, .dial:
+            HStack(spacing: look.theme == .dial ? 6 : 0) {
+                item("Buttons", .buttons)
+                item("Dashboard", .dashboard)
+            }
         }
-        .padding(4)
-        .background(Frame.card, in: Capsule())
-        .overlay(Capsule().stroke(Frame.ink, lineWidth: 2))
     }
 
     private func item(_ title: LocalizedStringKey, _ value: HomeAssistantScreen.Mode) -> some View {
-        Button {
+        let selected = mode == value
+        return Button {
             if mode != value {
                 mode = value
                 Log.display.notice("home assistant \(value.rawValue, privacy: .public)")
             }
         } label: {
-            Text(title)
-                .font(Frame.text(19))
-                .padding(.horizontal, 20)
-                .frame(minHeight: 48)
-                .foregroundColor(mode == value ? Frame.paper : Frame.ink)
-                .background(mode == value ? Frame.ink : Color.clear, in: Capsule())
-                .contentShape(Capsule())
+            switch look.theme {
+            case .frame:
+                Text(title)
+                    .font(Frame.text(19))
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 48)
+                    .foregroundColor(selected ? Frame.paper : Frame.ink)
+                    .background(selected ? Frame.ink : Color.clear, in: Capsule())
+                    .contentShape(Capsule())
+            case .paper:
+                Text(title)
+                    .font(look.control(19, selected: selected))
+                    .foregroundColor(selected ? Paper.ink : Paper.mute)
+                    .fixedSize()
+                    .padding(.bottom, 4)
+                    .overlay(alignment: .bottom) {
+                        if selected { Rectangle().fill(Paper.ink).frame(height: 2) }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+            case .dial:
+                Text(title)
+                    .font(look.control(19))
+                    .fixedSize()
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 48)
+                    .foregroundColor(selected ? DialPalette.day.background : DialPalette.day.dim)
+                    .background(selected ? DialPalette.day.ink : Color.clear, in: Capsule())
+                    .overlay(Capsule().stroke(selected ? Color.clear : HouseLook.dialBorder, lineWidth: 1))
+                    .contentShape(Capsule())
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(mode == value ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
