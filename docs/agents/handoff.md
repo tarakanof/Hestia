@@ -20,11 +20,12 @@ Assistant names the action.
   `GlanceScreen.swift`, `ThemedScreens.swift`, `RootView.swift`, `SettingsSheet.swift`.
 - Tests run: `./scripts/check.sh` green; snapshots `frame-glance-messages`,
   `rail-frame-today-messages`; simulator with the owner's HA: send, tag
-  replace, clear_notification, Done.
-- Risks: with two Hestia devices in HA, `notify.mobile_app_hestia` reaches only
-  the newer one (the simulator's, until it is deleted in HA); the wall iPad is
-  `notify.hestia` through `notify.send_message`.
-- Next action: the owner's wall check; delete the simulator's Hestia device in HA.
+  replace, clear_notification, Done; wall iPad: a card arrived and Готово took
+  it away, and `notify.mobile_app_hestia` reaches it (tag + clear).
+- Risks: Done on the dim Glance screen is untested on the wall iPad (presence
+  showed nobody). A second Hestia in HA would take `notify.mobile_app_hestia`
+  over; each device's own `notify.<name>` entity always works.
+- Next action: pick the next issue (#78, #80, #84 or the presence check).
 - Docs updated: this file.
 
 ## Frame Home as the owner laid it out (#91)
