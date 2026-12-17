@@ -3,6 +3,44 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Calendar pages without a wait (#100)
+
+The first wall log with #98's timing showed no stalls, but every move in
+Calendar waited 0.8–1.1 s on Home Assistant, and a week already seen was
+fetched again.
+
+- Summary: Home's load (`CalendarModel.homeRange`) covers the agenda days and
+  the current week's and month's pages, so opening Calendar today needs no
+  fetch. The screen passes each page's neighbours (`browse(_:around:by:)`);
+  they load behind the shown page, which keeps its events meanwhile. Paging
+  reads only the parts of each range not loaded yet (`missing(_:from:)`) and
+  keeps the rest, even when it overtakes another paging read; it reads
+  everything only while the last full read is in flight (`fullLoad`), after
+  a failure, or on another day. Leaving Calendar keeps Home's range locally
+  and drops a paging read in flight, but refetches while a full read is.
+  Home Assistant's per-calendar stand-in (`HomeAssistantCalendar.lastGood`)
+  now keeps a calendar's events over the ranges it read in the last half
+  hour (Home's is reread every five minutes), so a calendar failing after
+  any amount of paging still shows its Home events.
+- Files: `Hestia/App/CalendarModel.swift`, `Hestia/Screens/CalendarScreen.swift`,
+  `HestiaKit/…/HomeAssistantCalendar.swift`, `HestiaTests/CalendarModelTests.swift`,
+  `HomeAssistantCalendarTests.swift`.
+- Tests: `CalendarModelTests` (this week's page with nothing to fetch,
+  neighbours with the page, the shown page's events kept while they load,
+  paging after a failure reads everything, fast paging reads only the new
+  pages, a page next to Home's range reads only the missing week, leaving
+  during a paging or a full read; ranges moved out of Home's range).
+  `HomeAssistantCalendarTests` (earlier reads kept after another week, an
+  event a re-read dropped is gone, Home's kept however many weeks are paged,
+  a range not read for half an hour forgotten). `check.sh` green (655
+  HestiaKit, 226 app).
+- Risks: Home's load now reads about five weeks instead of seven days; a
+  next event weeks away can show on Home's free card (it is the real next one).
+- Next action: install, read `loaded … events` after `screen calendar` and
+  `page …` in the wall log; then the main-functionality checks.
+- Follow-ups: none.
+- Docs updated: this file.
+
 ## Measuring speed on the wall iPad (#98)
 
 The owner finds the wall iPad slow on taps and screen switches, scrolling and

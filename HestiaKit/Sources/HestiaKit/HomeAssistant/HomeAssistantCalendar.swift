@@ -13,8 +13,11 @@ extension HASession: HARequests {}
 /// Each load lists the calendars, then reads every calendar's events for the
 /// range. One calendar failing (say, its account needs signing in again in
 /// HA) doesn't blank or freeze the others: its last events that fall in the
-/// range stand in, and `onUnread` hears how many failed. When the list or
-/// every calendar fails, the load throws and the panel keeps what it shows.
+/// range stand in, and `onUnread` hears how many failed. Those are kept per
+/// calendar across reads of different ranges (Home's, a page) for the ranges
+/// read in the last half hour: Home's is reread every few minutes, so paging
+/// never pushes it out. When the list or every calendar fails, the load throws
+/// and the panel keeps what it shows.
 public actor HomeAssistantCalendar: CalendarSource {
     private let ha: HARequests
     private let panel: Calendar
@@ -22,14 +25,38 @@ public actor HomeAssistantCalendar: CalendarSource {
     private let onUnread: @Sendable (Int) -> Void
     /// The calendars the last load found, for Settings.
     public private(set) var calendars: [HACalendar] = []
-    /// The last good answer per calendar, for the range it was read for.
-    private var lastGood: [String: (range: DateInterval, events: [CalendarEvent])] = [:]
+    /// The last good events per calendar, over the ranges read lately.
+    private var lastGood: [String: Kept] = [:]
+    private let now: @Sendable () -> Date
+
+    /// A read range keeps its events this long after it was last read.
+    static let keptFor: TimeInterval = 30 * 60
+
+    /// A calendar's last good events, for the ranges they were read for.
+    private struct Kept {
+        var ranges: [(range: DateInterval, readAt: Date)] = []
+        var events: [CalendarEvent] = []
+
+        /// A good read of `range`: its events replace those it held there,
+        /// and ranges not read for `keptFor` are forgotten. Only a good read
+        /// forgets: a calendar that keeps failing keeps all it had.
+        mutating func read(_ read: [CalendarEvent], in range: DateInterval, at now: Date) {
+            events.removeAll { $0.falls(in: range) }
+            events += read
+            ranges.removeAll { $0.range == range || now.timeIntervalSince($0.readAt) > HomeAssistantCalendar.keptFor }
+            ranges.append((range, now))
+            let kept = ranges.map(\.range)
+            events.removeAll { event in !kept.contains { event.falls(in: $0) } }
+        }
+    }
 
     public init(
         ha: HARequests, panel: Calendar,
         chosenColors: @escaping @Sendable () -> [String: Int] = { [:] },
-        onUnread: @escaping @Sendable (Int) -> Void = { _ in }
+        onUnread: @escaping @Sendable (Int) -> Void = { _ in },
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.ha = ha
         self.panel = panel
         self.chosenColors = chosenColors
@@ -70,17 +97,20 @@ public actor HomeAssistantCalendar: CalendarSource {
         }
 
         var events: [CalendarEvent] = []
-        var fresh: [String: (range: DateInterval, events: [CalendarEvent])] = [:]
+        var fresh: [String: Kept] = [:]
+        let readAt = now()
         var failures: [Error] = []
         for (calendar, result) in answers {
             switch result {
             case .success(let read):
                 events += read
-                fresh[calendar.entityID] = (interval, read)
+                var kept = lastGood[calendar.entityID] ?? Kept()
+                kept.read(read, in: interval, at: readAt)
+                fresh[calendar.entityID] = kept
             case .failure(let error):
                 failures.append(error)
                 guard let kept = lastGood[calendar.entityID] else { continue }
-                events += kept.events.filter { $0.start < interval.end && $0.end > interval.start }
+                events += kept.events.filter { $0.falls(in: interval) }
                 fresh[calendar.entityID] = kept
             }
         }
@@ -89,5 +119,12 @@ public actor HomeAssistantCalendar: CalendarSource {
         // Calendars no longer listed are forgotten.
         lastGood = fresh
         return events
+    }
+}
+
+private extension CalendarEvent {
+    /// Overlaps `range`; an event with no length counts at its start.
+    func falls(in range: DateInterval) -> Bool {
+        start < range.end && (end > range.start || start >= range.start)
     }
 }
