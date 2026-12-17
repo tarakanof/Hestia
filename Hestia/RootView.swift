@@ -37,6 +37,8 @@ struct RootView: View {
     @State private var familyFilter = FamilyFilter()
     /// Where Home's member buttons are, for a touch on Glance.
     @State private var memberFrames: [UUID: CGRect] = [:]
+    /// Where the messages' Done buttons are on Glance (#90).
+    @State private var messageDoneFrames: [UUID: CGRect] = [:]
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
@@ -110,11 +112,15 @@ struct RootView: View {
             if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
         }
         .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
+        .onPreferenceChange(MessageDoneFrames.self) { messageDoneFrames = $0 }
         .background(TouchObserver { point in
             // On Glance the touch that wakes the panel also takes the member
             // under it: Active replaces Glance before their button sees it.
             // Frame's chip picks them in the filter (#91), the others open their page.
-            if model.state == .glance, let member = MemberFrames.member(at: point, in: memberFrames) {
+            // A message's Done takes it away (#90).
+            if model.state == .glance, let message = MessageDoneFrames.message(at: point, in: messageDoneFrames) {
+                control.dismissMessage(message)
+            } else if model.state == .glance, let member = MemberFrames.member(at: point, in: memberFrames) {
                 if panelSettings.settings.theme == .frame {
                     familyFilter.tap(member)
                     Log.display.notice("home filter on from glance")
@@ -129,6 +135,7 @@ struct RootView: View {
             haDashboard.signInChanged(to: status)
             if status != .signingIn {
                 haButtons.signInChanged()
+                control.signInChanged()
                 toDo.signInChanged()
                 people.signInChanged()
             }
@@ -183,7 +190,13 @@ struct RootView: View {
             await toDo.follow(lists: panelSettings.settings.family.toDoLists)
         }
         .task(id: homeAssistant.status) {
-            await homeAssistant.listen { [model, control] command in control.apply(command, to: model) }
+            let signIn = homeAssistant.status
+            await homeAssistant.listen { [model, control, homeAssistant] command in
+                // A command from the listener of an earlier sign-in, still
+                // finishing, is dropped (#90 review).
+                guard homeAssistant.status == signIn else { return }
+                control.apply(command, to: model)
+            }
         }
         .task {
             while !Task.isCancelled {
@@ -262,7 +275,8 @@ struct RootView: View {
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
-                openMember: openMember
+                openMember: openMember,
+                messages: control.messages.all, dismissMessage: control.dismissMessage
             )
         case .active:
             RailLayout(rail: PanelRail(
@@ -306,7 +320,7 @@ struct RootView: View {
                 .accessibilityHidden(showsSettings)
                 .transition(.opacity)
                 .id(model.state)
-            if let banner = control.banner {
+            if let banner = control.banner, !homeShowsMessages {
                 VStack {
                     BannerView(banner: banner) {
                         control.dismissBanner()
@@ -320,6 +334,17 @@ struct RootView: View {
         }
         .background(backdrop.ignoresSafeArea())
         .animation(.easeInOut(duration: Motion.screen(to: model.state)), value: model.state)
+    }
+
+    /// Frame's Home is on screen and shows HA's messages as cards (#90):
+    /// no banner over it as well.
+    private var homeShowsMessages: Bool {
+        guard panelSettings.settings.theme == .frame, !showsSettings else { return false }
+        switch model.state {
+        case .glance: return true
+        case .active: return model.screen == .today && model.member == nil
+        case .ambient, .night: return false
+        }
     }
 
     private var settings: some View {
@@ -346,7 +371,8 @@ struct RootView: View {
                 countdowns: panelSettings.settings.countdowns,
                 filter: $familyFilter,
                 openWeather: { model.show(.weather) },
-                openMember: openMember
+                openMember: openMember,
+                messages: control.messages.all, dismissMessage: control.dismissMessage
             )
         case .calendar:
             CalendarScreen(

@@ -11,13 +11,35 @@ public struct HADeviceInfo: Equatable, Sendable {
     public var model: String
     /// Also names the notify service: `notify.mobile_app_hestia`.
     public var deviceName: String
+    /// Every Hestia registers as "Hestia".
+    public static let defaultName = "Hestia"
 
-    public init(deviceID: String, appVersion: String, osVersion: String, model: String, deviceName: String = "Hestia") {
+    public init(deviceID: String, appVersion: String, osVersion: String, model: String, deviceName: String = defaultName) {
         self.deviceID = deviceID
         self.appVersion = appVersion
         self.osVersion = osVersion
         self.model = model
         self.deviceName = deviceName
+    }
+
+    /// The action an automation calls to send the panel a message (#90),
+    /// `notify.mobile_app_` and the device name as Home Assistant slugs it.
+    /// Only for a name in Latin letters, as Hestia's is: HA transliterates
+    /// others.
+    public var notifyAction: String { Self.notifyAction(deviceName: deviceName) }
+
+    public static func notifyAction(deviceName: String) -> String {
+        var slug = ""
+        for character in deviceName.lowercased() {
+            if character.isASCII, character.isLetter || character.isNumber {
+                slug.append(character)
+            } else if !slug.hasSuffix("_") {
+                slug.append("_")
+            }
+        }
+        while slug.hasSuffix("_") { slug.removeLast() }
+        while slug.hasPrefix("_") { slug.removeFirst() }
+        return "notify.mobile_app_" + slug
     }
 }
 

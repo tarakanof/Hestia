@@ -14,6 +14,10 @@ struct PanelCommandTests {
         (#"{"message":"reload","data":{"other":"kept out"}}"#, .reload),
         (#"{"message":"Dinner is ready","title":"Kitchen"}"#, .banner(title: "Kitchen", message: "Dinner is ready")),
         (#"{"message":"Wake","hass_confirm_id":"x"}"#, .banner(title: nil, message: "Wake")),
+        // The companion apps' tag: a later message with it replaces the card,
+        // clear_notification takes it away (#90).
+        (#"{"message":"Bins out","data":{"tag":" bins "}}"#, .banner(title: nil, message: "Bins out", tag: "bins")),
+        (#"{"message":"clear_notification","data":{"tag":"bins"}}"#, .clear(tag: "bins")),
     ])
     func readsCommands(json: String, expected: PanelCommand) {
         #expect(PanelCommand(event: JSONValue(text: json)!) == expected)
@@ -31,15 +35,35 @@ struct PanelCommandTests {
         #"{"message":"brightness","data":{"level":-1}}"#,
         #"{"message":"brightness","data":{"level":"50"}}"#,
         #"{"message":"hello","title":["x"]}"#,
+        #"{"message":"hello","data":{"tag":5}}"#,
+        #"{"message":"hello","data":{"tag":"  "}}"#,
+        #"{"message":"clear_notification"}"#,
+        #"{"message":"clear_notification","data":{"tag":["bins"]}}"#,
         "[]",
     ])
     func dropsMalformedOnes(json: String) {
         #expect(PanelCommand(event: JSONValue(text: json)!) == nil)
     }
 
+    /// Fail closed (#90): far past what a notification holds, it is dropped,
+    /// not cut; a tag longer than an id is malformed.
+    @Test func dropsOversizedMessages() {
+        let huge = String(repeating: "a", count: PanelCommand.dropLimit + 1)
+        #expect(PanelCommand(event: ["message": .string(huge)]) == nil)
+        #expect(PanelCommand(event: ["message": "Hi", "title": .string(String(huge.prefix(PanelCommand.titleDropLimit + 1)))]) == nil)
+        #expect(PanelCommand(event: ["message": "Hi", "data": ["tag": .string(String(repeating: "t", count: PanelCommand.tagLimit + 1))]]) == nil)
+        #expect(PanelCommand(event: ["message": .string(String(huge.prefix(PanelCommand.dropLimit)))]) != nil)
+        // One character of a letter and thousands of accents is still too big.
+        let heavy = "e" + String(repeating: "\u{301}", count: PanelCommand.dropLimit)
+        #expect(heavy.count == 1)
+        #expect(PanelCommand(event: ["message": .string(heavy)]) == nil)
+        #expect(PanelCommand(event: ["message": "Hi", "title": .string(heavy)]) == nil)
+        #expect(PanelCommand(event: ["message": "Hi", "data": ["tag": .string(heavy)]]) == nil)
+    }
+
     @Test func bannerTextIsPlainAndShort() {
         let long = String(repeating: "a", count: 400)
-        guard case .banner(let title, let message)? = PanelCommand(
+        guard case .banner(let title, let message, _)? = PanelCommand(
             event: ["message": .string("Line\u{0}one\n\ttwo  " + long), "title": "  T\u{7}itle "]
         ) else {
             Issue.record("not a banner")
@@ -65,6 +89,7 @@ struct PanelCommandTests {
 
     @Test func logNameNeverHoldsTheText() {
         #expect(PanelCommand.banner(title: "Secret", message: "Door code 1234").logName == "banner")
+        #expect(PanelCommand.clear(tag: "door-1234").logName == "clear")
         #expect(PanelCommand.wake(.weather).logName == "wake weather")
     }
 }

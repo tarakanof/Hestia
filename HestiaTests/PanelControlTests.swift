@@ -85,6 +85,36 @@ struct PanelControlTests {
         #expect(control.banner == nil)
     }
 
+    /// The banner goes after 30 s; the card stays on Home until Done (#90).
+    @Test func aMessageStaysOnHomeUntilDone() {
+        let (display, control, clock) = rig()
+        control.apply(.banner(title: "Kitchen", message: "Dinner is ready"), to: display)
+        clock.now += 60
+        control.tick()
+        #expect(control.banner == nil)
+        #expect(control.messages.all.map(\.message) == ["Dinner is ready"])
+        control.dismissMessage(control.messages.all[0].id)
+        #expect(control.messages.all.isEmpty)
+    }
+
+    @Test func clearTakesTheTaggedMessageAndItsBannerAway() {
+        let (display, control, _) = rig()
+        control.apply(.banner(title: nil, message: "Washing done", tag: nil), to: display)
+        control.apply(.banner(title: nil, message: "Bins out", tag: "bins"), to: display)
+        control.apply(.clear(tag: "bins"), to: display)
+        #expect(control.banner == nil)
+        #expect(control.messages.all.map(\.message) == ["Washing done"])
+    }
+
+    /// Signed out or in elsewhere: the old HA's messages go (#90 review).
+    @Test func aSignInChangeClearsTheMessages() {
+        let (display, control, _) = rig()
+        control.apply(.banner(title: nil, message: "Door code 1234", tag: "door"), to: display)
+        control.signInChanged()
+        #expect(control.messages.all.isEmpty)
+        #expect(control.banner == nil)
+    }
+
     @Test func reloadChangesNothingYet() {
         let (display, control, _) = rig()
         control.apply(.reload, to: display)

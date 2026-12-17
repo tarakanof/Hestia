@@ -54,11 +54,15 @@ struct ThemedGlance: View {
     var openWeather: (() -> Void)?
     /// One tap on a member's button on Home.
     var openMember: (UUID) -> Void = { _ in }
+    /// Home Assistant's messages, newest first, on Frame's Home (#90).
+    var messages: [PanelMessage] = []
+    var dismissMessage: (UUID) -> Void = { _ in }
 
     var body: some View {
         GlanceScreen(
             theme: theme, calendar: calendar, weather: weather, family: family, people: people, toDo: toDo,
-            countdowns: countdowns, filter: filter, openWeather: openWeather, openMember: openMember
+            countdowns: countdowns, filter: filter, openWeather: openWeather, openMember: openMember,
+            messages: messages, dismissMessage: dismissMessage
         )
         .liveAnimation(calendar.events)
     }
