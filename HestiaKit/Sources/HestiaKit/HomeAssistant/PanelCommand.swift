@@ -2,7 +2,10 @@ import Foundation
 
 /// A command Home Assistant sends the panel as a notification to
 /// `notify.mobile_app_hestia`: the `message` names the command, `data` holds
-/// its options. Any other message is shown as a banner.
+/// its options. Any other message is a message for Home (#90): a banner, and
+/// a card on Frame's Home until someone taps Done. As in the companion apps,
+/// `data.tag` names it, so a later message with the tag replaces it, and
+/// `clear_notification` with the tag takes it away.
 ///
 /// ```yaml
 /// action: notify.mobile_app_hestia
@@ -27,12 +30,19 @@ public enum PanelCommand: Equatable, Sendable {
     case brightness(Double)
     /// Reload the dashboard (nothing yet: #10).
     case reload
-    /// A text banner for 30 s.
-    case banner(title: String?, message: String)
+    /// A message: a banner for 30 s, and a card on Frame's Home.
+    case banner(title: String?, message: String, tag: String? = nil)
+    /// Takes the message with this tag away.
+    case clear(tag: String)
 
     /// Longest banner text kept; HA's notifications are short.
     static let messageLimit = 300
     static let titleLimit = 80
+    /// Longer than any notification: dropped rather than cut (fail closed).
+    static let dropLimit = 1000
+    static let titleDropLimit = 200
+    /// A tag is an id, such as "bins" or "washer".
+    static let tagLimit = 64
     /// LRE, RLE, PDF, LRO, RLO and LRI, RLI, FSI, PDI.
     static let bidiControls: Set<UInt32> = [0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069]
 
@@ -40,7 +50,7 @@ public enum PanelCommand: Equatable, Sendable {
     /// any field is malformed: a command with a bad option is dropped, not
     /// guessed at.
     public init?(event: JSONValue) {
-        guard let raw = event["message"]?.string else { return nil }
+        guard let raw = event["message"]?.string, raw.count <= Self.dropLimit else { return nil }
         let data: [String: JSONValue]
         switch event["data"] {
         case nil, .null?: data = [:]
@@ -50,7 +60,16 @@ public enum PanelCommand: Equatable, Sendable {
         let title: String?
         switch event["title"] {
         case nil, .null?: title = nil
-        case .string(let text)?: title = Self.clean(text, limit: Self.titleLimit)
+        case .string(let text)? where text.count <= Self.titleDropLimit: title = Self.clean(text, limit: Self.titleLimit)
+        default: return nil
+        }
+        let tag: String?
+        switch data["tag"] {
+        case nil, .null?: tag = nil
+        case .string(let text)?:
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.count <= Self.tagLimit else { return nil }
+            tag = trimmed
         default: return nil
         }
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -70,9 +89,12 @@ public enum PanelCommand: Equatable, Sendable {
             guard let level = data["level"]?.double, level.isFinite, (0...100).contains(level) else { return nil }
             self = .brightness(level / 100)
         case "reload": self = .reload
+        case "clear_notification":
+            guard let tag else { return nil }
+            self = .clear(tag: tag)
         default:
             guard let message = Self.clean(raw, limit: Self.messageLimit) else { return nil }
-            self = .banner(title: title, message: message)
+            self = .banner(title: title, message: message, tag: tag)
         }
     }
 
@@ -86,6 +108,7 @@ public enum PanelCommand: Equatable, Sendable {
         case .brightness: "brightness"
         case .reload: "reload"
         case .banner: "banner"
+        case .clear: "clear"
         }
     }
 

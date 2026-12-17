@@ -2,13 +2,15 @@ import Foundation
 import HestiaKit
 
 /// Applies the commands Home Assistant sends the panel (#21): display state,
-/// a brightness that holds until the state next changes, and a banner.
+/// a brightness that holds until the state next changes, a banner, and the
+/// messages Frame's Home keeps until Done (#90).
 @MainActor
 final class PanelControl: ObservableObject {
     struct Banner: Equatable, Identifiable {
         let id = UUID()
         var title: String?
         var message: String
+        var tag: String?
         var until: Date
     }
 
@@ -16,6 +18,8 @@ final class PanelControl: ObservableObject {
     static let bannerTime: TimeInterval = 30
 
     @Published private(set) var banner: Banner?
+    /// HA's messages, newest first, until Done.
+    @Published private(set) var messages = PanelMessages()
     /// HA's brightness (0…1), used instead of the state's until it changes.
     @Published private(set) var brightness: Double?
 
@@ -37,8 +41,15 @@ final class PanelControl: ObservableObject {
         case .reload:
             // The dashboard web view comes with #10.
             break
-        case .banner(let title, let message):
-            banner = Banner(title: title, message: message, until: now().addingTimeInterval(Self.bannerTime))
+        case .banner(let title, let message, let tag):
+            banner = Banner(title: title, message: message, tag: tag, until: now().addingTimeInterval(Self.bannerTime))
+            let added = messages.receive(title: title, message: message, tag: tag, at: now())
+            // Counts only: the text is the family's.
+            Log.homeAssistant.notice("message \(added ? "added" : "replaced", privacy: .public), \(self.messages.all.count, privacy: .public) on Home")
+        case .clear(let tag):
+            messages.clear(tag: tag)
+            if banner?.tag == tag { banner = nil }
+            Log.homeAssistant.notice("message cleared, \(self.messages.all.count, privacy: .public) on Home")
         }
     }
 
@@ -54,5 +65,11 @@ final class PanelControl: ObservableObject {
 
     func dismissBanner() {
         banner = nil
+    }
+
+    /// Done on a message's card.
+    func dismissMessage(_ id: UUID) {
+        messages.dismiss(id)
+        Log.homeAssistant.notice("message done, \(self.messages.all.count, privacy: .public) on Home")
     }
 }

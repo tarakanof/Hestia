@@ -19,6 +19,9 @@ struct GlanceScreen: View {
     var openWeather: (() -> Void)?
     /// One tap on a member's button (Paper, Dial), a long press on a chip (Frame).
     var openMember: (UUID) -> Void = { _ in }
+    /// Home Assistant's messages, newest first: cards on Frame's Home (#90).
+    var messages: [PanelMessage] = []
+    var dismissMessage: (UUID) -> Void = { _ in }
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -46,7 +49,8 @@ struct GlanceScreen: View {
                         filter.wrappedValue.tap(id)
                         Log.display.notice("home filter \(filter.wrappedValue.member == nil ? "off" : "on", privacy: .public)")
                     },
-                    openMember: openMember
+                    openMember: openMember,
+                    messages: messages, dismissMessage: dismissMessage
                 )
             case .paper:
                 PaperGlance(
@@ -73,8 +77,8 @@ struct GlanceScreen: View {
 
 /// Frame's Home for given data, so previews and tests can feed it directly:
 /// the clock and weather across the top, then one scroll of the days opened
-/// by the Today card on the left, and on the right the name filter over a
-/// picked child's chores or the countdown (#91).
+/// by the Today card on the left, and on the right the name filter over Home
+/// Assistant's messages (#90) and a picked child's chores or the countdown (#91).
 struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let now: Date
@@ -101,6 +105,9 @@ struct GlanceContent: View {
     var openWeather: (() -> Void)?
     var tapMember: (UUID) -> Void = { _ in }
     var openMember: (UUID) -> Void = { _ in }
+    /// Home Assistant's messages, newest first, until Done.
+    var messages: [PanelMessage] = []
+    var dismissMessage: (UUID) -> Void = { _ in }
 
     static let sideWidth: CGFloat = 330
 
@@ -131,7 +138,7 @@ struct GlanceContent: View {
     }
 
     private var hasSide: Bool {
-        !members.isEmpty || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
+        !members.isEmpty || !messages.isEmpty || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
     }
 
     private var sideColumn: some View {
@@ -139,10 +146,18 @@ struct GlanceContent: View {
             if !members.isEmpty {
                 HomeNameFilter(tiles: members, selected: filter, tap: tapMember, open: openMember)
             }
+            let choresShown = chores != nil && family.member(filter) != nil
+            if !messages.isEmpty {
+                // A picked child's chores keep their room: one message above them.
+                HomeMessages(
+                    messages: messages, shown: choresShown ? 1 : 3, now: now, calendar: calendar,
+                    dismiss: dismissMessage
+                )
+            }
             if let chores, let member = family.member(filter) {
                 PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame))
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
-            } else {
+            } else if messages.isEmpty {
                 CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
                     .transition(.opacity)
             }

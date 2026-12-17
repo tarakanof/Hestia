@@ -59,7 +59,7 @@ struct ThemeSnapshotTests {
         "paper-glance-no-weather", "dial-glance-no-weather", "paper-glance-stale", "dial-glance-stale",
         "frame-glance-members-0", "frame-glance-members-1", "frame-glance-members-4", "frame-glance-members-8",
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
-        "rail-frame-today-members-long", "frame-person-big-now", "rail-frame-person-big",
+        "rail-frame-today-members-long", "frame-glance-messages", "rail-frame-today-messages", "frame-person-big-now", "rail-frame-person-big",
     ] + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
 
     /// Paper's and Dial's Home (#80): the family with chores left or all done,
@@ -83,7 +83,7 @@ struct ThemeSnapshotTests {
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
         loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = [],
-        sample: [CalendarEvent]? = nil
+        sample: [CalendarEvent]? = nil, messages: [PanelMessage] = []
     ) -> AnyView {
         let shown = events ? sample ?? GlanceSample.events : []
         return AnyView(GlanceContent(
@@ -91,13 +91,30 @@ struct ThemeSnapshotTests {
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
             next: Agenda.next(shown, now: time), calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
-            family: FamilySample.family, members: members, countdowns: countdowns, openWeather: {}
+            family: FamilySample.family, members: members, countdowns: countdowns, openWeather: {},
+            messages: messages
         ).environment(\.calendarScrolls, false))
     }
 
     /// Frame's Home with `count` members along the foot (#78).
     private static func members(_ count: Int, chores: ChoreProgress? = ChoreProgress(done: 1, total: 3)) -> AnyView {
         home(at: now, members: MemberSample.tiles(count, chores: chores))
+    }
+
+    /// Home Assistant's messages on the right (#90): four, so three cards
+    /// and a count; the newest from a minute ago, the oldest from yesterday.
+    private static var messages: [PanelMessage] {
+        var messages = PanelMessages()
+        let sent: [(String?, String, TimeInterval)] = [
+            (nil, "Bins out tonight: recycling and garden waste", -26 * 3600),
+            ("Front door", "Parcel delivered", -3 * 3600),
+            ("Washing machine", "Washing done. Hang it up before dinner, please!", -20 * 60),
+            ("Kitchen", "Dinner is ready", -60),
+        ]
+        for (title, message, ago) in sent {
+            messages.receive(title: title, message: message, tag: nil, at: now.addingTimeInterval(ago))
+        }
+        return messages.all
     }
 
     /// Names and zones too long for their buttons.
@@ -452,6 +469,8 @@ struct ThemeSnapshotTests {
         ("rail-frame-today-members-4", rail(.today, members(4))),
         ("rail-frame-today-members-8", rail(.today, members(8))),
         ("rail-frame-today-members-long", rail(.today, longMembers)),
+        ("frame-glance-messages", home(at: now, members: MemberSample.tiles(3), messages: messages)),
+        ("rail-frame-today-messages", rail(.today, home(at: now, members: MemberSample.tiles(3), messages: Array(messages.prefix(1))))),
         ("frame-person-big-now", person(.frame, FamilySample.mila, at: duringSwimming)),
         ("rail-frame-person-big", rail(.today, person(.frame, FamilySample.mila))),
         ("frame-house", house(houseEntities, [

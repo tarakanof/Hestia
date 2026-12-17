@@ -3,6 +3,30 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Home Assistant's messages on Home (#90)
+
+A message HA sends the panel (`notify.send_message` with the panel's notify
+entity, or `notify.mobile_app_hestia`) is a card on Frame's Home, below the name
+chips, until someone taps Done; elsewhere (other themes, other screens, Ambient)
+the 30 s banner shows as before. The companion apps' `data.tag` replaces a card
+and `clear_notification` with the tag removes it; the same text again is one
+card. Kept in memory only (6 at most), so a restart starts empty. Messages over
+1000 characters, titles over 200 and bad tags are dropped. Settings › Home
+Assistant names the action.
+
+- Files: `HestiaKit/.../PanelCommand.swift` (tag, clear, drop limits),
+  `PanelMessages.swift` (new), `HAMobileApp.swift` (`notifyAction`);
+  `Hestia/App/PanelControl.swift`, `Hestia/Screens/HomeMessages.swift` (new),
+  `GlanceScreen.swift`, `ThemedScreens.swift`, `RootView.swift`, `SettingsSheet.swift`.
+- Tests run: `./scripts/check.sh` green; snapshots `frame-glance-messages`,
+  `rail-frame-today-messages`; simulator with the owner's HA: send, tag
+  replace, clear_notification, Done.
+- Risks: with two Hestia devices in HA, `notify.mobile_app_hestia` reaches only
+  the newer one (the simulator's, until it is deleted in HA); the wall iPad is
+  `notify.hestia` through `notify.send_message`.
+- Next action: the owner's wall check; delete the simulator's Hestia device in HA.
+- Docs updated: this file.
+
 ## Frame Home as the owner laid it out (#91)
 
 The owner's own layout after the prototype-like rebuild still read cramped:

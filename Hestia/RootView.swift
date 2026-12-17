@@ -262,7 +262,8 @@ struct RootView: View {
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
-                openMember: openMember
+                openMember: openMember,
+                messages: control.messages.all, dismissMessage: control.dismissMessage
             )
         case .active:
             RailLayout(rail: PanelRail(
@@ -306,7 +307,7 @@ struct RootView: View {
                 .accessibilityHidden(showsSettings)
                 .transition(.opacity)
                 .id(model.state)
-            if let banner = control.banner {
+            if let banner = control.banner, !homeShowsMessages {
                 VStack {
                     BannerView(banner: banner) {
                         control.dismissBanner()
@@ -320,6 +321,17 @@ struct RootView: View {
         }
         .background(backdrop.ignoresSafeArea())
         .animation(.easeInOut(duration: Motion.screen(to: model.state)), value: model.state)
+    }
+
+    /// Frame's Home is on screen and shows HA's messages as cards (#90):
+    /// no banner over it as well.
+    private var homeShowsMessages: Bool {
+        guard panelSettings.settings.theme == .frame, !showsSettings else { return false }
+        switch model.state {
+        case .glance: return true
+        case .active: return model.screen == .today && model.member == nil
+        case .ambient, .night: return false
+        }
     }
 
     private var settings: some View {
@@ -346,7 +358,8 @@ struct RootView: View {
                 countdowns: panelSettings.settings.countdowns,
                 filter: $familyFilter,
                 openWeather: { model.show(.weather) },
-                openMember: openMember
+                openMember: openMember,
+                messages: control.messages.all, dismissMessage: control.dismissMessage
             )
         case .calendar:
             CalendarScreen(
