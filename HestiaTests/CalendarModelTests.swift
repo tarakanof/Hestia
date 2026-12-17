@@ -70,10 +70,19 @@ private func lastMonth() -> CalendarEvent {
     )
 }
 
-/// The agenda days (`CalendarModel.dayCount`) from the start of `day`.
-@MainActor
-private func agenda(day: Int = 0) -> DateInterval {
-    DateInterval(start: at(0, day: day), end: at(0, day: day + CalendarModel.dayCount))
+/// An event on the page seven weeks on, far outside Home's range.
+private func nextPage() -> CalendarEvent {
+    CalendarEvent(
+        id: "3", title: "Concert", start: at(18, day: 49), end: at(20, day: 49), isAllDay: false,
+        calendarID: "home", color: EventColor(red: 0, green: 0.6, blue: 0.4)
+    )
+}
+
+/// Home's range on 2026-12-08 (a Tuesday) and the day after: the agenda
+/// days, this week and December's grid, whose weeks start on Sunday in
+/// `utc`: from Sunday 29 November to Sunday 3 January.
+private func home() -> DateInterval {
+    DateInterval(start: at(0, day: -9), end: at(0, day: 26))
 }
 
 @MainActor
@@ -91,7 +100,7 @@ struct CalendarModelTests {
 
         #expect(model.access == .granted)
         #expect(model.events == [swimming()])
-        #expect(source.asked == [agenda()])
+        #expect(source.asked == [home()])
     }
 
     @Test func readsNothingWhenAccessIsDenied() async {
@@ -187,8 +196,8 @@ struct CalendarModelTests {
         await model.tick()
 
         #expect(source.asked == [
-            agenda(),
-            agenda(day: 1),
+            home(),
+            home(),
         ])
     }
 
@@ -294,7 +303,7 @@ struct CalendarModelTests {
         await model.tick()
 
         #expect(source.asked.count == 3)
-        #expect(source.asked.last == agenda(day: 1))
+        #expect(source.asked.last == home())
     }
 
     @Test func saysSoWhenHomeAssistantNoLongerAcceptsThePanel() async {
@@ -371,9 +380,98 @@ struct CalendarModelTests {
         )
         await model.start()
 
-        await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 8)))
+        await model.browse(DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
 
-        #expect(source.asked.last == DateInterval(start: at(0, day: -1), end: at(0, day: 8)))
+        #expect(source.asked.last == DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
+    }
+
+    @Test func opensThisWeeksPageWithNothingToFetch() async {
+        // Home's range holds this week and its neighbours (Sunday 29 Nov to
+        // Sunday 20 Dec): opening Calendar on it waits for nothing.
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        await model.browse(
+            DateInterval(start: at(0, day: -2), end: at(0, day: 5)),
+            around: DateInterval(start: at(0, day: -9), end: at(0, day: 12))
+        )
+
+        #expect(source.asked == [home()])
+    }
+
+    @Test func loadsAPagesNeighboursWithIt() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        await model.browse(
+            DateInterval(start: at(0, day: 40), end: at(0, day: 47)),
+            around: DateInterval(start: at(0, day: 33), end: at(0, day: 54))
+        )
+        #expect(source.asked.last == DateInterval(start: at(0, day: 33), end: at(0, day: 54)))
+
+        // The next page is loaded already; its own next one loads now.
+        await model.browse(
+            DateInterval(start: at(0, day: 47), end: at(0, day: 54)),
+            around: DateInterval(start: at(0, day: 40), end: at(0, day: 61))
+        )
+        #expect(source.asked.last == DateInterval(start: at(0, day: 40), end: at(0, day: 61)))
+    }
+
+    @Test func keepsTheShownPagesEventsWhileItsNeighboursLoad() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let starting = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [swimming()])
+        await starting.value
+        let first = Task {
+            await model.browse(
+                DateInterval(start: at(0, day: 40), end: at(0, day: 47)),
+                around: DateInterval(start: at(0, day: 33), end: at(0, day: 54))
+            )
+        }
+        // Home's range is loaded: only the page and its neighbours are read.
+        await source.waitForFetches(2)
+        source.answer(1, with: [nextPage()])
+        await first.value
+        #expect(model.events == [swimming(), nextPage()])
+
+        let second = Task {
+            await model.browse(
+                DateInterval(start: at(0, day: 47), end: at(0, day: 54)),
+                around: DateInterval(start: at(0, day: 40), end: at(0, day: 61))
+            )
+        }
+        await source.waitForFetches(3)
+
+        #expect(model.events == [swimming(), nextPage()])
+        source.answer(2, with: [nextPage()])
+        await second.value
+        #expect(model.events == [swimming(), nextPage()])
+        #expect(source.count == 3)
+    }
+
+    @Test func pagingReadsEverythingWhenTodaysLoadFailed() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+        source.fails = true
+        await model.reload()
+        source.fails = false
+
+        await model.browse(DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
+
+        #expect(Array(source.asked.suffix(2)) == [home(), DateInterval(start: at(0, day: 40), end: at(0, day: 47))])
     }
 
     @Test func loadsAFarPageOnItsOwnHoweverFarItIs() async {
@@ -388,10 +486,10 @@ struct CalendarModelTests {
 
         await model.browse(june)
 
-        #expect(Array(source.asked.suffix(2)) == [agenda(), june])
+        #expect(Array(source.asked.suffix(2)) == [home(), june])
         #expect(model.events == [swimming()])
         await model.browse(DateInterval(start: at(0, day: -183), end: at(0, day: -176)))
-        #expect(source.asked.count == 3)
+        #expect(source.asked.count == 2)
     }
 
     @Test func doesNotReloadForAPageAlreadyLoaded() async {
@@ -400,9 +498,9 @@ struct CalendarModelTests {
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
         )
         await model.start()
-        await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 6)))
+        await model.browse(DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
 
-        await model.browse(DateInterval(start: at(0), end: at(0, day: 5)))
+        await model.browse(DateInterval(start: at(0, day: 41), end: at(0, day: 45)))
 
         #expect(source.asked.count == 2)
     }
@@ -413,7 +511,7 @@ struct CalendarModelTests {
         let model = CalendarModel(
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
         )
-        let days = agenda()
+        let days = home()
         let page = DateInterval(start: at(0, day: -30), end: at(0, day: -23))
         await model.start()
         await model.browse(page)
@@ -422,11 +520,11 @@ struct CalendarModelTests {
         // page. The agenda days are still loaded, so nothing is fetched.
         await model.browse(nil)
 
-        #expect(source.asked == [days, days, page])
+        #expect(source.asked == [days, page])
         #expect(model.events == [swimming()])
         // The page is no longer loaded: coming back fetches it again.
         await model.browse(page)
-        #expect(source.asked.count == 5)
+        #expect(source.asked.count == 3)
     }
 
     @Test func refetchesTheAgendaOnLeavingWhenTheDayHasMovedOn() async {
@@ -441,7 +539,7 @@ struct CalendarModelTests {
 
         await model.browse(nil)
 
-        #expect(source.asked.last == agenda(day: 1))
+        #expect(source.asked.last == home())
     }
 
     @Test func refetchesTheAgendaOnLeavingWhileThePageIsStillLoading() async {
@@ -453,8 +551,8 @@ struct CalendarModelTests {
         await source.waitForFetches(1)
         source.answer(0, with: [swimming()])
         await starting.value
-        // A page next to the agenda days: one fetch, held.
-        let browsing = Task { await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 8))) }
+        // A page touching Home's range: one fetch, held.
+        let browsing = Task { await model.browse(DateInterval(start: at(0, day: -12), end: at(0, day: -5))) }
         await source.waitForFetches(2)
 
         let leaving = Task { await model.browse(nil) }
@@ -485,7 +583,7 @@ struct CalendarModelTests {
 
         await model.browse(nil, by: new)
         #expect(model.events == [swimming()])
-        #expect(source.asked.count == 3)
+        #expect(source.asked.count == 2)
     }
 
     @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
@@ -495,17 +593,17 @@ struct CalendarModelTests {
             source: source, requestAccess: { true }, calendar: utc, now: { time }
         )
         await model.start()
-        await model.browse(DateInterval(start: at(0, day: -7), end: at(0)))
+        await model.browse(DateInterval(start: at(0, day: -40), end: at(0, day: -33)))
 
-        await model.tick()  // same day, even though the loaded range starts a week ago
+        await model.tick()  // same day, even though the loaded range starts weeks ago
         #expect(source.asked.count == 2)
         time = at(0, 1, day: 1)
         await model.tick()
 
         // The new day's agenda, and the page, which no longer touches them.
         #expect(Array(source.asked.suffix(2)) == [
-            agenda(day: 1),
-            DateInterval(start: at(0, day: -7), end: at(0)),
+            home(),
+            DateInterval(start: at(0, day: -40), end: at(0, day: -33)),
         ])
     }
 }

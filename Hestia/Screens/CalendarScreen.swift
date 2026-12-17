@@ -70,7 +70,7 @@ struct CalendarScreen: View {
                 page: shown, person: family.member(person)?.layout,
                 day: calendar.calendar.startOfDay(for: now)
             )) {
-                await calendar.browse(browsed(now: now), by: screenID)
+                await calendar.browse(browsed(now: now), around: neighbours(now: now), by: screenID)
             }
         }
         .overlay {
@@ -101,6 +101,17 @@ struct CalendarScreen: View {
             return PersonAgenda.range(for: layout, now: now, calendar: calendar.calendar)
         }
         return shownPage(now: now).range(calendar: calendar.calendar)
+    }
+
+    /// The page on show with the one before and after it, loaded ahead so
+    /// paging waits for nothing; nil for a person page.
+    private func neighbours(now: Date) -> DateInterval? {
+        guard family.member(person) == nil else { return nil }
+        let page = shownPage(now: now)
+        return DateInterval(
+            start: page.previous(calendar: calendar.calendar).range(calendar: calendar.calendar).start,
+            end: page.next(calendar: calendar.calendar).range(calendar: calendar.calendar).end
+        )
     }
 
     /// The page on show: the one browsed to, or today's, in a view this theme

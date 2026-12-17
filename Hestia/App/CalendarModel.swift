@@ -6,10 +6,12 @@ enum CalendarAccess: Equatable {
     case unknown, granted, denied
 }
 
-/// Loads the events the agenda shows (today and the coming days) and keeps them
-/// current: on calendar changes, when a new day starts, and on a schedule for
-/// a source that asks for one (Home Assistant). Events stay on the iPad; only
-/// counts are logged.
+/// Loads the events Home shows (today and the coming days, with the Calendar's
+/// current week and month pages, so opening Calendar waits for nothing) and
+/// keeps them current: on calendar changes, when a new day starts, and on a
+/// schedule for a source that asks for one (Home Assistant). A Calendar page
+/// further away loads with its neighbours, so the next one is ready before
+/// it's asked for. Events stay on the iPad; only counts are logged.
 @MainActor
 final class CalendarModel: ObservableObject {
     @Published private(set) var access: CalendarAccess = .unknown
@@ -31,8 +33,8 @@ final class CalendarModel: ObservableObject {
     /// Reload this often; nil when the source reports its own changes.
     private var refreshEvery: TimeInterval?
     private let now: () -> Date
-    /// The ranges `events` covers: the agenda days, and the page being
-    /// browsed (one range when they touch).
+    /// The ranges `events` covers: Home's range, and the pages being browsed
+    /// (one range when they touch).
     private var loadedRanges: [DateInterval] = []
     /// The day the last good load was for; a new day reloads. Nil until the
     /// current source has been read once.
@@ -41,7 +43,8 @@ final class CalendarModel: ObservableObject {
     /// The current source has been read at least once, so an empty agenda
     /// means a free one (Home says so only then).
     var hasLoaded: Bool { loadedDay != nil }
-    /// The page the Calendar screen shows, loaded next to the agenda days.
+    /// The page the Calendar screen shows with its neighbours, loaded next
+    /// to Home's range.
     private var browsing: DateInterval?
     /// The screen that asked for `browsing`.
     private var browser: UUID?
@@ -120,19 +123,30 @@ final class CalendarModel: ObservableObject {
     }
 
     func reload() async {
+        await load(all: true)
+    }
+
+    /// Reads the wanted ranges: all of them, or (`all` false, for paging)
+    /// only those not loaded yet, keeping the events of the others. Paging
+    /// reads everything when today's load isn't settled: no load in flight,
+    /// none failed, none from another day.
+    private func load(all: Bool) async {
         guard access == .granted else { return }
-        generation += 1
-        let mine = generation
         let ranges = wantedRanges()
         let day = calendar.startOfDay(for: now())
-        lastAttempt = now()
+        let all = all || settled != generation || lastFailed || loadedDay != day
+        generation += 1
+        let mine = generation
+        // Only a full read counts toward the source's refresh schedule.
+        if all { lastAttempt = now() }
         let started = Date()
         do {
             var loaded: [CalendarEvent] = []
             var seen = Set<String>()
             for range in ranges {
                 // An event spanning both ranges comes back twice; keep one.
-                for event in try await source.events(in: range) where seen.insert(event.id).inserted {
+                let read = !all && covers(range) ? Self.events(events, in: range) : try await source.events(in: range)
+                for event in read where seen.insert(event.id).inserted {
                     loaded.append(event)
                 }
             }
@@ -153,51 +167,75 @@ final class CalendarModel: ObservableObject {
         }
     }
 
-    /// Also loads `range` (a Calendar page) until called with nil; reloads
-    /// only when it isn't loaded yet. `screen` names the caller: a screen
-    /// still fading out can't drop the page the one replacing it asked for.
-    func browse(_ range: DateInterval?, by screen: UUID? = nil) async {
+    /// What Home's load covers: the agenda days, and the Calendar's current
+    /// week and month pages (their whole weeks), one range from the earliest
+    /// start to the latest end.
+    static func homeRange(now: Date, calendar: Calendar) -> DateInterval {
+        let ranges = [
+            Agenda.range(now: now, count: dayCount, calendar: calendar),
+            CalendarPage.current(.week, now: now, calendar: calendar).range(calendar: calendar),
+            CalendarPage.current(.month, now: now, calendar: calendar).range(calendar: calendar),
+        ]
+        return DateInterval(start: ranges.map(\.start).min()!, end: ranges.map(\.end).max()!)
+    }
+
+    /// Also loads `range` (a Calendar page) and `around` it (the page with
+    /// its neighbours) until called with nil. Waits only while `range` itself
+    /// isn't loaded; its events stay on screen while the neighbours load.
+    /// `screen` names the caller: a screen still fading out can't drop the
+    /// page the one replacing it asked for.
+    func browse(_ range: DateInterval?, around: DateInterval? = nil, by screen: UUID? = nil) async {
         if range != nil {
             browser = screen
         } else if screen != browser {
             return
         }
         let wasBrowsing = browsing != nil
-        browsing = range
+        browsing = range.map { range in
+            guard let around else { return range }
+            return DateInterval(start: min(range.start, around.start), end: max(range.end, around.end))
+        }
         guard access == .granted else { return }
-        guard let range else {
-            // Back to the agenda days, so nothing from the page lingers
+        guard let wanted = browsing else {
+            // Back to Home's range, so nothing from the pages lingers
             // (Glance's next event); this also drops a page load in flight.
-            // They are usually loaded already: keep them, with no fetch.
-            if wasBrowsing, !keepAgendaDaysOnly() { await reload() }
+            // It is usually loaded already: keep it, with no fetch.
+            if wasBrowsing, !keepHomeRangeOnly() { await reload() }
             return
         }
-        if loadedRanges.contains(where: { $0.start <= range.start && $0.end >= range.end }) { return }
-        await reload()
+        if covers(wanted) { return }
+        await load(all: false)
     }
 
-    /// Drops the page's events when today's agenda days are loaded and no
-    /// load is in flight, and says whether it could.
-    private func keepAgendaDaysOnly() -> Bool {
-        let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
+    /// The events that fall in `range` (one with no length, at its start).
+    private static func events(_ events: [CalendarEvent], in range: DateInterval) -> [CalendarEvent] {
+        events.filter { $0.start < range.end && ($0.end > range.start || $0.start >= range.start) }
+    }
+
+    private func covers(_ range: DateInterval) -> Bool {
+        loadedRanges.contains { $0.start <= range.start && $0.end >= range.end }
+    }
+
+    /// Drops the pages' events when today's Home range is loaded and no load
+    /// is in flight, and says whether it could.
+    private func keepHomeRangeOnly() -> Bool {
+        let home = Self.homeRange(now: now(), calendar: calendar)
         guard settled == generation, !lastFailed, let loadedDay, calendar.isDate(loadedDay, inSameDayAs: now()),
-              loadedRanges.contains(where: { $0.start <= agenda.start && $0.end >= agenda.end })
+              covers(home)
         else { return false }
-        events = events.filter { event in
-            event.start < agenda.end && (event.end > agenda.start || event.start >= agenda.start)
-        }
-        loadedRanges = [agenda]
-        Log.calendar.notice("kept \(self.events.count, privacy: .public) events of the agenda days")
+        events = Self.events(events, in: home)
+        loadedRanges = [home]
+        Log.calendar.notice("kept \(self.events.count, privacy: .public) events of Home's range")
         return true
     }
 
-    /// The agenda days, and the page being browsed: one range when they
-    /// touch, otherwise two, so a page far from today loads only itself.
+    /// Home's range, and the pages being browsed: one range when they touch,
+    /// otherwise two, so a page far from today loads only itself.
     private func wantedRanges() -> [DateInterval] {
-        let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
-        guard let browsing else { return [agenda] }
-        guard browsing.start <= agenda.end, browsing.end >= agenda.start else { return [agenda, browsing] }
-        return [DateInterval(start: min(agenda.start, browsing.start), end: max(agenda.end, browsing.end))]
+        let home = Self.homeRange(now: now(), calendar: calendar)
+        guard let browsing else { return [home] }
+        guard browsing.start <= home.end, browsing.end >= home.start else { return [home, browsing] }
+        return [DateInterval(start: min(home.start, browsing.start), end: max(home.end, browsing.end))]
     }
 
     /// Forgets what was read, and drops any reload still in flight.

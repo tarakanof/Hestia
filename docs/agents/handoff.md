@@ -3,6 +3,32 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Calendar pages without a wait (#100)
+
+The first wall log with #98's timing showed no stalls, but every move in
+Calendar waited 0.8–1.1 s on Home Assistant, and a week already seen was
+fetched again.
+
+- Summary: Home's load (`CalendarModel.homeRange`) covers the agenda days and
+  the current week's and month's pages, so opening Calendar today needs no
+  fetch. The screen passes each page's neighbours (`browse(_:around:by:)`);
+  they load behind the shown page, which keeps its events meanwhile. Paging
+  reads only the ranges not loaded yet and keeps the rest, unless today's
+  load is in flight, failed or from another day, which reads everything.
+  Leaving Calendar keeps Home's range locally.
+- Files: `Hestia/App/CalendarModel.swift`, `Hestia/Screens/CalendarScreen.swift`,
+  `HestiaTests/CalendarModelTests.swift`.
+- Tests: `CalendarModelTests` (this week's page with nothing to fetch,
+  neighbours with the page, the shown page's events kept while they load,
+  paging after a failure reads everything; ranges moved out of Home's range).
+  `check.sh` green (651 HestiaKit, 223 app).
+- Risks: Home's load now reads about five weeks instead of seven days; a
+  next event weeks away can show on Home's free card (it is the real next one).
+- Next action: install, read `loaded … events` after `screen calendar` and
+  `page …` in the wall log; then the main-functionality checks.
+- Follow-ups: none.
+- Docs updated: this file.
+
 ## Measuring speed on the wall iPad (#98)
 
 The owner finds the wall iPad slow on taps and screen switches, scrolling and
