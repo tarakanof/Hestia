@@ -142,7 +142,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   locked-down iPad).
 - **Family calendars**: Home Assistant's `calendar.*` entities, read over the
   HA link (ADR 0008). Without HA, Hestia shows the iPad's own calendars
-  (EventKit). No family member's account is added to the iPad.
+  (EventKit). No family member's account is added to the iPad. Home's
+  events from HA's last good read are **kept** on the iPad (a file left out
+  of backups, deleted on signing out of HA) and shown at launch until the
+  first read replaces them; kept events never mark a day free.
 - **To-do list**: a Home Assistant `todo` entity, followed live over the HA
   link. Anyone at the panel can tick an item done or open it again
   (`todo.update_item`): the tick shows at once and is rolled back if HA

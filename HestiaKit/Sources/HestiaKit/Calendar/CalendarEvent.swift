@@ -1,7 +1,7 @@
 import Foundation
 
 /// A calendar's colour, in sRGB components from 0 to 1.
-public struct EventColor: Equatable, Hashable, Sendable {
+public struct EventColor: Equatable, Hashable, Codable, Sendable {
     public var red: Double
     public var green: Double
     public var blue: Double
@@ -14,7 +14,7 @@ public struct EventColor: Equatable, Hashable, Sendable {
 }
 
 /// One event from the iPad's calendars, read only. Never logged or sent anywhere.
-public struct CalendarEvent: Equatable, Identifiable, Sendable {
+public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
     /// Unique per occurrence, so repeating events don't collide.
     public var id: String
     public var title: String

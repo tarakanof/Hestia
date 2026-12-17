@@ -61,6 +61,12 @@ final class CalendarModel: ObservableObject {
     /// The generation of the last load that read everything; ahead of
     /// `settled` while it is in flight.
     private var fullLoad = 0
+    /// Where Home's events are kept across launches, and whose they are
+    /// (the Home Assistant server); nil for a source that isn't kept.
+    private var keep: (store: CalendarKeep, owner: String)?
+    /// What was kept last, so a read that changes nothing writes nothing
+    /// until the kept one is `rewriteAfter` old.
+    private var lastKept: (range: DateInterval, events: [CalendarEvent], savedAt: Date)?
 
     init(
         source: CalendarSource,
@@ -89,13 +95,55 @@ final class CalendarModel: ObservableObject {
     }
 
     /// Reads from another source from now on (Home Assistant signed in or
-    /// out). Forgets the old source's events; call `start()` next.
-    func use(source: CalendarSource, requestAccess: @escaping () async -> Bool, refreshEvery: TimeInterval?) {
+    /// out). Forgets the old source's events, and shows those `keep` holds
+    /// for `owner` until the first read; call `start()` next.
+    func use(
+        source: CalendarSource, requestAccess: @escaping () async -> Bool, refreshEvery: TimeInterval?,
+        keep: (store: CalendarKeep, owner: String)? = nil
+    ) {
         self.source = source
         self.requestAccess = requestAccess
         self.refreshEvery = refreshEvery
         forget()
         access = .unknown
+        self.keep = keep
+        lastKept = nil
+        restoreKept()
+    }
+
+    /// Kept events younger than this are shown at launch.
+    static let keptFor: TimeInterval = 7 * 24 * 60 * 60
+    /// An unchanged read is kept again once the kept one is this old, so a
+    /// calendar HA keeps confirming never ages out.
+    static let rewriteAfter: TimeInterval = 60 * 60
+
+    /// Shows the kept events in today's Home range that the kept range
+    /// covers. They aren't a read: `hasLoaded` stays false, so Home calls
+    /// no day free from them, and paging reads everything.
+    private func restoreKept() {
+        guard let keep, let kept = keep.store.load(), kept.owner == keep.owner else { return }
+        let age = now().timeIntervalSince(kept.savedAt)
+        guard age >= 0, age < Self.keptFor else { return }
+        let home = Self.homeRange(now: now(), calendar: calendar)
+        guard let shown = home.intersection(with: kept.range) else { return }
+        events = Self.events(kept.events, in: shown)
+        Log.calendar.notice("showing \(self.events.count, privacy: .public) kept events from \(Int(age / 60), privacy: .public) min ago")
+    }
+
+    /// Keeps Home's part of a full read for the next launch, unless it is
+    /// what was kept less than `rewriteAfter` ago.
+    private func keepHomeRange(of loaded: [CalendarEvent]) {
+        guard let keep else { return }
+        let home = Self.homeRange(now: now(), calendar: calendar)
+        let events = Self.events(loaded, in: home)
+        let savedAt = now()
+        if let lastKept, lastKept.range == home, lastKept.events == events {
+            let age = savedAt.timeIntervalSince(lastKept.savedAt)
+            // A clock set back rewrites too, so the kept time is never ahead.
+            if age >= 0, age < Self.rewriteAfter { return }
+        }
+        keep.store.save(KeptEvents(owner: keep.owner, savedAt: savedAt, range: home, events: events))
+        lastKept = (home, events, savedAt)
     }
 
     /// Asks for access (iPadOS prompts only the first time), then loads. Run again
@@ -170,6 +218,7 @@ final class CalendarModel: ObservableObject {
             loadedRanges = ranges
             loadedDay = day
             lastFailed = false
+            if all { keepHomeRange(of: loaded) }
             Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s\(all ? "" : " (paging)", privacy: .public)")
         } catch {
             guard mine == generation else { return }
@@ -257,7 +306,7 @@ final class CalendarModel: ObservableObject {
         settled = generation
         events = Self.events(events, in: home)
         loadedRanges = [home]
-        Log.calendar.notice("kept \(self.events.count, privacy: .public) events of Home's range")
+        Log.calendar.notice("back to Home's range: \(self.events.count, privacy: .public) events, no fetch")
         return true
     }
 

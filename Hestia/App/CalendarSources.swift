@@ -53,10 +53,17 @@ final class CalendarSources {
     private let defaults: UserDefaults
     private lazy var eventKit = EventKitCalendar()
     private(set) var kind: Kind?
+    /// Home Assistant's events kept across launches (not the pretend one's,
+    /// and not the iPad's: EventKit reads them at once).
+    private let keep: CalendarKeep
 
-    init(debug: DebugOptions = .current, defaults: UserDefaults = .standard, session: HASession? = nil) {
+    init(
+        debug: DebugOptions = .current, defaults: UserDefaults = .standard, session: HASession? = nil,
+        keep: CalendarKeep = FileCalendarKeep()
+    ) {
         self.debug = debug
         self.defaults = defaults
+        self.keep = keep
         let session = session ?? (debug.sampleHomeAssistant
             ? SampleHomeAssistant.session()
             : HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()))
@@ -124,12 +131,19 @@ final class CalendarSources {
         case .signedOut: wanted = .iPad
         case .signingIn: return false
         }
+        // Signed out: what Home Assistant's calendars held goes, also on a
+        // launch that starts signed out (a sign-out cut short left the file).
+        if wanted == .iPad { keep.clear() }
         guard wanted != kind else { return false }
         kind = wanted
         switch wanted {
         case .homeAssistant:
             homeAssistant = Self.homeAssistant(session: session, defaults: defaults)
-            model.use(source: homeAssistant, requestAccess: { true }, refreshEvery: Self.homeAssistantRefresh)
+            var kept: (store: CalendarKeep, owner: String)?
+            if case .signedIn(let server) = status, !debug.sampleHomeAssistant {
+                kept = (keep, server.url.absoluteString)
+            }
+            model.use(source: homeAssistant, requestAccess: { true }, refreshEvery: Self.homeAssistantRefresh, keep: kept)
         default:
             let eventKit = eventKit
             model.use(source: eventKit, requestAccess: { await eventKit.requestAccess() }, refreshEvery: nil)

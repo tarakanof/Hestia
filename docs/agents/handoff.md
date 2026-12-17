@@ -3,6 +3,38 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Calendar kept across launches (#102)
+
+Home's agenda was empty for about 2 s after every launch (2.04 s on the wall
+iPad) and stayed empty when Home Assistant couldn't be reached at launch.
+
+- Summary: after each good full read from HA, `CalendarModel` keeps Home's
+  range of events (`KeptEvents`: server, time, range, events) through
+  `CalendarKeep`; `FileCalendarKeep` writes `calendar.json` in Application
+  Support, protected until first unlock and excluded from backups. On
+  switching to HA (launch included) the model shows the kept events for that
+  server, kept less than 7 days ago, in the part of today's Home range the
+  kept range covers. They aren't a read: `hasLoaded` stays false and paging
+  reads everything. Signing out
+  of HA deletes the file; the iPad's own calendars and the pretend HA aren't
+  kept. An unchanged read is kept again once the kept one is an hour old;
+  every signed-out select deletes the file (also on a launch that starts
+  signed out). The old "kept N events of Home's range" log line now reads "back to
+  Home's range: N events, no fetch".
+- Files: `Hestia/App/CalendarKeep.swift` (new), `CalendarModel.swift`,
+  `CalendarSources.swift`, `HestiaKit/…/Calendar/CalendarEvent.swift`
+  (Codable); tests `CalendarModelTests` (`CalendarKeepTests`),
+  `CalendarSourcesTests`, `FileCalendarKeepTests` (new), `FakeKeep.swift`.
+- Tests: `check.sh`.
+- Risks: calendar contents now sit in a file on the iPad (they never leave
+  it: no backup, deleted on sign-out). Kept events up to a week old can show
+  while HA is down at launch.
+- Next action: install on the wall iPad; after a launch the log shows
+  "showing N kept events from M min ago" before "loaded N events".
+- Follow-ups: none.
+- Docs updated: this file, `CONTEXT.md` (Family calendars),
+  `docs/testing/device-testing.md`.
+
 ## Calendar pages without a wait (#100)
 
 The first wall log with #98's timing showed no stalls, but every move in
