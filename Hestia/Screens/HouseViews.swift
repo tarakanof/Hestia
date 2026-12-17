@@ -1,19 +1,20 @@
 import HestiaKit
 import SwiftUI
 
-/// The pieces of the House screen (Frame theme), drawn from values so the
-/// snapshot tests can show them without Home Assistant.
+/// The pieces of the House screen, drawn from values so the snapshot tests can
+/// show them without Home Assistant. `HouseLook` gives them each theme's look.
 
 /// HOUSE, and what goes to its right.
 struct HouseHeader<Trailing: View>: View {
+    var look: HouseLook = .frame
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: 20) {
             Text("House")
-                .textCase(.uppercase)
-                .font(Frame.caps(30))
-                .tracking(2)
+                .textCase(look.titleIsCaps ? .uppercase : nil)
+                .font(look.titleFont)
+                .tracking(look.titleIsCaps ? 2 : 0)
             Spacer()
             trailing
         }
@@ -28,6 +29,7 @@ struct HouseSections: View {
     let buttons: [String: HAButtonsModel.Button]
     let live: Bool
     let pending: Set<String>
+    var look: HouseLook = .frame
     var tap: (String) -> Void = { _ in }
 
     private let columnSpacing: CGFloat = 20
@@ -53,7 +55,7 @@ struct HouseSections: View {
     private func section(_ area: HouseSection, across: Int) -> some View {
         let ids = area.entityIDs
         return VStack(alignment: .leading, spacing: cardSpacing) {
-            HouseHeading(heading: area.heading)
+            HouseHeading(heading: area.heading, look: look)
             ForEach(Array(stride(from: 0, to: ids.count, by: across)), id: \.self) { start in
                 HStack(spacing: cardSpacing) {
                     ForEach(start..<start + across, id: \.self) { index in
@@ -71,7 +73,7 @@ struct HouseSections: View {
     private func card(_ id: String) -> some View {
         HouseCard(
             button: buttons[id] ?? HAButtonsModel.Button(entityID: id, state: nil),
-            live: live, pending: pending.contains(id)
+            live: live, pending: pending.contains(id), look: look
         ) { tap(id) }
     }
 }
@@ -120,19 +122,26 @@ private struct HouseColumns: Layout {
     }
 }
 
-/// An area's name in caps over a thick rule.
+/// An area's name: Frame's in caps over a thick rule, Paper's a serif title
+/// over a hairline, Dial's in dim caps.
 private struct HouseHeading: View {
     let heading: HouseSection.Heading
+    let look: HouseLook
 
     var body: some View {
         if let title {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: look.theme == .paper ? 6 : 8) {
                 title
-                    .textCase(.uppercase)
-                    .font(Frame.caps(17))
-                    .tracking(1.2)
+                    .textCase(look.headingIsCaps ? .uppercase : nil)
+                    .font(look.headingFont)
+                    .tracking(look.headingIsCaps ? 1.2 : 0)
+                    .foregroundColor(look.theme == .dial ? look.mute : look.ink)
                     .lineLimit(2)
-                FrameRule(height: 3)
+                switch look.theme {
+                case .frame: FrameRule(height: 3)
+                case .paper: Rectangle().fill(Paper.rule).frame(height: 1)
+                case .dial: EmptyView()
+                }
             }
         }
     }
@@ -147,11 +156,13 @@ private struct HouseHeading: View {
 }
 
 /// One entity: an icon in a circle, the name and the state; a climate or
-/// sensor with a number shows it big instead. The fill turns warm when on.
+/// sensor with a number shows it big instead. When on, Frame's fill turns
+/// warm, Paper's card gets an accent bar and tint, Dial's icon a warm ring.
 struct HouseCard: View {
     let button: HAButtonsModel.Button
     let live: Bool
     let pending: Bool
+    var look: HouseLook = .frame
     var action: () -> Void = {}
 
     static let height: CGFloat = 104
@@ -187,29 +198,28 @@ struct HouseCard: View {
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: Self.height)
-        .background(on ? Frame.lit : Frame.card, in: shape)
-        .contentShape(shape)
+        .modifier(HouseCardSurface(look: look, on: on))
     }
 
     private var control: some View {
         HStack(spacing: 14) {
             Image(systemName: entity?.symbol ?? "questionmark.square.dashed")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 22, weight: look.symbolWeight))
                 .frame(width: 52, height: 52)
-                .background(on ? Frame.card : Frame.fill, in: Circle())
+                .modifier(HouseIcon(look: look, on: on))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name)
-                    .font(Frame.text(19))
+                    .font(look.nameFont)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 Text(verbatim: stateText)
-                    .font(Frame.text(16, weight: .regular))
-                    .foregroundColor(on ? Frame.ink.opacity(0.65) : Frame.mute)
+                    .font(look.small(16))
+                    .foregroundColor(on ? look.onMute : look.mute)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
             if pending {
-                ProgressView().tint(Frame.ink)
+                ProgressView().tint(look.ink)
             }
         }
     }
@@ -218,21 +228,22 @@ struct HouseCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: name)
                 .textCase(.uppercase)
-                .font(Frame.caps(13))
-                .tracking(0.6)
+                .font(look.capsFont)
+                .tracking(look.theme == .paper ? 1 : 0.6)
                 .lineLimit(2)
-                .foregroundColor(on ? Frame.ink.opacity(0.65) : Frame.mute)
+                .foregroundColor(on ? look.onMute : look.mute)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(reading.value, format: .number.precision(.fractionLength(reading.decimals)).locale(.app))
-                    .font(Frame.number(46))
+                    .font(look.numberFont)
+                    .foregroundColor(on && look.theme == .dial ? HouseLook.warm : look.ink)
                 if let unit = reading.unit {
-                    Text(verbatim: unit).font(Frame.text(18))
+                    Text(verbatim: unit).font(look.unitFont)
                 }
                 Spacer(minLength: 8)
                 if let detail = entity.climateDetail {
                     Text(verbatim: detail)
-                        .font(Frame.text(15, weight: .regular))
-                        .foregroundColor(on ? Frame.ink.opacity(0.65) : Frame.mute)
+                        .font(look.small(15))
+                        .foregroundColor(on ? look.onMute : look.mute)
                 }
             }
             .lineLimit(1)
@@ -240,34 +251,91 @@ struct HouseCard: View {
         }
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
+}
+
+/// A card's ground, and how it shows it is on.
+private struct HouseCardSurface: ViewModifier {
+    let look: HouseLook
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        switch look.theme {
+        case .frame:
+            let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+            content
+                .background(on ? Frame.lit : Frame.card, in: shape)
+                .contentShape(shape)
+        case .paper:
+            let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+            content
+                .background(on ? Paper.accent.opacity(0.07) : Color.clear, in: shape)
+                .overlay(alignment: .leading) {
+                    if on { Rectangle().fill(Paper.accent).frame(width: 3) }
+                }
+                .clipShape(shape)
+                .overlay(shape.stroke(Paper.hairline, lineWidth: 1))
+                .contentShape(shape)
+        case .dial:
+            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+            content
+                .background(DialPalette.day.track, in: shape)
+                .overlay(shape.stroke(on ? HouseLook.warm.opacity(0.35) : Color.clear, lineWidth: 1))
+                .contentShape(shape)
+        }
+    }
+}
+
+/// The circle behind a card's icon.
+private struct HouseIcon: ViewModifier {
+    let look: HouseLook
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        switch look.theme {
+        case .frame:
+            content.background(on ? Frame.card : Frame.fill, in: Circle())
+        case .paper:
+            content
+                .foregroundColor(on ? Paper.accent : Paper.ink)
+                .overlay(Circle().stroke(on ? Paper.accent : Paper.rule, lineWidth: 1))
+        case .dial:
+            content
+                .foregroundColor(on ? HouseLook.warm : DialPalette.day.ink)
+                .background(on ? HouseLook.warm.opacity(0.16) : DialPalette.day.background, in: Circle())
+                .overlay(Circle().stroke(on ? HouseLook.warm : Color.clear, lineWidth: 2))
+                .shadow(color: on ? HouseLook.warm.opacity(0.55) : .clear, radius: 10)
+        }
+    }
 }
 
 /// A card that says what is missing, with a way to Settings.
 struct HouseMessage: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
+    var look: HouseLook = .frame
     var action: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FrameRule()
+            switch look.theme {
+            case .frame: FrameRule()
+            case .paper: Rectangle().fill(Paper.rule).frame(height: 1)
+            case .dial: EmptyView()
+            }
             HStack(alignment: .top, spacing: 22) {
                 Image(systemName: "house")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.system(size: 28, weight: look.symbolWeight))
                     .frame(width: 68, height: 68)
-                    .background(Frame.fill, in: Circle())
+                    .modifier(HouseIcon(look: look, on: false))
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(title).font(Frame.serif(38))
-                    Text(detail).font(Frame.serif(24)).foregroundColor(Frame.mute)
+                    Text(title).font(look.messageTitleFont)
+                    Text(detail).font(look.messageDetailFont).foregroundColor(look.mute)
                     Button(action: action) {
                         Label("Open Settings", systemImage: "gearshape")
-                            .font(Frame.text(22))
+                            .font(look.control(22))
                             .padding(.horizontal, 26)
                             .frame(minHeight: 60)
-                            .foregroundColor(Frame.paper)
-                            .background(Frame.ink, in: Capsule())
-                            .contentShape(Capsule())
+                            .modifier(HouseFilledButton(look: look))
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 8)
@@ -275,9 +343,35 @@ struct HouseMessage: View {
             }
             .padding(26)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Frame.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .modifier(HouseCardSurface(look: look, on: false))
             .padding(.top, 16)
             Spacer(minLength: 0)
+        }
+    }
+}
+
+/// A button that does the one thing on offer: ink on Frame and Dial, an
+/// accent outline on Paper.
+private struct HouseFilledButton: ViewModifier {
+    let look: HouseLook
+
+    func body(content: Content) -> some View {
+        switch look.theme {
+        case .frame:
+            content
+                .foregroundColor(Frame.paper)
+                .background(Frame.ink, in: Capsule())
+                .contentShape(Capsule())
+        case .paper:
+            content
+                .foregroundColor(Paper.accent)
+                .overlay(Capsule().stroke(Paper.accent, lineWidth: 1))
+                .contentShape(Capsule())
+        case .dial:
+            content
+                .foregroundColor(DialPalette.day.background)
+                .background(DialPalette.day.ink, in: Capsule())
+                .contentShape(Capsule())
         }
     }
 }

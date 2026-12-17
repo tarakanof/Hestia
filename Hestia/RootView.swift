@@ -386,7 +386,8 @@ struct RootView: View {
             )
         case .dashboard:
             HomeAssistantScreen(
-                homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings
+                homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings,
+                theme: panelSettings.settings.theme
             )
         }
     }

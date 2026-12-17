@@ -61,7 +61,10 @@ struct ThemeSnapshotTests {
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
         "rail-frame-today-members-long", "frame-glance-messages", "rail-frame-today-messages", "frame-person-big-now", "rail-frame-person-big",
         "frame-person-big-stars", "frame-person-big-goal-reached", "rail-frame-today-picked-stars",
-    ] + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
+    ] + ["paper", "dial"].flatMap { theme in
+        ["house", "house-long-names", "house-empty"].map { "\(theme)-\($0)" }
+            + ["rail-\(theme)-house", "rail-\(theme)-house-signed-out"]
+    } + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
 
     /// Paper's and Dial's Home (#80): the family with chores left or all done,
     /// none, eight, a countdown, one on its day, no Home Assistant, no cards,
@@ -198,12 +201,13 @@ struct ThemeSnapshotTests {
         }))
     }
 
-    private static var signedOutHouse: AnyView {
+    private static func signedOutHouse(_ theme: Theme = .frame) -> AnyView {
         AnyView(HomeAssistantScreen(
             homeAssistant: HomeAssistantModel(session: SampleHomeAssistant.session(), web: SystemWebSignIn()),
             buttons: HAButtonsModel(link: NoLink(), store: DefaultsButtonStore()),
             dashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
-            openSettings: {}
+            openSettings: {},
+            theme: theme
         ))
     }
 
@@ -343,7 +347,7 @@ struct ThemeSnapshotTests {
         entity("climate.a", "Underfloor heating in the upstairs bathroom", "heat", ["current_temperature": 23.5, "temperature": 24]),
     ]
 
-    private static func house(_ entities: [HAEntityState], _ areas: [(String, [String])]?) -> AnyView {
+    private static func house(_ entities: [HAEntityState], _ areas: [(String, [String])]?, theme: Theme = .frame) -> AnyView {
         let buttons = entities.map { HAButtonsModel.Button(entityID: $0.entityID, state: $0) }
         let grouped = areas.map { areas in
             HAAreas(
@@ -354,22 +358,54 @@ struct ThemeSnapshotTests {
         return housePage(HouseSections(
             sections: HouseLayout.sections(entities.map(\.entityID), areas: grouped),
             buttons: Dictionary(uniqueKeysWithValues: buttons.map { ($0.id, $0) }),
-            live: true, pending: []
-        ))
+            live: true, pending: [], look: .of(theme)
+        ), theme: theme)
     }
 
-    private static func housePage(_ content: some View) -> AnyView {
-        AnyView(
+    /// Frame's page as #55 drew it; Paper's and Dial's also show the
+    /// Buttons / Dashboard switch in their look (#68).
+    private static func housePage(_ content: some View, theme: Theme = .frame) -> AnyView {
+        let look = HouseLook.of(theme)
+        return AnyView(
             VStack(alignment: .leading, spacing: 16) {
-                HouseHeader { EmptyView() }
+                HouseHeader(look: look) {
+                    if theme != .frame {
+                        HouseModeSwitch(mode: .constant(.buttons), look: look)
+                    }
+                }
                 content
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Frame.paper)
-            .foregroundColor(Frame.ink)
+            .background(look.background)
+            .foregroundColor(look.ink)
         )
+    }
+
+    private static let houseAreas = [
+        ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
+        ("Living room", ["climate.living"]),
+        ("Bedroom", ["cover.bedroom", "switch.lamp"]),
+    ]
+
+    /// Paper's and Dial's House (#68): areas plus OTHER, on and off, a climate
+    /// card; long names; nothing chosen; signed out beside the rail.
+    private static var themedHouses: [(String, AnyView)] {
+        [Theme.paper, .dial].flatMap { theme in
+            [
+                ("\(theme.rawValue)-house", house(houseEntities, houseAreas, theme: theme)),
+                ("\(theme.rawValue)-house-long-names", house(
+                    longNames, [("Kids' room and the upstairs play corner by the stairs", ["light.a"])], theme: theme
+                )),
+                ("\(theme.rawValue)-house-empty", housePage(HouseMessage(
+                    title: "No buttons yet", detail: "Choose them in Settings › Home Assistant › Buttons.",
+                    look: .of(theme)
+                ), theme: theme)),
+                ("rail-\(theme.rawValue)-house", rail(.dashboard, house(houseEntities, houseAreas, theme: theme), theme: theme)),
+                ("rail-\(theme.rawValue)-house-signed-out", rail(.dashboard, signedOutHouse(theme), theme: theme)),
+            ]
+        }
     }
 
     private static var screens: [(String, AnyView)] { homeStates.flatMap { state in
@@ -379,7 +415,7 @@ struct ThemeSnapshotTests {
                 ("rail-\(theme.rawValue)-home-\(state)", rail(.today, homeScreen(theme, state), theme: theme)),
             ]
         }
-    } + [
+    } + themedHouses + [
         ("frame-glance", home(at: now)),
         ("frame-glance-now", home(at: duringSwimming)),
         ("frame-glance-tomorrow", home(at: lateEvening)),
@@ -529,7 +565,7 @@ struct ThemeSnapshotTests {
             ("Living room", ["climate.living"]),
             ("Bedroom", ["cover.bedroom", "switch.lamp"]),
         ]))),
-        ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse)),
+        ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse())),
         ("rail-frame-person-big-long-list", rail(.calendar, person(.frame, FamilySample.mila, items: FamilySample.longList))),
         ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})), theme: .paper)),
         ("rail-paper-week", rail(.calendar, family(.paper, .week), theme: .paper)),

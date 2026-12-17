@@ -3,6 +3,31 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Paper and Dial House screen (#68)
+
+The House screen was Frame's in every theme. Paper and Dial now draw their own,
+with the same cards, areas, order, taps and Buttons / Dashboard switch.
+
+- Summary: `HouseLook` holds each theme's colours, type and "on" mark, and the
+  House views (`HouseHeader`, `HouseSections`, `HouseCard`, `HouseMessage`,
+  `HouseModeSwitch`) take it. Paper: serif title and area names over hairlines,
+  open hairline cards, an accent bar and tint with an accent icon ring when on,
+  text tabs with an underline. Dial: dark, SF Rounded, dim caps area names,
+  rounded tiles in the track colour, a warm amber ring and glow on the icon (and
+  an amber number on a heating climate) when on, pills. `RootView` passes the
+  theme. Frame's look is unchanged: its 142 snapshots match the old code's byte
+  for byte (only `frame-night`, which draws the live clock, differed).
+- Files: `Hestia/Screens/HouseLook.swift` (new), `HouseViews.swift`,
+  `HomeAssistantScreen.swift`, `RootView.swift`, `ThemeSnapshotTests.swift`.
+- Tests: snapshots `paper-house`, `paper-house-long-names`, `paper-house-empty`,
+  `rail-paper-house`, `rail-paper-house-signed-out` and the same for Dial (en,
+  ru), looked at. `check.sh` green (217 app).
+- Risks: the HA dashboard (web view) keeps Home Assistant's own look in every
+  theme.
+- Next action: wall check with Paper, then Dial; then #69 (Weather window).
+- Follow-ups: #69, #70.
+- Docs updated: this file, the design note (Paper and Dial screens).
+
 ## Stars toward a goal for a child's chores (#65)
 
 Each chore Даша ticks earns a star toward one reward a parent sets in Home
@@ -29,7 +54,8 @@ day at 04:00, celebrate and a parent resets, one star per chore).
   `check.sh` green (640 HestiaKit, 215 app).
 - Risks: a night HA is down at 04:00 loses that day's stars. The helpers
   are found by name only; a renamed helper shows no stars.
-- Next action: wall check, then merge.
+- Next action: done; merged in PR #96 after a simulator check against the real
+  HA (2026-12-17). The owner's wall check is still open.
 - Follow-ups: none planned.
 - Docs updated: `docs/chores.md` (parents' guide), `CONTEXT.md`, this file,
   the design note (Stars toward a goal).
