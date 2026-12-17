@@ -23,7 +23,7 @@ struct PaperRail: View {
             rail.clock { now in
                 let time = Paper.time(now)
                 VStack(spacing: 2) {
-                    Text(time).rollingDigits(time).font(Paper.serif(30))
+                    Text(time).rollingDigits(time).font(Paper.serif(22))
                     Text(now.formatted(.appDateTime.weekday(.abbreviated).day()).uppercased())
                         .font(Paper.text(11, weight: .medium))
                         .tracking(1)
@@ -50,20 +50,9 @@ private struct PaperRailItem: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 26, weight: .thin))
-                    .frame(height: 32)
-                    // VoiceOver reads the label, not the symbol's name.
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(Paper.text(11, weight: selected ? .semibold : .regular))
-                    .tracking(1)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 4)
-            }
-            .frame(width: PanelRail.width, height: 92)
+            Image(systemName: symbol)
+                .font(.system(size: 26, weight: selected ? .regular : .thin))
+                .frame(width: PanelRail.width, height: PanelRail.itemHeight)
             .foregroundColor(selected ? Paper.ink : Paper.mute)
             .overlay(
                 Rectangle().fill(selected ? Paper.accent : Color.clear).frame(width: 2).padding(.vertical, 18),
@@ -72,6 +61,7 @@ private struct PaperRailItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

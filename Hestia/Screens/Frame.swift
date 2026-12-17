@@ -12,6 +12,8 @@ enum Frame {
     static let mute = Color(red: 0.549, green: 0.529, blue: 0.494)  // #8C877E
     static let lit = Color(red: 0.984, green: 0.855, blue: 0.635)  // #FBDAA2
     static let alert = Color(red: 0.878, green: 0.192, blue: 0.169)  // #E0312B
+    /// The Today card with nothing left today.
+    static let deep = Color(red: 0.188, green: 0.149, blue: 0.420)  // #30266B
 
     /// Narrow heavy numbers (clock, temperatures).
     static func number(_ size: CGFloat) -> Font {

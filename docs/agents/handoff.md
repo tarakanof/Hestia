@@ -3,19 +3,43 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home as the owner laid it out (#91)
+
+The owner's own layout after the prototype-like rebuild still read cramped:
+the clock and weather across the top; the left a scroll of 7 days opened by a
+colourful Today card (the event on now or next today, the picked member's own
+first; else today's all-day event, "Nothing more today" or "Nothing planned
+today" in deep indigo naming what comes next, with today's hours and the now-line);
+the right the name chips (60 pt) that filter the days (`FamilyFilter`, shared
+with the Calendar screen; a tap on Glance picks a chip) over a picked child's
+chores, tickable with the celebration, or the countdown. The rail is icons only,
+64 pt, in every theme. Paper and Dial Home are otherwise unchanged. #90 adds
+Home Assistant's messages to the right side.
+
+- Files: `Hestia/Screens/GlanceScreen.swift`, `HomeParts.swift`,
+  `FamilyHome.swift` (`HomeNameFilter`, `ChipFlow`), `FamilyViews.swift`
+  (`PersonToDoList` shared, `ToDoModel.personToDo`), the three rails,
+  `RootView.swift`; `HomeLayout.ahead/today/free`; `CalendarModel.dayCount` 7.
+- Tests run: `./scripts/check.sh` green; snapshots at 1024 × 768; simulator with
+  the owner's HA: the filter, ticking and unticking Даша's chores on Home.
+  Review (PR #92): 2 rounds, 5 findings fixed (chip tap vs long press, all-day
+  today on the card, own event before shared, long names, a comment); simulator:
+  long press opens the page without filtering, tap filters.
+- Risks: the right side is empty below the chips until #90 when no countdown is set.
+- Next action: #90 (Home Assistant's messages on the right).
+- Docs updated: this file; design note "Home as the owner sees it".
+
 ## Calmer Frame Home (#84)
 
 After the first wall check, Frame's Home shows one clock (the rail's hides on
 HOME) and one date, a smaller toned temperature, today's list scrolling from the
-event on now or next (`HomeLayout.scrollTarget`), and Countdown + Tomorrow on
-the right; the next days' weather is in the Weather window only. Member buttons
+event on now or next, and Countdown + Tomorrow on the right (all three replaced
+above); the next days' weather is in the Weather window only. Member buttons
 are 64 pt in every theme. Paper's and Dial's Home are otherwise unchanged.
 
 - Tests run: `./scripts/check.sh` green; snapshots en/ru at 1024 × 768;
   simulator: scrolling and one tap on a member from Glance.
-- Risks: the scroll opening is untested on iPadOS 16 (log line
-  `home list opened at …`).
-- Next action: the owner's wall-iPad check in #84's PR; then close #84.
+- Superseded by the prototype layout above.
 
 ## Summary
 

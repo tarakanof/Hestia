@@ -131,6 +131,134 @@ struct MemberButton: View {
     }
 }
 
+/// Frame's name filter on Home's top right (#91): a chip per member. One tap
+/// shows only their events (again: everyone), a long press opens their page.
+/// Each chip is 60 pt tall, a child's target, and reports where it is so the
+/// touch that wakes Glance picks it too.
+struct HomeNameFilter: View {
+    let tiles: [MemberTile]
+    let selected: UUID?
+    let tap: (UUID) -> Void
+    var open: (UUID) -> Void = { _ in }
+
+    var body: some View {
+        ChipFlow(spacing: 10) {
+            ForEach(tiles) { tile in
+                HomeNameChip(tile: tile, selected: selected == tile.id, tap: { tap(tile.id) }, open: { open(tile.id) })
+            }
+        }
+    }
+}
+
+private struct HomeNameChip: View {
+    let tile: MemberTile
+    let selected: Bool
+    let tap: () -> Void
+    let open: () -> Void
+    @State private var pressed = false
+
+    private var member: FamilyMember { tile.member }
+    private let look = FamilyLook.of(.frame)
+
+    var body: some View {
+        // Tap and long press are exclusive, as on the Calendar's chips: a
+        // Button would also fire its tap when a long press lifts (#92 review).
+        face
+            .opacity(pressed ? 0.6 : 1)
+            .onTapGesture(perform: tap)
+            .onLongPressGesture(minimumDuration: 0.5, perform: open) { pressed = $0 }
+            .background(GeometryReader { box in
+                Color.clear.preference(key: MemberFrames.self, value: [tile.id: box.frame(in: .global)])
+            })
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: member.name))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(Text("Shows only their calendars. Touch and hold for their page."))
+            .accessibilityAction(.default, tap)
+            .accessibilityAction(named: Text("Open Page"), open)
+    }
+
+    private var face: some View {
+        HStack(spacing: 10) {
+            MemberPicture(member: member, size: 44)
+                .overlay(alignment: .topTrailing) {
+                    if let chores = tile.chores {
+                        ChoresBadge(chores: chores, tint: member.swatch, look: look, size: 22)
+                            .offset(x: 7, y: -5)
+                    }
+                }
+            Text(verbatim: member.name)
+                .font(Frame.text(19, weight: .heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.trailing, 10)
+        }
+        .padding(8)
+        .frame(minHeight: FamilyStrip.height - 4)
+        .foregroundColor(selected ? .white : Frame.ink)
+        .background(selected ? member.swatch : Frame.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(member.swatch, lineWidth: selected ? 0 : 2))
+        .contentShape(Capsule())
+    }
+}
+
+/// Lays chips out in rows, wrapping when the next one doesn't fit.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(for: subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(for: subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = Self.size(of: subviews[index], width: bounds.width)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(for subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = Self.size(of: subviews[index], width: width)
+            let wider = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            if !row.indices.isEmpty && wider > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
+    }
+
+    /// A chip at its own width, but never wider than the row: a long name
+    /// shrinks or truncates instead of running off the column (#92 review).
+    private static func size(of subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let room = width.isFinite ? width : nil
+        let size = subview.sizeThatFits(ProposedViewSize(width: room, height: nil))
+        return CGSize(width: min(size.width, room ?? size.width), height: size.height)
+    }
+}
+
 /// The button's outline, per theme. The whole of it takes the touch.
 private struct MemberPlate: ViewModifier {
     let shape: FamilyLook.ButtonShape

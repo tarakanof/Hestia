@@ -64,15 +64,6 @@ public struct HomeHourColumn: Equatable, Sendable {
     public var isWet: Bool
 }
 
-/// A place in Home's scrolling list: an event's row on a day, the end of
-/// today's rows once all its timed events are over, or today's all-day rows,
-/// which sit before either (`finished` rows above them).
-public enum HomeScrollTarget: Hashable, Sendable {
-    case row(day: Date, id: String)
-    case endOfToday
-    case allDay(finished: Int)
-}
-
 public enum HomeTemperatureTone: Sendable {
     case warm, cool
 }
@@ -96,47 +87,39 @@ public enum HomeLayout {
         return trimmed
     }
 
-    // MARK: Today's list
-
-    /// The finished timed events, which the list draws first, above where it
-    /// opens, wherever they started.
-    public static func finished(_ day: AgendaDay) -> [AgendaEntry] {
-        day.timed.filter(\.isOver)
-    }
+    // MARK: Home's list
 
     /// The events on now or still to come.
     public static func unfinished(_ day: AgendaDay) -> [AgendaEntry] {
         day.timed.filter { !$0.isOver }
     }
 
-    /// Where today's list opens (#84): at the event on now or next, so finished
-    /// ones sit above, a scroll up away; at today's end when all are over.
-    /// All-day events still apply, so they are drawn after the finished ones
-    /// and the list opens at them. Nil (the top) while nothing is over.
-    public static func scrollTarget(_ days: [AgendaDay]) -> HomeScrollTarget? {
+    /// What Home's list shows, as in the prototype: what is left of today
+    /// (its all-day events and the timed ones not over), then the days after,
+    /// tomorrow included.
+    public static func ahead(_ days: [AgendaDay]) -> [AgendaDay] {
+        var ahead = days
+        if !ahead.isEmpty { ahead[0].timed = unfinished(ahead[0]) }
+        return ahead
+    }
+
+    /// What the Today card names (#91): the event on now, or the next one
+    /// today; nil once today has nothing left (tomorrow is the list's).
+    /// With a name picked, their own event comes before a shared one, which
+    /// the list shows dimmed (#92 review).
+    public static func today(_ days: [AgendaDay]) -> CalendarEvent? {
         guard let today = days.first else { return nil }
-        let over = finished(today).count
-        guard over > 0 else { return nil }
-        if !today.allDay.isEmpty { return .allDay(finished: over) }
-        return unfinished(today).first.map { .row(day: today.day, id: $0.id) } ?? .endOfToday
+        let left = unfinished(today).map(\.event)
+        return left.first { !$0.isDimmed } ?? left.first
     }
 
-    /// The days Home's scrolling list shows: all but tomorrow, which has its
-    /// own card.
-    public static func listDays(_ days: [AgendaDay]) -> [AgendaDay] {
-        days.enumerated().filter { $0.offset != 1 }.map(\.element)
-    }
-
-    public static func tomorrow(_ days: [AgendaDay]) -> AgendaDay? {
-        days.count > 1 ? days[1] : nil
-    }
-
-    /// The days from `target` on: what a list opened there shows.
-    public static func from(_ target: HomeScrollTarget?, in days: [AgendaDay]) -> [AgendaDay] {
-        var rest = days
-        guard target != nil, !rest.isEmpty else { return days }
-        rest[0].timed = unfinished(rest[0])
-        return rest
+    /// What the Today card says when nothing timed is left today: today's
+    /// all-day event when it has one, else whether the day is done or was
+    /// empty. Only asked when `today(_:)` is nil.
+    public static func free(_ days: [AgendaDay]) -> HomeFreeDay {
+        guard let today = days.first else { return .empty }
+        if let first = today.allDay.first { return .allDay(first.title, more: today.allDay.count - 1) }
+        return today.timed.isEmpty ? .empty : .done
     }
 
     // MARK: The temperature
@@ -266,4 +249,14 @@ public enum HomeLayout {
         guard high > low else { return temperatures.map { _ in 0.5 } }
         return temperatures.map { inset + ($0 - low) / (high - low) * (1 - 2 * inset) }
     }
+}
+
+/// The Today card's headline when nothing timed is left today.
+public enum HomeFreeDay: Equatable, Sendable {
+    /// Today's first all-day event, and how many more there are.
+    case allDay(String, more: Int)
+    /// Today had timed events and all of them are over: "Nothing more today".
+    case done
+    /// Today has nothing at all: "Nothing planned today".
+    case empty
 }

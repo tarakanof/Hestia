@@ -320,9 +320,14 @@ private struct PersonDay: View {
     }
 }
 
-private struct PersonToDoList: View {
+/// A member's to-do list with ticks; big & simple shows the chores' bar and
+/// celebrates the last tick. On their page, and on Home while the name filter
+/// picks them (#91).
+struct PersonToDoList: View {
     let toDo: PersonToDo
     let big: Bool
+    /// Home's narrower column: smaller type, the same 60 pt rows.
+    var compact = false
     /// The member's colour: the bar, the ticks and the celebration take it.
     let tint: Color
     let look: FamilyLook
@@ -337,7 +342,7 @@ private struct PersonToDoList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: big ? 10 : 4) {
-            Text(big ? "Chores" : "To-do").font(look.text(big ? 30 : 20, .bold))
+            Text(big ? "Chores" : "To-do").font(look.text(big ? (compact ? 24 : 30) : 20, .bold))
                 .padding(.bottom, big ? 6 : 4)
             if big && progress.total > 0 { ChoreBar(progress: progress, tint: tint, look: look, reduceMotion: reduceMotion) }
             // A list longer than the page scrolls inside the card.
@@ -346,7 +351,7 @@ private struct PersonToDoList: View {
                 CalendarScroll { rows }
             }
         }
-        .padding(big ? 24 : 18)
+        .padding(big && !compact ? 24 : 18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
         .overlay { if celebrating { Celebration(tint: tint, look: look, reduceMotion: reduceMotion) } }
@@ -367,10 +372,10 @@ private struct PersonToDoList: View {
                 Button { toDo.toggle(item.uid) } label: {
                     HStack(spacing: big ? 16 : 12) {
                         Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: big ? 38 : 26, weight: .regular))
+                            .font(.system(size: big ? (compact ? 32 : 38) : 26, weight: .regular))
                             .foregroundColor(item.isDone ? (big ? tint : look.mute) : look.ink)
                         Text(item.summary)
-                            .font(look.text(big ? 28 : 19, .medium))
+                            .font(look.text(big ? (compact ? 21 : 28) : 19, .medium))
                             .strikethrough(item.isDone)
                             .foregroundColor(item.isDone ? look.mute : look.ink)
                             .lineLimit(2)
@@ -472,20 +477,25 @@ struct PersonScreen: View {
                 member: member,
                 days: PersonAgenda.days(calendar.events, member: member, family: family, now: context.date, calendar: calendar.calendar),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
-                toDo: member.toDoList.map(toDoShown),
+                toDo: member.toDoList.map(toDo.personToDo),
                 close: close
             ), look: .of(theme))
         }
     }
 
-    private func toDoShown(_ list: String) -> PersonToDo {
-        let items = toDo.items(in: list)
+}
+
+extension ToDoModel {
+    /// A list as a page shows it: its items, why it can't be ticked, ticks
+    /// on their way.
+    func personToDo(_ list: String) -> PersonToDo {
+        let items = items(in: list)
         return PersonToDo(
             items: items,
-            status: toDo.statusMessage(in: list),
-            pending: Set(items.map(\.uid).filter { toDo.isPending($0, in: list) }),
-            canTick: toDo.connection(of: list) == .live,
-            toggle: { uid in Task { await toDo.toggle(uid, in: list) } }
+            status: statusMessage(in: list),
+            pending: Set(items.map(\.uid).filter { isPending($0, in: list) }),
+            canTick: connection(of: list) == .live,
+            toggle: { uid in Task { await self.toggle(uid, in: list) } }
         )
     }
 }

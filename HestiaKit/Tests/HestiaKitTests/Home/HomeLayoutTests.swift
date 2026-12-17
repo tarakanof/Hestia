@@ -253,66 +253,6 @@ struct HomeTrimmedDayTests {
     }
 }
 
-/// Today's list opens at the current or next event (#84).
-struct HomeScrollTargetTests {
-    private func days(_ events: [CalendarEvent], now: Date) -> [AgendaDay] {
-        Agenda.days(events, now: now, count: 3, calendar: utc)
-    }
-
-    @Test func nothingOverStaysAtTheTop() {
-        let swim = event("Swimming", at(16), at(17))
-        #expect(HomeLayout.scrollTarget(days([swim], now: at(9))) == nil)
-    }
-
-    @Test func anEmptyTodayStaysAtTheTop() {
-        #expect(HomeLayout.scrollTarget(days([], now: at(9))) == nil)
-        #expect(HomeLayout.scrollTarget([]) == nil)
-    }
-
-    @Test func pastEventsGiveWayToTheOneOn() {
-        let school = event("School", at(8), at(9))
-        let swim = event("Swimming", at(16), at(17))
-        let dinner = event("Dinner", at(19), at(20))
-        #expect(HomeLayout.scrollTarget(days([school, swim, dinner], now: at(16, 30))) == .row(day: at(0), id: "Swimming"))
-    }
-
-    @Test func pastEventsGiveWayToTheNextOne() {
-        let school = event("School", at(8), at(9))
-        let dinner = event("Dinner", at(19), at(20))
-        #expect(HomeLayout.scrollTarget(days([school, dinner], now: at(14))) == .row(day: at(0), id: "Dinner"))
-    }
-
-    @Test func aDayThatIsOverOpensAtItsEnd() {
-        let school = event("School", at(8), at(9))
-        let lunch = event("Lunch", at(13), at(14))
-        #expect(HomeLayout.scrollTarget(days([school, lunch], now: at(21))) == .endOfToday)
-    }
-}
-
-/// All-day events still apply, so the list never opens below them.
-struct HomeAllDayOpeningTests {
-    private let birthday = event("Birthday", at(0), at(0, day: 1), allDay: true)
-    private let school = event("School", at(8), at(9))
-    private let dinner = event("Dinner", at(19), at(20))
-
-    private func days(now: Date) -> [AgendaDay] {
-        Agenda.days([birthday, school, dinner], now: now, count: 1, calendar: utc)
-    }
-
-    @Test func theListOpensAtTheAllDayRowsOnceSomethingIsOver() {
-        #expect(HomeLayout.scrollTarget(days(now: at(10))) == .allDay(finished: 1))
-        // Another one finished: it moves above them, and the list opens anew.
-        #expect(HomeLayout.scrollTarget(days(now: at(21))) == .allDay(finished: 2))
-        #expect(HomeLayout.scrollTarget(days(now: at(7))) == nil)
-    }
-
-    @Test func theRowsAboveTheOpeningPlaceAreTheFinishedOnes() {
-        let shown = HomeLayout.from(.allDay(finished: 1), in: days(now: at(10)))
-        #expect(shown.first?.allDay.map(\.id) == ["Birthday"])
-        #expect(shown.first?.timed.map(\.id) == ["Dinner"])
-    }
-}
-
 /// The temperature beside the clock takes a weather tone (#84).
 struct HomeTemperatureToneTests {
     @Test(arguments: [(-10.0, HomeTemperatureTone.cool), (6, .cool), (14.4, .cool), (14.6, .warm), (28, .warm)])
@@ -321,45 +261,86 @@ struct HomeTemperatureToneTests {
     }
 }
 
-struct HomeListDaysTests {
-    private let school = event("School", at(8), at(9))
-    private let swim = event("Swimming", at(16), at(17))
-    private let piano = event("Piano", at(9, day: 1), at(10, day: 1))
-    private let market = event("Market", at(10, day: 2), at(12, day: 2))
-
-    private var days: [AgendaDay] {
-        Agenda.days([school, swim, piano, market], now: at(14), count: 3, calendar: utc)
-    }
-
-    @Test func tomorrowHasItsOwnCardSoTheListSkipsIt() {
-        #expect(HomeLayout.listDays(days).map(\.day) == [at(0), at(0, day: 2)])
-        #expect(HomeLayout.tomorrow(days)?.day == at(0, day: 1))
-        #expect(HomeLayout.tomorrow([]) == nil)
-    }
-
-    @Test func aListOpenedAtARowStartsThere() {
-        let shown = HomeLayout.from(.row(day: at(0), id: "Swimming"), in: days)
-        #expect(shown.first?.timed.map(\.id) == ["Swimming"])
-        #expect(shown.count == 3)
-    }
-
-    @Test func aListOpenedAtTheEndOfTodayKeepsTheDaysAfter() {
-        let over = Agenda.days([school, piano], now: at(21), count: 3, calendar: utc)
-        let shown = HomeLayout.from(.endOfToday, in: over)
-        #expect(shown.map(\.day) == over.map(\.day))
-        #expect(shown.first?.timed.isEmpty == true)
-        #expect(HomeLayout.from(nil, in: days) == days)
-    }
-}
-
-struct HomeOverlapOpeningTests {
-    @Test func aFinishedEventInsideOneStillOnGoesAboveTheOpeningPlace() {
+struct HomeOverlapTests {
+    @Test func aFinishedEventInsideOneStillOnLeavesItInTheList() {
         let fair = event("Fair", at(8), at(17))
         let call = event("Call", at(9), at(10))
         let day = Agenda.days([fair, call], now: at(11), count: 1, calendar: utc)
 
-        #expect(HomeLayout.scrollTarget(day) == .row(day: at(0), id: "Fair"))
-        #expect(HomeLayout.finished(day[0]).map(\.id) == ["Call"])
-        #expect(HomeLayout.unfinished(day[0]).map(\.id) == ["Fair"])
+        #expect(HomeLayout.ahead(day)[0].timed.map(\.id) == ["Fair"])
+    }
+}
+
+/// Home's one list (prototype layout): what is left of today, then the days
+/// after, tomorrow included; finished events leave it.
+struct HomeAheadTests {
+    private let school = event("School", at(8), at(9))
+    private let swim = event("Swimming", at(16), at(17))
+    private let bins = event("Bins", at(0), at(0, day: 1), allDay: true)
+    private let piano = event("Piano", at(9, day: 1), at(10, day: 1))
+    private let market = event("Market", at(10, day: 2), at(12, day: 2))
+
+    private func ahead(now: Date) -> [AgendaDay] {
+        HomeLayout.ahead(Agenda.days([school, swim, bins, piano, market], now: now, count: 3, calendar: utc))
+    }
+
+    @Test func finishedEventsLeaveToday() {
+        let today = ahead(now: at(14))[0]
+        #expect(today.timed.map(\.id) == ["Swimming"])
+        #expect(today.allDay.map(\.id) == ["Bins"])
+    }
+
+    @Test func tomorrowAndTheDaysAfterStay() {
+        #expect(ahead(now: at(14)).map(\.day) == [at(0), at(0, day: 1), at(0, day: 2)])
+        #expect(ahead(now: at(14))[1].timed.map(\.id) == ["Piano"])
+    }
+
+    @Test func theFreeCardSaysWhetherTodayIsDoneOrWasEmpty() {
+        #expect(HomeLayout.free(Agenda.days([school, swim], now: at(21), count: 1, calendar: utc)) == .done)
+        #expect(HomeLayout.free(Agenda.days([], now: at(14), count: 1, calendar: utc)) == .empty)
+        #expect(HomeLayout.free([]) == .empty)
+    }
+
+    /// A birthday or bin day is in the list under TODAY: the card names it
+    /// rather than say nothing is planned (#92 review).
+    @Test func theFreeCardNamesTodaysAllDayEvents() {
+        let bins = event("Bins", at(0), at(0, day: 1), allDay: true)
+        let fair = event("Fair", at(0), at(0, day: 1), allDay: true)
+        #expect(HomeLayout.free(Agenda.days([bins], now: at(9), count: 1, calendar: utc)) == .allDay("Bins", more: 0))
+        #expect(HomeLayout.free(Agenda.days([bins, fair, school], now: at(21), count: 1, calendar: utc)) == .allDay("Bins", more: 1))
+    }
+}
+
+/// The Today card names the event on now, or the next one today (#91).
+struct HomeTodayCardTests {
+    private let school = event("School", at(8), at(15))
+    private let swim = event("Swimming", at(16), at(17))
+    private let piano = event("Piano", at(9, day: 1), at(10, day: 1))
+
+    private func featured(now: Date) -> String? {
+        HomeLayout.today(Agenda.days([school, swim, piano], now: now, count: 2, calendar: utc))?.title
+    }
+
+    @Test func theEventOnNowComesFirst() {
+        #expect(featured(now: at(10)) == "School")
+    }
+
+    @Test func thenTheNextOneToday() {
+        #expect(featured(now: at(15, 30)) == "Swimming")
+    }
+
+    /// Tomorrow's events are the list's; the card is today's.
+    @Test func nothingLeftTodayNamesNothing() {
+        #expect(featured(now: at(18)) == nil)
+        #expect(HomeLayout.today([]) == nil)
+    }
+
+    /// With Даша picked, the family dinner is dimmed in the list: her own
+    /// swimming is the card's, and the dinner only when nothing of hers is left.
+    @Test func aPickedMembersOwnEventComesBeforeASharedOne() {
+        var dinner = event("Dinner", at(13), at(14))
+        dinner.isDimmed = true
+        #expect(HomeLayout.today(Agenda.days([dinner, swim], now: at(12), count: 1, calendar: utc))?.title == "Swimming")
+        #expect(HomeLayout.today(Agenda.days([dinner], now: at(12), count: 1, calendar: utc))?.title == "Dinner")
     }
 }

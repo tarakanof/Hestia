@@ -25,7 +25,7 @@ struct DialRail: View {
             rail.clock { now in
                 let time = DialPalette.time(now)
                 VStack(spacing: 2) {
-                    Text(time).rollingDigits(time).font(DialPalette.font(30))
+                    Text(time).rollingDigits(time).font(DialPalette.font(22))
                     Text(now.formatted(.appDateTime.weekday(.abbreviated).day()).uppercased())
                         .font(DialPalette.font(11, weight: .medium))
                         .foregroundColor(palette.dim)
@@ -52,25 +52,16 @@ private struct DialRailItem: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .medium))
-                    .frame(height: 30)
-                    // VoiceOver reads the label, not the symbol's name.
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(DialPalette.font(11, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .padding(.horizontal, 4)
-            .frame(width: PanelRail.width - 8, height: 78)
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .medium))
+                .frame(width: PanelRail.width - 12, height: PanelRail.itemHeight - 12)
             .foregroundColor(selected ? palette.ink : palette.dim)
             .background(Capsule(style: .continuous).fill(selected ? palette.track : Color.clear))
-            .frame(width: PanelRail.width, height: 92)
+            .frame(width: PanelRail.width, height: PanelRail.itemHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

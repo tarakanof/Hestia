@@ -2195,6 +2195,16 @@
         }
       }
     },
+    "Nothing planned today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На сегодня ничего"
+          }
+        }
+      }
+    },
     "Nothing planned these seven days" : {
       "localizations" : {
         "ru" : {

@@ -19,9 +19,9 @@ final class CalendarModel: ObservableObject {
     /// the iPad's calendars.
     var onSignedOut: (() -> Void)?
 
-    /// Days the agenda shows, from today: Home lists today and the four
+    /// Days the agenda shows, from today: Home lists today and the six
     /// days after it.
-    static let dayCount = 5
+    static let dayCount = 7
     /// After a failed read, try again this soon.
     static let retryAfter: TimeInterval = 60
 
