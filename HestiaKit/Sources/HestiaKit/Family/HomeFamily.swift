@@ -54,6 +54,13 @@ extension Family {
         var seen = Set<String>()
         return members.compactMap(\.toDoList).filter { seen.insert($0).inserted }
     }
+
+    /// The children's chore lists (big & simple with a list), each once, in
+    /// family order: the lists whose star helpers the panel follows (#65).
+    public var choreLists: [String] {
+        var seen = Set<String>()
+        return members.filter(\.hasChores).compactMap(\.toDoList).filter { seen.insert($0).inserted }
+    }
 }
 
 /// When an event is, in words a child reads: "in 2 hours", "tomorrow at

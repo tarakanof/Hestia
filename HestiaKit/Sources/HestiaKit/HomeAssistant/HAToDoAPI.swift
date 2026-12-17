@@ -43,20 +43,25 @@ public struct HAToDoItem: Equatable, Sendable, Identifiable {
     public let uid: String
     public let summary: String
     public var status: Status
+    /// When HA last saw it ticked (Local To-do keeps it, also after an
+    /// untick); nil when HA sent none or it didn't read. Today's stars count
+    /// from it (#65).
+    public var completed: Date?
     public var id: String { uid }
 
-    public init(uid: String, summary: String, status: Status) {
+    public init(uid: String, summary: String, status: Status, completed: Date? = nil) {
         self.uid = uid
         self.summary = summary
         self.status = status
+        self.completed = completed
     }
 
     public var isDone: Bool { status == .completed }
 
     /// `{"items": [{"uid", "summary", "status", …}]}`, the answer of
     /// `todo/item/list` and each `todo/item/subscribe` event. All or nothing:
-    /// one bad item drops the whole answer. Other fields (due, description)
-    /// are ignored.
+    /// one bad item drops the whole answer. A `completed` time that doesn't read
+    /// is left out, not the item. Other fields (due, description) are ignored.
     static func list(from json: JSONValue) throws -> [HAToDoItem] {
         guard let items = json["items"]?.array else { throw HALinkError.malformed }
         var seen: Set<String> = []
@@ -65,8 +70,18 @@ public struct HAToDoItem: Equatable, Sendable, Identifiable {
                   let summary = item["summary"]?.string,
                   let status = item["status"]?.string.flatMap(Status.init(rawValue:))
             else { throw HALinkError.malformed }
-            return HAToDoItem(uid: uid, summary: summary, status: status)
+            return HAToDoItem(uid: uid, summary: summary, status: status, completed: item["completed"]?.string.flatMap(time))
         }
+    }
+
+    /// An ISO 8601 date-time with its offset, with or without fractions.
+    static func time(_ text: String) -> Date? {
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        if let date = plain.date(from: text) { return date }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: text)
     }
 }
 

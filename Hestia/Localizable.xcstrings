@@ -234,6 +234,16 @@
         }
       }
     },
+    "+%lld today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld сегодня"
+          }
+        }
+      }
+    },
     "3 days" : {
       "localizations" : {
         "ru" : {
@@ -1361,6 +1371,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обзор"
+          }
+        }
+      }
+    },
+    "Goal reached!" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цель достигнута!"
+          }
+        }
+      }
+    },
+    "Goal reached: %@!" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цель достигнута: %@!"
           }
         }
       }
@@ -2992,6 +3022,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обычная"
+          }
+        }
+      }
+    },
+    "Stars" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звёзды"
           }
         }
       }

@@ -78,6 +78,16 @@ struct MemberTileTests {
         #expect(family.toDoLists == ["todo.semia", "todo.dasha"])
     }
 
+    /// Stars follow only the children's chore lists (#65): big & simple with
+    /// a list, each once, in family order.
+    @Test func theStarListsAreTheChildrensChoreLists() {
+        var sister = member("Sister", 4, list: "todo.semia")
+        sister.layout = .bigAndSimple
+        let twin = member("Twin", 5, list: "todo.dasha", layout: .bigAndSimple)
+        #expect(Family(members: [mum, dad, dasha, sister, twin]).choreLists == ["todo.dasha", "todo.semia"])
+        #expect(Family(members: [mum, dad]).choreLists.isEmpty)
+    }
+
     /// Settings › Family › member says chores with the bar need Big & simple.
     @Test func aListOnTheStandardPageNeedsTheHint() {
         #expect(mum.choresNeedBigLayout)

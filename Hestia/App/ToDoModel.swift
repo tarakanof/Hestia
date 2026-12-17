@@ -52,13 +52,21 @@ final class ToDoModel: ObservableObject {
     /// follows a list keys its task on it, so it follows again after a new
     /// sign-in (`follow` ends at the first update from an earlier one).
     @Published private(set) var generation = 0
+    /// Each child's star helpers as HA sent them last (#65), by their list,
+    /// while live.
+    @Published private var starStates: [String: [String: HAEntityState]] = [:]
 
     private let link: HAToDoLink
+    /// Where the star helpers come from; nil shows no stars.
+    private let starsLink: HAEntityLink?
+    /// What was logged last, so an update that changes nothing logs nothing.
+    private var loggedStars: [String: [Int]] = [:]
     /// The link found the panel signed out: Settings must catch up.
     private let onSignedOut: () -> Void
 
-    init(link: HAToDoLink, onSignedOut: @escaping () -> Void = {}) {
+    init(link: HAToDoLink, stars: HAEntityLink? = nil, onSignedOut: @escaping () -> Void = {}) {
         self.link = link
+        self.starsLink = stars
         self.onSignedOut = onSignedOut
     }
 
@@ -131,7 +139,9 @@ final class ToDoModel: ObservableObject {
                 // A tick that failed while the link was down is old news.
                 if !wasLive { problems[list] = nil }
                 let open = items.filter { !$0.isDone }.count
-                Log.toDo.notice("list \(wasLive ? "updated" : "live", privacy: .public): \(items.count, privacy: .public) items, \(open, privacy: .public) open")
+                // Ticked since 04:00 by HA's own times: shows they come through (#65).
+                let today = ChoreStars.today(items, shownTicks: [], now: Date(), calendar: .autoupdatingCurrent)
+                Log.toDo.notice("list \(wasLive ? "updated" : "live", privacy: .public): \(items.count, privacy: .public) items, \(open, privacy: .public) open, \(today, privacy: .public) ticked today")
             case .offline(.failed(let code)):
                 // Deleted, or no longer readable: its old items must not show.
                 lists[list] = ListState(items: [], connection: .missing)
@@ -151,15 +161,58 @@ final class ToDoModel: ObservableObject {
         }
     }
 
-    /// Follows several lists at once (every member's, from `RootView`), until
-    /// the calling task is cancelled.
-    func follow(lists: [String]) async {
+    /// Follows several lists at once (every member's, from `RootView`), and
+    /// the star helpers of `starLists` (the children's chore lists), until the
+    /// calling task is cancelled.
+    func follow(lists: [String], starLists: [String] = []) async {
         await withTaskGroup(of: Void.self) { group in
             for list in lists {
                 group.addTask { await self.follow(list) }
             }
+            for list in Set(starLists) {
+                group.addTask { await self.followStars(of: list) }
+            }
         }
     }
+
+    /// Follows one child's star helpers (#65) on the link the lists use. A
+    /// subscription of its own per child: one for all could pass the link's
+    /// cap on entities and leave a child without stars.
+    private func followStars(of list: String) async {
+        guard let starsLink, let helpers = StarHelpers(list: list) else { return }
+        let started = generation
+        starStates[list] = nil
+        for await update in await starsLink.subscribe(helpers.all) {
+            guard generation == started else { return }
+            switch update {
+            case .live(let states):
+                starStates[list] = states
+                // Numbers only, never the reward's text.
+                let stars = stars(for: list, now: Date(), calendar: .autoupdatingCurrent)
+                let numbers = [states.count] + (stars.map { [$0.banked, $0.today, $0.goal] } ?? [])
+                if numbers != loggedStars[list] {
+                    loggedStars[list] = numbers
+                    Log.toDo.notice("stars live: \(states.count, privacy: .public) of 4 helpers, \(numbers.dropFirst().map(String.init).joined(separator: " "), privacy: .public) (banked today goal)")
+                }
+            case .connecting, .offline, .refused, .signedOut:
+                // The lists' own follow tells Settings about a sign-out.
+                starStates[list] = nil
+            }
+        }
+    }
+
+    /// A child's stars: HA's banked count, goal and reward, and the chores
+    /// ticked since 04:00. Nil unless the list and its helpers are live.
+    func stars(for list: String, now: Date, calendar: Calendar) -> ChoreStars? {
+        guard let states = starStates[list], connection(of: list) == .live, let helpers = StarHelpers(list: list) else { return nil }
+        // Every tick shown over HA's items, answered or not: until HA's update
+        // brings the new time, the item carries its old one.
+        let shown = Set(ticks[list]?.keys.map { $0 } ?? [])
+        return ChoreStars(states: states, helpers: helpers, today: ChoreStars.today(
+            items(in: list), shownTicks: shown, now: now, calendar: calendar, rewardGiven: helpers.rewardGiven(in: states)
+        ))
+    }
+
 
     // MARK: Ticking
 
@@ -226,5 +279,7 @@ final class ToDoModel: ObservableObject {
         lists = [:]
         ticks = [:]
         problems = [:]
+        starStates = [:]
+        loggedStars = [:]
     }
 }

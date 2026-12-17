@@ -74,6 +74,8 @@ struct RootView: View {
         ))
         _toDo = StateObject(wrappedValue: ToDoModel(
             link: link,
+            // The children's star helpers (#65) come over the same link.
+            stars: link,
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
         _people = StateObject(wrappedValue: PeopleModel(
@@ -186,8 +188,11 @@ struct RootView: View {
         }
         // Every member's list, for as long as the panel runs: Home's chore
         // counts and the pages stay live, and a walk-by subscribes nothing new.
-        .task(id: ToDoFollowing(lists: panelSettings.settings.family.toDoLists, generation: toDo.generation)) {
-            await toDo.follow(lists: panelSettings.settings.family.toDoLists)
+        .task(id: ToDoFollowing(
+            lists: panelSettings.settings.family.toDoLists, starLists: panelSettings.settings.family.choreLists,
+            generation: toDo.generation
+        )) {
+            await toDo.follow(lists: panelSettings.settings.family.toDoLists, starLists: panelSettings.settings.family.choreLists)
         }
         .task(id: homeAssistant.status) {
             let signIn = homeAssistant.status
@@ -430,6 +435,8 @@ struct RootView: View {
 /// it again.
 private struct ToDoFollowing: Equatable {
     let lists: [String]
+    /// The children's chore lists, whose star helpers are followed (#65).
+    let starLists: [String]
     let generation: Int
 }
 
