@@ -49,6 +49,23 @@ private actor FakeToDoLink: HAToDoLink {
     func answerTick() { if !held.isEmpty { held.removeFirst().resume() } }
 }
 
+/// Plays HA's side of the star helpers' states (#65).
+private actor FakeStarsLink: HAEntityLink {
+    private(set) var subscribed: [[String]] = []
+    private var feed: AsyncStream<HAEntityFeed>.Continuation?
+
+    func states() async throws -> [HAEntityState] { [] }
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
+    func callService(_ call: HAServiceCall) async throws {}
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
+        subscribed.append(entityIDs)
+        let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
+        feed = continuation
+        return stream
+    }
+    func push(_ update: HAEntityFeed) { feed?.yield(update) }
+}
+
 private let milk = HAToDoItem(uid: "u1", summary: "Milk", status: .needsAction)
 private let bread = HAToDoItem(uid: "u2", summary: "Bread", status: .completed)
 
@@ -115,6 +132,43 @@ struct ToDoModelTests {
         await link.push(.offline(.unreachable), to: "todo.dasha")
         await eventually { model.connection(of: "todo.dasha") == .offline }
         #expect(model.liveItems(in: "todo.dasha") == nil)
+        following.cancel()
+    }
+
+    /// A child's stars (#65): HA's banked count, goal and reward, plus the
+    /// chores ticked since 04:00, while both the list and the helpers are live.
+    @Test func followsAChildsStarsWithTheirList() async {
+        let stars = FakeStarsLink()
+        let model = ToDoModel(link: link, stars: stars)
+        let following = Task { await model.follow(lists: ["todo.dasha", "todo.semia"]) }
+        await eventually { await stars.subscribed.count == 1 }
+        #expect(await stars.subscribed == [[
+            "counter.dasha_stars", "input_number.dasha_star_goal", "input_text.dasha_star_reward",
+            "counter.semia_stars", "input_number.semia_star_goal", "input_text.semia_star_reward",
+        ]])
+        let now = Date()
+        let fed = HAToDoItem(uid: "u3", summary: "Feed the cat", status: .completed, completed: now)
+        await eventually { await Set(link.subscribed) == ["todo.dasha", "todo.semia"] }
+        await link.push(.live([milk, fed]), to: "todo.dasha")
+        await eventually { model.connection(of: "todo.dasha") == .live }
+        #expect(model.stars(for: "todo.dasha", now: now, calendar: .current) == nil)
+
+        await stars.push(.live([
+            "counter.dasha_stars": HAEntityState(entityID: "counter.dasha_stars", state: "5", attributes: [:]),
+            "input_number.dasha_star_goal": HAEntityState(entityID: "input_number.dasha_star_goal", state: "20.0", attributes: [:]),
+            "input_text.dasha_star_reward": HAEntityState(entityID: "input_text.dasha_star_reward", state: "Кино", attributes: [:]),
+        ]))
+        await eventually { model.stars(for: "todo.dasha", now: now, calendar: .current) != nil }
+        #expect(model.stars(for: "todo.dasha", now: now, calendar: .current) == ChoreStars(banked: 5, today: 1, goal: 20, reward: "Кино"))
+        #expect(model.personToDo("todo.dasha", now: now).stars?.total == 6)
+        // A list without helpers has no stars.
+        await link.push(.live([bread]), to: "todo.semia")
+        await eventually { model.connection(of: "todo.semia") == .live }
+        #expect(model.stars(for: "todo.semia", now: now, calendar: .current) == nil)
+
+        // Helpers offline: no stars rather than stale ones.
+        await stars.push(.offline(.unreachable))
+        await eventually { model.stars(for: "todo.dasha", now: now, calendar: .current) == nil }
         following.cancel()
     }
 

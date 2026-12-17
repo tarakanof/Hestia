@@ -60,6 +60,7 @@ struct ThemeSnapshotTests {
         "frame-glance-members-0", "frame-glance-members-1", "frame-glance-members-4", "frame-glance-members-8",
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
         "rail-frame-today-members-long", "frame-glance-messages", "rail-frame-today-messages", "frame-person-big-now", "rail-frame-person-big",
+        "frame-person-big-stars", "frame-person-big-goal-reached", "rail-frame-today-picked-stars",
     ] + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
 
     /// Paper's and Dial's Home (#80): the family with chores left or all done,
@@ -83,7 +84,7 @@ struct ThemeSnapshotTests {
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
         loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = [],
-        sample: [CalendarEvent]? = nil, messages: [PanelMessage] = []
+        sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil
     ) -> AnyView {
         let shown = events ? sample ?? GlanceSample.events : []
         return AnyView(GlanceContent(
@@ -91,8 +92,8 @@ struct ThemeSnapshotTests {
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
             next: Agenda.next(shown, now: time), calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
-            family: FamilySample.family, members: members, countdowns: countdowns, openWeather: {},
-            messages: messages
+            family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
+            openWeather: {}, messages: messages
         ).environment(\.calendarScrolls, false))
     }
 
@@ -256,10 +257,11 @@ struct ThemeSnapshotTests {
     }
 
     private static func person(
-        _ theme: Theme, _ member: FamilyMember, items: [HAToDoItem] = FamilySample.items, at time: Date? = nil
+        _ theme: Theme, _ member: FamilyMember, items: [HAToDoItem] = FamilySample.items, at time: Date? = nil,
+        stars: ChoreStars? = nil
     ) -> AnyView {
         AnyView(
-            PersonPage(shown: FamilySample.person(member, now: time ?? now, calendar: .current, items: items), look: .of(theme))
+            PersonPage(shown: FamilySample.person(member, now: time ?? now, calendar: .current, items: items, stars: stars), look: .of(theme))
                 .environment(\.calendarScrolls, false)
         )
     }
@@ -473,6 +475,13 @@ struct ThemeSnapshotTests {
         ("rail-frame-today-messages", rail(.today, home(at: now, members: MemberSample.tiles(3), messages: Array(messages.prefix(1))))),
         ("frame-person-big-now", person(.frame, FamilySample.mila, at: duringSwimming)),
         ("rail-frame-person-big", rail(.today, person(.frame, FamilySample.mila))),
+        ("frame-person-big-stars", person(.frame, FamilySample.mila, stars: ChoreStars(banked: 12, today: 1, goal: 20, reward: "Cinema"))),
+        ("frame-person-big-goal-reached", person(.frame, FamilySample.mila, stars: ChoreStars(banked: 19, today: 2, goal: 20, reward: "Cinema"))),
+        ("rail-frame-today-picked-stars", rail(.today, home(
+            at: now, members: MemberSample.tiles(3), filter: FamilySample.mila.id,
+            chores: PersonToDo(items: FamilySample.items, status: nil, pending: [], canTick: true,
+                               stars: ChoreStars(banked: 6, today: 1, goal: 20, reward: "Cinema"))
+        ))),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
             ("Living room", ["climate.living"]),

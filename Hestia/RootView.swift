@@ -74,6 +74,8 @@ struct RootView: View {
         ))
         _toDo = StateObject(wrappedValue: ToDoModel(
             link: link,
+            // The children's star helpers (#65) come over the same link.
+            stars: link,
             onSignedOut: { [weak homeAssistant] in Task { await homeAssistant?.recheck() } }
         ))
         _people = StateObject(wrappedValue: PeopleModel(

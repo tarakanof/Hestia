@@ -190,6 +190,8 @@ struct PersonToDo {
     let status: String?
     let pending: Set<String>
     let canTick: Bool
+    /// A child's stars toward their goal (#65); nil without HA's helpers.
+    var stars: ChoreStars?
     var toggle: (String) -> Void = { _ in }
 }
 
@@ -332,18 +334,24 @@ struct PersonToDoList: View {
     let tint: Color
     let look: FamilyLook
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var celebrating = false
+    /// What is being celebrated, for a few seconds.
+    @State private var celebrating: Celebration.Kind?
     @State private var celebration = ChoreCelebration()
+    @State private var goalCelebration = StarGoalCelebration()
 
     private var progress: ChoreProgress { ChoreProgress(toDo.items) }
     private var reading: ChoreCelebration.Reading {
         .init(progress: progress, live: toDo.canTick, settled: toDo.pending.isEmpty)
+    }
+    private var starReading: StarGoalCelebration.Reading {
+        .init(stars: toDo.stars, live: toDo.canTick, settled: toDo.pending.isEmpty)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: big ? 10 : 4) {
             Text(big ? "Chores" : "To-do").font(look.text(big ? (compact ? 24 : 30) : 20, .bold))
                 .padding(.bottom, big ? 6 : 4)
+            if big, let stars = toDo.stars { StarGoalRow(stars: stars, compact: compact, tint: tint, look: look, reduceMotion: reduceMotion) }
             if big && progress.total > 0 { ChoreBar(progress: progress, tint: tint, look: look, reduceMotion: reduceMotion) }
             // A list longer than the page scrolls inside the card.
             ViewThatFits(in: .vertical) {
@@ -354,15 +362,26 @@ struct PersonToDoList: View {
         .padding(big && !compact ? 24 : 18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
-        .overlay { if celebrating { Celebration(tint: tint, look: look, reduceMotion: reduceMotion) } }
+        .overlay { if let celebrating { Celebration(kind: celebrating, tint: tint, look: look, reduceMotion: reduceMotion) } }
         .onChange(of: reading) { [reading] new in
             guard big, celebration.update(from: reading, to: new) else { return }
             Log.toDo.notice("chores: all done, celebrating")
-            celebrating = true
-            Task {
-                try? await Task.sleep(nanoseconds: 3_500_000_000)
-                celebrating = false
-            }
+            celebrate(.allDone)
+        }
+        .onChange(of: starReading) { [starReading] new in
+            guard big, goalCelebration.update(from: starReading, to: new) else { return }
+            Log.toDo.notice("stars: goal reached, celebrating")
+            // The goal outshines the last chore of the day.
+            celebrate(.goal(new.stars?.reward))
+        }
+    }
+
+    private func celebrate(_ kind: Celebration.Kind) {
+        if case .goal = celebrating { return }
+        celebrating = kind
+        Task {
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            if celebrating == kind { celebrating = nil }
         }
     }
 
@@ -426,9 +445,17 @@ private struct ChoreBar: View {
     }
 }
 
-/// Shown for a few seconds when the last chore is ticked. Under Reduce
-/// Motion it is a still card; otherwise the stars burst and settle.
+/// Shown for a few seconds when the last chore is ticked, or a tick reaches
+/// the stars' goal (#65). Under Reduce Motion it is a still card; otherwise
+/// the stars burst and settle.
 private struct Celebration: View {
+    enum Kind: Equatable {
+        case allDone
+        /// The goal reached, with its reward when the parent set one.
+        case goal(String?)
+    }
+
+    let kind: Kind
     let tint: Color
     let look: FamilyLook
     let reduceMotion: Bool
@@ -451,13 +478,106 @@ private struct Celebration: View {
             }
             VStack(spacing: 12) {
                 Image(systemName: "star.fill").font(.system(size: 64)).foregroundColor(tint)
-                Text("All done!").font(look.title(40))
+                title.font(look.title(40)).multilineTextAlignment(.center).padding(.horizontal, 16)
             }
             .scaleEffect(reduceMotion || burst ? 1 : 0.6)
         }
         .onAppear { withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.6)) { burst = true } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("All done!"))
+        .accessibilityLabel(title)
+    }
+
+    private var title: Text {
+        switch kind {
+        case .allDone: Text("All done!")
+        case .goal(let reward?): Text("Goal reached: \(reward)!")
+        case .goal(nil): Text("Goal reached!")
+        }
+    }
+}
+
+/// A child's stars toward their goal (#65): the count in gold with the
+/// reward and a bar, today's new stars under it; once reached, a card in
+/// their colour that stays until a parent resets the count in Home Assistant.
+private struct StarGoalRow: View {
+    let stars: ChoreStars
+    /// Home's narrower column.
+    let compact: Bool
+    let tint: Color
+    let look: FamilyLook
+    let reduceMotion: Bool
+
+    static let gold = Color(red: 0.96, green: 0.69, blue: 0.11)
+
+    var body: some View {
+        Group {
+            if stars.reached { reached } else { counting }
+        }
+        .padding(.bottom, compact ? 4 : 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Stars"))
+        .accessibilityValue(value)
+    }
+
+    private var counting: some View {
+        HStack(alignment: .center, spacing: compact ? 10 : 14) {
+            Image(systemName: "star.fill")
+                .font(.system(size: compact ? 26 : 34))
+                .foregroundColor(Self.gold)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: "\(stars.total) / \(stars.goal)")
+                        .font(look.text(compact ? 20 : 26, .bold)).monospacedDigit()
+                    if stars.today > 0 {
+                        Text("+\(stars.today) today")
+                            .font(look.text(compact ? 13 : 16, .semibold)).foregroundColor(look.mute)
+                    }
+                    Spacer(minLength: 6)
+                    if let reward = stars.reward {
+                        Text(reward)
+                            .font(look.text(compact ? 15 : 20, .bold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                GeometryReader { box in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Self.gold.opacity(0.22))
+                        Capsule().fill(Self.gold)
+                            .frame(width: box.size.width * stars.fraction)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: stars.fraction)
+                    }
+                }
+                .frame(height: compact ? 8 : 12)
+            }
+        }
+    }
+
+    private var reached: some View {
+        HStack(spacing: compact ? 10 : 14) {
+            Image(systemName: "star.circle.fill")
+                .font(.system(size: compact ? 28 : 38))
+                .foregroundColor(Self.gold)
+            VStack(alignment: .leading, spacing: 2) {
+                Group {
+                    if let reward = stars.reward { Text("Goal reached: \(reward)!") } else { Text("Goal reached!") }
+                }
+                .font(look.text(compact ? 17 : 22, .heavy))
+                .lineLimit(2).minimumScaleFactor(0.7)
+                Text(verbatim: "\(stars.total) / \(stars.goal)")
+                    .font(look.text(compact ? 13 : 16, .semibold)).monospacedDigit().opacity(0.85)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, compact ? 12 : 16)
+        .padding(.vertical, compact ? 8 : 12)
+        .background(tint, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var value: Text {
+        let count = Text("\(stars.total) of \(stars.goal)")
+        guard let reward = stars.reward else { return count }
+        return count + Text(verbatim: ", \(reward)")
     }
 }
 
@@ -477,7 +597,7 @@ struct PersonScreen: View {
                 member: member,
                 days: PersonAgenda.days(calendar.events, member: member, family: family, now: context.date, calendar: calendar.calendar),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
-                toDo: member.toDoList.map(toDo.personToDo),
+                toDo: member.toDoList.map { toDo.personToDo($0, now: context.date) },
                 close: close
             ), look: .of(theme))
         }
@@ -488,13 +608,14 @@ struct PersonScreen: View {
 extension ToDoModel {
     /// A list as a page shows it: its items, why it can't be ticked, ticks
     /// on their way.
-    func personToDo(_ list: String) -> PersonToDo {
+    func personToDo(_ list: String, now: Date = Date()) -> PersonToDo {
         let items = items(in: list)
         return PersonToDo(
             items: items,
             status: statusMessage(in: list),
             pending: Set(items.map(\.uid).filter { isPending($0, in: list) }),
             canTick: connection(of: list) == .live,
+            stars: stars(for: list, now: now, calendar: .autoupdatingCurrent),
             toggle: { uid in Task { await self.toggle(uid, in: list) } }
         )
     }
@@ -532,7 +653,7 @@ enum FamilySample {
 
     static func person(
         _ member: FamilyMember, now: Date = .now, calendar: Calendar = .autoupdatingCurrent,
-        items: [HAToDoItem] = FamilySample.items
+        items: [HAToDoItem] = FamilySample.items, stars: ChoreStars? = nil
     ) -> PersonShown {
         let range = PersonAgenda.range(for: member.layout, now: now, calendar: calendar)
         let events = SampleEvents.events(in: range, now: now, calendar: calendar)
@@ -540,7 +661,7 @@ enum FamilySample {
             member: member,
             days: PersonAgenda.days(events, member: member, family: family, now: now, calendar: calendar),
             now: now, calendar: calendar, access: .granted,
-            toDo: PersonToDo(items: items, status: nil, pending: [], canTick: true)
+            toDo: PersonToDo(items: items, status: nil, pending: [], canTick: true, stars: stars)
         )
     }
 }

@@ -173,6 +173,12 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   plain to-do list, and Settings says so. A chore's schedule line (its HA description) is
   never read or shown; Home Assistant reopens the done chores
   (`docs/chores.md`).
+  **Stars** (#65): each chore ticked earns a star toward one **goal** (a number
+  of stars and a reward) a parent sets in Home Assistant. HA banks the day's
+  ticked chores into a counter at 04:00; the panel adds the chores ticked since
+  (`ChoreStars`, `StarHelpers` in HestiaKit). Helpers are found by the list's
+  name: `counter.<name>_stars`, `input_number.<name>_star_goal`,
+  `input_text.<name>_star_reward`.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. They stay on the Calendar, faded, while a
   member's chip is on; calendars that are neither the member's nor shared

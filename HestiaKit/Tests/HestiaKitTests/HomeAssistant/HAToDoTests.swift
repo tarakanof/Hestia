@@ -33,6 +33,25 @@ struct HAToDoTests {
         #expect(!String(describing: items).contains(line))
     }
 
+    /// When an item was ticked: today's stars count from it (#65).
+    @Test(arguments: ["2026-12-17T07:59:46.526081+00:00", "2026-12-17T07:59:46+00:00", "2026-12-17T08:59:46+01:00"])
+    func readsWhenAnItemWasCompleted(_ time: String) throws {
+        let items = try HAToDoItem.list(from: JSONValue(text: """
+            {"items": [{"uid": "u1", "summary": "Feed the cat", "status": "completed", "completed": "\(time)"}]}
+            """)!)
+        let expected = Date(timeIntervalSince1970: 1_797_494_386)
+        #expect(abs(try #require(items.first?.completed).timeIntervalSince(expected)) < 1)
+    }
+
+    /// A time that doesn't read is no time: the item still shows, without a star today.
+    @Test(arguments: [#""garbage""#, "7", "null", #""""#])
+    func ignoresACompletedTimeThatDoesntRead(_ value: String) throws {
+        let items = try HAToDoItem.list(from: JSONValue(text: """
+            {"items": [{"uid": "u1", "summary": "Feed the cat", "status": "completed", "completed": \(value)}]}
+            """)!)
+        #expect(items == [HAToDoItem(uid: "u1", summary: "Feed the cat", status: .completed)])
+    }
+
     @Test(arguments: [
         #"{"items": {"uid": "u1"}}"#,
         #"{"items": null}"#,

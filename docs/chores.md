@@ -43,3 +43,52 @@ does.
 
 The bar shows done ÷ all items on the list, so a chore done earlier in its
 week counts as done until HA reopens it.
+
+## Stars toward a goal
+
+Each chore ticked earns one star, and stars add up over days toward one
+reward a parent sets, such as «Кино» for 20 stars (#65). Her chores card shows
+the stars in gold: the count over the goal, the reward, a bar, and how many
+she earned today. Once she reaches the goal, a card in her colour says «Цель
+достигнута: Кино!»; ticking the chore that gets her there also plays the
+celebration. Stars keep counting past the goal until a parent resets them.
+
+Home Assistant keeps the stars in three helpers, named after her list
+(`todo.dasha`):
+
+| Helper | Entity | What it holds |
+|---|---|---|
+| «Даша: звёзды» | `counter.dasha_stars` | the stars banked so far |
+| «Даша: цель (звёзд)» | `input_number.dasha_star_goal` | how many stars the reward needs |
+| «Даша: награда» | `input_text.dasha_star_reward` | the reward's name (may be empty) |
+
+Without the counter and the goal, the panel shows no stars. Another child
+gets stars by adding the same three helpers with their list's name, e.g.
+`counter.misha_stars` for `todo.misha`, and a copy of the chores automation
+for their list.
+
+### How stars are counted
+
+- A chore ticked today shows as a star on the panel at once, wherever it was
+  ticked (panel or phone). Unticking it today takes the star back.
+- Every day at 04:00, before reopening chores, the automation «Даша: chores
+  come back (Hestia)» adds the chores completed since 04:00 the day before to
+  «Даша: звёзды». A chore ticked on an earlier day keeps its star even if it
+  is unticked later.
+- If Home Assistant is down at 04:00, that day's stars are not banked.
+
+### Set the goal and the reward
+
+1. Open the Home Assistant app and go to **Settings › Devices & services ›
+   Helpers**.
+2. Tap «Даша: цель (звёзд)», type the number of stars, e.g. `20`, and press
+   Return.
+3. Tap «Даша: награда», type the reward, e.g. `Кино`, and press Return.
+   The panel shows both at once.
+
+### Reset the stars after the reward
+
+1. In **Settings › Devices & services › Helpers**, tap «Даша: звёзды».
+2. Tap the reset button (the circular arrow). The count goes back to 0, and
+   the panel shows the new count at once. Change the goal and reward then if
+   the next reward is different.
