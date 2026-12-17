@@ -2,78 +2,101 @@ import HestiaKit
 import SwiftUI
 
 /// Home Assistant's messages on Frame's Home, newest first, each until someone
-/// taps Done (#90). A new one slides in from the top; Done fades it away.
-/// `GlanceContent` animates the changes, so the first card and the last glide too.
+/// taps Done (#90): one navy card with a row per message, as the source shows
+/// its appliances (#94). A new one slides in from the top; Done fades it away.
+/// `GlanceContent` animates the changes, so the first row and the last glide too.
 struct HomeMessages: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let messages: [PanelMessage]
-    /// How many cards fit; the rest are counted under them.
+    /// How many rows fit; the rest are counted under them.
     let shown: Int
     let now: Date
     let calendar: Calendar
     let dismiss: (UUID) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(messages.prefix(shown)) { message in
-                HomeMessageCard(message: message, now: now, calendar: calendar) { dismiss(message.id) }
-                    .transition(.asymmetric(
-                        insertion: reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)),
-                        removal: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92))
-                    ))
+        let rows = Array(messages.prefix(shown))
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, message in
+                VStack(spacing: 0) {
+                    if index > 0 { Rectangle().fill(Frame.navyLine).frame(height: 1) }
+                    HomeMessageCard(message: message, now: now, calendar: calendar) { dismiss(message.id) }
+                }
+                .transition(.asymmetric(
+                    insertion: reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)),
+                    removal: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92))
+                ))
             }
             if messages.count > shown {
                 Text("More messages: \(messages.count - shown)")
-                    .font(Frame.text(14, weight: .semibold))
-                    .foregroundColor(Frame.mute)
-                    .padding(.leading, 6)
+                    .font(Frame.text(13, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.7))
+                    .padding(.top, 2)
+                    .padding(.bottom, 10)
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .background(Frame.navy, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
-/// One message: its title, text and time, and a Done big enough for a child.
+/// One message: a bell in a lavender disc, the title, the text and the time,
+/// and Done. The pill is the source's size; it takes touches 60 pt around, a
+/// child's target.
 struct HomeMessageCard: View {
     let message: PanelMessage
     let now: Date
     let calendar: Calendar
     let done: () -> Void
 
+    /// Around the pill, so the touch area is 60 pt tall.
+    private static let reach: CGFloat = 12
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let title = message.title {
-                    Text(verbatim: title)
-                        .font(Frame.text(19, weight: .heavy))
-                        .lineLimit(2)
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "bell.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Frame.navy)
+                .frame(width: 36, height: 36)
+                .background(Frame.lavender, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: message.title ?? message.message)
+                    .font(Frame.text(16, weight: .heavy))
+                    .lineLimit(2)
+                Group {
+                    if message.title != nil {
+                        Text(verbatim: message.message + " · " + time)
+                    } else {
+                        Text(verbatim: time)
+                    }
                 }
-                Text(verbatim: message.message)
-                    .font(Frame.text(message.title == nil ? 19 : 17, weight: message.title == nil ? .heavy : .medium))
-                    .lineLimit(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: time)
-                    .font(Frame.text(13, weight: .semibold))
-                    .opacity(0.65)
+                .font(Frame.text(13, weight: .regular))
+                .opacity(0.8)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: done) {
                 Text("Done")
-                    .font(Frame.text(16, weight: .heavy))
-                    .padding(.horizontal, 16)
-                    .frame(minWidth: 60, minHeight: 60)
-                    .background(Frame.ink, in: Capsule())
-                    .foregroundColor(Frame.card)
+                    .font(Frame.text(14, weight: .heavy))
+                    .padding(.horizontal, 18)
+                    .frame(height: 60 - 2 * Self.reach)
+                    .background(Frame.navyRaised, in: Capsule())
+                    .padding(Self.reach)
+                    .contentShape(Rectangle())
+                    // On Glance the waking touch takes it: Active replaces
+                    // Glance before the button sees the touch end (#90 review).
+                    .background(GeometryReader { box in
+                        Color.clear.preference(key: MessageDoneFrames.self, value: [message.id: box.frame(in: .global)])
+                    })
+                    .padding(-Self.reach)
             }
             .buttonStyle(.plain)
-            // On Glance the waking touch takes it: Active replaces Glance
-            // before the button sees the touch end (#90 review).
-            .background(GeometryReader { box in
-                Color.clear.preference(key: MessageDoneFrames.self, value: [message.id: box.frame(in: .global)])
-            })
         }
-        .padding(16)
-        .foregroundColor(Frame.ink)
-        .background(Frame.lit, in: RoundedRectangle(cornerRadius: 22))
+        .padding(.vertical, 12)
+        .foregroundColor(.white)
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Done"), done)
     }

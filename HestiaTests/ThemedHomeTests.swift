@@ -22,18 +22,27 @@ struct ThemedHomeTests {
             #expect(frames.count == count, "\(theme) at \(size.width)")
             #expect(Set(frames.keys) == Set(tiles.map(\.id)))
             for frame in frames.values {
-                // A child's target, wholly on the screen.
-                #expect(frame.width >= 60 && frame.height >= 60)
-                // One slim row (#84).
-                #expect(frame.height <= 68)
+                if theme == .frame {
+                    // The source's people rows on the top right (#94): up
+                    // to four share the header, roomy with fewer.
+                    #expect(frame.width >= 60 && frame.height >= 36)
+                    #expect(frame.height <= HomePeople.roomy)
+                    #expect(frame.maxY <= GlanceContent.headerHeight + 20)
+                    if count <= 3 { #expect(frame.height >= HomePeople.roomy) }
+                } else {
+                    // A child's target, wholly on the screen.
+                    #expect(frame.width >= 60 && frame.height >= 60)
+                    // One slim row (#84).
+                    #expect(frame.height <= 68)
+                }
                 #expect(frame.minX >= 0 && frame.maxX <= size.width)
                 #expect(frame.minY >= 0 && frame.maxY <= size.height)
             }
         }
     }
 
-    /// A long name shrinks or truncates in its chip; it never pushes the
-    /// chip off the column or the screen (#92 review).
+    /// A long name shrinks or truncates in its button; it never pushes the
+    /// button off the column or the screen (#92 review).
     @Test(arguments: Theme.allCases)
     func aLongNameStaysOnTheScreen(theme: Theme) async throws {
         var members = MemberSample.tiles(2).map(\.member)

@@ -131,28 +131,59 @@ struct MemberButton: View {
     }
 }
 
-/// Frame's name filter on Home's top right (#91): a chip per member. One tap
-/// shows only their events (again: everyone), a long press opens their page.
-/// Each chip is 60 pt tall, a child's target, and reports where it is so the
-/// touch that wakes Glance picks it too.
-struct HomeNameFilter: View {
+/// Frame's people on Home's top right (#91), listed as the source lists them
+/// (#94): a row per member with their picture, name and where they are. One
+/// tap shows only their events (again: everyone), a long press opens their
+/// page. The rows share the header's height, and each reports where it is so
+/// the touch that wakes Glance picks it too.
+struct HomePeople: View {
     let tiles: [MemberTile]
     let selected: UUID?
     let tap: (UUID) -> Void
     var open: (UUID) -> Void = { _ in }
+    /// The header's height, which the rows share.
+    var height: CGFloat = 150
+
+    /// The source's column, a little wider for longer names.
+    static let width: CGFloat = 196
+    /// Up to this many rows stack in one column; more go in two.
+    static let oneColumn = 4
+    /// A row's height when there is room for it.
+    static let roomy: CGFloat = 50
 
     var body: some View {
-        ChipFlow(spacing: 10) {
-            ForEach(tiles) { tile in
-                HomeNameChip(tile: tile, selected: selected == tile.id, tap: { tap(tile.id) }, open: { open(tile.id) })
+        let columns = Self.columns(tiles.count)
+        let row = Self.rowHeight(count: tiles.count, in: height)
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(0..<columns, id: \.self) { column in
+                VStack(spacing: 0) {
+                    ForEach(Array(tiles.enumerated()).filter { $0.offset % columns == column }, id: \.element.id) { _, tile in
+                        HomePersonRow(
+                            tile: tile, selected: selected == tile.id, height: row, showsPlace: columns == 1,
+                            tap: { tap(tile.id) }, open: { open(tile.id) }
+                        )
+                    }
+                }
             }
         }
+        .frame(width: Self.width, alignment: .topLeading)
+    }
+
+    static func columns(_ count: Int) -> Int { count > oneColumn ? 2 : 1 }
+
+    /// Each row's height: roomy when they fit, else an even share of the header.
+    static func rowHeight(count: Int, in height: CGFloat) -> CGFloat {
+        let rows = (count + columns(count) - 1) / columns(count)
+        guard rows > 0 else { return roomy }
+        return min(roomy, height / CGFloat(rows))
     }
 }
 
-private struct HomeNameChip: View {
+private struct HomePersonRow: View {
     let tile: MemberTile
     let selected: Bool
+    let height: CGFloat
+    let showsPlace: Bool
     let tap: () -> Void
     let open: () -> Void
     @State private var pressed = false
@@ -171,7 +202,7 @@ private struct HomeNameChip: View {
                 Color.clear.preference(key: MemberFrames.self, value: [tile.id: box.frame(in: .global)])
             })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: member.name))
+            .accessibilityLabel(Text(verbatim: accessibilityText))
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityHint(Text("Shows only their calendars. Touch and hold for their page."))
             .accessibilityAction(.default, tap)
@@ -179,83 +210,41 @@ private struct HomeNameChip: View {
     }
 
     private var face: some View {
-        HStack(spacing: 10) {
-            MemberPicture(member: member, size: 44)
+        let picture = min(30, height - 10)
+        return HStack(spacing: 10) {
+            MemberPicture(member: member, size: picture)
                 .overlay(alignment: .topTrailing) {
                     if let chores = tile.chores {
-                        ChoresBadge(chores: chores, tint: member.swatch, look: look, size: 22)
-                            .offset(x: 7, y: -5)
+                        ChoresBadge(chores: chores, tint: member.swatch, look: look, size: max(picture * 0.6, 15))
+                            .offset(x: picture * 0.25, y: -picture * 0.15)
                     }
                 }
             Text(verbatim: member.name)
-                .font(Frame.text(19, weight: .heavy))
+                .font(Frame.text(height < 40 ? 15 : 17, weight: .heavy))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.trailing, 10)
+                .layoutPriority(1)
+            Spacer(minLength: 4)
+            if showsPlace, let place = tile.place {
+                Text(verbatim: place.shortLabel)
+                    .font(Frame.text(13, weight: .regular))
+                    .opacity(0.8)
+                    .lineLimit(1)
+            }
         }
-        .padding(8)
-        .frame(minHeight: FamilyStrip.height - 4)
+        .padding(.leading, max((height - picture) / 2, 4))
+        .padding(.trailing, 12)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
         .foregroundColor(selected ? .white : Frame.ink)
-        .background(selected ? member.swatch : Frame.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(member.swatch, lineWidth: selected ? 0 : 2))
-        .contentShape(Capsule())
-    }
-}
-
-/// Lays chips out in rows, wrapping when the next one doesn't fit.
-struct ChipFlow: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(for: subviews, width: proposal.width ?? .infinity)
-        let width = rows.map(\.width).max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: proposal.width ?? width, height: height)
+        .background(selected ? member.swatch : Color.clear, in: Capsule())
+        .contentShape(Rectangle())
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(for: subviews, width: bounds.width) {
-            var x = bounds.minX
-            for index in row.indices {
-                let size = Self.size(of: subviews[index], width: bounds.width)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func rows(for subviews: Subviews, width: CGFloat) -> [Row] {
-        var rows: [Row] = []
-        var row = Row()
-        for index in subviews.indices {
-            let size = Self.size(of: subviews[index], width: width)
-            let wider = row.indices.isEmpty ? size.width : row.width + spacing + size.width
-            if !row.indices.isEmpty && wider > width {
-                rows.append(row)
-                row = Row()
-            }
-            row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
-            row.height = max(row.height, size.height)
-            row.indices.append(index)
-        }
-        if !row.indices.isEmpty { rows.append(row) }
-        return rows
-    }
-
-    /// A chip at its own width, but never wider than the row: a long name
-    /// shrinks or truncates instead of running off the column (#92 review).
-    private static func size(of subview: LayoutSubview, width: CGFloat) -> CGSize {
-        let room = width.isFinite ? width : nil
-        let size = subview.sizeThatFits(ProposedViewSize(width: room, height: nil))
-        return CGSize(width: min(size.width, room ?? size.width), height: size.height)
+    private var accessibilityText: String {
+        var parts = [member.name]
+        if let place = tile.place { parts.append(place.label) }
+        if let chores = tile.chores { parts.append(ChoresBadge.spoken(chores)) }
+        return parts.joined(separator: ", ")
     }
 }
 

@@ -3,6 +3,35 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home at the source's measurements (#94)
+
+Side by side at the wall iPad's 1024 × 768, Home was the source (ha-frame-starter)
+zoomed in about 1.2×, with big name chips in the body and an empty right column.
+Now it takes the source's measurements and keeps the owner's layout (#91).
+
+- Summary: the people are a column in the header's top right, as the source lists
+  them: picture, name, where they are. A tap filters Home, and a long press opens
+  their page. The header has two rules, one under the clock and weather and one
+  under the people. The days keep the source's 533 pt width beside a 377 pt right
+  column: the Countdown card in the source's style, then Home Assistant's
+  messages as one navy card with a row and a Done each. Clock 120, temperature
+  78, smaller hours, Today card, day headers and rows.
+- Files changed: `GlanceScreen.swift`, `FamilyHome.swift` (`HomePeople` replaces
+  the chips and `ChipFlow`), `HomeParts.swift`, `HomeMessages.swift`,
+  `CountdownCard.swift`, `WeatherParts.swift` (credit size), `Frame.swift` (navy
+  colours sampled from the source), `ThemedHomeTests.swift`.
+- Tests run: `./scripts/check.sh` green (621 HestiaKit, 214 app); snapshots
+  side by side with the source at 1024 × 768; simulator with the owner's data in
+  Russian.
+- Risks: Frame's people rows are 50 pt with up to three members, and share the
+  header with more (37 pt at four, two columns from five, place hidden). They are
+  no longer the 60 pt child target, which the top right of a wall panel never was.
+  Paper and Dial keep their 60 pt strip.
+- Next action: the owner's look on the wall iPad, then merge.
+- Follow-ups: the source's door, windows, bins and media cards need Home
+  Assistant entities this house mostly doesn't have (it has media players).
+- Docs updated: this file.
+
 ## Home Assistant's messages on Home (#90)
 
 A message HA sends the panel (`notify.send_message` with the panel's notify

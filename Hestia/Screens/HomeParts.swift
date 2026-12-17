@@ -14,24 +14,25 @@ struct HomeWeather: View {
     let age: WeatherRefresh.Age?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 14) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 12) {
                 // Smaller than the clock and toned by the weather, so the two
                 // don't read as one number (#84).
                 Text(degrees(report.now.temperature))
-                    .font(Frame.number(64))
+                    .font(Frame.number(78))
                     .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
                         ? Frame.warmNumber : Frame.coldNumber)
                     .lineLimit(1)
                     .fixedSize()
-                VStack(alignment: .leading, spacing: 3) {
-                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 15)
+                VStack(alignment: .leading, spacing: 2) {
+                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 13)
+                        .foregroundColor(Frame.ink)
                     Text(highLowText(today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: nil))
-                        .font(Frame.text(15, weight: .regular))
+                        .font(Frame.text(14, weight: .regular))
                     if let feels = report.now.feelsLike {
-                        Text("Feels \(degrees(feels))").font(Frame.text(14, weight: .regular))
+                        Text("Feels \(degrees(feels))").font(Frame.text(12, weight: .regular))
                     }
-                    WeatherAgeMark(age: age, size: 12)
+                    WeatherAgeMark(age: age, size: 11)
                 }
                 .foregroundColor(Frame.mute)
                 .lineLimit(1)
@@ -39,14 +40,14 @@ struct HomeWeather: View {
                 // room (a long condition in Russian beside the rail).
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
+                .padding(.top, 8)
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 4) {
-                    WeatherNoteView(note: WeatherNote(report, now: now), size: 28)
+                VStack(alignment: .trailing, spacing: 2) {
+                    WeatherNoteView(note: WeatherNote(report, now: now), size: 23)
                     // The source's credit goes wherever its data shows.
-                    WeatherAttributionView(report: report)
+                    WeatherAttributionView(report: report, size: 9)
                 }
-                .padding(.top, 6)
+                .padding(.top, 4)
             }
             HomeHourStrip(columns: HomeLayout.columns(report.hours(from: now, count: 12), step: 2, count: 6))
         }
@@ -61,18 +62,18 @@ struct HomeHourStrip: View {
     var body: some View {
         HStack(spacing: 4) {
             ForEach(columns, id: \.date) { column in
-                VStack(spacing: 3) {
-                    Text(hourText(column.date)).font(Frame.caps(12)).lineLimit(1).minimumScaleFactor(0.7)
+                VStack(spacing: 1) {
+                    Text(hourText(column.date)).font(Frame.caps(10)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: column.condition.symbol(daylight: column.isDaylight))
-                        .font(.system(size: 18))
+                        .font(.system(size: 14))
                         .foregroundColor(column.isWet ? Frame.rain : Frame.ink)
-                        .frame(height: 22)
-                    Text(degrees(column.temperature)).font(Frame.caps(14))
+                        .frame(height: 18)
+                    Text(degrees(column.temperature)).font(Frame.caps(12))
                     Text(verbatim: column.isWet ? column.precipitationChance.map(percent) ?? " " : " ")
-                        .font(Frame.text(11, weight: .bold))
+                        .font(Frame.text(9.5, weight: .bold))
                         .foregroundColor(Frame.rain)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 3)
                 .frame(maxWidth: .infinity)
                 .background(column.isWet ? Frame.rainFill.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
             }
@@ -169,7 +170,7 @@ struct HomeEventCard: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top, spacing: 12) {
                 Text(Self.lead(event, now: now, calendar: calendar))
-                    .font(Frame.serif(26))
+                    .font(Frame.serif(20))
                     .opacity(0.92)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
@@ -181,25 +182,25 @@ struct HomeEventCard: View {
                 }
             }
             Text(event.title)
-                .font(Frame.serif(46).italic())
+                .font(Frame.serif(36).italic())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(detailText)
-                .font(Frame.text(16, weight: .medium))
+                .font(Frame.text(14, weight: .medium))
                 .opacity(0.92)
                 .lineLimit(1)
             HomeTimelineView(
                 timeline: HomeLayout.cardTimeline(days, now: now, calendar: calendar),
                 featured: event.id, tint: .white
             )
-            .padding(.top, 12)
+            .padding(.top, 10)
         }
         .foregroundColor(.white)
-        .padding(.horizontal, 24)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(event.color.color, in: RoundedRectangle(cornerRadius: 22))
+        .background(event.color.color, in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// "Now, 20 min left", "In 40 min", "Tomorrow, 12:00", or the weekday and time.
@@ -246,7 +247,7 @@ struct HomeFreeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             headline
-                .font(Frame.serif(40).italic())
+                .font(Frame.serif(34).italic())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             if case .allDay(_, let more) = HomeLayout.free(days) {
@@ -254,13 +255,13 @@ struct HomeFreeCard: View {
                     Text("ALL DAY")
                     if more > 0 { Text(verbatim: "+\(more)") }
                 }
-                .font(Frame.text(14, weight: .bold))
+                .font(Frame.text(12, weight: .bold))
                 .tracking(1.2)
                 .opacity(0.85)
             }
             if let next {
                 Text(verbatim: HomeEventCard.lead(next, now: now, calendar: calendar) + " · " + next.title)
-                    .font(Frame.text(16, weight: .medium))
+                    .font(Frame.text(14, weight: .medium))
                     .opacity(0.85)
                     .lineLimit(1)
             }
@@ -268,14 +269,14 @@ struct HomeFreeCard: View {
                 timeline: HomeLayout.timeline(today, now: now, calendar: calendar),
                 featured: nil, tint: .white
             )
-            .padding(.top, 12)
+            .padding(.top, 10)
         }
         .foregroundColor(.white)
-        .padding(.horizontal, 24)
-        .padding(.top, 16)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Frame.deep, in: RoundedRectangle(cornerRadius: 22))
+        .background(Frame.deep, in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Today's all-day event when it has one, so the card never says
@@ -296,14 +297,14 @@ private struct AllDayTag: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Circle().strokeBorder(lineWidth: 2).frame(width: 13, height: 13)
-            Text(title).font(Frame.text(14)).lineLimit(1)
+            Circle().strokeBorder(lineWidth: 2).frame(width: 11, height: 11)
+            Text(title).font(Frame.text(12)).lineLimit(1)
             if more > 0 {
-                Text(verbatim: "+\(more)").font(Frame.text(14, weight: .semibold)).opacity(0.8)
+                Text(verbatim: "+\(more)").font(Frame.text(12, weight: .semibold)).opacity(0.8)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
         .background(Color.white.opacity(0.2), in: Capsule())
         .frame(maxWidth: 260, alignment: .trailing)
     }
@@ -319,7 +320,7 @@ struct HomeTimelineView: View {
     /// Room at each end, so the first and last hours' labels fit.
     private let inset: CGFloat = 14
     /// Pills thin out a little when events overlap.
-    private var laneHeight: CGFloat { timeline.lanes == 1 ? 22 : timeline.lanes == 2 ? 16 : 13 }
+    private var laneHeight: CGFloat { timeline.lanes == 1 ? 18 : timeline.lanes == 2 ? 14 : 11 }
     private var height: CGFloat { CGFloat(timeline.lanes) * laneHeight + 6 }
 
     var body: some View {
@@ -350,21 +351,21 @@ struct HomeTimelineView: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(timeline.ticks.filter { !$0.isHidden }, id: \.hour) { tick in
                         Text(verbatim: "\(tick.hour)")
-                            .font(Frame.caps(12))
+                            .font(Frame.caps(10))
                             .opacity(0.75)
                             .fixedSize()
                             .position(x: inset + CGFloat(tick.position) * width, y: 8)
                     }
                     if let now = timeline.now {
                         Text("NOW")
-                            .font(Frame.caps(12))
+                            .font(Frame.caps(10))
                             .tracking(0.6)
                             .fixedSize()
                             .position(x: inset + CGFloat(now) * width, y: 8)
                     }
                 }
             }
-            .frame(height: 16)
+            .frame(height: 14)
         }
         .foregroundColor(tint)
         .accessibilityHidden(true)
@@ -436,7 +437,7 @@ struct HomeDayList<Lead: View>: View {
         let shown = HomeLayout.ahead(days).filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
-                header(day).padding(.top, index == 0 ? 0 : 20)
+                header(day).padding(.top, index == 0 ? 0 : 18)
                 events(day)
             }
         }
@@ -455,16 +456,17 @@ struct HomeDayList<Lead: View>: View {
         } else {
             label = day.day.formatted(.appDateTime.weekday(.wide))
         }
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(label.uppercased()).font(Frame.caps(15)).tracking(1)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(label.uppercased()).font(Frame.caps(12.5)).tracking(1.2)
                 if !isToday {
                     Text(day.day.formatted(.appDateTime.day().month(.wide)))
-                        .font(Frame.serif(22)).foregroundColor(Frame.mute)
+                        .font(Frame.serif(18)).foregroundColor(Frame.mute)
                 }
             }
-            FrameRule()
+            FrameRule(height: 2)
         }
+        .padding(.bottom, 4)
     }
 
     /// All-day events first, then the timed ones.
@@ -516,26 +518,26 @@ struct HomeDayRow: View {
     let family: Family
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             time.text
-                .font(Frame.caps(14))
+                .font(Frame.caps(11.5))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(width: 66, alignment: .leading)
-            PersonDisc(owner: family.whose(event), color: event.color.color)
+                .frame(width: 60, alignment: .leading)
+            PersonDisc(owner: family.whose(event), color: event.color.color, size: 21)
             Text(event.title)
-                .font(Frame.text(18))
+                .font(Frame.text(15.5))
                 .lineLimit(1)
                 .layoutPriority(1)
             if let place = event.location {
                 Text(place)
-                    .font(Frame.text(15, weight: .regular))
+                    .font(Frame.text(12.5, weight: .regular))
                     .foregroundColor(Frame.mute)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 5)
         .opacity(isOver ? 0.4 : event.shade)
     }
 }
