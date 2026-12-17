@@ -42,6 +42,8 @@ struct RootView: View {
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
+    /// Logs where the panel stalls, for the wall iPad's log (#98).
+    @State private var stallWatch = StallWatch()
     /// Set once the calendar's source is picked at launch.
     @State private var calendarStarted = false
     @Environment(\.scenePhase) private var scenePhase
@@ -224,6 +226,8 @@ struct RootView: View {
             }
         }
         .onAppear {
+            stallWatch.start(model)
+            stallWatch.setActive(model.state == .active)
             model.apply(panelSettings.settings.display)
             applyBrightness(in: scenePhase)
         }
@@ -242,9 +246,11 @@ struct RootView: View {
             }
         }
         .onChange(of: showsSettings) { shows in
+            stallWatch.settingsOpen = shows
             if !shows { closedSettings() }
         }
         .onChange(of: model.state) { state in
+            stallWatch.setActive(state == .active)
             presence.displayStateChanged(state)
             familyFilter.displayChanged(to: state)
             control.displayChanged()
@@ -264,6 +270,7 @@ struct RootView: View {
                 presence.refreshAccess()
             }
             presence.setInFront(phase == .active)
+            stallWatch.setInFront(phase == .active)
             applyBrightness(in: phase)
         }
     }

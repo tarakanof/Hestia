@@ -52,6 +52,9 @@ final class CalendarModel: ObservableObject {
     /// Counts reloads started; only the latest one may publish what it read,
     /// so an older fetch that finishes last can't bring back stale events.
     private var generation = 0
+    /// The generation whose load last finished; behind `generation` while a
+    /// load is in flight.
+    private var settled = 0
 
     init(
         source: CalendarSource,
@@ -123,6 +126,7 @@ final class CalendarModel: ObservableObject {
         let ranges = wantedRanges()
         let day = calendar.startOfDay(for: now())
         lastAttempt = now()
+        let started = Date()
         do {
             var loaded: [CalendarEvent] = []
             var seen = Set<String>()
@@ -133,13 +137,15 @@ final class CalendarModel: ObservableObject {
                 }
             }
             guard mine == generation else { return }
+            settled = mine
             events = loaded
             loadedRanges = ranges
             loadedDay = day
             lastFailed = false
-            Log.calendar.notice("loaded \(self.events.count, privacy: .public) events")
+            Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s")
         } catch {
             guard mine == generation else { return }
+            settled = mine
             // Keep what is on screen; the next change, retry or day tries again.
             lastFailed = true
             Log.calendar.error("loading events failed: \(Self.kind(of: error), privacy: .public)")
@@ -162,11 +168,27 @@ final class CalendarModel: ObservableObject {
         guard let range else {
             // Back to the agenda days, so nothing from the page lingers
             // (Glance's next event); this also drops a page load in flight.
-            if wasBrowsing { await reload() }
+            // They are usually loaded already: keep them, with no fetch.
+            if wasBrowsing, !keepAgendaDaysOnly() { await reload() }
             return
         }
         if loadedRanges.contains(where: { $0.start <= range.start && $0.end >= range.end }) { return }
         await reload()
+    }
+
+    /// Drops the page's events when today's agenda days are loaded and no
+    /// load is in flight, and says whether it could.
+    private func keepAgendaDaysOnly() -> Bool {
+        let agenda = Agenda.range(now: now(), count: Self.dayCount, calendar: calendar)
+        guard settled == generation, !lastFailed, let loadedDay, calendar.isDate(loadedDay, inSameDayAs: now()),
+              loadedRanges.contains(where: { $0.start <= agenda.start && $0.end >= agenda.end })
+        else { return false }
+        events = events.filter { event in
+            event.start < agenda.end && (event.end > agenda.start || event.start >= agenda.start)
+        }
+        loadedRanges = [agenda]
+        Log.calendar.notice("kept \(self.events.count, privacy: .public) events of the agenda days")
+        return true
     }
 
     /// The agenda days, and the page being browsed: one range when they
