@@ -147,6 +147,19 @@ struct CalendarSourcesTests {
         #expect(keep.kept == nil)
     }
 
+    @Test func forgetsTheKeptEventsOnALaunchThatStartsSignedOut() {
+        // A sign-out cut short (Hestia stopped after the Keychain was cleared)
+        // leaves the file; the next launch, signed out from the start, drops it.
+        let range = CalendarModel.homeRange(now: Date(), calendar: .autoupdatingCurrent)
+        let keep = FakeKeep(KeptEvents(owner: server.url.absoluteString, savedAt: Date(), range: range, events: []))
+        let sources = sources(keep: keep)
+        let model = sources.makeModel()
+
+        #expect(!sources.select(for: .signedOut, in: model))
+
+        #expect(keep.kept == nil)
+    }
+
     @Test func keepsNothingForThePretendHomeAssistant() async {
         let keep = FakeKeep()
         let sources = sources(["-sample-home-assistant"], keep: keep)

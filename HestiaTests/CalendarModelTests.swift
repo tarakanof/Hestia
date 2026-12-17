@@ -760,6 +760,24 @@ struct CalendarKeepTests {
         #expect(keep.saves == 1)
     }
 
+    @Test func rewritesAnUnchangedReadOnceTheKeptOneIsAnHourOld() async {
+        // Home's range stays the same for most of a month: a calendar that
+        // doesn't change must not age out while HA keeps confirming it.
+        let source = FakeSource()
+        source.events = [swimming()]
+        let keep = FakeKeep()
+        var time = at(14, 35)
+        let model = CalendarModel(source: FakeSource(), requestAccess: { true }, calendar: utc, now: { time })
+        model.use(source: source, requestAccess: { true }, refreshEvery: 300, keep: (keep, "ha1"))
+        await model.start()
+
+        time = at(15, 36)
+        await model.reload()
+
+        #expect(keep.saves == 2)
+        #expect(keep.kept?.savedAt == at(15, 36))
+    }
+
     @Test func showsNothingKeptForAnotherServer() {
         let model = model(FakeSource(), keep: FakeKeep(keptSwimming(owner: "ha2")))
 

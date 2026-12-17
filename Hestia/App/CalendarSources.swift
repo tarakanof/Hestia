@@ -131,6 +131,9 @@ final class CalendarSources {
         case .signedOut: wanted = .iPad
         case .signingIn: return false
         }
+        // Signed out: what Home Assistant's calendars held goes, also on a
+        // launch that starts signed out (a sign-out cut short left the file).
+        if wanted == .iPad { keep.clear() }
         guard wanted != kind else { return false }
         kind = wanted
         switch wanted {
@@ -142,8 +145,6 @@ final class CalendarSources {
             }
             model.use(source: homeAssistant, requestAccess: { true }, refreshEvery: Self.homeAssistantRefresh, keep: kept)
         default:
-            // Signed out: what Home Assistant's calendars held goes too.
-            keep.clear()
             let eventKit = eventKit
             model.use(source: eventKit, requestAccess: { await eventKit.requestAccess() }, refreshEvery: nil)
         }

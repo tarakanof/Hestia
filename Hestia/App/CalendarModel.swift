@@ -64,8 +64,9 @@ final class CalendarModel: ObservableObject {
     /// Where Home's events are kept across launches, and whose they are
     /// (the Home Assistant server); nil for a source that isn't kept.
     private var keep: (store: CalendarKeep, owner: String)?
-    /// What was kept last, so a read that changes nothing writes nothing.
-    private var lastKept: (range: DateInterval, events: [CalendarEvent])?
+    /// What was kept last, so a read that changes nothing writes nothing
+    /// until the kept one is `rewriteAfter` old.
+    private var lastKept: (range: DateInterval, events: [CalendarEvent], savedAt: Date)?
 
     init(
         source: CalendarSource,
@@ -112,6 +113,9 @@ final class CalendarModel: ObservableObject {
 
     /// Kept events younger than this are shown at launch.
     static let keptFor: TimeInterval = 7 * 24 * 60 * 60
+    /// An unchanged read is kept again once the kept one is this old, so a
+    /// calendar HA keeps confirming never ages out.
+    static let rewriteAfter: TimeInterval = 60 * 60
 
     /// Shows the kept events in today's Home range that the kept range
     /// covers. They aren't a read: `hasLoaded` stays false, so Home calls
@@ -127,14 +131,19 @@ final class CalendarModel: ObservableObject {
     }
 
     /// Keeps Home's part of a full read for the next launch, unless it is
-    /// what was kept last.
+    /// what was kept less than `rewriteAfter` ago.
     private func keepHomeRange(of loaded: [CalendarEvent]) {
         guard let keep else { return }
         let home = Self.homeRange(now: now(), calendar: calendar)
         let events = Self.events(loaded, in: home)
-        if let lastKept, lastKept.range == home, lastKept.events == events { return }
-        keep.store.save(KeptEvents(owner: keep.owner, savedAt: now(), range: home, events: events))
-        lastKept = (home, events)
+        let savedAt = now()
+        if let lastKept, lastKept.range == home, lastKept.events == events {
+            let age = savedAt.timeIntervalSince(lastKept.savedAt)
+            // A clock set back rewrites too, so the kept time is never ahead.
+            if age >= 0, age < Self.rewriteAfter { return }
+        }
+        keep.store.save(KeptEvents(owner: keep.owner, savedAt: savedAt, range: home, events: events))
+        lastKept = (home, events, savedAt)
     }
 
     /// Asks for access (iPadOS prompts only the first time), then loads. Run again

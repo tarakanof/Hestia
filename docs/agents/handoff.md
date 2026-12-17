@@ -15,9 +15,11 @@ iPad) and stayed empty when Home Assistant couldn't be reached at launch.
   switching to HA (launch included) the model shows the kept events for that
   server, kept less than 7 days ago, in the part of today's Home range the
   kept range covers. They aren't a read: `hasLoaded` stays false and paging
-  reads everything. A read that changes nothing writes nothing. Signing out
+  reads everything. Signing out
   of HA deletes the file; the iPad's own calendars and the pretend HA aren't
-  kept. The old "kept N events of Home's range" log line now reads "back to
+  kept. An unchanged read is kept again once the kept one is an hour old;
+  every signed-out select deletes the file (also on a launch that starts
+  signed out). The old "kept N events of Home's range" log line now reads "back to
   Home's range: N events, no fetch".
 - Files: `Hestia/App/CalendarKeep.swift` (new), `CalendarModel.swift`,
   `CalendarSources.swift`, `HestiaKit/…/Calendar/CalendarEvent.swift`
