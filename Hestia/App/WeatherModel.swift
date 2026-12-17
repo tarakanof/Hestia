@@ -145,6 +145,7 @@ final class WeatherModel: ObservableObject {
         var problems: [(provider: WeatherProvider, problem: WeatherProblem)] = []
         if order.isEmpty { problems.append((.homeAssistant, .signedOut)) }
         for provider in order {
+            let started = Date()
             do {
                 let fresh = try await makeSource(provider, settings).report()
                 guard mine == generation else { return }
@@ -152,7 +153,7 @@ final class WeatherModel: ObservableObject {
                 publish(problems)
                 cache.save(fresh)
                 Log.weather.notice(
-                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours, \(fresh.days.count, privacy: .public) days"
+                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours, \(fresh.days.count, privacy: .public) days in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
                 )
                 return
             } catch {

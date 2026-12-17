@@ -36,6 +36,10 @@ enum Log {
     /// names, person IDs or zones.
     static let people = Logger(subsystem: subsystem, category: "ha-people")
 
+    /// Frame timing and launch time (`StallWatch`): seconds, counts, and
+    /// screen and display state names only.
+    static let performance = Logger(subsystem: subsystem, category: "perf")
+
     static func haLink(_ event: HAEntityClient.Event) {
         switch event {
         case .connecting: haButtons.notice("link connecting")

@@ -3,6 +3,34 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Measuring speed on the wall iPad (#98)
+
+The owner finds the wall iPad slow on taps and screen switches, scrolling and
+animations, and start and wake (2026-12-17). Nothing measured it on the device.
+
+- Summary: `FrameMeter` (HestiaKit) times display-link frames and returns log
+  lines: a stall (0.25 s or more late) at once with the screen and display
+  state, and a ten-minute summary of late frames by place. `StallWatch` (app)
+  feeds it from a `CADisplayLink`: 60 Hz while Active, 4 Hz otherwise, paused
+  in the background; it also logs the first frame's time after launch. Calendar
+  and weather loads log their time. Leaving Calendar no longer fetches the
+  agenda days again: the model drops the page's events locally when the agenda
+  days are loaded and nothing is in flight.
+- Files: `HestiaKit/…/Diagnostics/FrameMeter.swift` (new),
+  `Hestia/Platform/StallWatch.swift` (new), `Log.swift` (`perf`),
+  `RootView.swift`, `CalendarModel.swift`, `WeatherModel.swift`.
+- Tests: `FrameMeterTests`, `CalendarModelTests` (leaving keeps the agenda
+  days; refetches after midnight or with a load in flight).
+- Risks: a 60 Hz display link while Active wakes the main thread each frame;
+  the cost is small but not zero. Late frames include ones iPadOS itself
+  delays.
+- Next action: install on the wall iPad, read a day of `perf` lines, and file
+  fixes for the worst places. Then the main-functionality checks: calendar,
+  presence and states, to-dos and chores, offline and recovery.
+- Follow-ups: the camera starts about every 4 s and takes about 1.5 s a frame
+  (presence summary): look at its cost once stalls are known.
+- Docs updated: this file, `docs/testing/device-testing.md` (speed lines).
+
 ## Paper and Dial House screen (#68)
 
 The House screen was Frame's in every theme. Paper and Dial now draw their own,
@@ -24,8 +52,10 @@ with the same cards, areas, order, taps and Buttons / Dashboard switch.
   ru), looked at. `check.sh` green (217 app).
 - Risks: the HA dashboard (web view) keeps Home Assistant's own look in every
   theme.
-- Next action: wall check with Paper, then Dial; then #69 (Weather window).
-- Follow-ups: #69, #70.
+- Next action: done; merged in PR #97 (2026-12-17). The owner's wall check
+  found the same layout problems Frame had; Paper and Dial wait while Frame
+  and speed come first.
+- Follow-ups: #69, #70 (parked).
 - Docs updated: this file, the design note (Paper and Dial screens).
 
 ## Stars toward a goal for a child's chores (#65)

@@ -62,6 +62,14 @@ private func swimming() -> CalendarEvent {
     )
 }
 
+/// An event on a page a month back, outside the agenda days.
+private func lastMonth() -> CalendarEvent {
+    CalendarEvent(
+        id: "2", title: "Dentist", start: at(9, day: -28), end: at(10, day: -28), isAllDay: false,
+        calendarID: "home", color: EventColor(red: 0, green: 0.6, blue: 0.4)
+    )
+}
+
 /// The agenda days (`CalendarModel.dayCount`) from the start of `day`.
 @MainActor
 private func agenda(day: Int = 0) -> DateInterval {
@@ -401,6 +409,7 @@ struct CalendarModelTests {
 
     @Test func goesBackToTheAgendaDaysOnceBrowsingStops() async {
         let source = FakeSource()
+        source.events = [swimming(), lastMonth()]
         let model = CalendarModel(
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
         )
@@ -409,15 +418,59 @@ struct CalendarModelTests {
         await model.start()
         await model.browse(page)
 
-        // Leaving the screen: Glance's "next event" mustn't come from that page.
+        // Leaving the screen: Glance's "next event" mustn't come from that
+        // page. The agenda days are still loaded, so nothing is fetched.
         await model.browse(nil)
 
-        #expect(source.asked == [days, days, page, days])
+        #expect(source.asked == [days, days, page])
+        #expect(model.events == [swimming()])
+        // The page is no longer loaded: coming back fetches it again.
+        await model.browse(page)
+        #expect(source.asked.count == 5)
+    }
+
+    @Test func refetchesTheAgendaOnLeavingWhenTheDayHasMovedOn() async {
+        let source = FakeSource()
+        var time = at(23, 59)
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { time }
+        )
+        await model.start()
+        await model.browse(DateInterval(start: at(0, day: -30), end: at(0, day: -23)))
+        time = at(0, 1, day: 1)
+
+        await model.browse(nil)
+
+        #expect(source.asked.last == agenda(day: 1))
+    }
+
+    @Test func refetchesTheAgendaOnLeavingWhileThePageIsStillLoading() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let starting = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [swimming()])
+        await starting.value
+        // A page next to the agenda days: one fetch, held.
+        let browsing = Task { await model.browse(DateInterval(start: at(0, day: -1), end: at(0, day: 8))) }
+        await source.waitForFetches(2)
+
+        let leaving = Task { await model.browse(nil) }
+        await source.waitForFetches(3)
+        source.answer(2, with: [swimming()])
+        await leaving.value
+        source.answer(1, with: [swimming(), lastMonth()])
+        await browsing.value
+
+        #expect(model.events == [swimming()])
     }
 
     @Test func aLeavingCalendarScreenKeepsTheNewOnesPage() async {
         // A cross-fade removes the old screen after the new one has appeared.
         let source = FakeSource()
+        source.events = [swimming(), lastMonth()]
         let model = CalendarModel(
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
         )
@@ -428,10 +481,11 @@ struct CalendarModelTests {
         await model.browse(page, by: new)
 
         await model.browse(nil, by: old)
-        #expect(source.asked.count == 3)
+        #expect(model.events.count == 2)
 
         await model.browse(nil, by: new)
-        #expect(source.asked.last == agenda())
+        #expect(model.events == [swimming()])
+        #expect(source.asked.count == 3)
     }
 
     @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
