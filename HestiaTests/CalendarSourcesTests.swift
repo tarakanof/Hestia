@@ -31,10 +31,10 @@ struct CalendarSourcesTests {
     private let server = HAServer("http://127.0.0.1:8123")!
     private let defaults = UserDefaults(suiteName: "CalendarSourcesTests.\(UUID().uuidString)")!
 
-    private func sources(_ arguments: [String] = []) -> CalendarSources {
+    private func sources(_ arguments: [String] = [], keep: FakeKeep = FakeKeep()) -> CalendarSources {
         CalendarSources(
             debug: DebugOptions(arguments: arguments), defaults: defaults,
-            session: HASession(store: SignedIn(), transport: TwoCalendars())
+            session: HASession(store: SignedIn(), transport: TwoCalendars()), keep: keep
         )
     }
 
@@ -118,5 +118,43 @@ struct CalendarSourcesTests {
 
         #expect(CalendarColorChoices(defaults: defaults).chosen.isEmpty)
         #expect(CalendarColorChoices.stored(in: defaults).isEmpty)
+    }
+
+    @Test func showsTheEventsKeptForThisServerOnSwitchingToHomeAssistant() {
+        let swimming = CalendarEvent(
+            id: "1", title: "Swimming", start: Date(), end: Date().addingTimeInterval(3600), isAllDay: false,
+            calendarID: "calendar.mila", color: EventColor(red: 0, green: 0.6, blue: 0.4)
+        )
+        let range = CalendarModel.homeRange(now: Date(), calendar: .autoupdatingCurrent)
+        let keep = FakeKeep(KeptEvents(owner: server.url.absoluteString, savedAt: Date(), range: range, events: [swimming]))
+        let sources = sources(keep: keep)
+        let model = sources.makeModel()
+
+        _ = sources.select(for: .signedIn(server), in: model)
+
+        #expect(model.events == [swimming])
+    }
+
+    @Test func forgetsTheKeptEventsOnSigningOut() {
+        let range = CalendarModel.homeRange(now: Date(), calendar: .autoupdatingCurrent)
+        let keep = FakeKeep(KeptEvents(owner: server.url.absoluteString, savedAt: Date(), range: range, events: []))
+        let sources = sources(keep: keep)
+        let model = sources.makeModel()
+        _ = sources.select(for: .signedIn(server), in: model)
+
+        _ = sources.select(for: .signedOut, in: model)
+
+        #expect(keep.kept == nil)
+    }
+
+    @Test func keepsNothingForThePretendHomeAssistant() async {
+        let keep = FakeKeep()
+        let sources = sources(["-sample-home-assistant"], keep: keep)
+        let model = sources.makeModel()
+        _ = sources.select(for: .signedIn(server), in: model)
+
+        await model.start()
+
+        #expect(keep.saves == 0)
     }
 }

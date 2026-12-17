@@ -691,3 +691,110 @@ struct CalendarModelTests {
         ])
     }
 }
+
+@MainActor
+struct CalendarKeepTests {
+    /// Kept for server "ha1" an hour before the tests' now, over Home's range.
+    private func keptSwimming(owner: String = "ha1", savedAt: Date = at(13, 35), range: DateInterval = home()) -> KeptEvents {
+        KeptEvents(owner: owner, savedAt: savedAt, range: range, events: [swimming()])
+    }
+
+    private func model(_ source: CalendarSource, keep: FakeKeep, owner: String = "ha1") -> CalendarModel {
+        let model = CalendarModel(source: FakeSource(), requestAccess: { true }, calendar: utc, now: { at(14, 35) })
+        model.use(source: source, requestAccess: { true }, refreshEvery: 300, keep: (keep, owner))
+        return model
+    }
+
+    @Test func showsKeptEventsAtOnceUntilTheFirstReadReplacesThem() async {
+        let source = HeldSource()
+        let model = model(source, keep: FakeKeep(keptSwimming()))
+
+        #expect(model.events == [swimming()])
+        // Not a read: Home doesn't call an empty day free from them.
+        #expect(!model.hasLoaded)
+
+        let start = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [])
+        await start.value
+
+        #expect(model.events.isEmpty)
+        #expect(model.hasLoaded)
+    }
+
+    @Test func keepsHomesEventsAfterAGoodRead() async {
+        let source = FakeSource()
+        source.events = [swimming(), nextPage()]
+        let keep = FakeKeep()
+        let model = model(source, keep: keep)
+
+        await model.start()
+
+        #expect(keep.kept == KeptEvents(owner: "ha1", savedAt: at(14, 35), range: home(), events: [swimming()]))
+    }
+
+    @Test func keepsOnlyHomesRangeWhenAPageIsReadWithIt() async {
+        let source = FakeSource()
+        source.events = [swimming(), nextPage()]
+        let keep = FakeKeep()
+        let model = model(source, keep: keep)
+        await model.start()
+        await model.browse(DateInterval(start: at(0, day: 47), end: at(0, day: 54)))
+
+        await model.reload()
+
+        #expect(model.events.contains(nextPage()))
+        #expect(keep.kept?.events == [swimming()])
+        #expect(keep.kept?.range == home())
+    }
+
+    @Test func doesNotWriteAgainWhenAReadChangesNothing() async {
+        let source = FakeSource()
+        source.events = [swimming()]
+        let keep = FakeKeep()
+        let model = model(source, keep: keep)
+        await model.start()
+
+        await model.reload()
+
+        #expect(keep.saves == 1)
+    }
+
+    @Test func showsNothingKeptForAnotherServer() {
+        let model = model(FakeSource(), keep: FakeKeep(keptSwimming(owner: "ha2")))
+
+        #expect(model.events.isEmpty)
+    }
+
+    @Test func showsNothingKeptAWeekAgoOrMore() {
+        let model = model(FakeSource(), keep: FakeKeep(keptSwimming(savedAt: at(14, 35, day: -7))))
+
+        #expect(model.events.isEmpty)
+    }
+
+    @Test func showsOnlyTheKeptEventsInTodaysRange() {
+        var kept = keptSwimming(range: DateInterval(start: at(0, day: -40), end: at(0, day: 26)))
+        kept.events = [lastMonth(), swimming()]
+        let model = model(FakeSource(), keep: FakeKeep(kept))
+
+        #expect(model.events == [swimming()])
+    }
+
+    @Test func aFailedReadKeepsShowingTheKeptEvents() async {
+        let source = FakeSource()
+        source.fails = true
+        let model = model(source, keep: FakeKeep(keptSwimming()))
+
+        await model.start()
+
+        #expect(model.events == [swimming()])
+        #expect(!model.hasLoaded)
+    }
+
+    @Test func aSourceWithNothingKeptStartsEmpty() {
+        let model = CalendarModel(source: FakeSource(), requestAccess: { true }, calendar: utc, now: { at(14, 35) })
+        model.use(source: FakeSource(), requestAccess: { true }, refreshEvery: nil)
+
+        #expect(model.events.isEmpty)
+    }
+}

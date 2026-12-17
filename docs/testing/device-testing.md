@@ -90,6 +90,15 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 
   Read a day of it with `grep -E "stall|frames late|first frame| in [0-9.]+ s" .device/logs/wall.log`.
 
+- Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
+  Home's events from the last good read are kept on the iPad and shown at
+  launch until the first read replaces them (or while HA can't be reached).
+
+  ```
+  Hestia[472] <Notice>: showing 14 kept events from 35 min ago
+  Hestia[472] <Notice>: loaded 14 events in 2.04 s
+  ```
+
 ## Crash reports
 
 A crash shows up in the `logs` stream as lines from `ReportCrash` or
