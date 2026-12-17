@@ -178,7 +178,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   ticked chores into a counter at 04:00; the panel adds the chores ticked since
   (`ChoreStars`, `StarHelpers` in HestiaKit). Helpers are found by the list's
   name: `counter.<name>_stars`, `input_number.<name>_star_goal`,
-  `input_text.<name>_star_reward`.
+  `input_text.<name>_star_reward` and `input_button.<name>_reward_given`, pressed
+  when the reward is given: HA resets the counter, and today's stars count from
+  the press.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. They stay on the Calendar, faded, while a
   member's chip is on; calendars that are neither the member's nor shared

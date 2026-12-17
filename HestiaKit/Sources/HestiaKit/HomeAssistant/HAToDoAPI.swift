@@ -75,7 +75,7 @@ public struct HAToDoItem: Equatable, Sendable, Identifiable {
     }
 
     /// An ISO 8601 date-time with its offset, with or without fractions.
-    private static func time(_ text: String) -> Date? {
+    static func time(_ text: String) -> Date? {
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime]
         if let date = plain.date(from: text) { return date }

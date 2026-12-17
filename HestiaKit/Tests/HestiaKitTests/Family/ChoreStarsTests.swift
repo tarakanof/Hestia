@@ -26,7 +26,10 @@ struct ChoreStarsTests {
         #expect(helpers?.counter == "counter.dasha_stars")
         #expect(helpers?.goal == "input_number.dasha_star_goal")
         #expect(helpers?.reward == "input_text.dasha_star_reward")
-        #expect(helpers?.all == ["counter.dasha_stars", "input_number.dasha_star_goal", "input_text.dasha_star_reward"])
+        #expect(helpers?.rewardGiven == "input_button.dasha_reward_given")
+        #expect(helpers?.all == [
+            "counter.dasha_stars", "input_number.dasha_star_goal", "input_text.dasha_star_reward", "input_button.dasha_reward_given",
+        ])
     }
 
     @Test(arguments: ["todo.", "light.dasha", "dasha", "", "todo.da sha"])
@@ -50,21 +53,45 @@ struct ChoreStarsTests {
             item("d", done: true, completed: nil),
             item("e", done: false, completed: nil),
         ]
-        #expect(ChoreStars.today(items, pending: [], now: at(17, 12), calendar: calendar) == 1)
+        #expect(ChoreStars.today(items, shownTicks: [], now: at(17, 12), calendar: calendar) == 1)
     }
 
     @Test func aTickOnItsWayCountsAtOnce() {
         // The panel shows the tick before HA's update brings its time.
         let items = [item("a", done: true, completed: at(16, 18)), item("b", done: false, completed: nil)]
-        #expect(ChoreStars.today(items, pending: ["a"], now: at(17, 12), calendar: calendar) == 1)
+        #expect(ChoreStars.today(items, shownTicks: ["a"], now: at(17, 12), calendar: calendar) == 1)
         // An untick on its way takes it back.
         let unticked = [item("a", done: false, completed: at(17, 8))]
-        #expect(ChoreStars.today(unticked, pending: ["a"], now: at(17, 12), calendar: calendar) == 0)
+        #expect(ChoreStars.today(unticked, shownTicks: ["a"], now: at(17, 12), calendar: calendar) == 0)
+    }
+
+    /// The reward given today starts today's count again: the stars before it
+    /// were rewarded already (#96 review 1.3).
+    @Test func aRewardGivenTodayStartsTodaysCountAgain() {
+        let items = [
+            item("a", done: true, completed: at(17, 9)),
+            item("b", done: true, completed: at(17, 15)),
+        ]
+        #expect(ChoreStars.today(items, shownTicks: [], now: at(17, 16), calendar: calendar, rewardGiven: at(17, 12)) == 1)
+        // A reward given before today's 04:00 changes nothing.
+        #expect(ChoreStars.today(items, shownTicks: [], now: at(17, 16), calendar: calendar, rewardGiven: at(16, 20)) == 2)
+    }
+
+    @Test func readsWhenTheRewardWasGiven() {
+        let helpers = StarHelpers(list: "todo.dasha")!
+        func given(_ state: String) -> Date? {
+            helpers.rewardGiven(in: ["input_button.dasha_reward_given": HAEntityState(entityID: "input_button.dasha_reward_given", state: state, attributes: [:])])
+        }
+        let pressed = given("2026-12-17T13:45:27.338463+00:00")
+        #expect(pressed.map { abs($0.timeIntervalSince1970 - 1_797_515_127.338) < 0.01 } == true)
+        #expect(given("unknown") == nil)
+        #expect(given("unavailable") == nil)
+        #expect(helpers.rewardGiven(in: [:]) == nil)
     }
 
     @Test func beforeFourYesterdayEveningStillCounts() {
         let items = [item("a", done: true, completed: at(16, 21))]
-        #expect(ChoreStars.today(items, pending: [], now: at(17, 2), calendar: calendar) == 1)
+        #expect(ChoreStars.today(items, shownTicks: [], now: at(17, 2), calendar: calendar) == 1)
     }
 
     // MARK: Reading HA's helpers
@@ -124,25 +151,34 @@ struct ChoreStarsTests {
         celebration.update(from: old, to: new)
     }
 
-    private func reading(_ total: Int, live: Bool = true, settled: Bool = true) -> StarGoalCelebration.Reading {
-        .init(stars: ChoreStars(banked: total, today: 0, goal: 10, reward: nil), live: live, settled: settled)
+    /// `total` stars toward 10, `today` of them ticked today.
+    private func reading(_ total: Int, today: Int = 0, goal: Int = 10, live: Bool = true, settled: Bool = true) -> StarGoalCelebration.Reading {
+        .init(stars: ChoreStars(banked: total - today, today: today, goal: goal, reward: nil), live: live, settled: settled)
     }
 
     @Test func celebratesTheTickThatReachesTheGoal() {
         var celebration = StarGoalCelebration()
-        #expect(feed(&celebration, from: reading(9), to: reading(10)))
+        #expect(feed(&celebration, from: reading(9), to: reading(10, today: 1)))
+    }
+
+    /// A parent lowering the goal is no tick (#96 review 1.5).
+    @Test func loweringTheGoalIsNoCelebration() {
+        var celebration = StarGoalCelebration()
+        #expect(!feed(&celebration, from: reading(10, goal: 20), to: reading(10, goal: 10)))
+        // Nor is the night's banking, which moves today's stars into the count.
+        #expect(!feed(&celebration, from: reading(9, today: 2), to: reading(9, today: 0)))
     }
 
     @Test func waitsForHAToAcceptTheTick() {
         var celebration = StarGoalCelebration()
-        #expect(!feed(&celebration, from: reading(9), to: reading(10, settled: false)))
-        #expect(feed(&celebration, from: reading(10, settled: false), to: reading(10)))
+        #expect(!feed(&celebration, from: reading(9), to: reading(10, today: 1, settled: false)))
+        #expect(feed(&celebration, from: reading(10, today: 1, settled: false), to: reading(10, today: 1)))
     }
 
     @Test func aRefusedTickIsNoCelebration() {
         var celebration = StarGoalCelebration()
-        #expect(!feed(&celebration, from: reading(9), to: reading(10, settled: false)))
-        #expect(!feed(&celebration, from: reading(10, settled: false), to: reading(9)))
+        #expect(!feed(&celebration, from: reading(9), to: reading(10, today: 1, settled: false)))
+        #expect(!feed(&celebration, from: reading(10, today: 1, settled: false), to: reading(9)))
         #expect(!feed(&celebration, from: reading(9), to: reading(9)))
     }
 

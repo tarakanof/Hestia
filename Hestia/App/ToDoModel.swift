@@ -52,14 +52,15 @@ final class ToDoModel: ObservableObject {
     /// follows a list keys its task on it, so it follows again after a new
     /// sign-in (`follow` ends at the first update from an earlier one).
     @Published private(set) var generation = 0
-    /// The children's star helpers as HA sent them last (#65), while live.
-    @Published private var starStates: [String: HAEntityState]?
+    /// Each child's star helpers as HA sent them last (#65), by their list,
+    /// while live.
+    @Published private var starStates: [String: [String: HAEntityState]] = [:]
 
     private let link: HAToDoLink
     /// Where the star helpers come from; nil shows no stars.
     private let starsLink: HAEntityLink?
     /// What was logged last, so an update that changes nothing logs nothing.
-    private var loggedStars: [Int]?
+    private var loggedStars: [String: [Int]] = [:]
     /// The link found the panel signed out: Settings must catch up.
     private let onSignedOut: () -> Void
 
@@ -139,7 +140,7 @@ final class ToDoModel: ObservableObject {
                 if !wasLive { problems[list] = nil }
                 let open = items.filter { !$0.isDone }.count
                 // Ticked since 04:00 by HA's own times: shows they come through (#65).
-                let today = ChoreStars.today(items, pending: [], now: Date(), calendar: .autoupdatingCurrent)
+                let today = ChoreStars.today(items, shownTicks: [], now: Date(), calendar: .autoupdatingCurrent)
                 Log.toDo.notice("list \(wasLive ? "updated" : "live", privacy: .public): \(items.count, privacy: .public) items, \(open, privacy: .public) open, \(today, privacy: .public) ticked today")
             case .offline(.failed(let code)):
                 // Deleted, or no longer readable: its old items must not show.
@@ -160,50 +161,58 @@ final class ToDoModel: ObservableObject {
         }
     }
 
-    /// Follows several lists at once (every member's, from `RootView`), until
-    /// the calling task is cancelled.
-    func follow(lists: [String]) async {
+    /// Follows several lists at once (every member's, from `RootView`), and
+    /// the star helpers of `starLists` (the children's chore lists), until the
+    /// calling task is cancelled.
+    func follow(lists: [String], starLists: [String] = []) async {
         await withTaskGroup(of: Void.self) { group in
             for list in lists {
                 group.addTask { await self.follow(list) }
             }
-            group.addTask { await self.followStars(of: lists) }
+            for list in Set(starLists) {
+                group.addTask { await self.followStars(of: list) }
+            }
         }
     }
 
-    /// Follows the star helpers of every list that has them (#65): one
-    /// subscription for all, on the link the lists use.
-    private func followStars(of lists: [String]) async {
-        let ids = lists.compactMap(StarHelpers.init(list:)).flatMap(\.all)
-        guard let starsLink, !ids.isEmpty else { return }
+    /// Follows one child's star helpers (#65) on the link the lists use. A
+    /// subscription of its own per child: one for all could pass the link's
+    /// cap on entities and leave a child without stars.
+    private func followStars(of list: String) async {
+        guard let starsLink, let helpers = StarHelpers(list: list) else { return }
         let started = generation
-        for await update in await starsLink.subscribe(ids) {
+        starStates[list] = nil
+        for await update in await starsLink.subscribe(helpers.all) {
             guard generation == started else { return }
             switch update {
             case .live(let states):
-                starStates = states
-                // Counts only: how many helpers HA has, and the numbers.
-                let numbers = [states.count] + lists.compactMap { stars(for: $0, now: Date(), calendar: .autoupdatingCurrent) }
-                    .flatMap { [$0.banked, $0.today, $0.goal] }
-                if numbers != loggedStars {
-                    loggedStars = numbers
-                    Log.toDo.notice("stars live: \(states.count, privacy: .public) helpers, \(numbers.dropFirst().map(String.init).joined(separator: " "), privacy: .public) (banked today goal)")
+                starStates[list] = states
+                // Numbers only, never the reward's text.
+                let stars = stars(for: list, now: Date(), calendar: .autoupdatingCurrent)
+                let numbers = [states.count] + (stars.map { [$0.banked, $0.today, $0.goal] } ?? [])
+                if numbers != loggedStars[list] {
+                    loggedStars[list] = numbers
+                    Log.toDo.notice("stars live: \(states.count, privacy: .public) of 4 helpers, \(numbers.dropFirst().map(String.init).joined(separator: " "), privacy: .public) (banked today goal)")
                 }
             case .connecting, .offline, .refused, .signedOut:
                 // The lists' own follow tells Settings about a sign-out.
-                starStates = nil
+                starStates[list] = nil
             }
         }
     }
 
     /// A child's stars: HA's banked count, goal and reward, and the chores
-    /// ticked since 04:00. Nil unless the list and the helpers are live.
+    /// ticked since 04:00. Nil unless the list and its helpers are live.
     func stars(for list: String, now: Date, calendar: Calendar) -> ChoreStars? {
-        guard let starStates, connection(of: list) == .live, let helpers = StarHelpers(list: list) else { return nil }
-        let items = items(in: list)
-        let pending = Set(items.map(\.uid).filter { isPending($0, in: list) })
-        return ChoreStars(states: starStates, helpers: helpers, today: ChoreStars.today(items, pending: pending, now: now, calendar: calendar))
+        guard let states = starStates[list], connection(of: list) == .live, let helpers = StarHelpers(list: list) else { return nil }
+        // Every tick shown over HA's items, answered or not: until HA's update
+        // brings the new time, the item carries its old one.
+        let shown = Set(ticks[list]?.keys.map { $0 } ?? [])
+        return ChoreStars(states: states, helpers: helpers, today: ChoreStars.today(
+            items(in: list), shownTicks: shown, now: now, calendar: calendar, rewardGiven: helpers.rewardGiven(in: states)
+        ))
     }
+
 
     // MARK: Ticking
 
@@ -270,7 +279,7 @@ final class ToDoModel: ObservableObject {
         lists = [:]
         ticks = [:]
         problems = [:]
-        starStates = nil
-        loggedStars = nil
+        starStates = [:]
+        loggedStars = [:]
     }
 }

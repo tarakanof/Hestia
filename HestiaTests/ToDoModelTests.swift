@@ -49,10 +49,11 @@ private actor FakeToDoLink: HAToDoLink {
     func answerTick() { if !held.isEmpty { held.removeFirst().resume() } }
 }
 
-/// Plays HA's side of the star helpers' states (#65).
+/// Plays HA's side of the star helpers' states (#65): one feed per child.
 private actor FakeStarsLink: HAEntityLink {
     private(set) var subscribed: [[String]] = []
-    private var feed: AsyncStream<HAEntityFeed>.Continuation?
+    /// Each subscription's feed, by its first entity ID (the counter).
+    private var feeds: [String: AsyncStream<HAEntityFeed>.Continuation] = [:]
 
     func states() async throws -> [HAEntityState] { [] }
     func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
@@ -60,11 +61,19 @@ private actor FakeStarsLink: HAEntityLink {
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
         subscribed.append(entityIDs)
         let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
-        feed = continuation
+        feeds[entityIDs.first ?? ""] = continuation
         return stream
     }
-    func push(_ update: HAEntityFeed) { feed?.yield(update) }
+    func push(_ update: HAEntityFeed, to counter: String) { feeds[counter]?.yield(update) }
 }
+
+/// Даша's three helpers: 5 stars banked, a goal of 20 for «Кино».
+private let dashaHelpers: [String: HAEntityState] = [
+    "counter.dasha_stars": HAEntityState(entityID: "counter.dasha_stars", state: "5", attributes: [:]),
+    "input_number.dasha_star_goal": HAEntityState(entityID: "input_number.dasha_star_goal", state: "20.0", attributes: [:]),
+    "input_text.dasha_star_reward": HAEntityState(entityID: "input_text.dasha_star_reward", state: "Кино", attributes: [:]),
+]
+
 
 private let milk = HAToDoItem(uid: "u1", summary: "Milk", status: .needsAction)
 private let bread = HAToDoItem(uid: "u2", summary: "Bread", status: .completed)
@@ -137,14 +146,14 @@ struct ToDoModelTests {
 
     /// A child's stars (#65): HA's banked count, goal and reward, plus the
     /// chores ticked since 04:00, while both the list and the helpers are live.
+    /// Only the children's chore lists have helpers followed.
     @Test func followsAChildsStarsWithTheirList() async {
         let stars = FakeStarsLink()
         let model = ToDoModel(link: link, stars: stars)
-        let following = Task { await model.follow(lists: ["todo.dasha", "todo.semia"]) }
+        let following = Task { await model.follow(lists: ["todo.dasha", "todo.semia"], starLists: ["todo.dasha"]) }
         await eventually { await stars.subscribed.count == 1 }
         #expect(await stars.subscribed == [[
-            "counter.dasha_stars", "input_number.dasha_star_goal", "input_text.dasha_star_reward",
-            "counter.semia_stars", "input_number.semia_star_goal", "input_text.semia_star_reward",
+            "counter.dasha_stars", "input_number.dasha_star_goal", "input_text.dasha_star_reward", "input_button.dasha_reward_given",
         ]])
         let now = Date()
         let fed = HAToDoItem(uid: "u3", summary: "Feed the cat", status: .completed, completed: now)
@@ -153,11 +162,7 @@ struct ToDoModelTests {
         await eventually { model.connection(of: "todo.dasha") == .live }
         #expect(model.stars(for: "todo.dasha", now: now, calendar: .current) == nil)
 
-        await stars.push(.live([
-            "counter.dasha_stars": HAEntityState(entityID: "counter.dasha_stars", state: "5", attributes: [:]),
-            "input_number.dasha_star_goal": HAEntityState(entityID: "input_number.dasha_star_goal", state: "20.0", attributes: [:]),
-            "input_text.dasha_star_reward": HAEntityState(entityID: "input_text.dasha_star_reward", state: "Кино", attributes: [:]),
-        ]))
+        await stars.push(.live(dashaHelpers), to: "counter.dasha_stars")
         await eventually { model.stars(for: "todo.dasha", now: now, calendar: .current) != nil }
         #expect(model.stars(for: "todo.dasha", now: now, calendar: .current) == ChoreStars(banked: 5, today: 1, goal: 20, reward: "Кино"))
         #expect(model.personToDo("todo.dasha", now: now).stars?.total == 6)
@@ -167,10 +172,45 @@ struct ToDoModelTests {
         #expect(model.stars(for: "todo.semia", now: now, calendar: .current) == nil)
 
         // Helpers offline: no stars rather than stale ones.
-        await stars.push(.offline(.unreachable))
+        await stars.push(.offline(.unreachable), to: "counter.dasha_stars")
         await eventually { model.stars(for: "todo.dasha", now: now, calendar: .current) == nil }
         following.cancel()
     }
+
+    /// Each child's helpers are their own subscription, so no cap on one
+    /// subscription's entities leaves a child without stars (#96 review 1.1).
+    @Test func eachChildsStarsAreTheirOwnSubscription() async {
+        let stars = FakeStarsLink()
+        let model = ToDoModel(link: link, stars: stars)
+        let children = ["todo.a", "todo.b", "todo.c", "todo.d", "todo.e"]
+        let following = Task { await model.follow(lists: children, starLists: children) }
+        await eventually { await stars.subscribed.count == 5 }
+        #expect(await Set(stars.subscribed.map { $0.first ?? "" }) == Set(children.map { "counter.\($0.dropFirst(5))_stars" }))
+        #expect(await stars.subscribed.allSatisfy { $0.count == 4 })
+        following.cancel()
+    }
+
+    /// A tick HA confirmed before its list update still shows its star: the
+    /// item carries HA's old tick time until then (#96 review 1.2).
+    @Test func aConfirmedTickKeepsItsStarUntilHAsUpdate() async {
+        let stars = FakeStarsLink()
+        let model = ToDoModel(link: link, stars: stars)
+        let following = Task { await model.follow(lists: ["todo.dasha"], starLists: ["todo.dasha"]) }
+        await eventually { await stars.subscribed.count == 1 }
+        let now = Date()
+        let lastWeek = HAToDoItem(uid: "u4", summary: "Tidy", status: .needsAction, completed: now.addingTimeInterval(-7 * 86_400))
+        await link.push(.live([lastWeek]), to: "todo.dasha")
+        await stars.push(.live(dashaHelpers), to: "counter.dasha_stars")
+        await eventually { model.stars(for: "todo.dasha", now: now, calendar: .current) != nil }
+        #expect(model.stars(for: "todo.dasha", now: now, calendar: .current)?.today == 0)
+
+        // HA answers the tick; its update with the new time hasn't come yet.
+        await model.toggle("u4", in: "todo.dasha")
+        #expect(!model.isPending("u4", in: "todo.dasha"))
+        #expect(model.stars(for: "todo.dasha", now: now, calendar: .current)?.today == 1)
+        following.cancel()
+    }
+
 
     @Test func saysWhyAListShowsNothingOrCannotBeTicked() async {
         let model = ToDoModel(link: link)

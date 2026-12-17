@@ -9,8 +9,11 @@ Each chore Даша ticks earns a star toward one reward a parent sets in Home
 Assistant (settled with the owner 2026-12-17: one goal set in HA, HA banks the
 day at 04:00, celebrate and a parent resets, one star per chore).
 
-- Summary: HA has `counter.dasha_stars`, `input_number.dasha_star_goal` (20)
-  and `input_text.dasha_star_reward` (empty), made 2026-12-17. The 04:00
+- Summary: HA has `counter.dasha_stars`, `input_number.dasha_star_goal` (20),
+  `input_text.dasha_star_reward` (empty) and `input_button.dasha_reward_given`
+  with the automation «Даша: награда выдана (Hestia)» (resets the counter;
+  tested 3 → 0), made 2026-12-17. Today's stars count from the last 04:00 or
+  the last press, whichever is later, on the panel and in the banking. The 04:00
   automation «Даша: chores come back (Hestia)» first adds the chores completed
   since yesterday 04:00 to the counter (tested with made-up items: 0 → 2, then
   reset). The panel reads `completed` from each to-do item, follows the helpers

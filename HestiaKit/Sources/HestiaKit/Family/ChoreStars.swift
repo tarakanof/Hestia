@@ -3,12 +3,15 @@ import Foundation
 /// The Home Assistant helpers that keep a child's stars (#65), found by name
 /// from their to-do list: `todo.dasha` has `counter.dasha_stars` (stars
 /// banked each night at 04:00), `input_number.dasha_star_goal` and
-/// `input_text.dasha_star_reward`. A parent sets the goal and the reward in
-/// the HA app; the chores automation banks the day before reopening chores.
+/// `input_text.dasha_star_reward`, and `input_button.dasha_reward_given`, which
+/// a parent presses when the reward is given: HA resets the counter, and the
+/// press time starts today's count again. A parent sets the goal and the
+/// reward in the HA app; the chores automation banks the day before reopening.
 public struct StarHelpers: Equatable, Sendable {
     public let counter: String
     public let goal: String
     public let reward: String
+    public let rewardGiven: String
 
     public init?(list: String) {
         let parts = list.split(separator: ".", omittingEmptySubsequences: false)
@@ -19,10 +22,17 @@ public struct StarHelpers: Equatable, Sendable {
         counter = "counter.\(name)_stars"
         goal = "input_number.\(name)_star_goal"
         reward = "input_text.\(name)_star_reward"
+        rewardGiven = "input_button.\(name)_reward_given"
     }
 
     /// What the panel follows for them.
-    public var all: [String] { [counter, goal, reward] }
+    public var all: [String] { [counter, goal, reward, rewardGiven] }
+
+    /// When the reward was last given: the button's state is its press time.
+    /// Nil when never pressed, or the state doesn't read.
+    public func rewardGiven(in states: [String: HAEntityState]) -> Date? {
+        states[rewardGiven].flatMap { HAToDoItem.time($0.state) }
+    }
 }
 
 /// A child's stars toward their goal: those Home Assistant banked, plus the
@@ -70,13 +80,18 @@ public struct ChoreStars: Equatable, Sendable {
         return calendar.date(byAdding: .day, value: -1, to: today) ?? today
     }
 
-    /// Chores ticked since the last 04:00. A tick on its way to HA counts at
-    /// once (its time comes with HA's update); an untick on its way doesn't.
-    public static func today(_ items: [HAToDoItem], pending: Set<String>, now: Date, calendar: Calendar) -> Int {
-        let start = dayStart(now: now, calendar: calendar)
+    /// Chores ticked since the last 04:00, or since the reward was given if
+    /// that is later (the stars before it were rewarded). `shownTicks` are the items whose
+    /// tick the panel shows over HA's items, answered or not: a done one counts
+    /// at once, since its new time comes only with HA's next update; an untick
+    /// shown is not done, so it doesn't.
+    public static func today(
+        _ items: [HAToDoItem], shownTicks: Set<String>, now: Date, calendar: Calendar, rewardGiven: Date? = nil
+    ) -> Int {
+        let start = max(dayStart(now: now, calendar: calendar), rewardGiven ?? .distantPast)
         return items.filter { item in
             guard item.isDone else { return false }
-            if pending.contains(item.uid) { return true }
+            if shownTicks.contains(item.uid) { return true }
             guard let completed = item.completed else { return false }
             return completed >= start
         }.count
@@ -85,7 +100,9 @@ public struct ChoreStars: Equatable, Sendable {
 
 /// When the stars earn the goal's celebration: the tick that reaches the goal,
 /// made while the list was live, once HA has accepted it. Stars that arrive
-/// past the goal (the page opened later, the night's banking) are not one.
+/// past the goal (the page opened later, the night's banking) are not one,
+/// and neither is a parent lowering the goal: only a change that adds a star
+/// ticked today arms it.
 public struct StarGoalCelebration: Equatable, Sendable {
     public struct Reading: Equatable, Sendable {
         public let stars: ChoreStars?
@@ -105,7 +122,8 @@ public struct StarGoalCelebration: Equatable, Sendable {
 
     /// Feeds one change of the page; true when to celebrate now.
     public mutating func update(from old: Reading, to new: Reading) -> Bool {
-        let reaching = old.live && old.stars.map { !$0.reached } == true
+        let ticked = (new.stars?.today ?? 0) > (old.stars?.today ?? 0)
+        let reaching = old.live && ticked && old.stars.map { !$0.reached } == true
         armed = new.live && new.stars?.reached == true && (armed || reaching)
         guard armed, new.settled else { return false }
         armed = false
