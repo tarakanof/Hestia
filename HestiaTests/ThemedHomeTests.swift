@@ -57,7 +57,26 @@ struct ThemedHomeTests {
         #expect(PanelRail.showsClock(on: .today, memberPage: true))
     }
 
-    private static func memberFrames(theme: Theme, family: Family, size: CGSize) async throws -> [UUID: CGRect] {
+    /// On Glance the waking touch takes a message's Done (#90 review): Frame's
+    /// Home reports where each shown Done is, and the touch finds it there.
+    @Test func homeReportsWhereEachMessagesDoneIs() async throws {
+        var messages = PanelMessages()
+        messages.receive(title: "Kitchen", message: "Dinner is ready", tag: nil, at: Date())
+        let id = try #require(messages.all.first?.id)
+        let frames = try await Self.memberFrames(
+            theme: .frame, family: Family(members: MemberSample.tiles(2).map(\.member)), size: Self.glance,
+            messages: messages.all, key: MessageDoneFrames.self
+        )
+        let done = try #require(frames[id])
+        #expect(done.width >= 60 && done.height >= 60)
+        #expect(MessageDoneFrames.message(at: CGPoint(x: done.midX, y: done.midY), in: frames) == id)
+        #expect(MessageDoneFrames.message(at: .zero, in: frames) == nil)
+    }
+
+    private static func memberFrames<Key: PreferenceKey>(
+        theme: Theme, family: Family, size: CGSize, messages: [PanelMessage] = [],
+        key: Key.Type = MemberFrames.self
+    ) async throws -> [UUID: CGRect] where Key.Value == [UUID: CGRect] {
         let session = SampleHomeAssistant.session()
         let found = Found()
         let home = ThemedGlance(
@@ -66,10 +85,11 @@ struct ThemedHomeTests {
             weather: WeatherModel.live(session: session),
             family: family,
             people: PeopleModel(link: SamplePeopleLink()),
-            toDo: ToDoModel(link: NoLists(), onSignedOut: {})
+            toDo: ToDoModel(link: NoLists(), onSignedOut: {}),
+            messages: messages
         )
         .frame(width: size.width, height: size.height)
-        .onPreferenceChange(MemberFrames.self) { found.frames = $0 }
+        .onPreferenceChange(key) { found.frames = $0 }
         .ignoresSafeArea()
 
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
