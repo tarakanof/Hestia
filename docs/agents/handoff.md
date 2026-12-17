@@ -28,8 +28,9 @@ Now it takes the source's measurements and keeps the owner's layout (#91).
   no longer the 60 pt child target, which the top right of a wall panel never was.
   Paper and Dial keep their 60 pt strip.
 - Next action: the owner's look on the wall iPad, then merge.
-- Follow-ups: the source's door, windows, bins and media cards need Home
-  Assistant entities this house mostly doesn't have (it has media players).
+- Follow-ups: the source's door, windows and bins cards need Home Assistant
+  entities this house doesn't have. The owner doesn't want a media (now playing)
+  card.
 - Docs updated: this file.
 
 ## Home Assistant's messages on Home (#90)
