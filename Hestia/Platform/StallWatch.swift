@@ -51,12 +51,10 @@ final class StallWatch: NSObject {
     @objc private func frame(_ link: CADisplayLink) {
         if firstFrame {
             firstFrame = false
-            if let started = Self.processStart() {
-                Log.performance.notice("first frame \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s after launch")
-            }
+            Log.performance.notice("\(Self.firstFrameLine(now: Date()), privacy: .public)")
         }
         let interval = link.targetTimestamp - link.timestamp
-        for line in meter.frame(at: link.timestamp, interval: interval, place: { self.place }) {
+        for line in meter.frame(at: link.timestamp, interval: interval, place: { self.place }, memory: MemoryFootprint.describe) {
             Log.performance.notice("\(line, privacy: .public)")
         }
     }
@@ -68,6 +66,18 @@ final class StallWatch: NSObject {
         return "\(screen) \(display.state.rawValue)"
     }
 
+    /// From the app's start, and from the process's unless iPadOS prewarmed
+    /// it (started it ahead of the tap, so that figure isn't a wait).
+    private static func firstFrameLine(now: Date) -> String {
+        let fromApp = String(format: "%.2f", now.timeIntervalSince(LaunchClock.appStarted))
+        let prewarmed = ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
+        guard !prewarmed, let process = processStart() else {
+            return "first frame \(fromApp) s after app start\(prewarmed ? " (prewarmed)" : "")"
+        }
+        return "first frame \(fromApp) s after app start, "
+            + String(format: "%.2f", now.timeIntervalSince(process)) + " s after process start"
+    }
+
     /// When iPadOS started Hestia's process.
     private static func processStart() -> Date? {
         var info = kinfo_proc()
@@ -77,4 +87,9 @@ final class StallWatch: NSObject {
         let start = info.kp_proc.p_un.__p_starttime
         return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
     }
+}
+
+/// When `HestiaApp` started, set once from its `init`.
+enum LaunchClock {
+    static let appStarted = Date()
 }

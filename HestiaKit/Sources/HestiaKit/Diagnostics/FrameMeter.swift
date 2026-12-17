@@ -22,12 +22,19 @@ public struct FrameMeter: Sendable {
     public init() {}
 
     /// A frame drawn at `time` (seconds, any clock), `interval` after the
-    /// one before was due. `place` is asked for only when the frame is late.
-    public mutating func frame(at time: TimeInterval, interval: TimeInterval, place: () -> String) -> [String] {
+    /// one before was due. `place` is asked for only when the frame is late,
+    /// `memory` only for the summary. At a slow rate (an interval longer
+    /// than a hitch) only stalls count: a late frame there is no skip anyone
+    /// sees.
+    public mutating func frame(
+        at time: TimeInterval, interval: TimeInterval,
+        place: () -> String, memory: () -> String = { "unknown" }
+    ) -> [String] {
         var lines: [String] = []
         if let last {
             let lateBy = time - last - interval
-            if lateBy >= Self.hitch {
+            let counted = interval < Self.hitch ? Self.hitch : Self.stall
+            if lateBy >= counted {
                 let name = place()
                 late[name, default: 0] += 1
                 longest = max(longest, lateBy)
@@ -41,7 +48,7 @@ public struct FrameMeter: Sendable {
         let start = since ?? time
         since = start
         if time - start >= Self.period {
-            lines.append(summary())
+            lines.append(summary(memory: memory()))
             since = time
             late = [:]
             longest = 0
@@ -56,13 +63,13 @@ public struct FrameMeter: Sendable {
         last = nil
     }
 
-    private func summary() -> String {
+    private func summary(memory: String) -> String {
         let total = late.values.reduce(0, +)
         let places = late.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
             .map { "\($0.key) \($0.value)" }
             .joined(separator: ", ")
         let listed = places.isEmpty ? "" : " (\(places))"
-        return "frames late \(total)\(listed), longest \(Self.seconds(longest)) s, stalls \(stalls)"
+        return "frames late \(total)\(listed), longest \(Self.seconds(longest)) s, stalls \(stalls), memory \(memory)"
     }
 
     private static func seconds(_ value: TimeInterval) -> String {

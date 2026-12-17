@@ -76,14 +76,15 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Speed (#98), category `perf`. A frame 0.25 s or more late is a stall,
   logged at once with the screen (or `settings`, `member`) and display state
   it happened on. Every ten minutes a summary counts the frames 0.05 s or
-  more late, by place. Frames are timed at 60 a second while Active and 4 a
-  second otherwise, so outside Active only stalls show. Calendar and weather
-  loads log their time.
+  more late, by place, with memory. Frames are timed at 60 a second while
+  Active and 4 a second otherwise, where only stalls count. The first frame
+  is timed from the app's start, and from the process's unless iPadOS
+  prewarmed it. Calendar and weather loads log their time.
 
   ```
-  Hestia[472] <Notice>: first frame 2.31 s after launch
+  Hestia[472] <Notice>: first frame 1.20 s after app start, 2.31 s after process start
   Hestia[472] <Notice>: stall 0.42 s on calendar active
-  Hestia[472] <Notice>: frames late 12 (today active 8, calendar active 4), longest 0.42 s, stalls 1
+  Hestia[472] <Notice>: frames late 12 (today active 8, calendar active 4), longest 0.42 s, stalls 1, memory 71 MB
   Hestia[472] <Notice>: loaded 14 events in 0.84 s
   ```
 
