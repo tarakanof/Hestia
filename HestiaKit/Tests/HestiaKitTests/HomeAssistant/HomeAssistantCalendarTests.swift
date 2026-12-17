@@ -46,6 +46,16 @@ private func tomorrow(_ title: String, _ hour: Int) -> String {
     #"{"summary": "\#(title)", "start": {"dateTime": "2026-12-09T\#(hour):00:00+00:00"}, "end": {"dateTime": "2026-12-09T\#(hour):30:00+00:00"}}"#
 }
 
+private final class Clock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Date
+    init(_ date: Date) { stored = date }
+    var now: Date {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [Int] = []
@@ -188,6 +198,52 @@ struct HomeAssistantCalendarTests {
         let read = try await source.events(in: range)
 
         #expect(read.map(\.title) == ["Swimming"])
+    }
+
+    @Test func keepsHomesEventsHoweverManyWeeksArePagedThrough() async throws {
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[\(event("Swimming", 16))]")
+        let weeks = (1...8).map { DateInterval(start: at(0, day: 7 * $0 + 5), end: at(0, day: 7 * $0 + 12)) }
+        for week in weeks {
+            ha.answer(list, twoCalendars)
+            ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: week), "[]")
+            ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.mila", in: week), "[]")
+        }
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        _ = try await source.events(in: range)
+        for week in weeks { _ = try await source.events(in: week) }
+
+        let read = try await source.events(in: range)
+
+        #expect(read.map(\.title) == ["Swimming"])
+    }
+
+    @Test func forgetsARangeNotReadForHalfAnHour() async throws {
+        let clock = Clock(at(12))
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[\(event("Swimming", 16))]")
+        let week = DateInterval(start: at(0, day: 12), end: at(0, day: 19))
+        ha.answer(list, twoCalendars)
+        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: week), "[]")
+        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.mila", in: week), "[]")
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { clock.now })
+        _ = try await source.events(in: range)
+        clock.now = at(12, 31)
+        _ = try await source.events(in: week)
+
+        let read = try await source.events(in: range)
+
+        #expect(read.isEmpty)
     }
 
     @Test func dropsAnEventARereadNoLongerHas() async throws {

@@ -19,8 +19,9 @@ fetched again.
   a failure, or on another day. Leaving Calendar keeps Home's range locally
   and drops a paging read in flight, but refetches while a full read is.
   Home Assistant's per-calendar stand-in (`HomeAssistantCalendar.lastGood`)
-  now keeps a calendar's events over its last six read ranges, so a calendar
-  failing after paging still shows its Home events.
+  now keeps a calendar's events over the ranges it read in the last half
+  hour (Home's is reread every five minutes), so a calendar failing after
+  any amount of paging still shows its Home events.
 - Files: `Hestia/App/CalendarModel.swift`, `Hestia/Screens/CalendarScreen.swift`,
   `HestiaKit/…/HomeAssistantCalendar.swift`, `HestiaTests/CalendarModelTests.swift`,
   `HomeAssistantCalendarTests.swift`.
@@ -30,7 +31,9 @@ fetched again.
   pages, a page next to Home's range reads only the missing week, leaving
   during a paging or a full read; ranges moved out of Home's range).
   `HomeAssistantCalendarTests` (earlier reads kept after another week, an
-  event a re-read dropped is gone). `check.sh` green (653 HestiaKit, 226 app).
+  event a re-read dropped is gone, Home's kept however many weeks are paged,
+  a range not read for half an hour forgotten). `check.sh` green (655
+  HestiaKit, 226 app).
 - Risks: Home's load now reads about five weeks instead of seven days; a
   next event weeks away can show on Home's free card (it is the real next one).
 - Next action: install, read `loaded … events` after `screen calendar` and

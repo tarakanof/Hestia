@@ -14,8 +14,9 @@ extension HASession: HARequests {}
 /// range. One calendar failing (say, its account needs signing in again in
 /// HA) doesn't blank or freeze the others: its last events that fall in the
 /// range stand in, and `onUnread` hears how many failed. Those are kept per
-/// calendar across reads of different ranges (Home's, a page), for the last
-/// few ranges read. When the list or every calendar fails, the load throws
+/// calendar across reads of different ranges (Home's, a page) for the ranges
+/// read in the last half hour: Home's is reread every few minutes, so paging
+/// never pushes it out. When the list or every calendar fails, the load throws
 /// and the panel keeps what it shows.
 public actor HomeAssistantCalendar: CalendarSource {
     private let ha: HARequests
@@ -24,25 +25,27 @@ public actor HomeAssistantCalendar: CalendarSource {
     private let onUnread: @Sendable (Int) -> Void
     /// The calendars the last load found, for Settings.
     public private(set) var calendars: [HACalendar] = []
-    /// The last good events per calendar, over the ranges read last.
+    /// The last good events per calendar, over the ranges read lately.
     private var lastGood: [String: Kept] = [:]
+    private let now: @Sendable () -> Date
 
-    /// How many of a calendar's latest read ranges keep their events.
-    static let keptRanges = 6
+    /// A read range keeps its events this long after it was last read.
+    static let keptFor: TimeInterval = 30 * 60
 
     /// A calendar's last good events, for the ranges they were read for.
     private struct Kept {
-        var ranges: [DateInterval] = []
+        var ranges: [(range: DateInterval, readAt: Date)] = []
         var events: [CalendarEvent] = []
 
-        /// A good read of `range`: its events replace those it held there.
-        mutating func read(_ read: [CalendarEvent], in range: DateInterval) {
+        /// A good read of `range`: its events replace those it held there,
+        /// and ranges not read for `keptFor` are forgotten. Only a good read
+        /// forgets: a calendar that keeps failing keeps all it had.
+        mutating func read(_ read: [CalendarEvent], in range: DateInterval, at now: Date) {
             events.removeAll { $0.falls(in: range) }
             events += read
-            ranges.removeAll { $0 == range }
-            ranges.append(range)
-            if ranges.count > HomeAssistantCalendar.keptRanges { ranges.removeFirst() }
-            let kept = ranges
+            ranges.removeAll { $0.range == range || now.timeIntervalSince($0.readAt) > HomeAssistantCalendar.keptFor }
+            ranges.append((range, now))
+            let kept = ranges.map(\.range)
             events.removeAll { event in !kept.contains { event.falls(in: $0) } }
         }
     }
@@ -50,8 +53,10 @@ public actor HomeAssistantCalendar: CalendarSource {
     public init(
         ha: HARequests, panel: Calendar,
         chosenColors: @escaping @Sendable () -> [String: Int] = { [:] },
-        onUnread: @escaping @Sendable (Int) -> Void = { _ in }
+        onUnread: @escaping @Sendable (Int) -> Void = { _ in },
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.ha = ha
         self.panel = panel
         self.chosenColors = chosenColors
@@ -93,13 +98,14 @@ public actor HomeAssistantCalendar: CalendarSource {
 
         var events: [CalendarEvent] = []
         var fresh: [String: Kept] = [:]
+        let readAt = now()
         var failures: [Error] = []
         for (calendar, result) in answers {
             switch result {
             case .success(let read):
                 events += read
                 var kept = lastGood[calendar.entityID] ?? Kept()
-                kept.read(read, in: interval)
+                kept.read(read, in: interval, at: readAt)
                 fresh[calendar.entityID] = kept
             case .failure(let error):
                 failures.append(error)
