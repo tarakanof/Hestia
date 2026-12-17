@@ -13,15 +13,19 @@ fetched again.
   the current week's and month's pages, so opening Calendar today needs no
   fetch. The screen passes each page's neighbours (`browse(_:around:by:)`);
   they load behind the shown page, which keeps its events meanwhile. Paging
-  reads only the ranges not loaded yet and keeps the rest, unless today's
-  load is in flight, failed or from another day, which reads everything.
-  Leaving Calendar keeps Home's range locally.
+  reads only the parts of each range not loaded yet (`missing(_:from:)`) and
+  keeps the rest, even when it overtakes another paging read; it reads
+  everything only while the last full read is in flight (`fullLoad`), after
+  a failure, or on another day. Leaving Calendar keeps Home's range locally
+  and drops a paging read in flight, but refetches while a full read is.
 - Files: `Hestia/App/CalendarModel.swift`, `Hestia/Screens/CalendarScreen.swift`,
   `HestiaTests/CalendarModelTests.swift`.
 - Tests: `CalendarModelTests` (this week's page with nothing to fetch,
   neighbours with the page, the shown page's events kept while they load,
-  paging after a failure reads everything; ranges moved out of Home's range).
-  `check.sh` green (651 HestiaKit, 223 app).
+  paging after a failure reads everything, fast paging reads only the new
+  pages, a page next to Home's range reads only the missing week, leaving
+  during a paging or a full read; ranges moved out of Home's range).
+  `check.sh` green (651 HestiaKit, 226 app).
 - Risks: Home's load now reads about five weeks instead of seven days; a
   next event weeks away can show on Home's free card (it is the real next one).
 - Next action: install, read `loaded … events` after `screen calendar` and

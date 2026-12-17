@@ -21,12 +21,18 @@ private final class FakeSource: CalendarSource, @unchecked Sendable {
 private final class HeldSource: CalendarSource, @unchecked Sendable {
     private let lock = NSLock()
     private var held: [CheckedContinuation<[CalendarEvent], Never>?] = []
+    private var ranges: [DateInterval] = []
 
     var count: Int { lock.withLock { held.count } }
+    /// The ranges asked for, in call order.
+    var asked: [DateInterval] { lock.withLock { ranges } }
 
     func events(in interval: DateInterval) async throws -> [CalendarEvent] {
         await withCheckedContinuation { continuation in
-            lock.withLock { held.append(continuation) }
+            lock.withLock {
+                ranges.append(interval)
+                held.append(continuation)
+            }
         }
     }
 
@@ -415,12 +421,12 @@ struct CalendarModelTests {
         )
         #expect(source.asked.last == DateInterval(start: at(0, day: 33), end: at(0, day: 54)))
 
-        // The next page is loaded already; its own next one loads now.
+        // The next page is loaded already; only the week after it loads now.
         await model.browse(
             DateInterval(start: at(0, day: 47), end: at(0, day: 54)),
             around: DateInterval(start: at(0, day: 40), end: at(0, day: 61))
         )
-        #expect(source.asked.last == DateInterval(start: at(0, day: 40), end: at(0, day: 61)))
+        #expect(source.asked.last == DateInterval(start: at(0, day: 54), end: at(0, day: 61)))
     }
 
     @Test func keepsTheShownPagesEventsWhileItsNeighboursLoad() async {
@@ -542,7 +548,7 @@ struct CalendarModelTests {
         #expect(source.asked.last == home())
     }
 
-    @Test func refetchesTheAgendaOnLeavingWhileThePageIsStillLoading() async {
+    @Test func keepsHomesEventsOnLeavingWhileAPageIsStillLoading() async {
         let source = HeldSource()
         let model = CalendarModel(
             source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
@@ -551,18 +557,96 @@ struct CalendarModelTests {
         await source.waitForFetches(1)
         source.answer(0, with: [swimming()])
         await starting.value
-        // A page touching Home's range: one fetch, held.
-        let browsing = Task { await model.browse(DateInterval(start: at(0, day: -12), end: at(0, day: -5))) }
+        let browsing = Task { await model.browse(DateInterval(start: at(0, day: -40), end: at(0, day: -33))) }
         await source.waitForFetches(2)
 
-        let leaving = Task { await model.browse(nil) }
-        await source.waitForFetches(3)
-        source.answer(2, with: [swimming()])
-        await leaving.value
-        source.answer(1, with: [swimming(), lastMonth()])
+        await model.browse(nil)
+        source.answer(1, with: [lastMonth()])
         await browsing.value
 
+        // Nothing fetched for leaving, and the page's late answer is dropped.
+        #expect(source.count == 2)
         #expect(model.events == [swimming()])
+    }
+
+    @Test func refetchesOnLeavingWhileAFullReadIsInFlight() async {
+        // A calendar change's reload must not be lost by leaving Calendar.
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let starting = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [swimming()])
+        await starting.value
+        let page = DateInterval(start: at(0, day: -40), end: at(0, day: -33))
+        let browsing = Task { await model.browse(page) }
+        await source.waitForFetches(2)
+        source.answer(1, with: [])
+        await browsing.value
+        let reloading = Task { await model.reload() }
+        await source.waitForFetches(3)
+
+        let leaving = Task { await model.browse(nil) }
+        await source.waitForFetches(4)
+        #expect(source.asked[3] == home())
+        source.answer(3, with: [swimming(), lastMonth()])
+        await leaving.value
+        // The superseded reload reads its page next; answered, it's dropped.
+        source.answer(2, with: [])
+        await source.waitForFetches(5)
+        source.answer(4, with: [])
+        await reloading.value
+        #expect(model.events == [swimming(), lastMonth()])
+    }
+
+    @Test func pagingQuicklyReadsOnlyTheNewPages() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let starting = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [swimming()])
+        await starting.value
+        let first = Task {
+            await model.browse(
+                DateInterval(start: at(0, day: 40), end: at(0, day: 47)),
+                around: DateInterval(start: at(0, day: 33), end: at(0, day: 54))
+            )
+        }
+        await source.waitForFetches(2)
+
+        // The next tap comes before the first page's read is back.
+        let second = Task {
+            await model.browse(
+                DateInterval(start: at(0, day: 47), end: at(0, day: 54)),
+                around: DateInterval(start: at(0, day: 40), end: at(0, day: 61))
+            )
+        }
+        await source.waitForFetches(3)
+        #expect(source.asked[2] == DateInterval(start: at(0, day: 40), end: at(0, day: 61)))
+        source.answer(1, with: [])
+        await first.value
+        source.answer(2, with: [nextPage()])
+        await second.value
+        #expect(model.events == [swimming(), nextPage()])
+        #expect(source.count == 3)
+    }
+
+    @Test func readsOnlyTheMissingWeekOfAPageNextToHomesRange() async {
+        let source = FakeSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        await model.start()
+
+        await model.browse(
+            DateInterval(start: at(0, day: 19), end: at(0, day: 26)),
+            around: DateInterval(start: at(0, day: 12), end: at(0, day: 33))
+        )
+
+        #expect(source.asked == [home(), DateInterval(start: at(0, day: 26), end: at(0, day: 33))])
     }
 
     @Test func aLeavingCalendarScreenKeepsTheNewOnesPage() async {

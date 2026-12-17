@@ -58,6 +58,9 @@ final class CalendarModel: ObservableObject {
     /// The generation whose load last finished; behind `generation` while a
     /// load is in flight.
     private var settled = 0
+    /// The generation of the last load that read everything; ahead of
+    /// `settled` while it is in flight.
+    private var fullLoad = 0
 
     init(
         source: CalendarSource,
@@ -127,25 +130,36 @@ final class CalendarModel: ObservableObject {
     }
 
     /// Reads the wanted ranges: all of them, or (`all` false, for paging)
-    /// only those not loaded yet, keeping the events of the others. Paging
-    /// reads everything when today's load isn't settled: no load in flight,
-    /// none failed, none from another day.
+    /// only the parts not loaded yet, keeping the events of the rest. Paging
+    /// reads everything while the last full read is in flight, after a
+    /// failure, and on another day.
     private func load(all: Bool) async {
         guard access == .granted else { return }
         let ranges = wantedRanges()
         let day = calendar.startOfDay(for: now())
-        let all = all || settled != generation || lastFailed || loadedDay != day
+        let all = all || fullLoad > settled || lastFailed || loadedDay != day
         generation += 1
         let mine = generation
-        // Only a full read counts toward the source's refresh schedule.
-        if all { lastAttempt = now() }
+        if all {
+            fullLoad = mine
+            // Only a full read counts toward the source's refresh schedule.
+            lastAttempt = now()
+        }
         let started = Date()
         do {
             var loaded: [CalendarEvent] = []
             var seen = Set<String>()
             for range in ranges {
-                // An event spanning both ranges comes back twice; keep one.
-                let read = !all && covers(range) ? Self.events(events, in: range) : try await source.events(in: range)
+                var read: [CalendarEvent] = []
+                if all {
+                    read = try await source.events(in: range)
+                } else {
+                    read = Self.events(events, in: range)
+                    for part in Self.missing(range, from: loadedRanges) {
+                        read += try await source.events(in: part)
+                    }
+                }
+                // An event spanning two ranges or parts comes back twice; keep one.
                 for event in read where seen.insert(event.id).inserted {
                     loaded.append(event)
                 }
@@ -156,7 +170,7 @@ final class CalendarModel: ObservableObject {
             loadedRanges = ranges
             loadedDay = day
             lastFailed = false
-            Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s")
+            Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s\(all ? "" : " (paging)", privacy: .public)")
         } catch {
             guard mine == generation else { return }
             settled = mine
@@ -165,6 +179,21 @@ final class CalendarModel: ObservableObject {
             Log.calendar.error("loading events failed: \(Self.kind(of: error), privacy: .public)")
             if (error as? HAAuthError) == .signedOut { onSignedOut?() }
         }
+    }
+
+    /// The parts of `range` none of `loaded` covers, earliest first.
+    static func missing(_ range: DateInterval, from loaded: [DateInterval]) -> [DateInterval] {
+        var parts = [range]
+        for cover in loaded {
+            parts = parts.flatMap { part -> [DateInterval] in
+                guard cover.start < part.end, cover.end > part.start else { return [part] }
+                var left: [DateInterval] = []
+                if part.start < cover.start { left.append(DateInterval(start: part.start, end: cover.start)) }
+                if cover.end < part.end { left.append(DateInterval(start: cover.end, end: part.end)) }
+                return left
+            }
+        }
+        return parts
     }
 
     /// What Home's load covers: the agenda days, and the Calendar's current
@@ -216,13 +245,16 @@ final class CalendarModel: ObservableObject {
         loadedRanges.contains { $0.start <= range.start && $0.end >= range.end }
     }
 
-    /// Drops the pages' events when today's Home range is loaded and no load
-    /// is in flight, and says whether it could.
+    /// Drops the pages' events when today's Home range is loaded and no full
+    /// read is in flight, and says whether it could. A paging load in flight
+    /// is dropped: it was for the pages.
     private func keepHomeRangeOnly() -> Bool {
         let home = Self.homeRange(now: now(), calendar: calendar)
-        guard settled == generation, !lastFailed, let loadedDay, calendar.isDate(loadedDay, inSameDayAs: now()),
+        guard fullLoad <= settled, !lastFailed, let loadedDay, calendar.isDate(loadedDay, inSameDayAs: now()),
               covers(home)
         else { return false }
+        generation += 1
+        settled = generation
         events = Self.events(events, in: home)
         loadedRanges = [home]
         Log.calendar.notice("kept \(self.events.count, privacy: .public) events of Home's range")
