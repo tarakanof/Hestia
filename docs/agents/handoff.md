@@ -3,6 +3,34 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Stars toward a goal for a child's chores (#65)
+
+Each chore Даша ticks earns a star toward one reward a parent sets in Home
+Assistant (settled with the owner 2026-12-17: one goal set in HA, HA banks the
+day at 04:00, celebrate and a parent resets, one star per chore).
+
+- Summary: HA has `counter.dasha_stars`, `input_number.dasha_star_goal` (20)
+  and `input_text.dasha_star_reward` (empty), made 2026-12-17. The 04:00
+  automation «Даша: chores come back (Hestia)» first adds the chores completed
+  since yesterday 04:00 to the counter (tested with made-up items: 0 → 2, then
+  reset). The panel reads `completed` from each to-do item, follows the helpers
+  over the to-do link (`ToDoModel.stars(for:)`), and shows a gold stars row on
+  the chores card (her page and Home with her picked), a «Цель достигнута»
+  card at the goal, and the celebration on the tick that reaches it.
+- Files: `HestiaKit/…/Family/ChoreStars.swift` (new), `HAToDoAPI.swift`
+  (`completed`), `Hestia/App/ToDoModel.swift`, `Hestia/Screens/FamilyViews.swift`,
+  `RootView.swift`, `Localizable.xcstrings`, `docs/chores.md`, `CONTEXT.md`.
+- Tests: `ChoreStarsTests`, `HAToDoTests` (completed), `ToDoModelTests
+  .followsAChildsStarsWithTheirList`; snapshots `frame-person-big-stars`,
+  `frame-person-big-goal-reached`, `rail-frame-today-picked-stars` (en, ru).
+  `check.sh` green (640 HestiaKit, 215 app).
+- Risks: a night HA is down at 04:00 loses that day's stars. The helpers
+  are found by name only; a renamed helper shows no stars.
+- Next action: wall check, then merge.
+- Follow-ups: none planned.
+- Docs updated: `docs/chores.md` (parents' guide), `CONTEXT.md`, this file,
+  the design note (Stars toward a goal).
+
 ## Frame Home at the source's measurements (#94)
 
 Side by side at the wall iPad's 1024 × 768, Home was the source (ha-frame-starter)
