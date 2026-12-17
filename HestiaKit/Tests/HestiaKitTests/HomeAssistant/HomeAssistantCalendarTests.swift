@@ -167,6 +167,50 @@ struct HomeAssistantCalendarTests {
         #expect(read.map(\.title) == ["Piano"])
     }
 
+    @Test func keepsACalendarsEventsFromEarlierReadsAfterReadingAnotherWeek() async throws {
+        // Paging reads a week far from Home's range; a calendar failing on
+        // the next read of Home's range still shows its Home events (#101).
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[\(event("Swimming", 16))]")
+        let week = DateInterval(start: at(0, day: 12), end: at(0, day: 19))
+        ha.answer(list, twoCalendars)
+        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: week), "[]")
+        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.mila", in: week), "[]")
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        _ = try await source.events(in: range)
+        _ = try await source.events(in: week)
+
+        let read = try await source.events(in: range)
+
+        #expect(read.map(\.title) == ["Swimming"])
+    }
+
+    @Test func dropsAnEventARereadNoLongerHas() async throws {
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[\(event("Swimming", 16))]")
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[]")
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        _ = try await source.events(in: range)
+        _ = try await source.events(in: range)
+
+        // Swimming was cancelled on the second read: the stand-in has none.
+        let read = try await source.events(in: range)
+
+        #expect(read.isEmpty)
+    }
+
     @Test func readsNothingWithoutCalendars() async throws {
         let ha = FakeHA()
         ha.answer(list, "[]")
