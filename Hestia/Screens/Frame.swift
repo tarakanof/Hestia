@@ -14,6 +14,12 @@ enum Frame {
     static let alert = Color(red: 0.878, green: 0.192, blue: 0.169)  // #E0312B
     /// The Today card with nothing left today.
     static let deep = Color(red: 0.188, green: 0.149, blue: 0.420)  // #30266B
+    /// The right column's live cards (Home Assistant's messages), their
+    /// raised buttons, rules and icon discs (#94).
+    static let navy = Color(red: 0.118, green: 0.035, blue: 0.357)  // #1E095B
+    static let navyRaised = Color(red: 0.259, green: 0.188, blue: 0.459)  // #423075
+    static let navyLine = Color(red: 0.337, green: 0.267, blue: 0.541)  // #56448A
+    static let lavender = Color(red: 0.847, green: 0.808, blue: 0.969)  // #D8CEF7
 
     /// Narrow heavy numbers (clock, temperatures).
     static func number(_ size: CGFloat) -> Font {

@@ -173,6 +173,8 @@ struct WeatherAttributionView: View {
     /// For a dark theme: the mark made for dark backgrounds, and a light-on-dark tint.
     var tint = Frame.mute
     var onDark = false
+    /// The text credit's size: smaller in Home's header (#94).
+    var size: CGFloat = 12
     @State private var showsLegal = false
 
     var body: some View {
@@ -186,7 +188,7 @@ struct WeatherAttributionView: View {
                         .underline()
                 }
             } else if let text = report.attribution?.text {
-                Text(text).font(Frame.text(12, weight: .regular)).foregroundColor(tint).lineLimit(1)
+                Text(text).font(Frame.text(size, weight: .regular)).foregroundColor(tint).lineLimit(1)
             }
         }
         .sheet(isPresented: $showsLegal) {

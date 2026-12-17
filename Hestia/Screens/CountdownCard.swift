@@ -45,29 +45,36 @@ struct CountdownCard: View {
         }
     }
 
+    /// The source's card (#94): COUNTDOWN over the emoji big on the left, the
+    /// title and date beside it, and the days left on the right.
     private func content(_ item: Countdowns.Upcoming) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("COUNTDOWN").font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)
-                Text(title(item.countdown))
-                    .font(Frame.text(20, weight: .heavy))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                if let date = item.countdown.day.date(in: calendar) {
-                    Text(date, format: .appDateTime.day().month(.wide).year())
-                        .font(Frame.text(15, weight: .regular))
-                        .foregroundColor(Frame.mute)
-                        .lineLimit(1)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("COUNTDOWN").font(Frame.caps(11)).tracking(1.4).foregroundColor(Frame.mute)
+            HStack(alignment: .center, spacing: 12) {
+                if let emoji = item.countdown.emoji {
+                    Text(verbatim: emoji).font(.system(size: 34))
                 }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: item.countdown.title)
+                        .font(Frame.text(16, weight: .heavy))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    if let date = item.countdown.day.date(in: calendar) {
+                        Text(date, format: .appDateTime.weekday(.abbreviated).day().month(.wide))
+                            .font(Frame.text(13, weight: .regular))
+                            .foregroundColor(Frame.mute)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                daysLeft(item.daysLeft)
             }
-            Spacer(minLength: 4)
-            daysLeft(item.daysLeft)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Frame.card, in: RoundedRectangle(cornerRadius: 20))
-        .contentShape(RoundedRectangle(cornerRadius: 20))
+        .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
     }
 
     private func title(_ countdown: Countdown) -> String {
@@ -82,12 +89,12 @@ struct CountdownCard: View {
 
     @ViewBuilder private func daysLeft(_ days: Int) -> some View {
         if days == 0 {
-            Text("TODAY").font(Frame.number(34)).lineLimit(1).minimumScaleFactor(0.6)
+            Text("TODAY").font(Frame.number(28)).lineLimit(1).minimumScaleFactor(0.6)
         } else {
             VStack(alignment: .trailing, spacing: 0) {
-                Text(verbatim: "\(days)").font(Frame.number(56)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(verbatim: "\(days)").font(Frame.number(36)).lineLimit(1).minimumScaleFactor(0.5)
                 Text(Self.unit(days))
-                    .font(Frame.caps(13)).tracking(1).foregroundColor(Frame.mute)
+                    .font(Frame.caps(9.5)).tracking(1).foregroundColor(Frame.mute)
             }
         }
     }

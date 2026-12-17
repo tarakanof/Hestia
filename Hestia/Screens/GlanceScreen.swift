@@ -2,7 +2,7 @@ import HestiaKit
 import SwiftUI
 
 /// Home (Glance, and Active's Today) with its live data, in the chosen theme.
-/// Frame filters it by the name chips (#91); Paper and Dial show the family's
+/// Frame filters it by the people on its top right (#91); Paper and Dial show the family's
 /// buttons, the countdown and the next days.
 struct GlanceScreen: View {
     var theme: Theme = .frame
@@ -76,9 +76,10 @@ struct GlanceScreen: View {
 }
 
 /// Frame's Home for given data, so previews and tests can feed it directly:
-/// the clock and weather across the top, then one scroll of the days opened
-/// by the Today card on the left, and on the right the name filter over Home
-/// Assistant's messages (#90) and a picked child's chores or the countdown (#91).
+/// the clock and weather across the top with the people, the name filter, on
+/// the right (#91), then one scroll of the days opened by the Today card on the
+/// left, and on the right the countdown and Home Assistant's messages (#90), or
+/// a picked child's chores. Sized as the source is at 1024 × 768 (#94).
 struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let now: Date
@@ -109,26 +110,30 @@ struct GlanceContent: View {
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
 
-    static let sideWidth: CGFloat = 330
+    /// The source's right column at 1024 × 768 (#94).
+    static let sideWidth: CGFloat = 377
+    /// The clock, the weather and the people above the rules.
+    static let headerHeight: CGFloat = 150
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            topRow
-            FrameRule().padding(.top, 10)
-            HStack(alignment: .top, spacing: 28) {
+            header
+            HStack(alignment: .top, spacing: 14) {
                 HomeDayList(
                     days: days, now: now, calendar: calendar, family: family
                 ) {
-                    todayCard.padding(.bottom, 22)
+                    todayCard.padding(.bottom, 18)
                 }
                 .frame(maxWidth: .infinity)
-                if hasSide { sideColumn }
+                // Always there, so the days keep the source's width with
+                // nothing on the right (#94).
+                sideColumn
             }
-            .padding(.top, 18)
+            .padding(.top, 14)
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 16)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
@@ -140,20 +145,41 @@ struct GlanceContent: View {
         .animation(reduceMotion ? .linear(duration: 0.15) : .spring(response: 0.5, dampingFraction: 0.85), value: messages.map(\.id))
     }
 
-    private var hasSide: Bool {
-        !members.isEmpty || !messages.isEmpty || !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
+    /// The clock and the weather over one rule, and the people over their
+    /// own on the right, as the source has them.
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
+                topRow
+                if !members.isEmpty {
+                    HomePeople(
+                        tiles: members, selected: filter, tap: tapMember, open: openMember,
+                        height: Self.headerHeight
+                    )
+                }
+            }
+            .frame(height: Self.headerHeight, alignment: .top)
+            HStack(spacing: 14) {
+                FrameRule(height: 2.5)
+                if !members.isEmpty { FrameRule(height: 2.5).frame(width: HomePeople.width(members.count)) }
+            }
+            .padding(.top, 8)
+        }
     }
 
+    /// The source's right column: the Countdown first, then Home Assistant's
+    /// messages in one navy card, or a picked child's chores.
     private var sideColumn: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if !members.isEmpty {
-                HomeNameFilter(tiles: members, selected: filter, tap: tapMember, open: openMember)
-            }
+        VStack(alignment: .leading, spacing: 12) {
             let choresShown = chores != nil && family.member(filter) != nil
+            if !choresShown {
+                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
+                    .transition(.opacity)
+            }
             if !messages.isEmpty {
                 // A picked child's chores keep their room: one message above them.
                 HomeMessages(
-                    messages: messages, shown: choresShown ? 1 : 3, now: now, calendar: calendar,
+                    messages: messages, shown: choresShown ? 1 : 4, now: now, calendar: calendar,
                     dismiss: dismissMessage
                 )
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
@@ -161,9 +187,6 @@ struct GlanceContent: View {
             if let chores, let member = family.member(filter) {
                 PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame))
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
-            } else if messages.isEmpty {
-                CountdownCard(countdowns: countdowns, now: now, calendar: calendar)
-                    .transition(.opacity)
             }
         }
         .frame(width: Self.sideWidth, alignment: .topLeading)
@@ -171,16 +194,16 @@ struct GlanceContent: View {
     }
 
     private var topRow: some View {
-        HStack(alignment: .top, spacing: 22) {
+        HStack(alignment: .top, spacing: 18) {
             // The digits' line is taller than they are: the date tucks under them.
-            VStack(alignment: .leading, spacing: -14) {
+            VStack(alignment: .leading, spacing: -12) {
                 let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
                 Text(time)
                     .rollingDigits(time)
                     // A 12-hour time is half as wide again.
-                    .font(Frame.number(time.count > 5 ? 96 : 128))
+                    .font(Frame.number(time.count > 5 ? 92 : 120))
                     .lineLimit(1)
-                FrameDateLine(date: now, size: 16)
+                FrameDateLine(date: now, size: 14)
             }
             .fixedSize()
             if let weather {
