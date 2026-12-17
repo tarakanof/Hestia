@@ -39,6 +39,7 @@ public enum PanelCommand: Equatable, Sendable {
     static let messageLimit = 300
     static let titleLimit = 80
     /// Longer than any notification: dropped rather than cut (fail closed).
+    /// Counted in Unicode scalars: one character can hold any number of them.
     static let dropLimit = 1000
     static let titleDropLimit = 200
     /// A tag is an id, such as "bins" or "washer".
@@ -50,7 +51,7 @@ public enum PanelCommand: Equatable, Sendable {
     /// any field is malformed: a command with a bad option is dropped, not
     /// guessed at.
     public init?(event: JSONValue) {
-        guard let raw = event["message"]?.string, raw.count <= Self.dropLimit else { return nil }
+        guard let raw = event["message"]?.string, raw.unicodeScalars.count <= Self.dropLimit else { return nil }
         let data: [String: JSONValue]
         switch event["data"] {
         case nil, .null?: data = [:]
@@ -60,7 +61,7 @@ public enum PanelCommand: Equatable, Sendable {
         let title: String?
         switch event["title"] {
         case nil, .null?: title = nil
-        case .string(let text)? where text.count <= Self.titleDropLimit: title = Self.clean(text, limit: Self.titleLimit)
+        case .string(let text)? where text.unicodeScalars.count <= Self.titleDropLimit: title = Self.clean(text, limit: Self.titleLimit)
         default: return nil
         }
         let tag: String?
@@ -68,7 +69,7 @@ public enum PanelCommand: Equatable, Sendable {
         case nil, .null?: tag = nil
         case .string(let text)?:
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, trimmed.count <= Self.tagLimit else { return nil }
+            guard !trimmed.isEmpty, trimmed.unicodeScalars.count <= Self.tagLimit else { return nil }
             tag = trimmed
         default: return nil
         }

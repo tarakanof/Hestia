@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Home Assistant's messages on Frame's Home, newest first, each until someone
 /// taps Done (#90). A new one slides in from the top; Done fades it away.
+/// `GlanceContent` animates the changes, so the first card and the last glide too.
 struct HomeMessages: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let messages: [PanelMessage]
@@ -28,10 +29,6 @@ struct HomeMessages: View {
                     .padding(.leading, 6)
             }
         }
-        .animation(
-            reduceMotion ? .linear(duration: 0.15) : .spring(response: 0.5, dampingFraction: 0.85),
-            value: messages.map(\.id)
-        )
     }
 }
 
@@ -68,6 +65,11 @@ struct HomeMessageCard: View {
                     .foregroundColor(Frame.card)
             }
             .buttonStyle(.plain)
+            // On Glance the waking touch takes it: Active replaces Glance
+            // before the button sees the touch end (#90 review).
+            .background(GeometryReader { box in
+                Color.clear.preference(key: MessageDoneFrames.self, value: [message.id: box.frame(in: .global)])
+            })
         }
         .padding(16)
         .foregroundColor(Frame.ink)
@@ -76,10 +78,24 @@ struct HomeMessageCard: View {
         .accessibilityAction(named: Text("Done"), done)
     }
 
-    /// "12:40", or "Yesterday 21:15" for one left from before today.
+    /// "12:40", or "Tuesday 21:15" for one left from before today.
     private var time: String {
         let clock = message.received.formatted(Date.FormatStyle.appDateTime.hour().minute())
         guard !calendar.isDate(message.received, inSameDayAs: now) else { return clock }
         return message.received.formatted(Date.FormatStyle.appDateTime.weekday(.wide)) + " " + clock
+    }
+}
+
+/// Where each message's Done is, for the touch that wakes Glance.
+struct MessageDoneFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+
+    /// The message whose Done is under `point`, if any.
+    static func message(at point: CGPoint, in frames: [UUID: CGRect]) -> UUID? {
+        frames.first { $0.value.contains(point) }?.key
     }
 }

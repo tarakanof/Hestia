@@ -106,6 +106,15 @@ struct PanelControlTests {
         #expect(control.messages.all.map(\.message) == ["Washing done"])
     }
 
+    /// Signed out or in elsewhere: the old HA's messages go (#90 review).
+    @Test func aSignInChangeClearsTheMessages() {
+        let (display, control, _) = rig()
+        control.apply(.banner(title: nil, message: "Door code 1234", tag: "door"), to: display)
+        control.signInChanged()
+        #expect(control.messages.all.isEmpty)
+        #expect(control.banner == nil)
+    }
+
     @Test func reloadChangesNothingYet() {
         let (display, control, _) = rig()
         control.apply(.reload, to: display)

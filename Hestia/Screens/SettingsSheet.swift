@@ -95,7 +95,7 @@ struct SettingsSheet: View {
                 .settingsRow()
             }
             // How to send the panel a message (#90).
-            SettingsSection(footer: Text("Call this action from an automation or Developer tools, with a title and a message. The message stays on Home until someone taps Done. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead.")) {
+            SettingsSection(footer: Text("Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead.")) {
                 SettingsValueRow(
                     label: "Messages to Home",
                     value: HADeviceInfo.notifyAction(deviceName: HADeviceInfo.defaultName)

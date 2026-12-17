@@ -53,6 +53,12 @@ struct PanelCommandTests {
         #expect(PanelCommand(event: ["message": "Hi", "title": .string(String(huge.prefix(PanelCommand.titleDropLimit + 1)))]) == nil)
         #expect(PanelCommand(event: ["message": "Hi", "data": ["tag": .string(String(repeating: "t", count: PanelCommand.tagLimit + 1))]]) == nil)
         #expect(PanelCommand(event: ["message": .string(String(huge.prefix(PanelCommand.dropLimit)))]) != nil)
+        // One character of a letter and thousands of accents is still too big.
+        let heavy = "e" + String(repeating: "\u{301}", count: PanelCommand.dropLimit)
+        #expect(heavy.count == 1)
+        #expect(PanelCommand(event: ["message": .string(heavy)]) == nil)
+        #expect(PanelCommand(event: ["message": "Hi", "title": .string(heavy)]) == nil)
+        #expect(PanelCommand(event: ["message": "Hi", "data": ["tag": .string(heavy)]]) == nil)
     }
 
     @Test func bannerTextIsPlainAndShort() {

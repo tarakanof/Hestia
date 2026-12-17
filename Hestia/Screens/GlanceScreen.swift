@@ -135,6 +135,9 @@ struct GlanceContent: View {
         // The filter swaps the days and the right side: a glide, or a fade
         // under Reduce Motion.
         .animation(reduceMotion ? .linear(duration: 0.15) : .spring(response: 0.45, dampingFraction: 0.9), value: filter)
+        // A message arrives or goes, the first and the last included: the
+        // side column's cards glide (#90 review).
+        .animation(reduceMotion ? .linear(duration: 0.15) : .spring(response: 0.5, dampingFraction: 0.85), value: messages.map(\.id))
     }
 
     private var hasSide: Bool {
@@ -153,6 +156,7 @@ struct GlanceContent: View {
                     messages: messages, shown: choresShown ? 1 : 3, now: now, calendar: calendar,
                     dismiss: dismissMessage
                 )
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             if let chores, let member = family.member(filter) {
                 PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame))

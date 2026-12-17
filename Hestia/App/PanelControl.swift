@@ -53,6 +53,16 @@ final class PanelControl: ObservableObject {
         }
     }
 
+    /// Signed out, or in again, maybe elsewhere: the old HA's messages go, so
+    /// its family text doesn't stay on Home and its tags can't be reused.
+    func signInChanged() {
+        banner = nil
+        if !messages.all.isEmpty {
+            messages = PanelMessages()
+            Log.homeAssistant.notice("messages cleared: sign-in changed")
+        }
+    }
+
     /// The display state changed: HA's brightness no longer applies.
     func displayChanged() {
         brightness = nil
