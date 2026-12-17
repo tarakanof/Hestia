@@ -144,8 +144,9 @@ struct HomePeople: View {
     /// The header's height, which the rows share.
     var height: CGFloat = 150
 
-    /// The source's column, a little wider for longer names.
-    static let width: CGFloat = 196
+    /// The source's column, a little wider for longer names; wider again in
+    /// two columns, so each name keeps room (#95 review).
+    static func width(_ count: Int) -> CGFloat { columns(count) == 1 ? 196 : 250 }
     /// Up to this many rows stack in one column; more go in two.
     static let oneColumn = 4
     /// A row's height when there is room for it.
@@ -159,14 +160,14 @@ struct HomePeople: View {
                 VStack(spacing: 0) {
                     ForEach(Array(tiles.enumerated()).filter { $0.offset % columns == column }, id: \.element.id) { _, tile in
                         HomePersonRow(
-                            tile: tile, selected: selected == tile.id, height: row, showsPlace: columns == 1,
+                            tile: tile, selected: selected == tile.id, height: row, compact: columns > 1,
                             tap: { tap(tile.id) }, open: { open(tile.id) }
                         )
                     }
                 }
             }
         }
-        .frame(width: Self.width, alignment: .topLeading)
+        .frame(width: Self.width(tiles.count), alignment: .topLeading)
     }
 
     static func columns(_ count: Int) -> Int { count > oneColumn ? 2 : 1 }
@@ -183,7 +184,8 @@ private struct HomePersonRow: View {
     let tile: MemberTile
     let selected: Bool
     let height: CGFloat
-    let showsPlace: Bool
+    /// Two columns: no place, and tighter, so the name keeps the room.
+    let compact: Bool
     let tap: () -> Void
     let open: () -> Void
     @State private var pressed = false
@@ -210,8 +212,8 @@ private struct HomePersonRow: View {
     }
 
     private var face: some View {
-        let picture = min(30, height - 10)
-        return HStack(spacing: 10) {
+        let picture = compact ? min(24, height - 10) : min(30, height - 10)
+        return HStack(spacing: compact ? 6 : 10) {
             MemberPicture(member: member, size: picture)
                 .overlay(alignment: .topTrailing) {
                     if let chores = tile.chores {
@@ -224,16 +226,16 @@ private struct HomePersonRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .layoutPriority(1)
-            Spacer(minLength: 4)
-            if showsPlace, let place = tile.place {
+            if !compact, let place = tile.place {
+                Spacer(minLength: 4)
                 Text(verbatim: place.shortLabel)
                     .font(Frame.text(13, weight: .regular))
                     .opacity(0.8)
                     .lineLimit(1)
             }
         }
-        .padding(.leading, max((height - picture) / 2, 4))
-        .padding(.trailing, 12)
+        .padding(.leading, compact ? 4 : max((height - picture) / 2, 4))
+        .padding(.trailing, compact ? 6 : 12)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
         .foregroundColor(selected ? .white : Frame.ink)
         .background(selected ? member.swatch : Color.clear, in: Capsule())

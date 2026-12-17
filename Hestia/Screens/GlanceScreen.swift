@@ -161,7 +161,7 @@ struct GlanceContent: View {
             .frame(height: Self.headerHeight, alignment: .top)
             HStack(spacing: 14) {
                 FrameRule(height: 2.5)
-                if !members.isEmpty { FrameRule(height: 2.5).frame(width: HomePeople.width) }
+                if !members.isEmpty { FrameRule(height: 2.5).frame(width: HomePeople.width(members.count)) }
             }
             .padding(.top, 8)
         }
