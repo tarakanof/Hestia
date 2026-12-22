@@ -34,6 +34,25 @@ struct PanelSettingsModelTests {
         cleanUp()
     }
 
+    @Test func aTimetableIsSavedByItselfAndABrokenOneIsRefused() {
+        let model = PanelSettingsModel(store: store())
+        let ada = FamilyMember(name: "Ada", color: 0, picture: .default)
+        model.settings.family = Family(members: [ada])
+        var timetable = SchoolTimetable(referenceWeek: CountdownDay(year: 2026, month: 9, day: 7))
+        timetable.addLesson(to: .first)
+        timetable.first[0].subjects[0] = "Chess"
+        #expect(model.setTimetable(timetable, for: ada.id))
+
+        var broken = timetable
+        broken.first[0].end = broken.first[0].start
+        #expect(!model.setTimetable(broken, for: ada.id))
+        #expect(PanelSettingsModel(store: store()).settings.family.timetables == [ada.id: timetable])
+
+        #expect(model.setTimetable(nil, for: ada.id))
+        #expect(PanelSettingsModel(store: store()).settings.family.timetables.isEmpty)
+        cleanUp()
+    }
+
     @Test func aBrightnessSliderPreviewsUntilItIsLetGo() {
         let model = PanelSettingsModel(store: store())
         #expect(model.brightness(for: .active) == 0.8)

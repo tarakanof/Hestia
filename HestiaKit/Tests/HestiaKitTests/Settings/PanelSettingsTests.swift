@@ -131,6 +131,38 @@ struct PanelSettingsStoreTests {
         #expect(PanelSettingsStore(defaults: scratch.defaults).load().family == settings.family)
     }
 
+    @Test func keepsATimetableAcrossARestart() {
+        let scratch = ScratchDefaults()
+        var settings = PanelSettings.defaults
+        let ada = FamilyMember(name: "Ada", color: 0, picture: .default)
+        settings.family = Family(members: [ada])
+        settings.family.setTimetable(SchoolTimetable(
+            isOn: false,
+            first: [SchoolPeriod(
+                start: TimeOfDay(hour: 9), end: TimeOfDay(hour: 9, minute: 40), subjects: ["Chess", "Chess", "", "", "Drama"]
+            )],
+            referenceWeek: CountdownDay(year: 2026, month: 9, day: 7), referenceShift: .second
+        ), for: ada.id)
+
+        PanelSettingsStore(defaults: scratch.defaults).save(settings)
+
+        #expect(settings.family.timetables.count == 1)
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load() == settings)
+    }
+
+    @Test func aDamagedTimetableKeepsTheFamilyAndTheRest() {
+        let scratch = ScratchDefaults()
+        let id = UUID()
+        let damaged = #"{"family": {"members": [{"id": "\#(id)", "name": "Ada"}], "timetables": {"\#(id)": {"first": 5}}}, "activeTimeout": 300}"#
+        scratch.defaults.set(Data(damaged.utf8), forKey: PanelSettingsStore.key)
+
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+
+        #expect(settings.family.members.map(\.name) == ["Ada"])
+        #expect(settings.family.timetables.isEmpty)
+        #expect(settings.activeTimeout == 300)
+    }
+
     @Test func aDamagedFamilyLosesOnlyTheFamily() {
         let scratch = ScratchDefaults()
         let damaged = #"{"family": {"members": [{"name": 5}]}, "activeTimeout": 300}"#
