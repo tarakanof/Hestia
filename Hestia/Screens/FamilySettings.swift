@@ -111,7 +111,7 @@ struct FamilySettings: View {
             if calendars.isEmpty {
                 SettingsNote(text: Text("No calendars to choose from."))
             }
-            ForEach(calendars) { choice in
+            ForEach(calendars.adding(family.sharedCalendars)) { choice in
                 Toggle(choice.name, isOn: binding(choice.id))
                     .toggleStyle(FrameToggleStyle())
                     .settingsRow()
@@ -125,7 +125,7 @@ struct FamilySettings: View {
 
     private func editor(for member: FamilyMember, isNew: Bool) -> some View {
         MemberEditor(
-            member: member, isNew: isNew, calendars: calendars, toDo: toDo, people: people, signedIn: signedIn,
+            member: member, isNew: isNew, calendars: calendars?.adding(member.calendars), toDo: toDo, people: people, signedIn: signedIn,
             panel: panel,
             onActivity: onActivity,
             save: { saved in

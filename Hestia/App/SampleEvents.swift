@@ -115,7 +115,10 @@ enum SampleEvents {
 
 /// Serves `SampleEvents`; never touches the iPad's calendars.
 struct SampleCalendar: CalendarSource {
-    func events(in interval: DateInterval) async throws -> [CalendarEvent] {
-        SampleEvents.events(in: interval)
+    func read(_ interval: DateInterval) async throws -> CalendarRead {
+        CalendarRead(
+            events: SampleEvents.events(in: interval),
+            calendars: SampleEvents.people.map { .init(id: $0.entityID, name: $0.name) }
+        )
     }
 }

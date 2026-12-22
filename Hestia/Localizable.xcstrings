@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ as of %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: данные на %2$@"
+          }
+        }
+      }
+    },
     "%@'s colour" : {
       "localizations" : {
         "ru" : {
@@ -665,6 +675,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календари всей семьи. Когда выбран кто-то из семьи, они остаются в календаре, но бледнее."
+          }
+        }
+      }
+    },
+    "Calendars as of %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари на %@"
+          }
+        }
+      }
+    },
+    "Calendars may be out of date" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари могли устареть"
           }
         }
       }
@@ -2135,6 +2165,26 @@
         }
       }
     },
+    "Checking the calendars…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверяем календари…"
+          }
+        }
+      }
+    },
+    "May be out of date: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Могли устареть: %@"
+          }
+        }
+      }
+    },
     "Messages to Home" : {
       "localizations" : {
         "ru" : {
@@ -2325,6 +2375,16 @@
         }
       }
     },
+    "No calendars to show" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет календарей"
+          }
+        }
+      }
+    },
     "No countdowns yet." : {
       "localizations" : {
         "ru" : {
@@ -2441,6 +2501,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет в Home Assistant"
+          }
+        }
+      }
+    },
+    "Not loaded yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё не загружено"
           }
         }
       }
@@ -2863,6 +2933,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Розовый"
+          }
+        }
+      }
+    },
+    "Plans may be missing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы могли не загрузиться"
           }
         }
       }
@@ -3477,6 +3557,26 @@
         }
       }
     },
+    "Some plans may be missing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, видны не все планы"
+          }
+        }
+      }
+    },
+    "Some plans may be missing: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, видны не все планы: %@"
+          }
+        }
+      }
+    },
     "Source" : {
       "localizations" : {
         "ru" : {
@@ -3594,6 +3694,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В календарях пусто на ближайшие дни."
+          }
+        }
+      }
+    },
+    "The calendars can't be read right now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари сейчас недоступны"
           }
         }
       }
@@ -4058,6 +4168,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Недоступно"
+          }
+        }
+      }
+    },
+    "Unavailable calendar" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоступный календарь"
           }
         }
       }

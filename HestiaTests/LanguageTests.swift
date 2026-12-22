@@ -117,7 +117,7 @@ struct LanguageTests {
         switch theme {
         case .frame:
             return AnyView(GlanceContent(
-                now: now, access: .granted, isLoaded: true, days: days,
+                now: now, access: .granted, days: days,
                 calendar: .current, weather: weather,
                 openWeather: {}
             ))

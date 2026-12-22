@@ -33,6 +33,17 @@ struct CalendarChoice: Equatable, Identifiable {
     let name: String
 }
 
+extension [CalendarChoice] {
+    /// With those of `chosen` the source no longer has: the screens say their
+    /// plans are missing, so they can still be turned off.
+    func adding(_ chosen: [String]) -> [CalendarChoice] {
+        let listed = Set(map(\.id))
+        return self + chosen.filter { !listed.contains($0) }.map {
+            CalendarChoice(id: $0, name: String(localized: "Unavailable calendar", bundle: .app, locale: .app))
+        }
+    }
+}
+
 /// Where the calendar comes from: Home Assistant's calendars while the panel
 /// is signed in to HA, otherwise the iPad's own (EventKit), as ADR 0008 says.
 @MainActor

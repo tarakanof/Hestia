@@ -10,8 +10,8 @@ struct PaperCalendar: View {
         VStack(alignment: .leading, spacing: 0) {
             PaperCalendarHeader(shown: shown)
             Rectangle().fill(Paper.rule).frame(height: 1).padding(.top, 10)
-            CalendarPages(shown: shown) {
-                if shown.access == .denied {
+            CalendarPages(shown: shown, theme: .paper) {
+                if shown.showsOff {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Calendars are off").font(Paper.serif(34, weight: .regular))
                         Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
@@ -127,7 +127,7 @@ private struct PaperAgenda: View {
         let days = Agenda.days(shown.events, from: shown.page.anchor, count: 7, now: shown.now, calendar: shown.calendar)
         let (left, right) = Agenda.columns(days, keeping: shown.calendar.startOfDay(for: shown.now))
         if left.isEmpty && right.isEmpty {
-            Text("Nothing planned these seven days")
+            Text(CoverageText.empty(shown.coverage, free: String(localized: "Nothing planned these seven days", bundle: .app, locale: .app)))
                 .font(Paper.serif(30, weight: .regular)).foregroundColor(Paper.mute)
                 .padding(.top, 28)
         } else {
@@ -159,7 +159,8 @@ private struct PaperAgenda: View {
                 .foregroundColor(isToday ? Paper.ink : Paper.mute)
                 .padding(.bottom, 4)
             if rows.isEmpty {
-                Text("Nothing planned").font(Paper.text(18)).foregroundColor(Paper.mute).padding(.vertical, 7)
+                Text(CoverageText.empty(shown.coverage, free: String(localized: "Nothing planned", bundle: .app, locale: .app)))
+                    .font(Paper.text(18)).foregroundColor(Paper.mute).padding(.vertical, 7)
             }
             ForEach(rows.prefix(maxRows), id: \.0.id) { event, entry in
                 HStack(alignment: .center, spacing: 12) {

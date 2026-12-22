@@ -78,8 +78,9 @@ struct PaperAmbient: View {
 struct PaperGlance: View {
     let now: Date
     let access: CalendarAccess
-    /// The calendars have been read: only then is an empty day a free one.
-    var isLoaded = true
+    /// Whether every plan for the days is here: only then is an empty day a
+    /// free one.
+    var coverage = ScheduleCoverage.confirmed
     let days: [AgendaDay]
     var calendar: Calendar = .autoupdatingCurrent
     /// Nil hides the temperature; a tap on it opens the Weather window.
@@ -149,11 +150,15 @@ struct PaperGlance: View {
             Color.clear
                 .overlay(alignment: .top) {
                     VStack(alignment: .leading, spacing: 18) {
+                        // Without calendars the days themselves say so.
+                        if !coverage.hasNoCalendars {
+                            CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.paper), size: 16)
+                        }
                         if let today = days.first {
-                            PaperDayList(title: "Today", day: today, showsEmpty: isLoaded)
+                            PaperDayList(title: "Today", day: today, coverage: coverage)
                         }
                         if days.count > 1 {
-                            PaperDayList(title: "Tomorrow", day: days[1], showsEmpty: isLoaded)
+                            PaperDayList(title: "Tomorrow", day: days[1], coverage: coverage)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -172,7 +177,7 @@ struct PaperGlance: View {
 private struct PaperDayList: View {
     let title: LocalizedStringKey
     let day: AgendaDay
-    var showsEmpty = true
+    var coverage = ScheduleCoverage.confirmed
     /// Few enough that Tomorrow still shows under a busy Today.
     private let maxRows = 5
 
@@ -182,8 +187,9 @@ private struct PaperDayList: View {
         let hidden = day.allDay.count + day.timed.count - rows.count
         VStack(alignment: .leading, spacing: 0) {
             Text(title).font(Paper.serif(30, weight: .regular)).padding(.bottom, 10)
-            if rows.isEmpty && showsEmpty {
-                Text("Nothing planned").font(Paper.text(20)).foregroundColor(Paper.mute)
+            if rows.isEmpty {
+                Text(CoverageText.empty(coverage, free: String(localized: "Nothing planned", bundle: .app, locale: .app)))
+                    .font(Paper.text(20)).foregroundColor(Paper.mute)
                     .padding(.top, 10)
             }
             ForEach(rows, id: \.0.id) { event, entry in
