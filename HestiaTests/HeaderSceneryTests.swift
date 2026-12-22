@@ -102,6 +102,25 @@ struct HeaderSceneryTests {
         #expect(!view.isGliding)
     }
 
+    /// A new wind while something covers Home: the clouds go on from where
+    /// they stood.
+    @Test func aNewPaceWhileStillKeepsThePlace() async throws {
+        let (view, window, tile) = try Self.stream(moves: true)
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 400_000_000)
+        view.moves = false
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let stoodAt = view.phase
+        #expect(stoodAt > 0.05)
+        view.show(tile, step: (1, 4), speed: 20, rate: 30)
+        #expect(!view.isGliding)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(abs(view.phase - stoodAt) < 0.01)
+        view.moves = true
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(view.isGliding && abs(view.phase - stoodAt) < 0.05)
+    }
+
     /// Clouds and gusts blow across the sky once, never again over the river;
     /// rain covers the whole header from the first moment to the last.
     @Test func onlyWhatFallsRepeatsDownwards() throws {

@@ -345,14 +345,19 @@ final class TileStreamView: UIView {
     }
 
     /// How far into the round it is, 0 to 1.
-    private var phase: Double {
+    var phase: Double {
         guard let tile, belt.animation(forKey: Self.key) != nil, let shown = belt.presentation() else { return 0 }
         let distance = CGFloat(step.across) * tile.size.width
         return distance > 0 ? Double(shown.transform.m41 / distance) : 0
     }
 
     private func applyMotion(from phase: Double = 0) {
-        guard moves, window != nil else { return pause() }
+        guard moves, window != nil else {
+            pause()
+            // Stopped partway through a round: it stands there at the new pace too.
+            if phase > 0, belt.animation(forKey: Self.key) == nil { glide(from: phase) }
+            return
+        }
         if belt.animation(forKey: Self.key) == nil { glide(from: phase) }
         guard belt.speed == 0 else { return }
         // Goes on from where it stood.
