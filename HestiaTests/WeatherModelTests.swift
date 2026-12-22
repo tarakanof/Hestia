@@ -8,6 +8,8 @@ private final class FakeWeather: WeatherSource, @unchecked Sendable {
     let provider: WeatherProvider
     let clock: TestClock
     var error: Error?
+    /// The hours from now on, none unless a test sets them.
+    var sky: [WeatherCondition] = []
     private(set) var calls = 0
 
     init(_ provider: WeatherProvider, clock: TestClock) {
@@ -20,7 +22,10 @@ private final class FakeWeather: WeatherSource, @unchecked Sendable {
         if let error { throw error }
         return WeatherReport(
             now: WeatherNow(temperature: provider == .apple ? 6 : 5, condition: .cloudy),
-            hours: [], days: [], provider: provider, fetchedAt: clock.now
+            hours: sky.enumerated().map {
+                HourForecast(date: clock.now.addingTimeInterval(Double($0.offset) * 3600), temperature: 6, condition: $0.element)
+            },
+            days: [], provider: provider, fetchedAt: clock.now
         )
     }
 }
@@ -127,6 +132,42 @@ struct WeatherModelTests {
 
         #expect(model.report?.provider == .apple)
         #expect(model.problems == [.homeAssistant: .noEntity])
+    }
+
+    /// The note's sky as the screens get it: from the report to show now.
+    private func sky(_ model: WeatherModel, _ harness: Harness) -> WeatherNote.Sky? {
+        model.shown(at: harness.clock.now).map { WeatherNote($0, now: harness.clock.now).sky }
+    }
+
+    @Test func theAdviceFollowsTheFallbackSource() async {
+        let harness = Harness(signedIn: true)
+        harness.homeAssistant.sky = Array(repeating: .cloudy, count: 24)
+        harness.homeAssistant.error = WeatherError.malformed
+        harness.apple.sky = [.cloudy, .rain]
+        let model = harness.model()
+
+        await model.tick()
+
+        #expect(sky(model, harness) == .falls(.rain, .from(harness.clock.now.addingTimeInterval(3600))))
+    }
+
+    @Test func theAdviceGoesOutOfDateOfflineAndComesBackWithARefresh() async {
+        let harness = Harness()
+        harness.apple.sky = Array(repeating: .cloudy, count: 24)
+        await harness.model().tick()
+
+        // Relaunched with the kept report, and no network.
+        let model = harness.model()
+        #expect(sky(model, harness) == .dry)
+        harness.apple.error = URLError(.notConnectedToInternet)
+        harness.clock.advance(minutes: 45)
+        await model.tick()
+        #expect(sky(model, harness) == .outdated)
+
+        harness.apple.error = nil
+        harness.clock.advance(minutes: 5)
+        await model.tick()
+        #expect(sky(model, harness) == .dry)
     }
 
     @Test func listsProblemsInTheOrderTheSourcesWereTried() async {

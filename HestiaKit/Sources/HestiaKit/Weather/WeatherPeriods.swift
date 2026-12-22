@@ -21,10 +21,20 @@ extension HourForecast {
     }
 }
 
-/// A source's rain amount, refused unless it can be one.
+/// A source's optional numbers, each left out unless it can be what it says.
 public enum WeatherAmount {
     public static func millimetres(_ value: Double) -> Double? {
         value.isFinite && value >= 0 ? value : nil
+    }
+
+    /// A share of the whole, 0 to 1 (cloud cover).
+    public static func share(_ value: Double) -> Double? {
+        (0...1).contains(value) ? value : nil
+    }
+
+    /// Degrees Celsius that air, or its feel, can have somewhere on Earth.
+    public static func celsius(_ value: Double) -> Double? {
+        (-100...100).contains(value) ? value : nil
     }
 }
 

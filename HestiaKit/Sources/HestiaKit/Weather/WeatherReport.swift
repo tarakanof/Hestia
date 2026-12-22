@@ -44,6 +44,23 @@ public enum Precipitation: String, Codable, Equatable, Sendable {
     case rain, snow
 }
 
+/// The wind, in metres per second. At least one of the two is known.
+public struct WeatherWind: Codable, Equatable, Sendable {
+    public var speed: Double?
+    public var gust: Double?
+
+    /// Leaves out a reading that can't be a wind (negative, not a number, or
+    /// beyond the strongest gust ever measured, 113 m/s) and a gust slower
+    /// than the wind; nil when nothing is left.
+    public init?(speed: Double?, gust: Double?) {
+        func possible(_ value: Double) -> Bool { value.isFinite && (0...120).contains(value) }
+        self.speed = speed.flatMap { possible($0) ? $0 : nil }
+        self.gust = gust.flatMap { possible($0) ? $0 : nil }
+        if let speed = self.speed, let gust = self.gust, gust < speed { self.gust = nil }
+        if self.speed == nil, self.gust == nil { return nil }
+    }
+}
+
 /// The weather now. Temperatures are in degrees Celsius throughout HestiaKit;
 /// views convert them to the region's unit (`WeatherText`).
 public struct WeatherNow: Codable, Equatable, Sendable {
@@ -52,12 +69,21 @@ public struct WeatherNow: Codable, Equatable, Sendable {
     public var feelsLike: Double?
     /// Nil when the source doesn't say; views then assume daylight.
     public var isDaylight: Bool?
+    /// 0 (none) to 1, when the source gives it.
+    public var cloudCover: Double?
+    /// Nil when the source doesn't say: not the same as calm.
+    public var wind: WeatherWind?
 
-    public init(temperature: Double, condition: WeatherCondition, feelsLike: Double? = nil, isDaylight: Bool? = nil) {
+    public init(
+        temperature: Double, condition: WeatherCondition, feelsLike: Double? = nil, isDaylight: Bool? = nil,
+        cloudCover: Double? = nil, wind: WeatherWind? = nil
+    ) {
         self.temperature = temperature
         self.condition = condition
         self.feelsLike = feelsLike
         self.isDaylight = isDaylight
+        self.cloudCover = cloudCover
+        self.wind = wind
     }
 }
 
@@ -71,10 +97,16 @@ public struct HourForecast: Codable, Equatable, Sendable {
     public var isDaylight: Bool?
     /// Millimetres expected in the hour, when the source gives it.
     public var precipitationAmount: Double?
+    public var feelsLike: Double?
+    /// 0 (none) to 1, when the source gives it.
+    public var cloudCover: Double?
+    /// Nil when the source doesn't say: not the same as calm.
+    public var wind: WeatherWind?
 
     public init(
         date: Date, temperature: Double, condition: WeatherCondition,
-        precipitationChance: Double? = nil, isDaylight: Bool? = nil, precipitationAmount: Double? = nil
+        precipitationChance: Double? = nil, isDaylight: Bool? = nil, precipitationAmount: Double? = nil,
+        feelsLike: Double? = nil, cloudCover: Double? = nil, wind: WeatherWind? = nil
     ) {
         self.date = date
         self.temperature = temperature
@@ -82,6 +114,9 @@ public struct HourForecast: Codable, Equatable, Sendable {
         self.precipitationChance = precipitationChance
         self.isDaylight = isDaylight
         self.precipitationAmount = precipitationAmount
+        self.feelsLike = feelsLike
+        self.cloudCover = cloudCover
+        self.wind = wind
     }
 
     /// Rain or snow is expected: the sky says so, or the chance is at least even
