@@ -3,6 +3,27 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home design ready for implementation ([#104](https://github.com/tarakanof/Hestia/issues/104))
+
+- Summary: the approved target for Frame Home covers the illustrated header,
+  person selection, rotating school weeks, linked forecast and agenda, and
+  calendar coverage. This is planned work. The shipped layout is still #94.
+- Files changed: this handoff and the private design note. Local references
+  under `~/Obsidian/Personal/Hestia/Specs/` are
+  `2026-12-22-frame-home-design.md` and
+  `attachments/2026-12-22-hestia-home-prototype.html` (visual reference).
+- Tests run: documentation links and tracker references only. No app changes.
+- Risks: the HTML contains private sample content and uses a demo weather
+  feed. Keep it out of GitHub and use synthetic fixtures. Agents without the
+  vault can work from #104 and the individual acceptance criteria.
+- Next action: choose one unblocked ticket per PR. Independent starting points
+  are #105 (layout), #108 (school settings), #111 (calendar coverage) and
+  #114 (weather advice). Follow GitHub blocking links for the remaining work.
+- Follow-ups: #118 closes the integration checks on the wall iPad. The
+  pending #102 launch check below remains separate.
+- Docs updated: design note, this handoff and #104. Update `CONTEXT.md` as
+  each behavior lands.
+
 ## Calendar kept across launches (#102)
 
 Home's agenda was empty for about 2 s after every launch (2.04 s on the wall
