@@ -328,9 +328,9 @@ struct HomeBrowsingTests {
 
             panel.showsCalendar = true
             // Its page with the ones beside it is more than Home's three days.
-            func readOn() -> Bool { source.asked.dropFirst(reads).contains { $0.end > Self.event(72).start } }
-            try await Self.settle(readOn)
-            #expect(readOn())
+            let later = Self.event(72).start
+            try await Self.settle { source.asked.dropFirst(reads).contains { $0.end > later } }
+            #expect(source.asked.dropFirst(reads).contains { $0.end > later })
             #expect(model.events.contains { $0.id == "day 70" })
 
             panel.showsCalendar = false
