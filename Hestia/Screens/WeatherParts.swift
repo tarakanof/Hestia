@@ -64,49 +64,130 @@ func hourText(_ date: Date) -> String {
 }
 
 extension WeatherNote {
-    /// "Coat." and "Rain from 18:00.", each on its own line.
+    /// "Coat, umbrella.", "Rain from 18:00.", and one line for the wind or else
+    /// a clear change of temperature.
     var lines: [String] {
-        var lines: [String] = []
+        [takeLine, skyLine, wind.map(Self.windLine) ?? swing.map(Self.swingLine)].compactMap { $0 }
+    }
+
+    /// What to wear and take, as a plain list; nil when there is nothing to say.
+    private var takeLine: String? {
+        var things: [String] = []
         switch wear {
-        case .warmCoat: lines.append(String(localized: "Warm coat.", bundle: .app, locale: .app))
-        case .coat: lines.append(String(localized: "Coat.", bundle: .app, locale: .app))
-        case .jacket: lines.append(String(localized: "Jacket.", bundle: .app, locale: .app))
+        case .warmCoat: things.append(String(localized: "warm coat", bundle: .app, locale: .app))
+        case .coat: things.append(String(localized: "coat", bundle: .app, locale: .app))
+        // A raincoat takes the jacket's place.
+        case .jacket where rainGear != .hood: things.append(String(localized: "jacket", bundle: .app, locale: .app))
+        case .jacket, .noJacket, nil: break
+        }
+        switch rainGear {
+        case .hood where things.isEmpty: things.append(String(localized: "raincoat", bundle: .app, locale: .app))
+        case .hood: things.append(String(localized: "hood", bundle: .app, locale: .app))
+        case .umbrella: things.append(String(localized: "umbrella", bundle: .app, locale: .app))
+        case .either: things.append(String(localized: "umbrella or raincoat", bundle: .app, locale: .app))
         case nil: break
         }
-        // Whole sentences: Russian can't be built from a word and a time.
+        if boots { things.append(String(localized: "boots", bundle: .app, locale: .app)) }
+        if things.isEmpty {
+            return wear == .noJacket ? String(localized: "No jacket needed.", bundle: .app, locale: .app) : nil
+        }
+        let list = things.joined(separator: ", ")
+        return list.prefix(1).uppercased() + list.dropFirst() + "."
+    }
+
+    // Whole sentences: Russian can't be built from a word and a time.
+    private var skyLine: String {
         switch sky {
-        case .from(let kind, let date):
-            let time = hourText(date)
-            lines.append(kind == .snow ? String(localized: "Snow from \(time).", bundle: .app, locale: .app) : String(localized: "Rain from \(time).", bundle: .app, locale: .app))
-        case .until(let kind, let date):
-            let time = hourText(date)
-            lines.append(kind == .snow ? String(localized: "Snow until \(time).", bundle: .app, locale: .app) : String(localized: "Rain until \(time).", bundle: .app, locale: .app))
-        case .continues(let kind):
-            lines.append(kind == .snow ? String(localized: "Snow for hours.", bundle: .app, locale: .app) : String(localized: "Rain for hours.", bundle: .app, locale: .app))
-        case .dry: lines.append(String(localized: "No rain ahead.", bundle: .app, locale: .app))
-        case nil: break
+        case .falls(.rain, let timing): Self.rainLine(timing)
+        case .falls(.snow, let timing): Self.snowLine(timing)
+        case .turns(.rain, from: let start?, to: _, let date):
+            String(localized: "Rain from \(hourText(start)), snow from \(hourText(date)).", bundle: .app, locale: .app)
+        case .turns(.rain, from: nil, to: _, let date):
+            String(localized: "Rain now, snow from \(hourText(date)).", bundle: .app, locale: .app)
+        case .turns(.snow, from: let start?, to: _, let date):
+            String(localized: "Snow from \(hourText(start)), rain from \(hourText(date)).", bundle: .app, locale: .app)
+        case .turns(.snow, from: nil, to: _, let date):
+            String(localized: "Snow now, rain from \(hourText(date)).", bundle: .app, locale: .app)
+        case .dry: String(localized: "No rain ahead.", bundle: .app, locale: .app)
+        case .dryUntil(let date): String(localized: "No rain before \(hourText(date)).", bundle: .app, locale: .app)
+        case .unavailable: String(localized: "Rain forecast unavailable.", bundle: .app, locale: .app)
+        case .outdated: String(localized: "Forecast out of date.", bundle: .app, locale: .app)
         }
-        return lines
+    }
+
+    private static func rainLine(_ timing: Timing) -> String {
+        switch timing {
+        case .now: String(localized: "Rain now.", bundle: .app, locale: .app)
+        case .until(let date): String(localized: "Rain until \(hourText(date)).", bundle: .app, locale: .app)
+        case .continues: String(localized: "Rain for hours.", bundle: .app, locale: .app)
+        case .from(let date): String(localized: "Rain from \(hourText(date)).", bundle: .app, locale: .app)
+        case .around(let date): String(localized: "Rain around \(hourText(date)).", bundle: .app, locale: .app)
+        }
+    }
+
+    private static func snowLine(_ timing: Timing) -> String {
+        switch timing {
+        case .now: String(localized: "Snow now.", bundle: .app, locale: .app)
+        case .until(let date): String(localized: "Snow until \(hourText(date)).", bundle: .app, locale: .app)
+        case .continues: String(localized: "Snow for hours.", bundle: .app, locale: .app)
+        case .from(let date): String(localized: "Snow from \(hourText(date)).", bundle: .app, locale: .app)
+        case .around(let date): String(localized: "Snow around \(hourText(date)).", bundle: .app, locale: .app)
+        }
+    }
+
+    private static func windLine(_ timing: Timing) -> String {
+        switch timing {
+        case .now: String(localized: "Windy now.", bundle: .app, locale: .app)
+        case .until(let date): String(localized: "Windy until \(hourText(date)).", bundle: .app, locale: .app)
+        case .continues: String(localized: "Windy for hours.", bundle: .app, locale: .app)
+        case .from(let date): String(localized: "Windy from \(hourText(date)).", bundle: .app, locale: .app)
+        case .around(let date): String(localized: "Windy around \(hourText(date)).", bundle: .app, locale: .app)
+        }
+    }
+
+    private static func swingLine(_ swing: Swing) -> String {
+        switch swing {
+        case .warmer(let date): String(localized: "Warmer from \(hourText(date)).", bundle: .app, locale: .app)
+        case .colder(let date): String(localized: "Colder from \(hourText(date)).", bundle: .app, locale: .app)
+        }
     }
 }
 
-/// The serif note, right-aligned: "Coat." in italic over "Rain from 18:00.".
+/// The serif note, right-aligned: "Coat, umbrella." in italic over "Rain from
+/// 18:00.". One size for all its lines, the largest at which each fits on one;
+/// where none does (Home's header beside the rail) they run on as one small
+/// paragraph, so no time or advice is cut.
 struct WeatherNoteView: View {
     let note: WeatherNote
     var size: CGFloat = 46
 
     var body: some View {
         let lines = note.lines
+        ViewThatFits(in: .horizontal) {
+            block(lines, size: size)
+            block(lines, size: size * 0.85)
+            block(lines, size: size * 0.7)
+            paragraph(lines, size: size * 0.62)
+        }
+        .multilineTextAlignment(.trailing)
+    }
+
+    private func block(_ lines: [String], size: CGFloat) -> some View {
         VStack(alignment: .trailing, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(line)
                     .font(index == 0 && lines.count > 1 ? Frame.serif(size).italic() : Frame.serif(size))
-                    // Beside Home's hours, a long line takes a second one.
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
-        .multilineTextAlignment(.trailing)
+    }
+
+    private func paragraph(_ lines: [String], size: CGFloat) -> some View {
+        let rest = lines.dropFirst().joined(separator: " ")
+        return (Text(lines.first ?? "").font(Frame.serif(size).italic()) + Text(verbatim: " " + rest).font(Frame.serif(size)))
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

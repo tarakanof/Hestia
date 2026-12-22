@@ -354,36 +354,6 @@
         }
       }
     },
-    "Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вызовите это действие из автоматизации или в Инструментах разработчика, с заголовком и текстом. В теме Frame сообщение остаётся на главном экране, пока кто-нибудь не нажмёт «Готово»; в Paper и Dial оно показывается 30 секунд. Добавьте data: tag, чтобы потом заменить его; отправьте clear_notification с тем же tag, чтобы убрать его. Если в Home Assistant несколько Hestia, используйте notify.send_message с notify-объектом этой панели."
-          }
-        }
-      }
-    },
-    "Messages to Home" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сообщения на экран"
-          }
-        }
-      }
-    },
-    "More messages: %lld" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ещё сообщений: %lld"
-          }
-        }
-      }
-    },
     "all day" : {
       "localizations" : {
         "ru" : {
@@ -558,6 +528,16 @@
         }
       }
     },
+    "boots" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ботинки"
+          }
+        }
+      }
+    },
     "Brightness" : {
       "localizations" : {
         "ru" : {
@@ -645,6 +625,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календари всей семьи. Когда выбран кто-то из семьи, они остаются в календаре, но бледнее."
+          }
+        }
+      }
+    },
+    "Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вызовите это действие из автоматизации или в Инструментах разработчика, с заголовком и текстом. В теме Frame сообщение остаётся на главном экране, пока кто-нибудь не нажмёт «Готово»; в Paper и Dial оно показывается 30 секунд. Добавьте data: tag, чтобы потом заменить его; отправьте clear_notification с тем же tag, чтобы убрать его. Если в Home Assistant несколько Hestia, используйте notify.send_message с notify-объектом этой панели."
           }
         }
       }
@@ -799,12 +789,22 @@
         }
       }
     },
-    "Coat." : {
+    "coat" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пальто."
+            "value" : "пальто"
+          }
+        }
+      }
+    },
+    "Colder from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С %@ холоднее."
           }
         }
       }
@@ -1032,22 +1032,22 @@
         }
       }
     },
-    "COUNTDOWN" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ОБРАТНЫЙ ОТСЧЁТ"
-          }
-        }
-      }
-    },
     "Countdown" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обратный отсчёт"
+          }
+        }
+      }
+    },
+    "COUNTDOWN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОБРАТНЫЙ ОТСЧЁТ"
           }
         }
       }
@@ -1335,6 +1335,16 @@
         }
       }
     },
+    "Forecast out of date." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прогноз устарел."
+          }
+        }
+      }
+    },
     "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad." : {
       "localizations" : {
         "ru" : {
@@ -1375,22 +1385,22 @@
         }
       }
     },
-    "Goal reached!" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Цель достигнута!"
-          }
-        }
-      }
-    },
     "Goal reached: %@!" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цель достигнута: %@!"
+          }
+        }
+      }
+    },
+    "Goal reached!" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цель достигнута!"
           }
         }
       }
@@ -1726,6 +1736,16 @@
         }
       }
     },
+    "hood" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "капюшон"
+          }
+        }
+      }
+    },
     "House" : {
       "localizations" : {
         "ru" : {
@@ -1865,12 +1885,12 @@
         }
       }
     },
-    "Jacket." : {
+    "jacket" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Куртка."
+            "value" : "куртка"
           }
         }
       }
@@ -1955,12 +1975,32 @@
         }
       }
     },
+    "Messages to Home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщения на экран"
+          }
+        }
+      }
+    },
     "Month" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Месяц"
+          }
+        }
+      }
+    },
+    "More messages: %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё сообщений: %lld"
           }
         }
       }
@@ -2145,12 +2185,32 @@
         }
       }
     },
+    "No jacket needed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Куртка не нужна."
+          }
+        }
+      }
+    },
     "No rain ahead." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без дождя."
+          }
+        }
+      }
+    },
+    "No rain before %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без дождя до %@."
           }
         }
       }
@@ -2206,6 +2266,7 @@
       }
     },
     "Nothing coming up" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2255,22 +2316,22 @@
         }
       }
     },
-    "Nothing planned today" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На сегодня ничего"
-          }
-        }
-      }
-    },
     "Nothing planned these seven days" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "На эти семь дней ничего не запланировано"
+          }
+        }
+      }
+    },
+    "Nothing planned today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На сегодня ничего"
           }
         }
       }
@@ -2626,6 +2687,16 @@
         }
       }
     },
+    "Rain around %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь около %@."
+          }
+        }
+      }
+    },
     "Rain for hours." : {
       "localizations" : {
         "ru" : {
@@ -2636,12 +2707,52 @@
         }
       }
     },
+    "Rain forecast unavailable." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прогноз осадков недоступен."
+          }
+        }
+      }
+    },
+    "Rain from %@, snow from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь с %1$@, снег с %2$@."
+          }
+        }
+      }
+    },
     "Rain from %@." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дождь с %@."
+          }
+        }
+      }
+    },
+    "Rain now, snow from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас дождь, с %@ снег."
+          }
+        }
+      }
+    },
+    "Rain now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас дождь."
           }
         }
       }
@@ -2662,6 +2773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дождь до %@."
+          }
+        }
+      }
+    },
+    "raincoat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дождевик"
           }
         }
       }
@@ -2966,6 +3087,16 @@
         }
       }
     },
+    "Snow around %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег около %@."
+          }
+        }
+      }
+    },
     "Snow for hours." : {
       "localizations" : {
         "ru" : {
@@ -2976,12 +3107,42 @@
         }
       }
     },
+    "Snow from %@, rain from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег с %1$@, дождь с %2$@."
+          }
+        }
+      }
+    },
     "Snow from %@." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Снег с %@."
+          }
+        }
+      }
+    },
+    "Snow now, rain from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас снег, с %@ дождь."
+          }
+        }
+      }
+    },
+    "Snow now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас снег."
           }
         }
       }
@@ -3117,6 +3278,7 @@
       }
     },
     "The calendars are clear for the next few days." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3530,6 +3692,26 @@
         }
       }
     },
+    "umbrella" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "зонт"
+          }
+        }
+      }
+    },
+    "umbrella or raincoat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "зонт или дождевик"
+          }
+        }
+      }
+    },
     "Unavailable" : {
       "localizations" : {
         "ru" : {
@@ -3819,12 +4001,12 @@
         }
       }
     },
-    "Warm coat." : {
+    "warm coat" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тёплое пальто."
+            "value" : "тёплое пальто"
           }
         }
       }
@@ -3835,6 +4017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тёплая бумага, крупные цифры и карточки."
+          }
+        }
+      }
+    },
+    "Warmer from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С %@ теплее."
           }
         }
       }
@@ -3921,6 +4113,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ветрено"
+          }
+        }
+      }
+    },
+    "Windy around %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено около %@."
+          }
+        }
+      }
+    },
+    "Windy for hours." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено надолго."
+          }
+        }
+      }
+    },
+    "Windy from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено с %@."
+          }
+        }
+      }
+    },
+    "Windy now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас ветрено."
+          }
+        }
+      }
+    },
+    "Windy until %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено до %@."
           }
         }
       }

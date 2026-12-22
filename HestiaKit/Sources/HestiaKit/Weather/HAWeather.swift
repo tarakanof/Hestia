@@ -14,8 +14,9 @@ public struct HAWeatherEntity: Equatable, Hashable, Sendable, Identifiable {
 /// Reads Home Assistant's weather (developers.home-assistant.io: REST API and
 /// the weather entity): the entity's state and attributes for now, and the
 /// `weather.get_forecasts` action, called with `return_response`, for the hours
-/// and days. Strict: anything that doesn't look like weather fails the whole
-/// read (fail closed).
+/// and days. Strict: a temperature, time, rain chance or amount that can't be
+/// one fails the whole read (fail closed). Wind, clouds and feels-like are extra:
+/// an impossible or unreadable one is left out and the rest is kept.
 public enum HAWeather {
     /// `weather.` and a lowercase object id; nothing that could change the path.
     public static func isEntityID(_ id: String) -> Bool {
@@ -43,6 +44,9 @@ public enum HAWeather {
         /// Millimetres in one unit of the forecast's `precipitation`; nil when
         /// the entity names no unit Hestia knows, and amounts are left out.
         var precipitationScale: Double?
+        /// The unit of the wind now and in the forecast; nil when the entity
+        /// names none Hestia knows, and the wind is left out.
+        var windUnit: WindUnit?
         var supportsDaily: Bool
         var supportsHourly: Bool
         var attribution: String?
@@ -56,20 +60,24 @@ public enum HAWeather {
         guard let entity = try? JSONDecoder().decode(State.self, from: data),
               !["unavailable", "unknown"].contains(entity.state),
               let unit = unit(entity.attributes["temperature_unit"]?.string),
-              let temperature = entity.attributes["temperature"]?.number
+              let temperature = celsius(entity.attributes["temperature"]?.number, unit)
         else { throw WeatherError.malformed }
         // A bit field: a whole, non-negative number, or the entity is refused.
         guard let features = Int(exactly: entity.attributes["supported_features"]?.number ?? 0), features >= 0
         else { throw WeatherError.malformed }
+        let windUnit = entity.attributes["wind_speed_unit"]?.string.flatMap(WindUnit.init(rawValue:))
         return Current(
             now: WeatherNow(
-                temperature: celsius(temperature, unit),
+                temperature: temperature,
                 condition: WeatherCondition(homeAssistant: entity.state),
-                feelsLike: entity.attributes["apparent_temperature"]?.number.map { celsius($0, unit) },
-                isDaylight: entity.state == "clear-night" ? false : nil
+                feelsLike: celsius(entity.attributes["apparent_temperature"]?.number, unit),
+                isDaylight: isDaylight(entity.state),
+                cloudCover: cloudCover(entity.attributes["cloud_coverage"]),
+                wind: wind(entity.attributes["wind_speed"], gust: entity.attributes["wind_gust_speed"], windUnit)
             ),
             unit: unit,
             precipitationScale: precipitationScale(entity.attributes["precipitation_unit"]?.string),
+            windUnit: windUnit,
             supportsDaily: features & 1 != 0,
             supportsHourly: features & 2 != 0,
             attribution: entity.attributes["attribution"]?.string
@@ -85,13 +93,16 @@ public enum HAWeather {
         var chance: Double?
         var amount: Double?
         var isDaylight: Bool?
+        var feelsLike: Double?
+        var cloudCover: Double?
+        var wind: WeatherWind?
     }
 
     /// `calendar` reads a date-only `datetime` ("2026-12-09", as some
     /// integrations send for daily forecasts) as the start of that day.
     static func forecast(
         from data: Data, entity: String, unit: UnitTemperature, precipitationScale: Double?,
-        calendar: Calendar, daily: Bool
+        windUnit: WindUnit?, calendar: Calendar, daily: Bool
     ) throws -> [Entry] {
         struct Item: Decodable {
             var datetime: String
@@ -101,6 +112,10 @@ public enum HAWeather {
             var precipitation_probability: Double?
             var precipitation: Double?
             var is_daytime: Bool?
+            var apparent_temperature: LooseJSONValue?
+            var cloud_coverage: LooseJSONValue?
+            var wind_speed: LooseJSONValue?
+            var wind_gust_speed: LooseJSONValue?
         }
         struct Forecast: Decodable { var forecast: [Item] }
         struct Answer: Decodable { var service_response: [String: Forecast] }
@@ -108,9 +123,9 @@ public enum HAWeather {
               let items = answer.service_response[entity]?.forecast
         else { throw WeatherError.malformed }
         return try items.map { item in
-            guard let date = date(item.datetime, dateOnlyIn: daily ? calendar : nil), item.temperature.isFinite else {
-                throw WeatherError.malformed
-            }
+            guard let date = date(item.datetime, dateOnlyIn: daily ? calendar : nil),
+                  let temperature = celsius(item.temperature, unit)
+            else { throw WeatherError.malformed }
             let chance = try item.precipitation_probability.map { value -> Double in
                 guard (0...100).contains(value) else { throw WeatherError.malformed }
                 return value / 100
@@ -119,11 +134,14 @@ public enum HAWeather {
             return Entry(
                 date: date,
                 condition: item.condition.map(WeatherCondition.init(homeAssistant:)) ?? .unknown,
-                temperature: celsius(item.temperature, unit),
-                low: item.templow.map { celsius($0, unit) },
+                temperature: temperature,
+                low: celsius(item.templow, unit),
                 chance: chance,
                 amount: item.precipitation.flatMap { value in precipitationScale.map { value * $0 } },
-                isDaylight: item.condition == "clear-night" ? false : item.is_daytime
+                isDaylight: item.condition.flatMap(isDaylight) ?? item.is_daytime,
+                feelsLike: celsius(item.apparent_temperature?.number, unit),
+                cloudCover: cloudCover(item.cloud_coverage),
+                wind: wind(item.wind_speed, gust: item.wind_gust_speed, windUnit)
             )
         }
     }
@@ -156,8 +174,54 @@ public enum HAWeather {
         }
     }
 
-    private static func celsius(_ value: Double, _ unit: UnitTemperature) -> Double {
-        unit == .celsius ? value : Measurement(value: value, unit: unit).converted(to: .celsius).value
+    /// Nil when there is none, or none that can be a temperature.
+    private static func celsius(_ value: Double?, _ unit: UnitTemperature) -> Double? {
+        value.flatMap {
+            WeatherAmount.celsius(unit == .celsius ? $0 : Measurement(value: $0, unit: unit).converted(to: .celsius).value)
+        }
+    }
+
+    /// Home Assistant has a clear sky for the day and one for the night; no
+    /// other condition says which it is.
+    private static func isDaylight(_ condition: String) -> Bool? {
+        switch condition {
+        case "sunny": true
+        case "clear-night": false
+        default: nil
+        }
+    }
+
+    private static func cloudCover(_ percent: LooseJSONValue?) -> Double? {
+        percent?.number.flatMap { WeatherAmount.share($0 / 100) }
+    }
+
+    private static func wind(_ speed: LooseJSONValue?, gust: LooseJSONValue?, _ unit: WindUnit?) -> WeatherWind? {
+        guard let unit else { return nil }
+        return WeatherWind(
+            speed: speed?.number.map(unit.metresPerSecond), gust: gust?.number.map(unit.metresPerSecond)
+        )
+    }
+
+    /// The units Home Assistant offers for a weather entity's wind.
+    enum WindUnit: String {
+        case metresPerSecond = "m/s"
+        case kilometresPerHour = "km/h"
+        case milesPerHour = "mph"
+        case knots = "kn"
+        case feetPerSecond = "ft/s"
+        case beaufort = "Beaufort"
+
+        func metresPerSecond(_ value: Double) -> Double {
+            switch self {
+            case .metresPerSecond: value
+            case .kilometresPerHour: value / 3.6
+            case .milesPerHour: value * 0.44704
+            case .knots: value * 1852 / 3600
+            case .feetPerSecond: value * 0.3048
+            // The scale's own formula; a negative force stays impossible.
+            case .beaufort: value < 0 ? value : 0.836 * pow(value, 1.5)
+            }
+        }
     }
 
     /// A date-time with its offset; a date alone only when `calendar` is given
@@ -212,7 +276,8 @@ public struct HAWeatherSource: WeatherSource {
             hours = try await forecast(entity, type: "hourly", current: current).map {
                 HourForecast(
                     date: $0.date, temperature: $0.temperature, condition: $0.condition,
-                    precipitationChance: $0.chance, isDaylight: $0.isDaylight, precipitationAmount: $0.amount
+                    precipitationChance: $0.chance, isDaylight: $0.isDaylight, precipitationAmount: $0.amount,
+                    feelsLike: $0.feelsLike, cloudCover: $0.cloudCover, wind: $0.wind
                 )
             }
         }
@@ -224,8 +289,13 @@ public struct HAWeatherSource: WeatherSource {
                 )
             }
         }
+        let fetchedAt = now()
+        var reading = current.now
+        if reading.isDaylight == nil {
+            reading.isDaylight = hours.last { $0.isUnderway(at: fetchedAt) }?.isDaylight
+        }
         return WeatherReport(
-            now: current.now, hours: hours, days: days, provider: .homeAssistant, fetchedAt: now(),
+            now: reading, hours: hours, days: days, provider: .homeAssistant, fetchedAt: fetchedAt,
             attribution: current.attribution.map { WeatherAttribution(text: $0) }
         )
     }
@@ -261,7 +331,7 @@ public struct HAWeatherSource: WeatherSource {
         try check(http, missing: .noEntity)
         return try HAWeather.forecast(
             from: data, entity: entity, unit: current.unit, precipitationScale: current.precipitationScale,
-            calendar: calendar, daily: type == "daily"
+            windUnit: current.windUnit, calendar: calendar, daily: type == "daily"
         )
     }
 
