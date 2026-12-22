@@ -227,37 +227,39 @@ struct GlanceContent: View {
     }
 
     /// The clock on the left, the weather in the middle and the people on the
-    /// right, over a fade from the sky into the paper.
+    /// right, over Belgrade in the weather and the light of now (#115).
     private func header(height: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: Self.spacing) {
+        let scene = HeaderScene(weather, now: now)
+        return HStack(alignment: .top, spacing: Self.spacing) {
             let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
             // A 12-hour time is half as wide again.
             FrameClock(time: time, size: time.count > 5 ? 56 : 74)
                 .fixedSize()
             Group {
                 if let weather {
-                    HomeWeather(report: weather, now: now, age: weatherAge)
+                    HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink)
                         .opensWeather(openWeather)
                 } else {
                     Color.clear
                 }
             }
-            .padding(.top, 14)
+            .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             if !members.isEmpty {
                 HomePeople(
                     tiles: members, selected: filter, tap: tapMember, open: openMember,
-                    height: height - Self.dateRow / 2 - 8
+                    // Clear of the date row and the padding above.
+                    height: height - Self.dateRow / 2 - 12
                 )
+                .foregroundColor(Frame.ink)
+                .padding(.top, 4)
             }
         }
         .padding(.horizontal, Self.margin)
         .padding(.top, 8)
         .frame(height: height, alignment: .top)
-        .background(
-            LinearGradient(colors: [Frame.sky, Frame.sky.opacity(0.7), Frame.paper], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        )
+        .foregroundColor(scene.ink.text)
+        .background(HeaderScenery(scene: scene, height: height).ignoresSafeArea())
     }
 
     private var date: some View {

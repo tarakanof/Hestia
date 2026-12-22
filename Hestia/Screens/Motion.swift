@@ -2,7 +2,8 @@ import HestiaKit
 import SwiftUI
 
 /// How things move (design note "Motion"), light enough for the 2 GB wall
-/// iPad: only a change in what is shown starts an animation, nothing loops.
+/// iPad: only a change in what is shown starts an animation. One thing loops,
+/// the sky over Frame's Home (`HeaderScenery`), and Core Animation runs it.
 /// Reduce Motion turns slides into fades and switches the live details off.
 enum Motion {
     /// Calendar pages and Active's screens.
@@ -10,6 +11,19 @@ enum Motion {
 
     /// The cross-fade into a display state; Night comes on slower.
     static func screen(to state: DisplayState) -> Double { state == .night ? 1.5 : 0.6 }
+
+    /// The header's sky moves only while Home is there to see: in front, in
+    /// Glance or Active's Today, with nothing over it.
+    static func header(
+        _ state: DisplayState, screen: PanelScreen, memberOpen: Bool, settingsOpen: Bool, inFront: Bool
+    ) -> HeaderMotion {
+        guard inFront, !settingsOpen else { return .paused }
+        return switch state {
+        case .glance: .live
+        case .active: screen == .today && !memberOpen ? .live : .paused
+        case .ambient, .night: .paused
+        }
+    }
 
     /// Which side a new Calendar page comes from: 1 right, -1 left, 0 it
     /// fades (another view, or Reduce Motion).

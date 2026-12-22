@@ -242,9 +242,9 @@ struct HomeTodayCardTests {
 }
 
 struct HomePageLayoutTests {
-    @Test func theHeaderIsAboutAFifthOfTheScreen() {
-        #expect(HomeLayout.headerHeight(screen: 768) == 161)
-        #expect(HomeLayout.headerHeight(screen: 1024) == 215)
+    @Test func theHeaderIsAQuarterOfTheScreen() {
+        #expect(HomeLayout.headerHeight(screen: 768) == 192)
+        #expect(HomeLayout.headerHeight(screen: 1024) == 256)
     }
 
     @Test func theAgendaTakesSixTenthsAndTheSideTheRest() {

@@ -9,9 +9,6 @@ extension Frame {
     static let hairline = Color(red: 0.863, green: 0.835, blue: 0.784)  // #DCD5C8
     static let cold = Color(red: 0.357, green: 0.553, blue: 0.937)  // #5B8DEF
     static let warm = Color(red: 0.933, green: 0.604, blue: 0.302)  // #EE9A4D
-    /// The same two, deep enough for a number on paper.
-    static let coldNumber = Color(red: 0.180, green: 0.373, blue: 0.722)  // #2E5FB8
-    static let warmNumber = Color(red: 0.753, green: 0.373, blue: 0.078)  // #C05F14
 }
 
 extension WeatherCondition {

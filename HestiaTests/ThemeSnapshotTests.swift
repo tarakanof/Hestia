@@ -85,6 +85,58 @@ struct ThemeSnapshotTests {
         "full", "chores-done", "members-0", "members-8", "no-home-assistant", "countdown-today", "no-cards", "busy",
     ]
 
+    /// Belgrade in Frame's header (#115), in every light and weather.
+    nonisolated static let headerStates = [
+        "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "fog", "partial", "stale", "night-rain", "night-snow",
+    ]
+    nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide"] }
+        + ["rail-frame-header-night"]
+
+    /// Home with the header's state: the sample sunrise is 7:21, the sunset 16:02.
+    private static func header(_ state: String) -> AnyView {
+        func at(_ hour: Int, _ minute: Int = 0) -> Date {
+            Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: now)!
+        }
+        let time = switch state {
+        case "dawn": at(7, 35)
+        case "dusk": at(15, 50)
+        case _ where state.hasPrefix("night"): at(21, 40)
+        default: at(11, 20)
+        }
+        var report = SampleWeather.report(now: time)
+        report.now.isDaylight = !state.hasPrefix("night")
+        var age: WeatherRefresh.Age?
+        func turn(_ condition: WeatherCondition, _ cover: Double, _ temperature: Double = 6) {
+            report.now.condition = condition
+            report.now.cloudCover = cover
+            report.now.temperature = temperature
+        }
+        switch state {
+        case "dawn", "dusk": turn(.partlyCloudy, 0.35)
+        case "day": turn(.clear, 0.1, 21)
+        case "night": turn(.partlyCloudy, 0.25, 17)
+        case "overcast": turn(.cloudy, 1)
+        case "rain", "night-rain": turn(.rain, 0.95)
+        case "snow", "night-snow": turn(.snow, 0.95, -3)
+        case "wind":
+            turn(.windy, 0.5)
+            report.now.wind = WeatherWind(speed: 14, gust: 21)
+        case "fog": turn(.fog, 0.8)
+        // No sun, wind or clouds from the source, and a sky Hestia doesn't know.
+        case "partial":
+            report.now = WeatherNow(temperature: 6, condition: .unknown)
+            report.hours = []
+            report.days = []
+        case "stale":
+            report = SampleWeather.report(now: at(8))
+            report.now.condition = .rain
+            report.hours = []
+            age = .hours(3)
+        default: break
+        }
+        return home(at: time, members: MemberSample.tiles(4), report: report, weatherAge: age)
+    }
+
     /// An Active screen as `RootView` lays it out.
     private static func rail(_ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame) -> AnyView {
         AnyView(RailLayout(
@@ -497,6 +549,11 @@ struct ThemeSnapshotTests {
         }
     }
 
+    private static var headers: [(String, AnyView)] {
+        headerStates.flatMap { [("frame-header-\($0)", header($0)), ("frame-header-\($0)-wide", header($0))] }
+            + [("rail-frame-header-night", rail(.today, header("night")))]
+    }
+
     private static var screens: [(String, AnyView)] { homeStates.flatMap { state in
         [Theme.paper, .dial].flatMap { theme in
             [
@@ -504,7 +561,7 @@ struct ThemeSnapshotTests {
                 ("rail-\(theme.rawValue)-home-\(state)", rail(.today, homeScreen(theme, state), theme: theme)),
             ]
         }
-    } + themedHouses + [
+    } + themedHouses + headers + [
         ("frame-glance", home(at: now)),
         ("frame-glance-now", home(at: duringSwimming)),
         ("frame-glance-tomorrow", home(at: lateEvening)),
@@ -717,7 +774,7 @@ struct ThemeSnapshotTests {
         ), theme: .dial)),
     ] }
 
-    @Test(arguments: names)
+    @Test(arguments: names + headerNames)
     func drawsAtTheWallIPadsSize(name: String) throws {
         // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language
         // chosen in Settings (#85), the process staying as it was.
@@ -727,7 +784,7 @@ struct ThemeSnapshotTests {
         if chosen != .system { AppText.use(chosen) }
         let content = try #require(Self.screens.first { $0.0 == name }?.1)
         let size = name.hasSuffix("-wide") ? Self.wide : Self.size
-        let renderer = ImageRenderer(content: content.appLanguage(chosen).frame(width: size.width, height: size.height))
+        let renderer = ImageRenderer(content: content.environment(\.headerMotion, .snapshot).appLanguage(chosen).frame(width: size.width, height: size.height))
         renderer.scale = 2
         let image = try #require(renderer.uiImage)
         #expect(image.size == size)

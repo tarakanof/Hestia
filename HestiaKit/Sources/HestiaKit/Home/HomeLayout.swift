@@ -52,9 +52,10 @@ public struct HomeColumnWidths: Equatable, Sendable {
 public enum HomeLayout {
     // MARK: The page
 
-    /// The header's share of the screen (#105).
+    /// The header's share of the screen (#105), with room for the city under
+    /// its text (#115).
     public static func headerHeight(screen: Double) -> Double {
-        (screen * 0.21).rounded()
+        (screen * 0.25).rounded()
     }
 
     /// The agenda and the side column, about 60:40. With nothing for the side

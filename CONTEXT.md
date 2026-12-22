@@ -44,10 +44,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   always shows; it returns to Today whenever Active ends.
 - **Home**: Glance and Active's Today. Every theme's Home has the family
   strip and the Countdown, and Paper's and Dial's the next days. **Frame**'s is
-  a newspaper page (#105). The header, about a fifth of the screen, fades from
-  sky to paper: the clock on the left; the temperature, warm from 15 °C and cool
-  below, with the weather note, condition, high, low and feels in the middle;
-  Everyone and the members on the right (`HomePeople`). The date row, the only
+  a newspaper page (#105). The header, a quarter of the screen, is the
+  **header scene**, which runs out into the paper: over it the clock on the
+  left; the temperature, warm from 15 °C and cool below, with the weather note,
+  condition, high, low and feels in the middle; Everyone and the members on the
+  right, each on their own light pill (`HomePeople`). The date row, the only
   place that says which day it is, sits on the header's lower edge: ‹, "Today,
   Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it, on
   today, the next twelve hours across the page (rain columns tinted, a
@@ -145,8 +146,27 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   is kept; a theme that lacks it shows its Week. In Frame a tapped event opens
   the read-only **event card**: whose it is, the title, the day and times, the
   place, and Close. Hestia never adds, edits or deletes events.
+- **Header scene** (#115): Belgrade behind the header of Frame's Home, drawn by
+  Hestia itself: Saint Sava, the Ada Bridge and the fortress with Pobednik over
+  the river. It shows now, whatever day is browsed, and is decoration: no place
+  name, hidden from VoiceOver. `HeaderScene` (HestiaKit) decides what it shows.
+  Its **light** is dawn (30 min before the sunrise to 40 min after), day, dusk
+  (40 min before the sunset to 30 min after) or night, by the source's sunrise
+  and sunset (Apple Weather's days; Home Assistant's `sun.sun`, whose next
+  sunrise and sunset also stand for the day before and after). Without them it
+  is day or night by the source's word, never dawn or dusk; without that it is
+  **unknown**, a pale sky without sun or stars. Clouds follow the reported cover
+  within what the condition's name allows, or the condition's usual cover; the
+  wind sets their speed, and strong wind (the weather note's rule) adds gusts.
+  Rain, snow and fog come only from the condition. A reading 40 minutes old
+  gives way to the forecast's hour underway, else the sky is plain. The moon
+  isn't drawn: its phase comes with #117. The text over it is light at night
+  and dark otherwise.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
-  starts an animation, nothing loops. Display states cross-fade (0.6 s, into
+  starts an animation. Only the header scene's clouds, gusts, rain and snow
+  loop: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
+  and they stand still under Reduce Motion, in Low Power Mode, and whenever Home
+  is covered, left or not in front. Display states cross-fade (0.6 s, into
   Night 1.5 s); Active's screens and the calendar views cross-fade
   (0.25 s); Calendar pages slide the way the dates run. Live details: clock
   digits roll, the line for now glides, new events fade in. Reduce Motion turns
