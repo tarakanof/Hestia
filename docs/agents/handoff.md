@@ -17,7 +17,7 @@
   feed. Keep it out of GitHub and use synthetic fixtures. Agents without the
   vault can work from #104 and the individual acceptance criteria.
 - Next action: choose one unblocked ticket per PR. Independent starting points
-  are #105 (layout), #108 (school settings), #111 (calendar coverage) and
+  are #105 (layout), #111 (calendar coverage) and
   #114 (weather advice). Follow GitHub blocking links for the remaining work.
 - Follow-ups: #118 closes the integration checks on the wall iPad. The
   pending #102 launch check below remains separate.
@@ -40,7 +40,7 @@ launch and a person page not read yet all looked like, or said, a free day.
   each calendar was confirmed (`KeptEvents.calendars`, nil in older files);
   its age limit, protection, backup exclusion, owner match and deletion are
   unchanged. No extra fetches.
-- For #108 and the school tickets: join the timetable with
+- For #109 and the school tickets: join the timetable with
   `coverage.joined(with: ScheduleCoverage(parts: [.init(kind: .other, name: …,
   standing: .confirmed)]))`. The calendars-off message gives way when there are
   other plans to show.
@@ -62,6 +62,35 @@ launch and a person page not read yet all looked like, or said, a free day.
 - Follow-ups: none.
 - Docs updated: this file, `CONTEXT.md` (Coverage), ADR 0008,
   `docs/testing/device-testing.md`.
+
+## School timetables in Family settings (#108)
+
+- Summary: Settings › Family › a member › School opens their **school
+  timetable**: on or off, a known week and its shift, a preview of that week
+  and the next, and a Monday–Friday grid per shift with its own times.
+  `SchoolTimetable` (HestiaKit) holds the grids, the rotation
+  (`shift(on:)`, `schoolDay(_:)`, `week(containing:)`), the editing steps and
+  the validation (`problems`, `validated()`). `Family.timetables` keeps them by
+  member ID inside the existing panel settings; `Family.validated()` drops
+  those whose member is gone, and a damaged one decodes to none without
+  touching the others or the family. It is saved by itself
+  (`PanelSettingsModel.setTimetable`), not with the member's Save, so an open
+  member draft can't overwrite it. `SettingsPage` takes an optional `cancel`,
+  which replaces Back; the timetable asks before discarding changes.
+- Files: `HestiaKit/…/Family/SchoolTimetable.swift` (new), `Family.swift`,
+  `Hestia/Screens/SchoolSettings.swift` (new), `FamilySettings.swift`,
+  `SettingsFrame.swift`, `PanelSettingsModel.swift`, `Localizable.xcstrings`;
+  tests `SchoolTimetableTests` (new), `PanelSettingsTests`,
+  `PanelSettingsModelTests`, `SettingsSnapshotTests`.
+- Tests: `check.sh`; `l10n-missing.sh` prints nothing; EN and RU snapshots
+  looked at; the page driven in the simulator (PR has the steps).
+- Risks: an older Hestia drops the timetables on its next settings save.
+  The keyboard over the grid is unchecked on iPadOS 16 (the wall iPad).
+- Next action: #109 shows the lessons. Read `family.activeTimetable(of:)`
+  (nil when off) and `schoolDay(_:)`; a lesson's `id` is its row's, so pair it
+  with the day for an identity across days.
+- Follow-ups: none.
+- Docs updated: this file, `CONTEXT.md` (School timetable).
 
 ## Calendar kept across launches (#102)
 

@@ -46,6 +46,16 @@ final class PanelSettingsModel: ObservableObject {
         settings.brightness[preview.state] = preview.level
     }
 
+    /// Keeps a member's school timetable, or removes it (nil). False, and the
+    /// saved one stays, when it has a problem.
+    @discardableResult
+    func setTimetable(_ timetable: SchoolTimetable?, for member: UUID) -> Bool {
+        var family = settings.family
+        guard family.setTimetable(timetable, for: member) else { return false }
+        settings.family = family
+        return true
+    }
+
     private static func log(from old: PanelSettings, to new: PanelSettings) {
         for state in DisplayState.allCases where old.brightness[state] != new.brightness[state] {
             Log.app.notice("setting brightness \(state.rawValue, privacy: .public) \(new.brightness[state], format: .fixed(precision: 2), privacy: .public)")
@@ -61,8 +71,8 @@ final class PanelSettingsModel: ObservableObject {
             Log.app.notice("setting theme \(new.theme.rawValue, privacy: .public)")
         }
         if old.family != new.family {
-            // Counts only: names are personal.
-            Log.app.notice("setting family: \(new.family.members.count, privacy: .public) members, \(new.family.sharedCalendars.count, privacy: .public) shared calendars")
+            // Counts only: names and timetables are personal.
+            Log.app.notice("setting family: \(new.family.members.count, privacy: .public) members, \(new.family.sharedCalendars.count, privacy: .public) shared calendars, \(new.family.timetables.count, privacy: .public) timetables")
         }
         if old.countdowns != new.countdowns {
             // Count only: titles are personal.

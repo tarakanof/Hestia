@@ -126,6 +126,7 @@ struct FamilySettings: View {
     private func editor(for member: FamilyMember, isNew: Bool) -> some View {
         MemberEditor(
             member: member, isNew: isNew, calendars: calendars?.adding(member.calendars), toDo: toDo, people: people, signedIn: signedIn,
+            panel: panel,
             onActivity: onActivity,
             save: { saved in
                 update { family in
@@ -157,13 +158,15 @@ struct FamilySettings: View {
 }
 
 /// One member: name, picture, colour, calendars, to-do list, Home Assistant
-/// person and page layout. Nothing is kept until Save.
+/// person and page layout. Nothing is kept until Save, except the school
+/// timetable, which has its own.
 struct MemberEditor: View {
     let isNew: Bool
     let calendars: [CalendarChoice]?
     @ObservedObject var toDo: ToDoModel
     let people: PeopleModel
     let signedIn: Bool
+    let panel: PanelSettingsModel
     var onActivity: () -> Void = {}
     let save: (FamilyMember) -> Void
     let remove: (() -> Void)?
@@ -174,7 +177,7 @@ struct MemberEditor: View {
 
     init(
         member: FamilyMember, isNew: Bool, calendars: [CalendarChoice]?, toDo: ToDoModel, people: PeopleModel,
-        signedIn: Bool,
+        signedIn: Bool, panel: PanelSettingsModel,
         onActivity: @escaping () -> Void, save: @escaping (FamilyMember) -> Void, remove: (() -> Void)?
     ) {
         self.isNew = isNew
@@ -182,6 +185,7 @@ struct MemberEditor: View {
         self.toDo = toDo
         self.people = people
         self.signedIn = signedIn
+        self.panel = panel
         self.onActivity = onActivity
         self.save = save
         self.remove = remove
@@ -299,6 +303,7 @@ struct MemberEditor: View {
                 toDoPicker
             }
             MemberPersonSection(person: $draft.person, people: people, signedIn: signedIn)
+            SchoolSection(member: draft, isNew: isNew, panel: panel, onActivity: onActivity)
             SettingsSection(
                 title: "Their Page",
                 footer: Text("Big & simple is for a child: larger type, today first, fewer details.")

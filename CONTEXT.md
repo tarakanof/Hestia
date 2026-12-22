@@ -159,7 +159,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   today" show only when every calendar the screen shows is confirmed; otherwise
   the screen names whose plans are missing or from when they are. A name filter
   and a person page count only the calendars they show. Plans known apart from
-  the calendars (the school timetable, #108) join as their own part.
+  the calendars (the school timetable, #109) join as their own part.
 - **To-do list**: a Home Assistant `todo` entity, followed live over the HA
   link. Anyone at the panel can tick an item done or open it again
   (`todo.update_item`): the tick shows at once and is rolled back if HA
@@ -198,6 +198,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `input_text.<name>_star_reward` and `input_button.<name>_reward_given`, pressed
   when the reward is given: HA resets the counter, and today's stars count from
   the press.
+- **School timetable**: a student's lessons, set in Settings › Family › the
+  member › School and kept in the panel settings by member ID, so a new name,
+  colour or order never moves it and removing the member removes it. One grid
+  per **shift** (first, second): up to 12 lessons with their times, and a
+  subject (or none) on each day, Monday to Friday. An owner picks a **known
+  week** and its shift; the weeks alternate from it both ways, counted in
+  calendar days, whatever the clock changes, New Year or week 53 do. Moving to
+  another known week keeps the rotation; only its shift corrects it. A
+  timetable with a problem (a lesson without a subject, times that overlap or
+  run backwards) is refused and the saved one stays. Turned off, it is kept
+  but not used. Weekends have no lessons; school holidays aren't known.
+  Lessons are never logged and never leave the iPad. `SchoolTimetable` in
+  HestiaKit; nothing outside Settings shows it yet (#109).
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. They stay on the Calendar, faded, while a
   member's chip is on; calendars that are neither the member's nor shared
