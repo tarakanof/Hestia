@@ -15,6 +15,7 @@ enum CoverageText {
     /// known to be so.
     static func empty(_ coverage: ScheduleCoverage, free: String) -> String {
         if coverage.isConfirmed { return free }
+        if coverage.hasNoCalendars { return String(localized: "No calendars to show", bundle: .app, locale: .app) }
         return coverage.isChecking
             ? String(localized: "Not loaded yet", bundle: .app, locale: .app)
             : String(localized: "Plans may be missing", bundle: .app, locale: .app)
@@ -74,6 +75,7 @@ struct CoverageLine: View {
     }
 
     private var symbol: String {
-        coverage.isChecking ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle"
+        if coverage.isChecking { return "arrow.triangle.2.circlepath" }
+        return coverage.hasNoCalendars ? "calendar" : "exclamationmark.triangle"
     }
 }

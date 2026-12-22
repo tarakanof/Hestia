@@ -65,7 +65,7 @@ final class CalendarModel: ObservableObject {
     private var keep: (store: CalendarKeep, owner: String)?
     /// What was kept last, so a read that changes nothing writes nothing
     /// until the kept one is `rewriteAfter` old.
-    private var lastKept: (range: DateInterval, events: [CalendarEvent], calendars: [String], savedAt: Date)?
+    private var lastKept: (range: DateInterval, events: [CalendarEvent], calendars: [String: Bool], savedAt: Date)?
 
     init(
         source: CalendarSource,
@@ -174,8 +174,12 @@ final class CalendarModel: ObservableObject {
         let home = Self.homeRange(now: now(), calendar: calendar)
         let events = events.filter { $0.falls(in: home) }
         let calendars = ledger.clipped(to: [home])
-        // Which were read, not when: a new time alone isn't worth a write.
-        let read = calendars.entries.filter { !$0.spans.isEmpty }.map(\.id)
+        // Which were read, and all of it or not, but not when: a new time
+        // alone isn't worth a write.
+        let read = Dictionary(
+            calendars.entries.filter { !$0.spans.isEmpty }.map { ($0.id, $0.spans.contains(where: \.isPartial)) },
+            uniquingKeysWith: { $0 || $1 }
+        )
         let savedAt = now()
         if let lastKept, lastKept.range == home, lastKept.events == events, lastKept.calendars == read {
             let age = savedAt.timeIntervalSince(lastKept.savedAt)
@@ -204,13 +208,20 @@ final class CalendarModel: ObservableObject {
     func tick() async {
         guard access == .granted else { return }
         // After a failure, wait a minute whatever is due, new day included.
-        if lastFailed, let lastAttempt, now().timeIntervalSince(lastAttempt) < Self.retryAfter { return }
+        if lastFailed, !isDue(after: Self.retryAfter) { return }
         if let loadedDay, !calendar.isDate(loadedDay, inSameDayAs: now()) {
             await reload()
-        } else if let refreshEvery, let lastAttempt,
-                  now().timeIntervalSince(lastAttempt) >= (lastFailed ? Self.retryAfter : refreshEvery) {
+        } else if let refreshEvery, lastAttempt != nil, isDue(after: lastFailed ? Self.retryAfter : refreshEvery) {
             await reload()
         }
+    }
+
+    /// The last full read was started that long ago, or ahead of now: the
+    /// clock was set back, and waiting for it to catch up could take hours.
+    private func isDue(after wait: TimeInterval) -> Bool {
+        guard let lastAttempt else { return true }
+        let elapsed = now().timeIntervalSince(lastAttempt)
+        return elapsed < 0 || elapsed >= wait
     }
 
     func reload() async {
@@ -260,6 +271,14 @@ final class CalendarModel: ObservableObject {
         } catch {
             guard mine == generation else { return }
             settled = mine
+            if Task.isCancelled, (error as? HAAuthError) != .signedOut {
+                // Whoever asked has left (paged on): that says nothing about
+                // the calendars. A full read is still wanted, at the next
+                // tick; after a failure, when its retry is due.
+                if all, !lastFailed { lastAttempt = .distantPast }
+                Log.calendar.notice("loading events cut short")
+                return
+            }
             // Keep what is on screen; the next change, retry or day tries again.
             lastFailed = true
             Log.calendar.error("loading events failed: \(Self.kind(of: error), privacy: .public)")
@@ -271,7 +290,7 @@ final class CalendarModel: ObservableObject {
     private var confirmedCount: Int {
         ledger.entries.filter { entry in
             loadedRanges.allSatisfy { range in
-                CalendarLedger.missing(range, from: entry.spans.filter { !$0.isStandIn }.map(\.range)).isEmpty
+                CalendarLedger.missing(range, from: entry.spans.filter(\.isWhole).map(\.range)).isEmpty
             }
         }.count
     }

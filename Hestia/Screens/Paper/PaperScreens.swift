@@ -150,7 +150,10 @@ struct PaperGlance: View {
             Color.clear
                 .overlay(alignment: .top) {
                     VStack(alignment: .leading, spacing: 18) {
-                        CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.paper), size: 16)
+                        // Without calendars the days themselves say so.
+                        if !coverage.hasNoCalendars {
+                            CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.paper), size: 16)
+                        }
                         if let today = days.first {
                             PaperDayList(title: "Today", day: today, coverage: coverage)
                         }

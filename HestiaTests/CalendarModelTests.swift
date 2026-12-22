@@ -10,10 +10,16 @@ private final class FakeSource: CalendarSource, @unchecked Sendable {
     var error: Error = CocoaError(.fileReadUnknown)
     /// The calendars it has, and how reading each goes.
     var calendars: [CalendarRead.Source] = [.init(id: "home", name: "Home")]
+    /// Never answers, until the read is cancelled.
+    var hangs = false
     private(set) var asked: [DateInterval] = []
 
     func read(_ interval: DateInterval) async throws -> CalendarRead {
         asked.append(interval)
+        if hangs {
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            throw URLError(.cancelled)
+        }
         if fails { throw error }
         return CalendarRead(events: events, calendars: calendars)
     }
@@ -953,6 +959,65 @@ struct CalendarCoverageTests {
         #expect(model.homeCoverage().notices == [.missing(["Mila"])])
     }
 
+    @Test func aCalendarFailingAfterADroppedEventKeepsItsGoodOnes() async {
+        let keep = FakeKeep()
+        let source = FakeSource()
+        source.calendars = [.init(id: "home", name: "Home"), .init(id: "mila", name: "Mila", outcome: .partly)]
+        source.events = [dentist("mila")]
+        let first = model(source, keep: keep)
+        await first.start()
+        source.calendars = milaFails
+        source.events = []
+        time.now = at(14, 40)
+        await first.tick()
+
+        #expect(first.events == [dentist("mila")])
+        #expect(first.homeCoverage(at: at(14, 40)).notices == [.missing(["Mila"]), .old(["Mila"], asOf: at(14, 35))])
+
+        // And on the first read after a launch.
+        let restarted = model(source, keep: keep)
+        await restarted.start()
+        #expect(restarted.events == [dentist("mila")])
+        #expect(!restarted.homeCoverage(at: at(14, 40), only: ["mila"]).isConfirmed)
+    }
+
+    @Test func anOutageIntoADayNotReadYetStillSaysFromWhenTheRestIs() async {
+        // On the 28th the agenda runs a day past December's page.
+        time.now = at(22, 40, day: 19)
+        let source = FakeSource()
+        source.events = [swimming()]
+        let model = model(source)
+        await model.start()
+        #expect(model.homeCoverage(at: time.now).isConfirmed)
+
+        source.fails = true
+        time.now = at(0, 5, day: 20)
+        await model.tick()
+
+        #expect(model.homeCoverage(at: time.now).notices == [.missing([]), .old([], asOf: at(22, 40, day: 19))])
+    }
+
+    @Test func aClockSetBackReadsAgainAtOnce() async {
+        let source = FakeSource()
+        let model = model(source)
+        await model.start()
+        time.now = at(13, 35)
+        #expect(!model.homeCoverage(at: time.now).isConfirmed)
+
+        await model.tick()
+        #expect(source.asked.count == 2)
+        #expect(model.homeCoverage(at: time.now).isConfirmed)
+
+        // After a failure too.
+        source.fails = true
+        time.now = at(13, 40)
+        await model.tick()
+        source.fails = false
+        time.now = at(12)
+        await model.tick()
+        #expect(model.homeCoverage(at: time.now).isConfirmed)
+    }
+
     @Test func aMembersCalendarHomeAssistantLeftOutIsMissing() async {
         let family = Family(members: [FamilyMember(name: "Mila", color: 0, picture: .default, calendars: ["mila"])])
         let model = model(FakeSource())
@@ -998,6 +1063,42 @@ struct CalendarCoverageTests {
 
         #expect(model.coverage(of: page, family: Family(), now: at(14, 35)).notices == [.unavailable])
         #expect(model.homeCoverage().notices == [.old([], asOf: at(14, 35))])
+    }
+
+    @Test func leavingAPageBeforeItIsReadIsNoFailure() async {
+        let source = FakeSource()
+        let model = model(source)
+        await model.start()
+        source.hangs = true
+        let browsing = Task { await model.browse(DateInterval(start: at(0, day: 40), end: at(0, day: 47))) }
+        while source.asked.count < 2 { await Task.yield() }
+        browsing.cancel()
+        // Back to a page that is loaded: nothing more to read.
+        await model.browse(Agenda.range(now: at(14, 35), count: 7, calendar: utc))
+        await browsing.value
+
+        #expect(model.homeCoverage().isConfirmed)
+        time.now = at(14, 37)
+        await model.tick()
+        #expect(source.asked.count == 2)
+    }
+
+    @Test func aRefreshCutShortIsMadeAgainAtTheNextTick() async {
+        let source = FakeSource()
+        let model = model(source)
+        await model.start()
+        source.hangs = true
+        time.now = at(14, 40)
+        let refresh = Task { await model.tick() }
+        while source.asked.count < 2 { await Task.yield() }
+        refresh.cancel()
+        await refresh.value
+        #expect(model.homeCoverage(at: time.now).isConfirmed)
+
+        source.hangs = false
+        source.events = [swimming()]
+        await model.tick()
+        #expect(model.events == [swimming()])
     }
 
     @Test func aCalendarFailingOnlyOnAPageLeavesHomeConfirmed() async {

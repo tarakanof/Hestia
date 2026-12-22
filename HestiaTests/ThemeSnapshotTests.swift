@@ -63,6 +63,7 @@ struct ThemeSnapshotTests {
         "frame-person-big-stars", "frame-person-big-goal-reached", "rail-frame-today-picked-stars",
         "frame-glance-empty-missing", "frame-glance-empty-offline", "rail-frame-today-old", "rail-frame-week-missing",
         "rail-frame-month-checking", "frame-calendar-offline", "paper-agenda-missing", "dial-week-old",
+        "frame-person-no-calendars", "frame-glance-no-calendars",
         "frame-person-missing", "frame-person-big-missing", "paper-glance-missing", "dial-glance-old",
     ] + ["paper", "dial"].flatMap { theme in
         ["house", "house-long-names", "house-empty"].map { "\(theme)-\($0)" }
@@ -557,6 +558,8 @@ struct ThemeSnapshotTests {
         ("frame-calendar-offline", calendar(.frame, .day, coverage: offline)),
         ("paper-agenda-missing", calendar(.paper, .agenda, coverage: missing, events: false)),
         ("dial-week-old", calendar(.dial, .week, coverage: offline)),
+        ("frame-person-no-calendars", person(FamilySample.mila, coverage: ScheduleCoverage(parts: []))),
+        ("frame-glance-no-calendars", home(at: now, events: false, coverage: ScheduleCoverage(parts: []))),
         ("frame-person-missing", person(FamilySample.dad, coverage: offline)),
         ("frame-person-big-missing", person(FamilySample.mila, coverage: missing)),
         ("paper-glance-missing", AnyView(PaperGlance(now: now, access: .granted, coverage: missing, days: Agenda.days([], now: now, count: 2, calendar: .current)))),

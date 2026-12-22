@@ -152,13 +152,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   own report their changes, so theirs don't age), **checking** before the first
   read, **old** when only earlier events are at hand (kept, or standing in for
   a calendar that failed; "as of" is when it was last read, never when the kept
-  file was written) and **missing** when it wasn't read for all the days, an
-  event of its answer was malformed, or HA doesn't list a calendar the family
-  uses. "Nothing planned" and "Nothing more today" show only when every
-  calendar the screen shows is confirmed; otherwise the screen names whose
-  plans are missing or from when they are. A name filter and a person page
-  count only the calendars they show. Plans known apart from the calendars (the
-  school timetable, #108) join as their own part.
+  file was written), **partial** when it wasn't read for all the days or an
+  event of its answer was malformed, and **missing** when nothing was read for
+  them or HA doesn't list a calendar the family uses. A read cut short because
+  its screen was left counts for nothing. "Nothing planned" and "Nothing more
+  today" show only when every calendar the screen shows is confirmed; otherwise
+  the screen names whose plans are missing or from when they are. A name filter
+  and a person page count only the calendars they show. Plans known apart from
+  the calendars (the school timetable, #108) join as their own part.
 - **To-do list**: a Home Assistant `todo` entity, followed live over the HA
   link. Anyone at the panel can tick an item done or open it again
   (`todo.update_item`): the tick shows at once and is rolled back if HA

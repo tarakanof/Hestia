@@ -12,7 +12,10 @@ public struct ScheduleCoverage: Equatable, Sendable {
         case checking
         /// On screen as it was then (nil: some earlier time), not confirmed since.
         case old(asOf: Date?)
-        /// Not read for some or all of the days, or only in part.
+        /// Some of it is on screen: not every day was read, or something in
+        /// the answer was dropped. As of then, when not from just now.
+        case partial(asOf: Date?)
+        /// Nothing read for the days.
         case missing
     }
 
@@ -77,6 +80,10 @@ public struct ScheduleCoverage: Equatable, Sendable {
 
     public var isChecking: Bool { notices == [.checking] }
 
+    /// There is no calendar to show plans from (a member with none set):
+    /// nothing went wrong, and nothing says the days are free.
+    public var hasNoCalendars: Bool { notices == [.noCalendars] }
+
     /// What to say, worst first; empty when confirmed.
     public var notices: [Notice] {
         if isOff { return [.off] }
@@ -84,24 +91,32 @@ public struct ScheduleCoverage: Equatable, Sendable {
         let calendars = parts.filter { $0.kind == .calendar }
         var notices: [Notice] = []
 
-        var missing = parts.filter { $0.standing == .missing }
+        // No names for all of the calendars.
+        func whose(_ some: [Part]) -> [String] {
+            some.count == calendars.count && some.allSatisfy { $0.kind == .calendar } ? [] : Self.names(some)
+        }
+
+        var missing = parts.filter { part in
+            if case .partial = part.standing { return true }
+            return part.standing == .missing
+        }
         if !calendars.isEmpty, calendars.allSatisfy({ $0.standing == .missing }) {
             notices.append(.unavailable)
             missing.removeAll { $0.kind == .calendar }
         }
-        if !missing.isEmpty { notices.append(.missing(Self.names(missing))) }
+        if !missing.isEmpty { notices.append(.missing(whose(missing))) }
 
         let old = parts.compactMap { part -> (part: Part, asOf: Date?)? in
-            guard case .old(let asOf) = part.standing else { return nil }
-            return (part, asOf)
+            switch part.standing {
+            case .old(let asOf): return (part, asOf)
+            case .partial(let asOf?): return (part, asOf)
+            default: return nil
+            }
         }
         if !old.isEmpty {
             let times = old.compactMap(\.asOf)
-            notices.append(.old(
-                old.count == calendars.count && old.allSatisfy { $0.part.kind == .calendar } ? [] : Self.names(old.map(\.part)),
-                // The oldest, so nothing is said to be newer than it is.
-                asOf: times.count == old.count ? times.min() : nil
-            ))
+            // The oldest, so nothing is said to be newer than it is.
+            notices.append(.old(whose(old.map(\.part)), asOf: times.count == old.count ? times.min() : nil))
         }
         if notices.isEmpty, parts.contains(where: { $0.standing == .checking }) { return [.checking] }
         return notices
@@ -157,12 +172,18 @@ extension CalendarLedger {
         progress: Progress, now: Date, freshFor: TimeInterval?
     ) -> ScheduleCoverage.Standing {
         let spans = entry.spans.filter { $0.clipped(to: range) != nil }
-        guard !spans.isEmpty, Self.missing(range, from: spans.map(\.range)).isEmpty else { return unread }
+        guard !spans.isEmpty else { return unread }
+        let isShort = !Self.missing(range, from: spans.map(\.range)).isEmpty
+        // The rest is on its way.
+        if isShort, progress == .pending { return unread }
+        let isPartial = isShort || spans.contains(where: \.isPartial)
         let times = spans.compactMap(\.readAt)
         let asOf = times.count == spans.count ? times.min() : nil
-        guard progress != .failed, !spans.contains(where: \.isStandIn), let asOf else { return .old(asOf: asOf) }
         // Set back or forward, the clock can't vouch for the read either.
-        if let freshFor, abs(now.timeIntervalSince(asOf)) >= freshFor { return .old(asOf: asOf) }
-        return .confirmed
+        let isTooOld = asOf.map { asOf in freshFor.map { abs(now.timeIntervalSince(asOf)) >= $0 } ?? false } ?? true
+        if progress == .failed || isTooOld || spans.contains(where: \.isStandIn) {
+            return isPartial ? .partial(asOf: asOf) : .old(asOf: asOf)
+        }
+        return isPartial ? .partial(asOf: nil) : .confirmed
     }
 }

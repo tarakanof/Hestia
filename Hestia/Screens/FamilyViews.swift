@@ -218,6 +218,8 @@ struct PersonPage: View {
                     VStack(alignment: .leading, spacing: shown.isBig ? 28 : 20) {
                         if shown.showsOff {
                             Text("Calendars are off").font(look.title(30)).foregroundColor(look.mute)
+                        } else if shown.coverage.hasNoCalendars {
+                            Text("No calendars to show").font(look.title(30)).foregroundColor(look.mute)
                         } else {
                             CoverageLine(
                                 coverage: shown.coverage, now: shown.now, calendar: shown.calendar, look: look,

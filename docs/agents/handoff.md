@@ -52,7 +52,7 @@ launch and a person page not read yet all looked like, or said, a free day.
   page and Family settings screens.
 - Tests: `ScheduleCoverageTests`, `HomeAssistantCalendarTests`,
   `CalendarCoverageTests` (in `CalendarModelTests.swift`),
-  `FileCalendarKeepTests`, `CoverageTextTests`, twelve new snapshots (EN, RU).
+  `FileCalendarKeepTests`, `CoverageTextTests`, fourteen new snapshots.
   `check.sh`.
 - Risks: a calendar still assigned in Settings › Family that HA no longer has
   says "may be missing" until it is turned off there (it is listed as

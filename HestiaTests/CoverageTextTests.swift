@@ -47,5 +47,7 @@ struct CoverageTextTests {
         #expect(CoverageText.empty(missing, free: "Free") != "Free")
         #expect(CoverageText.empty(.off, free: "Free") != "Free")
         #expect(CoverageText.empty(ScheduleCoverage(parts: []), free: "Free") != "Free")
+        // With no calendar nothing went wrong either.
+        #expect(CoverageText.empty(ScheduleCoverage(parts: []), free: "Free") != CoverageText.empty(missing, free: "Free"))
     }
 }

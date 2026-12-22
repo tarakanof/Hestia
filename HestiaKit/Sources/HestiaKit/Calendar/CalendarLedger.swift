@@ -49,17 +49,26 @@ public struct CalendarLedger: Equatable, Codable, Sendable {
         public var readAt: Date?
         /// The newest try didn't confirm it: these are earlier events.
         public var isStandIn: Bool
+        /// Something in the answer couldn't be read and was dropped: the
+        /// events are good, a gap between them may not be one.
+        public var isPartial: Bool
 
-        public init(range: DateInterval, readAt: Date?, isStandIn: Bool = false) {
+        public init(range: DateInterval, readAt: Date?, isStandIn: Bool = false, isPartial: Bool = false) {
             self.range = range
             self.readAt = readAt
             self.isStandIn = isStandIn
+            self.isPartial = isPartial
         }
+
+        /// All there was for the range, from the newest try.
+        public var isWhole: Bool { !isStandIn && !isPartial }
 
         /// The part of it in `range`; nil when they only touch, or don't.
         func clipped(to range: DateInterval) -> Span? {
             guard let part = self.range.intersection(with: range), part.duration > 0 else { return nil }
-            return Span(range: part, readAt: readAt, isStandIn: isStandIn)
+            var clipped = self
+            clipped.range = part
+            return clipped
         }
     }
 
@@ -176,7 +185,7 @@ public struct CalendarReadout: Equatable, Sendable {
             case .read:
                 add([.init(range: range, readAt: startedAt)], id: calendar.id, name: calendar.name)
             case .partly:
-                add([], id: calendar.id, name: calendar.name)
+                add([.init(range: range, readAt: startedAt, isPartial: true)], id: calendar.id, name: calendar.name)
             case .failed(let standIn):
                 var spans = standIn.compactMap { $0.clipped(to: range) }
                 // What the source has no stand-in for may still be on screen,
@@ -188,10 +197,8 @@ public struct CalendarReadout: Equatable, Sendable {
                     event.calendarID == calendar.id && earlier.contains { event.falls(in: $0.range) }
                 })
                 spans += earlier
-                add(
-                    spans.map { .init(range: $0.range, readAt: $0.readAt, isStandIn: true) },
-                    id: calendar.id, name: calendar.name
-                )
+                for index in spans.indices { spans[index].isStandIn = true }
+                add(spans, id: calendar.id, name: calendar.name)
             }
         }
     }

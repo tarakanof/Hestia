@@ -130,7 +130,8 @@ struct GlanceContent: View {
                 ) {
                     VStack(alignment: .leading, spacing: 8) {
                         todayCard
-                        if access != .denied {
+                        // Without calendars the card itself says so.
+                        if access != .denied, !coverage.hasNoCalendars {
                             CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.frame))
                                 .padding(.horizontal, 6)
                         }

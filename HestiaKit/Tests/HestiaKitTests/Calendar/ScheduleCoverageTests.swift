@@ -96,6 +96,25 @@ struct ScheduleCoverageTests {
         #expect(coverage([]).notices == [.noCalendars])
         #expect(!coverage([]).isConfirmed)
         #expect(coverage([entry("a")], only: []).notices == [.noCalendars])
+        #expect(coverage([entry("a")], only: []).hasNoCalendars)
+        #expect(!coverage([], progress: .failed).hasNoCalendars)
+    }
+
+    @Test func saysFromWhenTheDaysItHasAre() {
+        let short = DateInterval(start: at(0), end: at(0, day: 6))
+        // Offline since 14:00, with a day more to show than was read.
+        #expect(coverage([entry("a", at(14), short), entry("b", at(14), short)], progress: .failed).notices
+            == [.missing([]), .old([], asOf: at(14))])
+        #expect(coverage([entry("a", at(14), short)], progress: .pending).notices == [.checking])
+
+        // A dropped event: just read, but not all of it.
+        var dropped = entry("b")
+        dropped.spans[0].isPartial = true
+        #expect(coverage([entry("a"), dropped]).notices == [.missing(["Name of b"])])
+        // On its own it isn't unreadable: its good events are there.
+        #expect(coverage([dropped]).notices == [.missing([])])
+        #expect(coverage([entry("a"), dropped], progress: .failed).notices
+            == [.missing(["Name of b"]), .old([], asOf: at(14))])
     }
 
     @Test func anUnreadableEntryInTheListMayBeAnotherCalendar() {

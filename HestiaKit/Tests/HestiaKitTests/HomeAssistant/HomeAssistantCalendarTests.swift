@@ -328,8 +328,8 @@ struct HomeAssistantCalendarTests {
     }
 
     @Test func anAnswerWithAMalformedEventIsNotWhole() async throws {
-        // The good events show; the calendar isn't vouched for, now or as a
-        // later stand-in.
+        // The good events show, and stand in later; the calendar isn't
+        // vouched for, now or then.
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
@@ -342,7 +342,9 @@ struct HomeAssistantCalendarTests {
         let read = try await source.read(range)
         #expect(read.events.map(\.title) == ["Swimming"])
         #expect(read.calendars.map(\.outcome) == [.read, .partly])
-        #expect(try await source.read(range).calendars.last?.outcome == .failed(standIn: []))
+        let failed = try await source.read(range)
+        #expect(failed.events.map(\.title) == ["Swimming"])
+        #expect(failed.calendars.last?.outcome != .read)
     }
 
     @Test func aListWithAMalformedEntryIsNotWhole() async throws {
@@ -383,6 +385,21 @@ struct HomeAssistantCalendarTests {
         ha.answer(path: milaPath, nil)
 
         #expect(try await next.value.events.isEmpty)
+    }
+
+    @Test func aReadThatIsCancelledSaysNothingAboutTheCalendars() async throws {
+        // Paged away after the list came: the requests cut short didn't fail.
+        let ha = HeldHA()
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        let reading = Task { try await source.read(range) }
+        await ha.waitForRequests(1)
+        ha.answer(0, twoCalendars)
+        await ha.waitForRequests(3)
+        reading.cancel()
+        ha.answer(path: familyPath, "[]")
+        ha.answer(path: milaPath, nil)
+
+        await #expect(throws: CancellationError.self) { try await reading.value }
     }
 }
 

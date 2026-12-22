@@ -39,21 +39,21 @@ public actor HomeAssistantCalendar: CalendarSource {
 
     /// A calendar's last good events, for the ranges they were read for.
     private struct Kept {
-        var ranges: [(range: DateInterval, readAt: Date)] = []
+        var ranges: [CalendarLedger.Span] = []
         var events: [CalendarEvent] = []
 
-        /// A good read of `range`: its events replace those it held there,
-        /// and ranges not read for `keptFor` are forgotten. Only a good read
+        /// An answer for `range`: its events replace those it held there,
+        /// and ranges not read for `keptFor` are forgotten. Only an answer
         /// forgets: a calendar that keeps failing keeps all it had.
-        mutating func read(_ read: [CalendarEvent], in range: DateInterval, at now: Date) {
+        mutating func read(_ read: [CalendarEvent], isWhole: Bool, in range: DateInterval, at now: Date) {
             events.removeAll { $0.falls(in: range) }
             events += read
-            ranges.removeAll { now.timeIntervalSince($0.readAt) > HomeAssistantCalendar.keptFor }
+            ranges.removeAll { now.timeIntervalSince($0.readAt ?? now) > HomeAssistantCalendar.keptFor }
             // Never two times for one day: earlier reads keep what is left.
             ranges = ranges.flatMap { earlier in
-                CalendarLedger.missing(earlier.range, from: [range]).map { ($0, earlier.readAt) }
+                CalendarLedger.missing(earlier.range, from: [range]).compactMap { earlier.clipped(to: $0) }
             }
-            ranges.append((range, now))
+            ranges.append(.init(range: range, readAt: now, isPartial: !isWhole))
             let kept = ranges.map(\.range)
             events.removeAll { event in !kept.contains { event.falls(in: $0) } }
         }
@@ -127,23 +127,27 @@ public actor HomeAssistantCalendar: CalendarSource {
             var kept = lastGood[calendar.entityID]
             var outcome = CalendarRead.Source.Outcome.read
             switch answers[calendar.entityID] {
-            case .success((let read, true))?:
+            case .success((let read, let isWhole))?:
                 events += read
                 kept = kept ?? Kept()
-                kept?.read(read, in: interval, at: readAt)
-            case .success((let read, false))?:
-                // Shown, but not to stand in later as all there was.
-                events += read
-                outcome = .partly
+                kept?.read(read, isWhole: isWhole, in: interval, at: readAt)
+                if !isWhole { outcome = .partly }
             case .failure(let error)?:
                 failures.append(error)
-                let standIn = (kept?.ranges ?? []).filter { $0.range.start < interval.end && $0.range.end > interval.start }
                 events += (kept?.events ?? []).filter { $0.falls(in: interval) }
-                outcome = .failed(standIn: standIn.map { .init(range: $0.range, readAt: $0.readAt, isStandIn: true) })
+                outcome = .failed(standIn: (kept?.ranges ?? []).filter { $0.clipped(to: interval) != nil }.map { span in
+                    var standIn = span
+                    standIn.isStandIn = true
+                    return standIn
+                })
             case nil: continue
             }
             fresh[calendar.entityID] = kept
             sources.append(.init(id: calendar.entityID, name: calendar.name, outcome: outcome))
+        }
+        // Cut short, the calendars didn't fail; being signed out still counts.
+        if Task.isCancelled, !failures.isEmpty {
+            throw failures.first { ($0 as? HAAuthError) == .signedOut } ?? CancellationError()
         }
         if let first = failures.first, failures.count == listed.count { throw first }
         if !failures.isEmpty { onUnread(failures.count) }
