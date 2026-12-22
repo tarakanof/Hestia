@@ -56,10 +56,17 @@ public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
         }
         return start < interval.end && end > interval.start
     }
+
+    /// Overlaps `range`, for keeping a loaded range's events: one with no
+    /// length counts at its start.
+    public func falls(in range: DateInterval) -> Bool {
+        start < range.end && (end > range.start || start >= range.start)
+    }
 }
 
 /// Where the events come from (EventKit in the app, a fake in tests).
 public protocol CalendarSource: Sendable {
-    /// Events overlapping `interval`, from the calendars Hestia shows.
-    func events(in interval: DateInterval) async throws -> [CalendarEvent]
+    /// Events overlapping `interval`, from the calendars Hestia shows, and how
+    /// reading each calendar went. Throws when none could be read.
+    func read(_ interval: DateInterval) async throws -> CalendarRead
 }

@@ -24,6 +24,45 @@
 - Docs updated: design note, this handoff and #104. Update `CONTEXT.md` as
   each behavior lands.
 
+## Verified free days told from old or missing calendars (#111)
+
+A failed refresh, a calendar HA couldn't read, events kept from an earlier
+launch and a person page not read yet all looked like, or said, a free day.
+
+- Summary: `CalendarSource.read` returns a `CalendarRead`: the events and how
+  each calendar went (read, in part, failed with what stands in).
+  `CalendarModel` keeps a `CalendarLedger` beside its events (per calendar, the
+  ranges read and when) and answers `coverage(of:only:family:now:)` with a
+  `ScheduleCoverage`. Home, the person page and Calendar in every theme say
+  "Nothing planned" only when it `isConfirmed`; otherwise `CoverageLine` says
+  whose plans may be missing or from when they are. A calendar failing on the
+  first read after a launch now keeps its kept events. The kept file holds when
+  each calendar was confirmed (`KeptEvents.calendars`, nil in older files);
+  its age limit, protection, backup exclusion, owner match and deletion are
+  unchanged. No extra fetches.
+- For #109 and the school tickets: join the timetable with
+  `coverage.joined(with: ScheduleCoverage(parts: [.init(kind: .other, name: …,
+  standing: .confirmed)]))`. The calendars-off message gives way when there are
+  other plans to show.
+- Files: `HestiaKit/…/Calendar/CalendarLedger.swift`, `ScheduleCoverage.swift`
+  (new), `CalendarEvent.swift`, `HomeAssistantCalendar.swift`,
+  `HACalendarAPI.swift`, `Family.swift`; `Hestia/App/CalendarModel.swift`,
+  `CalendarKeep.swift`, `CalendarSources.swift`,
+  `Hestia/Screens/CoverageNotice.swift` (new) and the Home, Calendar, person
+  page and Family settings screens.
+- Tests: `ScheduleCoverageTests`, `HomeAssistantCalendarTests`,
+  `CalendarCoverageTests` (in `CalendarModelTests.swift`),
+  `FileCalendarKeepTests`, `CoverageTextTests`, fourteen new snapshots.
+  `check.sh`.
+- Risks: a calendar still assigned in Settings › Family that HA no longer has
+  says "may be missing" until it is turned off there (it is listed as
+  "Unavailable calendar"). One failed refresh shows the line for a minute.
+- Next action: install on the wall iPad and read `N of N calendars confirmed`
+  in the log; then #112 and the other tickets blocked on this one.
+- Follow-ups: none.
+- Docs updated: this file, `CONTEXT.md` (Coverage), ADR 0008,
+  `docs/testing/device-testing.md`.
+
 ## Weather advice (#114)
 
 Frame Home's first weather slice: the note answers what to wear, whether to take

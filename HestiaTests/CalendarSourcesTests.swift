@@ -160,6 +160,13 @@ struct CalendarSourcesTests {
         #expect(keep.kept == nil)
     }
 
+    @Test func offersACalendarNoLongerThereSoItCanBeTurnedOff() {
+        let listed = [CalendarChoice(id: "calendar.family", name: "Family")]
+
+        #expect(listed.adding(["calendar.family"]) == listed)
+        #expect(listed.adding(["calendar.family", "calendar.gone"]).map(\.id) == ["calendar.family", "calendar.gone"])
+    }
+
     @Test func keepsNothingForThePretendHomeAssistant() async {
         let keep = FakeKeep()
         let sources = sources(["-sample-home-assistant"], keep: keep)

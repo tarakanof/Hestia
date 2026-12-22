@@ -16,6 +16,9 @@ enum CalendarAccess: Equatable {
 final class CalendarModel: ObservableObject {
     @Published private(set) var access: CalendarAccess = .unknown
     @Published private(set) var events: [CalendarEvent] = []
+    /// Which calendars `events` came from, for which days and as of when.
+    /// Always replaced together with `events`.
+    @Published private var ledger = CalendarLedger()
     /// Home Assistant no longer accepts the panel (it refused the refresh
     /// token): the HA link should check itself, so the panel falls back to
     /// the iPad's calendars.
@@ -38,18 +41,14 @@ final class CalendarModel: ObservableObject {
     private var loadedRanges: [DateInterval] = []
     /// The day the last good load was for; a new day reloads. Nil until the
     /// current source has been read once.
-    @Published private var loadedDay: Date?
-
-    /// The current source has been read at least once, so an empty agenda
-    /// means a free one (Home says so only then).
-    var hasLoaded: Bool { loadedDay != nil }
+    private var loadedDay: Date?
     /// The page the Calendar screen shows with its neighbours, loaded next
     /// to Home's range.
     private var browsing: DateInterval?
     /// The screen that asked for `browsing`.
     private var browser: UUID?
     private var lastAttempt: Date?
-    private var lastFailed = false
+    @Published private var lastFailed = false
     private var observer: ObserverToken?
     private var pendingReload: Task<Void, Never>?
     /// Counts reloads started; only the latest one may publish what it read,
@@ -66,7 +65,7 @@ final class CalendarModel: ObservableObject {
     private var keep: (store: CalendarKeep, owner: String)?
     /// What was kept last, so a read that changes nothing writes nothing
     /// until the kept one is `rewriteAfter` old.
-    private var lastKept: (range: DateInterval, events: [CalendarEvent], savedAt: Date)?
+    private var lastKept: (range: DateInterval, events: [CalendarEvent], calendars: [String: Bool], savedAt: Date)?
 
     init(
         source: CalendarSource,
@@ -118,32 +117,77 @@ final class CalendarModel: ObservableObject {
     static let rewriteAfter: TimeInterval = 60 * 60
 
     /// Shows the kept events in today's Home range that the kept range
-    /// covers. They aren't a read: `hasLoaded` stays false, so Home calls
-    /// no day free from them, and paging reads everything.
+    /// covers. They aren't a read: they show as of when Home Assistant last
+    /// confirmed them, no day is called free from them, and paging reads
+    /// everything.
     private func restoreKept() {
         guard let keep, let kept = keep.store.load(), kept.owner == keep.owner else { return }
         let age = now().timeIntervalSince(kept.savedAt)
         guard age >= 0, age < Self.keptFor else { return }
         let home = Self.homeRange(now: now(), calendar: calendar)
         guard let shown = home.intersection(with: kept.range) else { return }
-        events = Self.events(kept.events, in: shown)
+        // A calendar that keeps failing is written again with the others:
+        // its own events still go once they are too old.
+        let oldest = now().addingTimeInterval(-Self.keptFor)
+        let calendars = kept.calendars?.clipped(to: [shown]).restored(savedAt: kept.savedAt)
+        let expired = calendars?.expired(before: oldest) ?? [:]
+        events = kept.events.filter { event in
+            event.falls(in: shown) && !(expired[event.calendarID] ?? []).contains { event.falls(in: $0) }
+        }
+        ledger = calendars?.dropping(before: oldest) ?? Self.unconfirmed(events, in: shown)
         Log.calendar.notice("showing \(self.events.count, privacy: .public) kept events from \(Int(age / 60), privacy: .public) min ago")
     }
 
+    /// For events kept before Hestia kept when they were confirmed: their
+    /// calendars, as of an unknown time.
+    private static func unconfirmed(_ events: [CalendarEvent], in range: DateInterval) -> CalendarLedger {
+        var ledger = CalendarLedger()
+        for event in events where !ledger.entries.contains(where: { $0.id == event.calendarID }) {
+            ledger.entries.append(.init(
+                id: event.calendarID, name: event.calendarTitle, spans: [.init(range: range, readAt: nil)]
+            ))
+        }
+        return ledger
+    }
+
+    /// How far `range` on a screen can be trusted to show every plan: from
+    /// all calendars, or only those with `ids`. A page not read yet is being
+    /// read; one read too long ago, or not again since a failure, says so.
+    func coverage(of range: DateInterval, only ids: Set<String>? = nil, family: Family, now: Date) -> ScheduleCoverage {
+        if access == .denied { return .off }
+        return ledger.coverage(
+            of: range, only: ids, family: family,
+            progress: lastFailed ? .failed : covers(range) ? .current : .pending,
+            now: now, freshFor: refreshEvery.map { $0 * Self.missedRefreshes }
+        )
+    }
+
+    /// Events not confirmed for this many refreshes are no longer current,
+    /// even when no read has failed (one that hangs, an app held up).
+    static let missedRefreshes = 3.0
+
     /// Keeps Home's part of a full read for the next launch, unless it is
-    /// what was kept less than `rewriteAfter` ago.
-    private func keepHomeRange(of loaded: [CalendarEvent]) {
+    /// what was kept less than `rewriteAfter` ago. Each calendar keeps the
+    /// time it was confirmed, whenever the file is written.
+    private func keepHomeRange() {
         guard let keep else { return }
         let home = Self.homeRange(now: now(), calendar: calendar)
-        let events = Self.events(loaded, in: home)
+        let events = events.filter { $0.falls(in: home) }
+        let calendars = ledger.clipped(to: [home])
+        // Which were read, and all of it or not, but not when: a new time
+        // alone isn't worth a write.
+        let read = Dictionary(
+            calendars.entries.filter { !$0.spans.isEmpty }.map { ($0.id, $0.spans.contains(where: \.isPartial)) },
+            uniquingKeysWith: { $0 || $1 }
+        )
         let savedAt = now()
-        if let lastKept, lastKept.range == home, lastKept.events == events {
+        if let lastKept, lastKept.range == home, lastKept.events == events, lastKept.calendars == read {
             let age = savedAt.timeIntervalSince(lastKept.savedAt)
             // A clock set back rewrites too, so the kept time is never ahead.
             if age >= 0, age < Self.rewriteAfter { return }
         }
-        keep.store.save(KeptEvents(owner: keep.owner, savedAt: savedAt, range: home, events: events))
-        lastKept = (home, events, savedAt)
+        keep.store.save(KeptEvents(owner: keep.owner, savedAt: savedAt, range: home, events: events, calendars: calendars))
+        lastKept = (home, events, read, savedAt)
     }
 
     /// Asks for access (iPadOS prompts only the first time), then loads. Run again
@@ -164,13 +208,20 @@ final class CalendarModel: ObservableObject {
     func tick() async {
         guard access == .granted else { return }
         // After a failure, wait a minute whatever is due, new day included.
-        if lastFailed, let lastAttempt, now().timeIntervalSince(lastAttempt) < Self.retryAfter { return }
+        if lastFailed, !isDue(after: Self.retryAfter) { return }
         if let loadedDay, !calendar.isDate(loadedDay, inSameDayAs: now()) {
             await reload()
-        } else if let refreshEvery, let lastAttempt,
-                  now().timeIntervalSince(lastAttempt) >= (lastFailed ? Self.retryAfter : refreshEvery) {
+        } else if let refreshEvery, lastAttempt != nil, isDue(after: lastFailed ? Self.retryAfter : refreshEvery) {
             await reload()
         }
+    }
+
+    /// The last full read was started that long ago, or ahead of now: the
+    /// clock was set back, and waiting for it to catch up could take hours.
+    private func isDue(after wait: TimeInterval) -> Bool {
+        guard let lastAttempt else { return true }
+        let elapsed = now().timeIntervalSince(lastAttempt)
+        return elapsed < 0 || elapsed >= wait
     }
 
     func reload() async {
@@ -180,7 +231,8 @@ final class CalendarModel: ObservableObject {
     /// Reads the wanted ranges: all of them, or (`all` false, for paging)
     /// only the parts not loaded yet, keeping the events of the rest. Paging
     /// reads everything while the last full read is in flight, after a
-    /// failure, and on another day.
+    /// failure, and on another day. A calendar that fails while others answer
+    /// keeps what it had on screen.
     private func load(all: Bool) async {
         guard access == .granted else { return }
         let ranges = wantedRanges()
@@ -195,34 +247,38 @@ final class CalendarModel: ObservableObject {
         }
         let started = Date()
         do {
-            var loaded: [CalendarEvent] = []
-            var seen = Set<String>()
+            var loaded = CalendarReadout(over: events, ledger: ledger)
             for range in ranges {
-                var read: [CalendarEvent] = []
-                if all {
-                    read = try await source.events(in: range)
-                } else {
-                    read = Self.events(events, in: range)
-                    for part in Self.missing(range, from: loadedRanges) {
-                        read += try await source.events(in: part)
-                    }
+                var parts = [range]
+                if !all {
+                    parts = CalendarLedger.missing(range, from: loadedRanges)
+                    for kept in CalendarLedger.missing(range, from: parts) { loaded.keep(kept) }
                 }
-                // An event spanning two ranges or parts comes back twice; keep one.
-                for event in read where seen.insert(event.id).inserted {
-                    loaded.append(event)
+                for part in parts {
+                    let startedAt = now()
+                    loaded.add(try await source.read(part), of: part, startedAt: startedAt)
                 }
             }
             guard mine == generation else { return }
             settled = mine
-            events = loaded
+            events = loaded.events
+            ledger = loaded.ledger
             loadedRanges = ranges
             loadedDay = day
             lastFailed = false
-            if all { keepHomeRange(of: loaded) }
-            Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s\(all ? "" : " (paging)", privacy: .public)")
+            if all { keepHomeRange() }
+            Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s\(all ? "" : " (paging)", privacy: .public), \(self.confirmedCount, privacy: .public) of \(self.ledger.entries.count, privacy: .public) calendars confirmed")
         } catch {
             guard mine == generation else { return }
             settled = mine
+            if Task.isCancelled, (error as? HAAuthError) != .signedOut {
+                // Whoever asked has left (paged on): that says nothing about
+                // the calendars. A full read is still wanted, at the next
+                // tick; after a failure, when its retry is due.
+                if all, !lastFailed { lastAttempt = .distantPast }
+                Log.calendar.notice("loading events cut short")
+                return
+            }
             // Keep what is on screen; the next change, retry or day tries again.
             lastFailed = true
             Log.calendar.error("loading events failed: \(Self.kind(of: error), privacy: .public)")
@@ -230,19 +286,13 @@ final class CalendarModel: ObservableObject {
         }
     }
 
-    /// The parts of `range` none of `loaded` covers, earliest first.
-    static func missing(_ range: DateInterval, from loaded: [DateInterval]) -> [DateInterval] {
-        var parts = [range]
-        for cover in loaded {
-            parts = parts.flatMap { part -> [DateInterval] in
-                guard cover.start < part.end, cover.end > part.start else { return [part] }
-                var left: [DateInterval] = []
-                if part.start < cover.start { left.append(DateInterval(start: part.start, end: cover.start)) }
-                if cover.end < part.end { left.append(DateInterval(start: cover.end, end: part.end)) }
-                return left
+    /// The calendars read for all that is loaded.
+    private var confirmedCount: Int {
+        ledger.entries.filter { entry in
+            loadedRanges.allSatisfy { range in
+                CalendarLedger.missing(range, from: entry.spans.filter(\.isWhole).map(\.range)).isEmpty
             }
-        }
-        return parts
+        }.count
     }
 
     /// What Home's load covers: the agenda days, and the Calendar's current
@@ -285,11 +335,6 @@ final class CalendarModel: ObservableObject {
         await load(all: false)
     }
 
-    /// The events that fall in `range` (one with no length, at its start).
-    private static func events(_ events: [CalendarEvent], in range: DateInterval) -> [CalendarEvent] {
-        events.filter { $0.start < range.end && ($0.end > range.start || $0.start >= range.start) }
-    }
-
     private func covers(_ range: DateInterval) -> Bool {
         loadedRanges.contains { $0.start <= range.start && $0.end >= range.end }
     }
@@ -304,7 +349,8 @@ final class CalendarModel: ObservableObject {
         else { return false }
         generation += 1
         settled = generation
-        events = Self.events(events, in: home)
+        events = events.filter { $0.falls(in: home) }
+        ledger = ledger.clipped(to: [home])
         loadedRanges = [home]
         Log.calendar.notice("back to Home's range: \(self.events.count, privacy: .public) events, no fetch")
         return true
@@ -323,6 +369,7 @@ final class CalendarModel: ObservableObject {
     private func forget() {
         generation += 1
         events = []
+        ledger = CalendarLedger()
         loadedRanges = []
         loadedDay = nil
         lastAttempt = nil

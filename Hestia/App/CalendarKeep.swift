@@ -6,10 +6,15 @@ import HestiaKit
 struct KeptEvents: Codable, Equatable {
     /// The server they came from; another server's are never shown.
     var owner: String
+    /// When this was written, for how long it is kept. It says nothing about
+    /// how current the events are: `calendars` does.
     var savedAt: Date
-    /// The range they were read for: a day in it with no events was free.
+    /// The range they were read for.
     var range: DateInterval
     var events: [CalendarEvent]
+    /// Each calendar, and when it was last confirmed. Nil in a file from
+    /// before this was kept (#111).
+    var calendars: CalendarLedger?
 }
 
 /// Keeps Home's events across launches.

@@ -36,6 +36,10 @@ struct CalendarScreen: View {
                 direction: direction,
                 family: family,
                 filter: filter.member,
+                coverage: calendar.coverage(
+                    of: shown.range(calendar: calendar.calendar),
+                    only: family.calendars(for: filter.member), family: family, now: now
+                ),
                 select: { mode in
                     show(shown.switched(to: mode, now: now, calendar: calendar.calendar), from: shown)
                 },
@@ -183,6 +187,8 @@ struct CalendarShown {
     var family = Family()
     /// The member whose chip is on (`events` already filtered to them).
     var filter: UUID?
+    /// Whether every plan for the page is here: only then is a gap a free one.
+    var coverage = ScheduleCoverage.confirmed
     var select: (CalendarMode) -> Void = { _ in }
     var move: (Int) -> Void = { _ in }
     var today: () -> Void = {}
@@ -194,6 +200,10 @@ struct CalendarShown {
     var open: (CalendarSelection?) -> Void = { _ in }
 
     var range: DateInterval { page.range(calendar: calendar) }
+
+    /// The calendars are off and nothing else is known: the page says so
+    /// instead of showing its days.
+    var showsOff: Bool { access == .denied && events.isEmpty }
 
     /// The page shows today, so Today has nothing to come back to.
     var isCurrent: Bool { page.contains(now, calendar: calendar) }
@@ -274,13 +284,39 @@ struct ThemedCalendar: View {
 }
 
 /// The part of a theme's page that changes with paging: a new page slides or
-/// fades in, the header above it stays put.
+/// fades in, the header above it stays put. Over the days, a line says when
+/// plans may be missing or old; while a page is first read it lies on the
+/// page instead, so the days don't jump when it goes.
 struct CalendarPages<Content: View>: View {
     let shown: CalendarShown
+    let theme: Theme
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !shown.showsOff && !shown.coverage.isChecking {
+                notice.padding(.top, 8)
+            }
+            pages
+                .overlay {
+                    if shown.coverage.isChecking {
+                        notice
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(FamilyLook.of(theme).background, in: Capsule())
+                            .overlay(Capsule().stroke(FamilyLook.of(theme).mute.opacity(0.4)))
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+    }
+
+    private var notice: some View {
+        CoverageLine(coverage: shown.coverage, now: shown.now, calendar: shown.calendar, look: .of(theme), size: 15)
+    }
+
+    private var pages: some View {
         ZStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -348,8 +384,8 @@ struct CalendarContent: View {
             // whichever way the title is laid out.
             CalendarHeader(shown: shown).frame(height: 76)
             FrameRule().padding(.top, 12)
-            CalendarPages(shown: shown) {
-                if shown.access == .denied {
+            CalendarPages(shown: shown, theme: .frame) {
+                if shown.showsOff {
                     AccessOffCard().frame(maxWidth: 560).padding(.top, 24)
                     Spacer(minLength: 0)
                 } else {

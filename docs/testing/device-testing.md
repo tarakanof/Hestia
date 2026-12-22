@@ -96,8 +96,13 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 
   ```
   Hestia[472] <Notice>: showing 14 kept events from 35 min ago
-  Hestia[472] <Notice>: loaded 14 events in 2.04 s
+  Hestia[472] <Notice>: loaded 14 events in 2.04 s, 5 of 5 calendars confirmed
   ```
+
+- Calendar coverage (#111): `4 of 5 calendars confirmed` on a `loaded` line, or
+  `loading events failed`, means Home and Calendar show a line saying whose
+  plans may be missing or from when they are, and no empty day is called free.
+  The next `loaded … 5 of 5` clears it.
 
 ## Crash reports
 

@@ -58,5 +58,9 @@ The family's calendars are already in Home Assistant as `calendar.*` entities.
 - The colour comes from a fixed palette, stable by entity ID and distinct
   while the palette lasts; Settings › Calendars can pick another per calendar
   (kept in UserDefaults: entity IDs and palette indexes only).
+- Since #111 every read says how each calendar went, and the panel keeps when
+  each was last confirmed: a stand-in, a kept event or a dropped malformed one
+  still shows, but no day is called free on it. A calendar nobody in Settings ›
+  Family uses and HA no longer lists counts as removed.
 - HA 2026.12 sends times with microseconds (`…T15:10:20.237520+00:00`) and
   `null` for a missing `uid`; both are read.

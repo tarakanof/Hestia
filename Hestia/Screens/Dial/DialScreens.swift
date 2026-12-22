@@ -136,6 +136,9 @@ struct DialAmbient: View {
 struct DialGlance: View {
     let now: Date
     let access: CalendarAccess
+    /// Whether every plan for the days is here, so an empty timeline is a
+    /// free day.
+    var coverage = ScheduleCoverage.confirmed
     let days: [AgendaDay]
     let calendar: Calendar
     /// Nil hides the temperature; a tap on it opens the Weather window.
@@ -202,6 +205,8 @@ struct DialGlance: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 0) {
+                CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.dial))
+                    .padding(.bottom, 12)
                 if let today = days.first {
                     label("TODAY", today)
                     DialTimeline(day: today, hours: hours, calendar: calendar, now: now, height: 240, shortLabels: true)

@@ -173,11 +173,16 @@ struct PersonShown {
     let now: Date
     let calendar: Calendar
     let access: CalendarAccess
+    /// Whether every plan of theirs is here: only then is an empty day free.
+    var coverage = ScheduleCoverage.confirmed
     /// Nil when the member has no to-do list.
     let toDo: PersonToDo?
     var close: () -> Void = {}
 
     var isBig: Bool { member.layout == .bigAndSimple }
+
+    /// The calendars are off and nothing else is known of their days.
+    var showsOff: Bool { access == .denied && HomeLayout.isFree(days) }
 
     /// The big & simple page's first card: on now, or next (#78).
     var next: CalendarEvent? { isBig ? PersonAgenda.next(in: days, now: now) : nil }
@@ -211,9 +216,15 @@ struct PersonPage: View {
             HStack(alignment: .top, spacing: shown.isBig ? 48 : 40) {
                 CalendarScroll {
                     VStack(alignment: .leading, spacing: shown.isBig ? 28 : 20) {
-                        if shown.access == .denied {
+                        if shown.showsOff {
                             Text("Calendars are off").font(look.title(30)).foregroundColor(look.mute)
+                        } else if shown.coverage.hasNoCalendars {
+                            Text("No calendars to show").font(look.title(30)).foregroundColor(look.mute)
                         } else {
+                            CoverageLine(
+                                coverage: shown.coverage, now: shown.now, calendar: shown.calendar, look: look,
+                                size: shown.isBig ? 20 : 15
+                            )
                             if let next = shown.next {
                                 ChildNextCard(
                                     event: next, now: shown.now, calendar: shown.calendar,
@@ -285,8 +296,8 @@ private struct PersonDay: View {
                 }
             }
             if rows.isEmpty {
-                Text(shown.isBig && shown.calendar.isDate(day.day, inSameDayAs: shown.now)
-                     ? String(localized: "Nothing more today", bundle: .app, locale: .app) : String(localized: "Nothing planned", bundle: .app, locale: .app))
+                Text(CoverageText.empty(shown.coverage, free: shown.isBig && shown.calendar.isDate(day.day, inSameDayAs: shown.now)
+                     ? String(localized: "Nothing more today", bundle: .app, locale: .app) : String(localized: "Nothing planned", bundle: .app, locale: .app)))
                     .font(look.title(big ? 30 : 20)).foregroundColor(look.mute)
             }
             ForEach(rows, id: \.event.id) { row in
@@ -597,6 +608,10 @@ struct PersonScreen: View {
                 member: member,
                 days: PersonAgenda.days(calendar.events, member: member, family: family, now: context.date, calendar: calendar.calendar),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
+                coverage: calendar.coverage(
+                    of: PersonAgenda.range(for: member.layout, now: context.date, calendar: calendar.calendar),
+                    only: PersonAgenda.calendars(of: member, family: family), family: family, now: context.date
+                ),
                 toDo: member.toDoList.map { toDo.personToDo($0, now: context.date) },
                 close: close
             ), look: .of(theme))

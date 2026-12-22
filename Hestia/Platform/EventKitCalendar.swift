@@ -23,11 +23,15 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
         }
     }
 
-    func events(in interval: DateInterval) async throws -> [CalendarEvent] {
+    func read(_ interval: DateInterval) async throws -> CalendarRead {
+        let calendars = store.calendars(for: .event)
         let predicate = store.predicateForEvents(
             withStart: interval.start, end: interval.end, calendars: nil
         )
-        return store.events(matching: predicate).map(Self.event)
+        return CalendarRead(
+            events: store.events(matching: predicate).map(Self.event),
+            calendars: calendars.map { .init(id: $0.calendarIdentifier, name: $0.title) }
+        )
     }
 
     /// The iPad's event calendars, for Settings › Family.
