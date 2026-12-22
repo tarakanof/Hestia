@@ -33,12 +33,12 @@ struct RootView: View {
     @StateObject private var panelSettings = PanelSettingsModel()
     @StateObject private var language = LanguageModel()
     @State private var showsSettings = false
-    /// The family member whose chip is on in the Calendar; ends with Active.
-    @State private var familyFilter = FamilyFilter()
     /// Where Home's member buttons are, for a touch on Glance.
     @State private var memberFrames: [UUID: CGRect] = [:]
     /// Where the messages' Done buttons are on Glance (#90).
     @State private var messageDoneFrames: [UUID: CGRect] = [:]
+    /// Where the day arrows are on Glance (#107).
+    @State private var dayStepFrames: [Int: CGRect] = [:]
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
@@ -117,22 +117,16 @@ struct RootView: View {
         }
         .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
         .onPreferenceChange(MessageDoneFrames.self) { messageDoneFrames = $0 }
+        .onPreferenceChange(DayStepFrames.self) { dayStepFrames = $0 }
         .background(TouchObserver { point in
-            // On Glance the touch that wakes the panel also takes the member
-            // under it: Active replaces Glance before their button sees it.
-            // Frame's chip picks them in the filter (#91), the others open their page.
-            // A message's Done takes it away (#90).
-            if model.state == .glance, let message = MessageDoneFrames.message(at: point, in: messageDoneFrames) {
-                control.dismissMessage(message)
-            } else if model.state == .glance, let member = MemberFrames.member(at: point, in: memberFrames) {
-                if panelSettings.settings.theme == .frame {
-                    familyFilter.tap(member)
-                    Log.display.notice("home filter on from glance")
-                } else {
-                    openMember(member)
-                }
-            }
+            // On Glance the touch that wakes the panel also does what is
+            // under it: Active replaces Glance before a button there sees it.
+            let target = model.state != .glance ? nil : GlanceTarget.at(
+                point, messages: messageDoneFrames, members: memberFrames, days: dayStepFrames
+            )
             model.send(.touch)
+            // Awake first: only Active keeps a person or a day.
+            if let target { take(target) }
             settingsIdle?.activity(at: Date())
         })
         .onChange(of: homeAssistant.status) { status in
@@ -239,6 +233,7 @@ struct RootView: View {
         }
         .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: panelSettings.settings.family) { [family = panelSettings.settings.family] new in
+            model.reading.familyChanged(to: new)
             // A member's colour, or which calendars are theirs, changed: their
             // calendars take the colour (HA's calendars, chosen on each load).
             if family.calendarColors(over: [:]) != new.calendarColors(over: [:]) {
@@ -252,7 +247,6 @@ struct RootView: View {
         .onChange(of: model.state) { state in
             stallWatch.setActive(state == .active)
             presence.displayStateChanged(state)
-            familyFilter.displayChanged(to: state)
             control.displayChanged()
             applyBrightness(in: scenePhase)
             // Nobody touched the panel for a while: close Settings, which locks it.
@@ -381,7 +375,7 @@ struct RootView: View {
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
-                filter: $familyFilter,
+                reading: $model.reading,
                 openWeather: { model.show(.weather) },
                 openMember: openMember,
                 messages: control.messages.all, dismissMessage: control.dismissMessage
@@ -389,13 +383,32 @@ struct RootView: View {
         case .calendar:
             CalendarScreen(
                 calendar: calendar, toDo: toDo, theme: panelSettings.settings.theme,
-                family: panelSettings.settings.family, filter: $familyFilter
+                family: panelSettings.settings.family, reading: $model.reading
             )
         case .dashboard:
             HomeAssistantScreen(
                 homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, openSettings: openSettings,
                 theme: panelSettings.settings.theme
             )
+        }
+    }
+
+    /// What the touch that woke Glance landed on: a message's Done takes it
+    /// away (#90), Frame's name picks them (#91) and its arrow turns the day
+    /// (#107), the other themes' button opens their page.
+    private func take(_ target: GlanceTarget) {
+        switch target {
+        case .message(let message): control.dismissMessage(message)
+        case .member(let member):
+            if panelSettings.settings.theme == .frame {
+                model.reading.filter.tap(member)
+                Log.display.notice("home filter on from glance")
+            } else {
+                openMember(member)
+            }
+        case .day(let step):
+            model.reading.step(step, now: Date(), calendar: calendar.calendar)
+            Log.display.notice("home day stepped from glance")
         }
     }
 

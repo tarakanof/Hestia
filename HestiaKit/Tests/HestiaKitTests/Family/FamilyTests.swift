@@ -80,6 +80,56 @@ struct FamilyFilterTests {
     }
 }
 
+/// Frame's personal view (#107): a member's own calendars and nothing else.
+struct OwnedOnlyTests {
+    @Test func leavesOutTheSharedCalendars() {
+        let shown = family.events(events, for: dasha.id, shared: .hidden)
+
+        #expect(shown.map(\.id) == ["lesson"])
+        #expect(family.calendars(for: dasha.id, shared: .hidden) == ["calendar.dasha"])
+    }
+
+    @Test func aSharedCalendarTheyOwnIsTheirsOnceAndNotDimmed() {
+        var both = family
+        both.members[0].calendars.append("calendar.semia")
+
+        let shown = both.events(events, for: dasha.id, shared: .hidden)
+
+        #expect(shown.map(\.id) == ["lesson", "dinner"])
+        #expect(!shown.contains { $0.isDimmed })
+        #expect(both.events(events, for: nil, shared: .hidden).filter { $0.id == "dinner" }.count == 1)
+    }
+
+    @Test func aMemberWithoutCalendarsHasNothing() {
+        var empty = family
+        empty.members[0].calendars = []
+
+        #expect(empty.events(events, for: dasha.id, shared: .hidden).isEmpty)
+        #expect(empty.calendars(for: dasha.id, shared: .hidden) == [])
+    }
+
+    @Test func everyoneStillSeesSharedAndUnassignedEventsOnce() {
+        #expect(family.events(events, for: nil, shared: .hidden) == events)
+        #expect(family.calendars(for: nil, shared: .hidden) == nil)
+    }
+
+    @Test func onlyFrameHidesThem() {
+        #expect(Theme.frame.sharedInPersonalView == .hidden)
+        #expect(Theme.paper.sharedInPersonalView == .dimmed)
+        #expect(Theme.dial.sharedInPersonalView == .dimmed)
+    }
+
+    @Test func thePersonPageFollows() {
+        var standard = dasha
+        standard.layout = .standard
+
+        let days = PersonAgenda.days(events, member: standard, family: family, shared: .hidden, now: today, calendar: .gmt)
+
+        #expect(days[0].timed.map(\.id) == ["lesson"])
+        #expect(PersonAgenda.calendars(of: standard, family: family, shared: .hidden) == ["calendar.dasha"])
+    }
+}
+
 struct FamilyColourTests {
     @Test func aMembersCalendarsTakeTheirColour() {
         let colors = family.calendarColors(over: ["calendar.dasha": 5, "calendar.semia": 4])

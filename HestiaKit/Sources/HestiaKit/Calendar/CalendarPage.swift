@@ -89,7 +89,7 @@ public struct CalendarPage: Hashable, Sendable {
     }
 
     /// Days per page, for every view but the month.
-    private var length: Int { mode.dayCount ?? 7 }
+    var length: Int { mode.dayCount ?? 7 }
 
     private static func start(of mode: CalendarMode, containing date: Date, calendar: Calendar) -> Date {
         switch mode {

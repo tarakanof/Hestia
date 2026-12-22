@@ -28,6 +28,12 @@ extension Theme {
     public func calendarMode(_ chosen: CalendarMode) -> CalendarMode {
         calendarModes.contains(chosen) ? chosen : .week
     }
+
+    /// Frame's personal views hold only what is known to be the person's
+    /// (#107); Paper and Dial keep the shared calendars, dimmed.
+    public var sharedInPersonalView: SharedInPersonalView {
+        self == .frame ? .hidden : .dimmed
+    }
 }
 
 extension CalendarPage {

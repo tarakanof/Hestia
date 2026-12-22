@@ -10,9 +10,11 @@ struct CalendarScreen: View {
     @ObservedObject var toDo: ToDoModel
     let theme: Theme
     let family: Family
-    /// The member whose chip is on; it ends when Active ends.
-    @Binding var filter: FamilyFilter
+    /// The member whose chip is on, and in Frame the day its page holds
+    /// (#107), both shared with Home; they end when Active ends.
+    @Binding var reading: ReadingContext
     @AppStorage("calendar.mode") private var modeName = CalendarMode.agenda.rawValue
+    /// The page last turned to; what Paper and Dial show.
     @State private var page: CalendarPage?
     @State private var direction = PageDirection()
     @State private var screenID = UUID()
@@ -27,7 +29,7 @@ struct CalendarScreen: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = shownPage(now: now)
-            let events = family.events(calendar.events, for: filter.member)
+            let events = family.events(calendar.events, for: reading.filter.member, shared: theme.sharedInPersonalView)
             let card = opened.flatMap { CalendarCard($0, events: events) }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
@@ -35,22 +37,30 @@ struct CalendarScreen: View {
                 calendar: calendar.calendar,
                 direction: direction,
                 family: family,
-                filter: filter.member,
+                filter: reading.filter.member,
                 coverage: calendar.coverage(
                     of: shown.range(calendar: calendar.calendar),
-                    only: family.calendars(for: filter.member), family: family, now: now
+                    only: family.calendars(for: reading.filter.member, shared: theme.sharedInPersonalView), family: family, now: now
                 ),
                 select: { mode in
-                    show(shown.switched(to: mode, now: now, calendar: calendar.calendar), from: shown)
+                    // Frame's other view holds the same day.
+                    show(theme == .frame ? page(mode, now: now) : shown.switched(to: mode, now: now, calendar: calendar.calendar), from: shown)
                 },
                 move: { step in
+                    if theme == .frame {
+                        reading.step(step, by: shown.mode, now: now, calendar: calendar.calendar)
+                        return show(page(shown.mode, now: now), from: shown)
+                    }
                     let next = step > 0 ? shown.next(calendar: calendar.calendar) : shown.previous(calendar: calendar.calendar)
                     show(next, from: shown)
                 },
-                today: { show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar), from: shown) },
+                today: {
+                    reading.returnToToday()
+                    show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar), from: shown)
+                },
                 tapMember: { id in
-                    filter.tap(id)
-                    Log.calendar.notice("family filter \(filter.member == nil ? "off" : "on", privacy: .public)")
+                    reading.filter.tap(id)
+                    Log.calendar.notice("family filter \(reading.filter.member == nil ? "off" : "on", privacy: .public)")
                 },
                 openMember: { id in
                     person = id
@@ -87,7 +97,16 @@ struct CalendarScreen: View {
             }
         }
         .animation(.easeInOut(duration: Motion.tab), value: person)
-        .onChange(of: theme) { _ in opened = nil }
+        .onChange(of: theme) { new in
+            opened = nil
+            guard new == .frame, let page else { return }
+            let now = Date()
+            if page.contains(now, calendar: calendar.calendar) {
+                reading.returnToToday()
+            } else {
+                reading.show(page.anchor, now: now, calendar: calendar.calendar)
+            }
+        }
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
@@ -118,12 +137,18 @@ struct CalendarScreen: View {
         )
     }
 
-    /// The page on show: the one browsed to, or today's, in a view this theme
-    /// offers. A page browsed in another theme moves to this theme's view
+    /// The page on show: in Frame the one that holds the day being read;
+    /// elsewhere the one browsed to, or today's, in a view this theme offers. A page browsed in another theme moves to this theme's view
     /// (#53 review), so no theme is handed a view it lacks.
     private func shownPage(now: Date) -> CalendarPage {
-        (page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar))
+        if theme == .frame { return page(mode, now: now) }
+        return (page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar))
             .shown(in: theme, now: now, calendar: calendar.calendar)
+    }
+
+    /// Frame's page in a view: the one with the day being read.
+    private func page(_ mode: CalendarMode, now: Date) -> CalendarPage {
+        CalendarPage.current(mode, now: reading.day(now: now, calendar: calendar.calendar), calendar: calendar.calendar)
     }
 
     /// The view last chosen, as this theme shows it (`Theme.calendarMode`).

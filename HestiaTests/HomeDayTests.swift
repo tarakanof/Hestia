@@ -1,0 +1,352 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+private func gregorian(_ zone: String = "UTC") -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: zone)!
+    return calendar
+}
+
+private let utc = gregorian()
+
+private func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) -> Date {
+    utc.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+}
+
+/// The one heading Home has for its day (#107). The relative word is looked up
+/// in the app's language, so only the date's own language is checked here; the
+/// Russian page is in the snapshots.
+@MainActor
+struct HomeDayTextTests {
+    private func heading(_ day: Date, now: Date, _ locale: String = "en_US") -> String {
+        HomeDayText.heading(day, now: now, calendar: utc, locale: Locale(identifier: locale))
+    }
+
+    @Test func namesTheDaysBesideToday() {
+        let now = at(2026, 12, 22)
+        #expect(heading(at(2026, 12, 21), now: now) == "Yesterday, Monday, December 21")
+        #expect(heading(at(2026, 12, 22), now: now) == "Today, Tuesday, December 22")
+        #expect(heading(at(2026, 12, 23), now: now) == "Tomorrow, Wednesday, December 23")
+        #expect(heading(at(2026, 12, 24), now: now) == "Thursday, December 24")
+        #expect(heading(at(2026, 12, 20), now: now) == "Sunday, December 20")
+    }
+
+    @Test func anotherYearSaysSo() {
+        let now = at(2026, 12, 31, 23, 59)
+        #expect(heading(at(2027, 1, 1), now: now) == "Tomorrow, Friday, January 1, 2027")
+        #expect(heading(at(2026, 12, 31), now: at(2027, 1, 1, 0, 1)) == "Yesterday, Thursday, December 31, 2026")
+    }
+
+    @Test func aRussianDateStartsWithACapital() {
+        #expect(heading(at(2026, 12, 24), now: at(2026, 12, 22), "ru_RU") == "Четверг, 24 декабря")
+    }
+
+    @Test(arguments: ["Yesterday, %@", "Today, %@", "Tomorrow, %@"])
+    func theWordsAreTranslated(key: String) throws {
+        let path = try #require(Bundle.main.path(forResource: "ru", ofType: "lproj"))
+        let russian = try #require(Bundle(path: path)).localizedString(forKey: key, value: nil, table: nil)
+        #expect(russian != key)
+        #expect(russian.hasSuffix("%@"))
+    }
+}
+
+/// Whose plans and which day, as the display runs (#107).
+@MainActor
+struct ReadingSessionTests {
+    private final class Clock { var now = at(2026, 12, 22) }
+
+    private let member = UUID()
+
+    private func model(_ clock: Clock) -> DisplayModel {
+        DisplayModel(calendar: utc, now: { clock.now }, onChange: { _ in })
+    }
+
+    private func browse(_ model: DisplayModel, _ clock: Clock) {
+        model.send(.touch)
+        model.reading.filter.tap(member)
+        model.reading.step(2, now: clock.now, calendar: utc)
+    }
+
+    @Test func nobodyTouchingReturnsToEveryoneAndToday() {
+        let clock = Clock(), model = model(clock)
+        browse(model, clock)
+
+        clock.now += 119
+        model.send(.tick)
+        #expect(model.reading.filter.member == member)
+        #expect(!model.reading.isToday(now: clock.now, calendar: utc))
+
+        clock.now += 1
+        model.send(.tick)
+        #expect(model.state != .active)
+        #expect(model.reading == ReadingContext())
+    }
+
+    @Test func theyLastAcrossScreensAndTouches() {
+        let clock = Clock(), model = model(clock)
+        browse(model, clock)
+        let reading = model.reading
+
+        model.show(.calendar)
+        model.show(.weather)
+        clock.now += 100
+        model.show(.today)
+        #expect(model.reading == reading)
+    }
+
+    /// The app was away while Active ran out, so no tick saw it end.
+    @Test func aTouchLongAfterActiveRanOutStartsAfresh() {
+        let clock = Clock(), model = model(clock)
+        browse(model, clock)
+        model.show(.calendar)
+
+        clock.now += 3600
+        model.send(.touch)
+
+        #expect(model.state == .active)
+        #expect(model.reading == ReadingContext())
+        #expect(model.screen == .today)
+    }
+
+    @Test func aPersonPageClosesOnTheSameReading() {
+        let clock = Clock(), model = model(clock)
+        browse(model, clock)
+        let reading = model.reading
+
+        model.openMember(member)
+        model.closeMember()
+        #expect(model.reading == reading)
+    }
+}
+
+/// One touch on Glance wakes the panel and does one thing.
+struct GlanceTargetTests {
+    private let message = UUID(), member = UUID()
+
+    private func target(_ x: CGFloat) -> GlanceTarget? {
+        GlanceTarget.at(
+            CGPoint(x: x, y: 10),
+            messages: [message: CGRect(x: 0, y: 0, width: 50, height: 50)],
+            members: [member: CGRect(x: 100, y: 0, width: 50, height: 50)],
+            days: [-1: CGRect(x: 200, y: 0, width: 44, height: 44), 1: CGRect(x: 300, y: 0, width: 44, height: 44)]
+        )
+    }
+
+    @Test func findsTheOneThingUnderTheFinger() {
+        #expect(target(10) == .message(message))
+        #expect(target(110) == .member(member))
+        #expect(target(210) == .day(-1))
+        #expect(target(310) == .day(1))
+        #expect(target(400) == nil)
+    }
+}
+
+/// Holds every read until the test lets it go.
+private final class SlowSource: CalendarSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen = true
+    private var ranges: [DateInterval] = []
+    let events: [CalendarEvent]
+
+    init(_ events: [CalendarEvent]) { self.events = events }
+
+    var asked: [DateInterval] { lock.withLock { ranges } }
+    func hold() { lock.withLock { isOpen = false } }
+    func release() { lock.withLock { isOpen = true } }
+
+    func read(_ interval: DateInterval) async throws -> CalendarRead {
+        lock.withLock { ranges.append(interval) }
+        while !lock.withLock({ isOpen }) { try await Task.sleep(nanoseconds: 5_000_000) }
+        return CalendarRead(
+            events: events.filter { $0.falls(in: interval) }, calendars: [.init(id: "home", name: "Home")]
+        )
+    }
+}
+
+/// Frame's Home and Calendar on a live calendar, as a person steps through the
+/// days (#107).
+@MainActor
+@Suite(.serialized)
+struct HomeBrowsingTests {
+    private final class Panel: ObservableObject {
+        @Published var reading = ReadingContext()
+        @Published var showsCalendar = false
+        let found = Found()
+        var rows: [String: CGRect] { found.rows }
+    }
+
+    private struct Screen: View {
+        @ObservedObject var panel: Panel
+        let calendar: CalendarModel
+        let family: Family
+
+        var body: some View {
+            Group {
+                if panel.showsCalendar {
+                    CalendarScreen(
+                        calendar: calendar, toDo: ToDoModel(link: NoLists(), onSignedOut: {}), theme: .frame,
+                        family: family, reading: $panel.reading
+                    )
+                } else {
+                    GlanceScreen(
+                        calendar: calendar, weather: WeatherModel.live(session: SampleHomeAssistant.session()),
+                        family: family, people: PeopleModel(link: SamplePeopleLink()),
+                        toDo: ToDoModel(link: NoLists(), onSignedOut: {}), reading: $panel.reading
+                    )
+                }
+            }
+            .frame(width: 1024, height: 768)
+            .onPreferenceChange(HomeRowFrames.self) { [found = panel.found] in found.rows = $0 }
+        }
+    }
+
+    private static let calendar = Calendar.autoupdatingCurrent
+    private static let anna = FamilyMember(name: "Anna", color: 0, picture: .default, calendars: ["home"])
+    private static let ben = FamilyMember(name: "Ben", color: 1, picture: .default, calendars: [])
+
+    /// An event "day N" at noon, N days from today.
+    private static func event(_ offset: Int) -> CalendarEvent {
+        let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: .now))!
+        let start = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day)!
+        return CalendarEvent(
+            id: "day \(offset)", title: "day \(offset)", start: start, end: start.addingTimeInterval(3600),
+            isAllDay: false, calendarID: "home", color: EventColor(red: 0.2, green: 0.5, blue: 0.8)
+        )
+    }
+
+    private static func step(_ panel: Panel, _ count: Int) {
+        panel.reading.step(count, now: .now, calendar: calendar)
+    }
+
+    private static func show(
+        _ source: SlowSource, body: @MainActor (Panel, CalendarModel) async throws -> Void
+    ) async throws {
+        let model = CalendarModel(source: source, requestAccess: { true })
+        await model.start()
+        let panel = Panel()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        window.rootViewController = UIHostingController(
+            rootView: Screen(panel: panel, calendar: model, family: Family(members: [anna, ben], sharedCalendars: ["shared"]))
+        )
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await settle { panel.rows.count > 0 }
+        try await body(panel, model)
+    }
+
+    /// Waits until the screen has caught up, two seconds at most.
+    private static func settle(_ done: @MainActor () -> Bool) async throws {
+        for _ in 0..<40 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            if done() { return }
+        }
+    }
+
+    @Test func anotherDayShowsItsOwnRowsAlone() async throws {
+        try await Self.show(SlowSource((-1...3).map(Self.event))) { panel, _ in
+            Self.step(panel, 2)
+            try await Self.settle { Set(panel.rows.keys) == ["day 2"] }
+            #expect(Set(panel.rows.keys) == ["day 2"])
+
+            // What is over still shows on a day gone by.
+            Self.step(panel, -3)
+            try await Self.settle { Set(panel.rows.keys) == ["day -1"] }
+            #expect(Set(panel.rows.keys) == ["day -1"])
+        }
+    }
+
+    /// Far from today nothing is read yet: the page is empty, not the last
+    /// day's, until the day's own events come.
+    @Test func aDayStillBeingReadShowsNoRowsOfTheLastOne() async throws {
+        let source = SlowSource([0, 1, 70].map(Self.event))
+        try await Self.show(source) { panel, model in
+            source.hold()
+            Self.step(panel, 70)
+            try await Self.settle { panel.rows.isEmpty }
+            #expect(panel.rows.isEmpty)
+            let day = Agenda.range(now: Self.event(70).start, count: 1, calendar: Self.calendar)
+            #expect(model.coverage(of: day, family: Family(), now: .now).isChecking)
+
+            source.release()
+            try await Self.settle { Set(panel.rows.keys) == ["day 70"] }
+            #expect(Set(panel.rows.keys) == ["day 70"])
+            // The days beside it came along: the next tap reads nothing more.
+            #expect(source.asked.last.map { $0.start <= day.start - 82_800 && $0.end >= day.end + 82_800 } == true)
+
+            // Back on today, the far days are let go.
+            panel.reading.returnToToday()
+            try await Self.settle { !model.events.contains { $0.id == "day 70" } }
+            #expect(!model.events.contains { $0.id == "day 70" })
+            #expect(panel.rows["day 1"] != nil)
+        }
+    }
+
+    @Test func steppingFastEndsOnTheLastDay() async throws {
+        let source = SlowSource((60...75).map(Self.event) + [Self.event(1)])
+        try await Self.show(source) { panel, _ in
+            source.hold()
+            for offset in [60, 3, 3, 3, -2] {
+                Self.step(panel, offset)
+                try await Task.sleep(nanoseconds: 30_000_000)
+            }
+            source.release()
+            try await Self.settle { Set(panel.rows.keys) == ["day 67"] }
+            #expect(Set(panel.rows.keys) == ["day 67"])
+        }
+    }
+
+    @Test func anotherPersonKeepsTheDayAndSeesOnlyTheirs() async throws {
+        try await Self.show(SlowSource((0...3).map(Self.event))) { panel, _ in
+            Self.step(panel, 2)
+            panel.reading.filter.tap(Self.anna.id)
+            try await Self.settle { Set(panel.rows.keys) == ["day 2"] }
+            #expect(Set(panel.rows.keys) == ["day 2"])
+
+            // Ben has no calendar of his own: nothing, not the family's.
+            panel.reading.filter.tap(Self.ben.id)
+            try await Self.settle { panel.rows.isEmpty }
+            #expect(panel.rows.isEmpty)
+
+            panel.reading.filter.clear()
+            try await Self.settle { Set(panel.rows.keys) == ["day 2"] }
+            #expect(Set(panel.rows.keys) == ["day 2"])
+        }
+    }
+
+    /// Calendar opens on the page with Home's day, and Home keeps it after.
+    @Test func calendarOpensOnHomesDay() async throws {
+        let source = SlowSource([0, 1, 70].map(Self.event))
+        try await Self.show(source) { panel, model in
+            Self.step(panel, 70)
+            try await Self.settle { panel.rows["day 70"] != nil }
+            let reads = source.asked.count
+
+            panel.showsCalendar = true
+            // Its page with the ones beside it is more than Home's three days.
+            func readOn() -> Bool { source.asked.dropFirst(reads).contains { $0.end > Self.event(72).start } }
+            try await Self.settle(readOn)
+            #expect(readOn())
+            #expect(model.events.contains { $0.id == "day 70" })
+
+            panel.showsCalendar = false
+            try await Self.settle { panel.rows["day 70"] != nil }
+            #expect(Set(panel.rows.keys) == ["day 70"])
+        }
+    }
+}
+
+private final class Found {
+    var rows: [String: CGRect] = [:]
+}
+
+private struct NoLists: HAToDoLink {
+    func toDoLists() async throws -> [HAToDoList] { [] }
+    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
+    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
+    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
+}

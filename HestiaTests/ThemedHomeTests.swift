@@ -23,12 +23,12 @@ struct ThemedHomeTests {
             #expect(Set(frames.keys) == Set(tiles.map(\.id)))
             for frame in frames.values {
                 if theme == .frame {
-                    // The source's people rows on the top right (#94): up
-                    // to four share the header, roomy with fewer.
-                    #expect(frame.width >= 60 && frame.height >= 36)
+                    // Everyone and the names on the top right (#107), clear
+                    // of the date row's buttons under them.
+                    #expect(frame.width >= 100 && frame.height >= 43)
                     #expect(frame.height <= HomePeople.roomy)
-                    #expect(frame.maxY <= HomeLayout.headerHeight(screen: size.height) + 8)
-                    if count <= 3 { #expect(frame.height >= HomePeople.roomy) }
+                    let dateRow = HomeLayout.headerHeight(screen: size.height) - HomeDateRow.height / 2
+                    #expect(frame.maxY <= dateRow)
                 } else {
                     // A child's target, wholly on the screen.
                     #expect(frame.width >= 60 && frame.height >= 60)

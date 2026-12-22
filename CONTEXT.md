@@ -47,10 +47,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   a newspaper page (#105). The header, about a fifth of the screen, fades from
   sky to paper: the clock on the left; the temperature, warm from 15 °C and cool
   below, with the weather note, condition, high, low and feels in the middle;
-  the members on the right (`HomePeople`). The date, shown only here, sits on
-  the header's lower edge. Under it the next twelve hours across the page (rain
-  columns tinted, a temperature curve behind), then the agenda card: what is
-  left of today, tomorrow and the days after with events, each row with the
+  Everyone and the members on the right (`HomePeople`). The date row, the only
+  place that says which day it is, sits on the header's lower edge: ‹, "Today,
+  Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it, on
+  today, the next twelve hours across the page (rain columns tinted, a
+  temperature curve behind), then the agenda card, headed by whose plans they
+  are (**reading context**): what is left of today, tomorrow and the days
+  after with events. Another day shows alone and whole, what is over included,
+  without the hours (they are today's; #116). Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and, where it fits, the place. The event on now or next
   today is lit and says how soon ("In 2 h", "Now, 20 min left"); with nothing
@@ -68,8 +72,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   their chores left ("2 left" and a number on the picture, or a tick when all
   are done), counted only while the list is live. With five to eight members
   the chores are the number only. Frame's Home has the members on its top right
-  instead: a tap, from Glance too, shows only their calendars, a long press
-  opens their **person page** over Home (HOME still marked); it closes with its
+  instead, after Everyone: a tap, from Glance too, shows only their calendars,
+  a long press opens their **person page** over Home (HOME still marked); it closes with its
   ×, any rail item, and whenever Active ends. The places follow the persons
   live over the buttons' WebSocket for as long as the panel is signed in (not
   only while Home shows, so a walk-by never resubscribes), stop for good when
@@ -84,6 +88,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   right column with the days left in a ring and a pill per day, and pill
   buttons whose ring round the picture fills with a child's chores. In both,
   the days take the whole width when there is no countdown or forecast.
+- **Reading context** (#107, `ReadingContext` in HestiaKit): whose plans and
+  which day Frame shows, shared by Home and Calendar and kept in
+  `DisplayModel`. Another person keeps the day; another day, screen or
+  Calendar view keeps the person. Calendar's page is the one that holds the
+  day, and paging it moves the day by a page. The person ends with a second
+  tap, Everyone, or when Settings removes them; the day with Now / ↩ Today,
+  which keeps the person; both when Active ends. Today follows the clock past
+  midnight, while a picked day stays put. In Frame a person's own view (Home,
+  Calendar, their page) holds **only the calendars that are theirs**: one that
+  is also shared counts as theirs, and a shared-only or unassigned one shows
+  once, under Everyone, since a shared calendar can't say who takes part. The
+  clock and the header's weather never follow it. Paper and Dial have the
+  person only, on the Calendar, with the shared calendars dimmed.
 - **Countdown**: a title, a calendar day (no time, no time zone) and an optional
   emoji, set in Settings › Countdowns and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
@@ -181,10 +198,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   (standard, or **big & simple** for a child) and a Home Assistant `person.*`
   for where they are on Home's family strip (names and zones are never logged either). Set in Settings › Family,
   behind the PIN, and kept in the panel settings; names are never logged.
-  Each member has a **chip** on the Calendar screen (only there): a tap
+  Each member has a **chip** on the Calendar screen: a tap
   filters the calendar views to their calendars, a second tap shows
   everyone, and the filter ends when Active ends. One tap on their button on
-  Home, or a long press on their chip, opens their
+  Paper's or Dial's Home, or a long press on their chip or their name on
+  Frame's, opens their
   **person page**: today and the next days from their calendars, and their
   to-do list, tickable. Big & simple shows two days, only their own events
   and nothing already over, in larger type, under a first card with what is
@@ -219,8 +237,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Lessons are never logged and never leave the iPad. `SchoolTimetable` in
   HestiaKit; nothing outside Settings shows it yet (#109).
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
-  chosen in Settings › Family. They stay on the Calendar, faded, while a
-  member's chip is on; calendars that are neither the member's nor shared
+  chosen in Settings › Family. In Paper and Dial they stay on the Calendar,
+  faded, while a member's chip is on; in Frame they show under Everyone only
+  (**reading context**). Calendars that are neither the member's nor shared
   are hidden.
 - **HA link**: optional connection to Home Assistant as a mobile_app device that
   reports battery, charging, presence and display state.

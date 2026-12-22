@@ -1,0 +1,161 @@
+import Foundation
+import Testing
+@testable import HestiaKit
+
+private func zoned(_ zone: String = "UTC") -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: zone)!
+    return calendar
+}
+
+private let gmt = zoned()
+
+private func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0, in calendar: Calendar = gmt) -> Date {
+    calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+}
+
+private let anna = FamilyMember(name: "Anna", color: 0, picture: .default)
+private let ben = FamilyMember(name: "Ben", color: 1, picture: .default)
+
+struct ReadingContextTests {
+    private let now = at(2026, 12, 22, 14, 35)
+
+    @Test func startsWithEveryoneAndToday() {
+        let reading = ReadingContext()
+
+        #expect(reading.filter.member == nil)
+        #expect(reading.isToday(now: now, calendar: gmt))
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 22))
+    }
+
+    @Test func stepsOneDayEachWay() {
+        var reading = ReadingContext()
+
+        reading.step(1, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 23))
+        #expect(!reading.isToday(now: now, calendar: gmt))
+
+        reading.step(-1, now: now, calendar: gmt)
+        reading.step(-1, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
+    }
+
+    @Test func crossesMonthsAndYears() {
+        var reading = ReadingContext()
+        for _ in 0..<10 { reading.step(1, now: now, calendar: gmt) }
+        #expect(reading.day(now: now, calendar: gmt) == at(2027, 1, 1))
+
+        for _ in 0..<32 { reading.step(-1, now: now, calendar: gmt) }
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 11, 30))
+    }
+
+    @Test func stepsByTheCalendarViewShown() {
+        var reading = ReadingContext()
+        reading.step(1, by: .week, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 29))
+        reading.step(-1, by: .threeDays, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 26))
+        reading.step(1, by: .month, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2027, 1, 26))
+    }
+
+    /// Clocks go forward on 29 March 2026 and back on 25 October in Belgrade.
+    @Test(arguments: [(3, 28), (10, 24)])
+    func aDayWithAClockChangeIsOneStep(month: Int, day: Int) {
+        let belgrade = zoned("Europe/Belgrade")
+        let now = at(2026, month, day, 23, 30, in: belgrade)
+        var reading = ReadingContext()
+
+        reading.step(1, now: now, calendar: belgrade)
+        #expect(reading.day(now: now, calendar: belgrade) == at(2026, month, day + 1, in: belgrade))
+        reading.step(1, now: now, calendar: belgrade)
+        #expect(reading.day(now: now, calendar: belgrade) == at(2026, month, day + 2, in: belgrade))
+        reading.step(-2, now: now, calendar: belgrade)
+        #expect(reading.isToday(now: now, calendar: belgrade))
+    }
+
+    /// Stepping back onto today follows the clock again, past midnight too.
+    @Test func todayFollowsTheClockPastMidnight() {
+        var reading = ReadingContext()
+        reading.step(1, now: now, calendar: gmt)
+        reading.step(-1, now: now, calendar: gmt)
+
+        let after = at(2026, 12, 23, 0, 1)
+        #expect(reading.isToday(now: after, calendar: gmt))
+        #expect(reading.day(now: after, calendar: gmt) == at(2026, 12, 23))
+    }
+
+    /// The day picked stays the one on screen; it becomes today on its own.
+    @Test func thePickedDayStaysPutPastMidnight() {
+        var reading = ReadingContext()
+        reading.step(1, now: now, calendar: gmt)
+
+        let after = at(2026, 12, 23, 0, 1)
+        #expect(reading.day(now: after, calendar: gmt) == at(2026, 12, 23))
+        #expect(reading.isToday(now: after, calendar: gmt))
+
+        reading.step(1, now: after, calendar: gmt)
+        #expect(reading.day(now: after, calendar: gmt) == at(2026, 12, 24))
+    }
+
+    @Test func returnsToTodayAndKeepsThePerson() {
+        var reading = ReadingContext()
+        reading.filter.tap(anna.id)
+        reading.step(3, now: now, calendar: gmt)
+
+        reading.returnToToday()
+
+        #expect(reading.isToday(now: now, calendar: gmt))
+        #expect(reading.filter.member == anna.id)
+    }
+
+    @Test func anotherPersonKeepsTheDay() {
+        var reading = ReadingContext()
+        reading.step(-1, now: now, calendar: gmt)
+        reading.filter.tap(anna.id)
+        reading.filter.tap(ben.id)
+
+        #expect(reading.filter.member == ben.id)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
+
+        reading.filter.clear()
+        #expect(reading.filter.member == nil)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
+    }
+
+    @Test(arguments: [DisplayState.glance, .ambient, .night])
+    func leavingActiveReturnsToEveryoneAndToday(state: DisplayState) {
+        var reading = ReadingContext()
+        reading.filter.tap(anna.id)
+        reading.step(1, now: now, calendar: gmt)
+
+        reading.displayChanged(to: .active)
+        #expect(reading.filter.member == anna.id)
+
+        reading.displayChanged(to: state)
+        #expect(reading == ReadingContext())
+    }
+
+    @Test func aMemberRemovedInSettingsIsNoLongerPicked() {
+        var reading = ReadingContext()
+        reading.filter.tap(anna.id)
+        reading.step(1, now: now, calendar: gmt)
+
+        reading.familyChanged(to: Family(members: [ben, anna]))
+        #expect(reading.filter.member == anna.id)
+
+        reading.familyChanged(to: Family(members: [ben]))
+        #expect(reading.filter.member == nil)
+        #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 23))
+    }
+}
+
+struct RelativeDayTests {
+    @Test(arguments: [
+        (at(2026, 12, 31), RelativeDay.yesterday), (at(2027, 1, 1), .today), (at(2027, 1, 2), .tomorrow),
+        (at(2026, 12, 30), .other), (at(2027, 1, 3), .other),
+    ])
+    func namesTheDaysNextToTodayAcrossAYear(day: Date, relative: RelativeDay) {
+        #expect(RelativeDay(day, now: at(2027, 1, 1, 0, 5), calendar: gmt) == relative)
+    }
+}
