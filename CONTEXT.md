@@ -98,6 +98,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **day periods**, the next 24 hours (temperature line, rain bars), the next
   days and today's rain. Paper and Dial Today open it from their temperature
   or next days. Frame's look in every theme.
+- **Weather note**: the serif lines on Frame's Ambient and Home: what to wear
+  and take, when rain or snow starts, stops or changes, and strong wind or a
+  clear change of temperature, over the next 12 hours. It promises nothing
+  the report doesn't cover: missing hours aren't dry, missing wind isn't calm,
+  and an old report is called out of date. Rules: `docs/weather-advice.md`.
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
   overnight); the window shows the one underway and the next three, from the
   hours still to come. **Dry** means none of them expects rain or snow.

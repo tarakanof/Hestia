@@ -316,3 +316,91 @@ struct HAWeatherAmountTests {
         await #expect(throws: WeatherError.malformed) { try await report(unit: "mm", amount: "-1") }
     }
 }
+
+/// Wind, clouds and feels-like: optional, so an impossible or unreadable one is
+/// left out and the rest of the weather stays (#114).
+struct HAWeatherOptionalFieldTests {
+    private func report(state: String = "rainy", now: String = "", hour: String = "", condition: String = "rainy") async throws -> WeatherReport {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"\(state)","attributes":{\(now)"temperature":5,"temperature_unit":"°C","supported_features":2}}
+            """)
+        transport.answer(forecasts, """
+            {"service_response":{"weather.home":{"forecast":[
+              {\(hour)"datetime":"2026-12-08T14:00:00+00:00","condition":"\(condition)","temperature":6}
+            ]}}}
+            """)
+        return try await source(transport, entity: "weather.home").report()
+    }
+
+    @Test func readsWindCloudsAndFeelsLikeNowAndByTheHour() async throws {
+        let weather = try await report(
+            now: #""wind_speed":5,"wind_gust_speed":12,"wind_speed_unit":"m/s","cloud_coverage":75,"#,
+            hour: #""wind_speed":6,"wind_gust_speed":14,"cloud_coverage":100,"apparent_temperature":2.5,"#
+        )
+
+        #expect(weather.now.wind == WeatherWind(speed: 5, gust: 12))
+        #expect(weather.now.cloudCover == 0.75)
+        #expect(weather.hours.first?.wind == WeatherWind(speed: 6, gust: 14))
+        #expect(weather.hours.first?.cloudCover == 1)
+        #expect(weather.hours.first?.feelsLike == 2.5)
+    }
+
+    @Test(arguments: [
+        ("m/s", 10, 10), ("km/h", 36, 10), ("mph", 10, 4.4704), ("kn", 10, 5.1444), ("ft/s", 10, 3.048),
+        // Beaufort 6 is a strong breeze, about 12 m/s in its middle.
+        ("Beaufort", 6, 12.29),
+    ])
+    func convertsEveryWindUnitHomeAssistantHas(unit: String, value: Double, metresPerSecond: Double) async throws {
+        let weather = try await report(
+            now: #""wind_speed":\#(value),"wind_speed_unit":"\#(unit)","#, hour: #""wind_speed":\#(value),"#
+        )
+
+        #expect(abs(try #require(weather.now.wind?.speed) - metresPerSecond) < 0.01)
+        #expect(abs(try #require(weather.hours.first?.wind?.speed) - metresPerSecond) < 0.01)
+    }
+
+    @Test(arguments: ["", #""wind_speed_unit":"furlongs","#])
+    func leavesOutWindInNoKnownUnit(_ unit: String) async throws {
+        let weather = try await report(now: #""wind_speed":5,"# + unit, hour: #""wind_speed":6,"#)
+
+        #expect(weather.now.wind == nil)
+        #expect(weather.hours.first?.wind == nil)
+        #expect(weather.hours.first?.condition == .rain)
+    }
+
+    @Test(arguments: ["-3", "9000", #""strong""#, "null", "true"])
+    func leavesOutAnImpossibleReadingAndKeepsTheRest(_ value: String) async throws {
+        let weather = try await report(
+            now: #""wind_speed":\#(value),"wind_gust_speed":12,"wind_speed_unit":"m/s","cloud_coverage":\#(value),"apparent_temperature":\#(value == "-3" ? "-300" : value),"#,
+            hour: #""wind_speed":\#(value),"wind_gust_speed":12,"cloud_coverage":\#(value),"apparent_temperature":\#(value == "-3" ? "-300" : value),"#
+        )
+
+        #expect(weather.now.temperature == 5)
+        #expect(weather.now.wind == WeatherWind(speed: nil, gust: 12))
+        #expect(weather.now.cloudCover == nil)
+        #expect(weather.now.feelsLike == nil)
+        #expect(weather.hours.first?.temperature == 6)
+        #expect(weather.hours.first?.wind == WeatherWind(speed: nil, gust: 12))
+        #expect(weather.hours.first?.cloudCover == nil)
+        #expect(weather.hours.first?.feelsLike == nil)
+    }
+
+    @Test func takesDaylightFromTheSkyOrTheHourUnderway() async throws {
+        #expect(try await report(state: "sunny").now.isDaylight == true)
+        #expect(try await report(state: "clear-night").now.isDaylight == false)
+        // A cloudy sky doesn't say; the forecast's hour underway may.
+        #expect(try await report(state: "cloudy", condition: "clear-night").now.isDaylight == false)
+        #expect(try await report(state: "cloudy", hour: #""is_daytime":true,"#).now.isDaylight == true)
+        #expect(try await report(state: "cloudy").now.isDaylight == nil)
+    }
+
+    @Test func failsClosedOnATemperatureThatCannotBe() async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":4000,"temperature_unit":"°C","supported_features":0}}
+            """)
+
+        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
+    }
+}

@@ -66,6 +66,61 @@ struct WeatherReportTests {
 
         #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == weather)
     }
+
+    @Test func keepsTheWindAndCloudsAcrossTheCache() throws {
+        var weather = report(hours: hours([.cloudy]))
+        weather.now.cloudCover = 0.4
+        weather.now.wind = WeatherWind(speed: 5, gust: 9)
+        weather.hours[0].cloudCover = 0.9
+        weather.hours[0].wind = WeatherWind(speed: 6, gust: nil)
+        weather.hours[0].feelsLike = 3
+
+        let data = try JSONEncoder().encode(weather)
+
+        #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == weather)
+    }
+
+    /// `weather.json` as Hestia wrote it before it knew wind and clouds (#114).
+    @Test func readsAReportKeptByAnOlderVersion() throws {
+        let kept = Data("""
+            {"now":{"temperature":6,"condition":"partlyCloudy","feelsLike":4,"isDaylight":true},
+             "hours":[{"date":802533600,"temperature":5,"condition":"rain","precipitationChance":0.8}],
+             "days":[{"date":802483200,"high":9,"low":2,"condition":"rain"}],
+             "provider":"homeAssistant","fetchedAt":802535400,"attribution":{"text":"Sample"}}
+            """.utf8)
+
+        let weather = try JSONDecoder().decode(WeatherReport.self, from: kept)
+
+        #expect(weather.now.feelsLike == 4)
+        #expect(weather.now.wind == nil)
+        #expect(weather.now.cloudCover == nil)
+        #expect(weather.hours.first?.wind == nil)
+        #expect(weather.hours.first?.precipitationChance == 0.8)
+    }
+}
+
+struct WeatherWindTests {
+    @Test func keepsWhatASourceGives() {
+        #expect(WeatherWind(speed: 5, gust: 9)?.gust == 9)
+        #expect(WeatherWind(speed: 5, gust: nil)?.speed == 5)
+        #expect(WeatherWind(speed: nil, gust: 9)?.gust == 9)
+        #expect(WeatherWind(speed: 0, gust: 0)?.speed == 0)
+    }
+
+    @Test(arguments: [-1, .nan, .infinity, 500])
+    func dropsOnlyTheImpossibleReading(_ value: Double) {
+        #expect(WeatherWind(speed: value, gust: nil) == nil)
+        #expect(WeatherWind(speed: value, gust: 9) == WeatherWind(speed: nil, gust: 9))
+        #expect(WeatherWind(speed: 5, gust: value) == WeatherWind(speed: 5, gust: nil))
+    }
+
+    @Test func dropsAGustSlowerThanTheWind() {
+        #expect(WeatherWind(speed: 9, gust: 4) == WeatherWind(speed: 9, gust: nil))
+    }
+
+    @Test func isNothingWithoutAReading() {
+        #expect(WeatherWind(speed: nil, gust: nil) == nil)
+    }
 }
 
 struct WeatherConditionTests {
@@ -88,90 +143,6 @@ struct WeatherConditionTests {
         #expect(WeatherCondition(homeAssistant: "snowy-rainy") == .sleet)
         #expect(WeatherCondition(homeAssistant: "windy-variant") == .windy)
         #expect(WeatherCondition(homeAssistant: "something-new") == .unknown)
-    }
-}
-
-struct WeatherNoteTests {
-    @Test func saysWhenRainStarts() {
-        let weather = report(hours: hours([.cloudy, .cloudy, .cloudy, .cloudy, .rain, .rain]))
-
-        let note = WeatherNote(weather, now: at(14, 35))
-
-        #expect(note.sky == .from(.rain, at(18)))
-    }
-
-    @Test func countsALikelyChanceOfRainAsRain() {
-        var forecast = hours([.cloudy, .cloudy, .cloudy])
-        forecast[2].precipitationChance = 0.6
-        let weather = report(hours: forecast)
-
-        #expect(WeatherNote(weather, now: at(14)).sky == .from(.rain, at(16)))
-    }
-
-    @Test func trustsAClearSkyOverAChanceOfRain() {
-        // Some Home Assistant integrations (the demo) pair "sunny" with a high chance.
-        let weather = report(hours: hours(Array(repeating: .clear, count: 6), chance: 0.9))
-
-        #expect(WeatherNote(weather, now: at(14)).sky == .dry)
-    }
-
-    @Test func saysWhenRainStopsWhileItRains() {
-        let weather = report(
-            now: WeatherNow(temperature: 4, condition: .rain),
-            hours: hours([.rain, .rain, .cloudy, .rain])
-        )
-
-        #expect(WeatherNote(weather, now: at(14, 10)).sky == .until(.rain, at(16)))
-    }
-
-    @Test func saysItKeepsRainingWhenNoDryHourComes() {
-        let weather = report(
-            now: WeatherNow(temperature: 4, condition: .rain),
-            hours: hours(Array(repeating: .rain, count: 14))
-        )
-
-        #expect(WeatherNote(weather, now: at(14)).sky == .continues(.rain))
-    }
-
-    @Test func callsSnowSnow() {
-        let weather = report(hours: hours([.cloudy, .snow]))
-
-        #expect(WeatherNote(weather, now: at(14)).sky == .from(.snow, at(15)))
-    }
-
-    @Test func saysNothingAboutRainWithoutAnHourlyForecast() {
-        #expect(WeatherNote(report(hours: []), now: at(14)).sky == nil)
-        let raining = report(now: WeatherNow(temperature: 4, condition: .rain), hours: [])
-        #expect(WeatherNote(raining, now: at(14)).sky == nil)
-        // Kept hours that have run out count as none.
-        #expect(WeatherNote(report(hours: hours([.cloudy, .cloudy])), now: at(20)).sky == nil)
-    }
-
-    @Test func promisesNoDryDayFromAFewHoursOnly() {
-        #expect(WeatherNote(report(hours: hours([.cloudy, .cloudy])), now: at(14)).sky == nil)
-        #expect(WeatherNote(report(hours: hours(Array(repeating: .cloudy, count: 6))), now: at(14)).sky == .dry)
-    }
-
-    @Test func looksOnlyTwelveHoursAhead() {
-        let weather = report(hours: hours(Array(repeating: .cloudy, count: 12) + [.rain]))
-
-        #expect(WeatherNote(weather, now: at(14)).sky == .dry)
-    }
-
-    @Test func picksClothesForTheColdestHourAhead() {
-        func wear(_ temperatures: [Double], feelsLike: Double? = nil) -> WeatherNote.Wear? {
-            let forecast = temperatures.enumerated().map {
-                HourForecast(date: at(14 + $0.offset), temperature: $0.element, condition: .clear)
-            }
-            let now = WeatherNow(temperature: temperatures.first ?? 20, condition: .clear, feelsLike: feelsLike)
-            return WeatherNote(report(now: now, hours: forecast), now: at(14)).wear
-        }
-
-        #expect(wear([20, 18, -1]) == .warmCoat)
-        #expect(wear([12, 6]) == .coat)
-        #expect(wear([16, 14]) == .jacket)
-        #expect(wear([22, 19]) == nil)
-        #expect(wear([12], feelsLike: 9) == .coat)
     }
 }
 

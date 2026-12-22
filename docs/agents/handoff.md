@@ -45,6 +45,32 @@
 - Docs updated: design note, this handoff and #104. Update `CONTEXT.md` as
   each behavior lands.
 
+## Weather advice (#114)
+
+Frame Home's first weather slice: the note answers what to wear, whether to take
+an umbrella, and when rain, snow or wind matters.
+
+- Summary: `WeatherReport` carries wind (speed, gusts), cloud cover and hourly
+  feels-like from Home Assistant and Apple Weather, each optional and checked.
+  `WeatherNote` gives clothes, umbrella or hood, boots, rain/snow timing with a
+  change from one to the other, strong wind and a clear change of temperature,
+  over 12 hours by the clock. Gaps, a short forecast, missing wind and an old
+  report are said, not guessed. Rules and thresholds: `docs/weather-advice.md`.
+  `WeatherNoteView` picks one size for its lines and never cuts them.
+- Files: `HestiaKit/…/Weather/{WeatherNote,WeatherReport,HAWeather,WeatherPeriods}.swift`,
+  `Hestia/Platform/AppleWeather.swift`, `Hestia/Screens/WeatherParts.swift`,
+  `Localizable.xcstrings`; tests `WeatherNoteTests` (new), `HAWeatherTests`,
+  `WeatherReportTests`, `WeatherNoteTextTests` (new), `WeatherModelTests`,
+  `ThemeSnapshotTests`.
+- Tests: `check.sh`.
+- Risks: Apple Weather's wind and clouds are mapped but not seen on a device.
+  A source with only every third hour (some free integrations) reads "Rain
+  forecast unavailable" or a short "No rain before …".
+- Next action: #115 and #116 can use `now.wind`, `now.cloudCover`,
+  `now.isDaylight` and the hours' fields.
+- Follow-ups: none.
+- Docs updated: `docs/weather-advice.md` (new), `CONTEXT.md`, this file.
+
 ## School timetables in Family settings (#108)
 
 - Summary: Settings › Family › a member › School opens their **school
