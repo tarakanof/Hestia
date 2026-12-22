@@ -193,7 +193,8 @@ public enum HAWeather {
 
     /// What `GET /api/states/sun.sun` says
     /// (home-assistant.io/integrations/sun): whether the sun is up, and the
-    /// next sunrise and sunset, left out unless they come within two days of `now`.
+    /// next sunrise and sunset, left out unless they come within two days of `now`
+    /// and agree with the state.
     static func sun(fromState data: Data, now: Date) -> (isUp: Bool?, next: WeatherSun?) {
         struct State: Decodable {
             var state: String
@@ -205,13 +206,17 @@ public enum HAWeather {
             entity.attributes[key]?.string.flatMap { date($0, dateOnlyIn: nil) }
                 .flatMap { (-60...48 * 3600).contains($0.timeIntervalSince(now)) ? $0 : nil }
         }
-        let isUp: Bool? = switch entity.state {
-        case "above_horizon": true
-        case "below_horizon": false
-        default: nil
+        let isUp: Bool
+        switch entity.state {
+        case "above_horizon": isUp = true
+        case "below_horizon": isUp = false
+        default: return (nil, nil)
         }
         let (rise, set) = (next("next_rising"), next("next_setting"))
-        return (isUp, rise == nil && set == nil ? nil : WeatherSun(nextSunrise: rise, nextSunset: set))
+        if rise == nil, set == nil { return (isUp, nil) }
+        // The sun is up exactly when it sets before it next rises.
+        if let rise, let set, (set < rise) != isUp { return (isUp, nil) }
+        return (isUp, WeatherSun(nextSunrise: rise, nextSunset: set))
     }
 
     private static func cloudCover(_ percent: LooseJSONValue?) -> Double? {

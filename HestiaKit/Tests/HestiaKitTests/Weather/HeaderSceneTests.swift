@@ -174,6 +174,11 @@ struct HeaderSceneTests {
     @Test func withoutAReportTheSkyIsPlain() {
         let scene = HeaderScene(nil, now: Self.at(12))
         #expect(scene.light == .unknown)
-        #expect(scene.sun == nil && scene.fall == nil && !scene.fog && !scene.isWindy)
+        #expect(scene.sun == nil && scene.clouds == 0 && scene.fall == nil && !scene.fog && !scene.isWindy)
+        // An old report without hours knows no more, and neither does a sky
+        // the source has no word for.
+        #expect(self.scene(report(at: 8, .cloudy, cover: 0.9), at: 12).clouds == 0)
+        #expect(self.scene(report(.unknown), at: 12).clouds == 0)
+        #expect(self.scene(report(.unknown, cover: 0.6), at: 12).clouds == 0.6)
     }
 }

@@ -84,7 +84,9 @@ public struct HeaderScene: Equatable, Sendable {
         case .drizzle: (0.85, 0.7...1)
         case .rain, .hail, .snow, .sleet: (0.92, 0.7...1)
         case .heavyRain, .thunderstorm: (1, 0.85...1)
-        case .windy, .unknown: (0.3, 0...1)
+        case .windy: (0.3, 0...1)
+        // No made-up clouds for a sky nobody described.
+        case .unknown: (0, 0...1)
         }
         guard let cover, cover.isFinite else { return usual }
         return min(max(cover, allowed.lowerBound), allowed.upperBound)

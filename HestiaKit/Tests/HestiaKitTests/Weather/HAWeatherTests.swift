@@ -422,6 +422,17 @@ struct HAWeatherOptionalFieldTests {
         #expect(weather.now.isDaylight == true)
     }
 
+    /// The sun is up exactly when it sets before it next rises. Times that say
+    /// otherwise, or have no state to check them by, are left out.
+    @Test(arguments: [("above_horizon", 5.0, 20.0, true), ("below_horizon", 20, 5, false), ("unknown", 20, 5, nil)] as [(String, Double, Double, Bool?)])
+    func sunTimesAgainstTheStateAreLeftOut(state: String, rising: Double, setting: Double, isUp: Bool?) async throws {
+        let now = try await reportWithSun(nil).fetchedAt
+        func text(_ hours: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(hours * 3600)) }
+        let weather = try await reportWithSun(sun(rising: text(rising), setting: text(setting), state: state))
+        #expect(weather.sun == nil)
+        #expect(weather.now.isDaylight == isUp)
+    }
+
     @Test func theSkysOwnWordOnDaylightComesFirst() async throws {
         let sun = #"{"entity_id":"sun.sun","state":"above_horizon","attributes":{}}"#
         #expect(try await reportWithSun(sun, state: "clear-night").now.isDaylight == false)
