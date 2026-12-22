@@ -174,6 +174,7 @@ struct HomeBrowsingTests {
     private final class Panel: ObservableObject {
         @Published var reading = ReadingContext()
         @Published var showsCalendar = false
+        @Published var theme = Theme.frame
         let found = Found()
         var rows: [String: CGRect] { found.rows }
     }
@@ -187,7 +188,7 @@ struct HomeBrowsingTests {
             Group {
                 if panel.showsCalendar {
                     CalendarScreen(
-                        calendar: calendar, toDo: ToDoModel(link: NoLists(), onSignedOut: {}), theme: .frame,
+                        calendar: calendar, toDo: ToDoModel(link: NoLists(), onSignedOut: {}), theme: panel.theme,
                         family: family, reading: $panel.reading
                     )
                 } else {
@@ -337,6 +338,61 @@ struct HomeBrowsingTests {
             try await Self.settle { panel.rows["day 70"] != nil }
             #expect(Set(panel.rows.keys) == ["day 70"])
         }
+    }
+
+    /// A theme picked while Calendar is open opens its page on Frame's day,
+    /// and Frame finds its day again after.
+    @Test func anotherThemeKeepsTheCalendarsDay() async throws {
+        let source = SlowSource([0, 1, 70].map(Self.event))
+        try await Self.show(source) { panel, model in
+            Self.step(panel, 70)
+            try await Self.settle { panel.rows["day 70"] != nil }
+            let reads = source.asked.count
+            panel.showsCalendar = true
+            try await Self.settle { source.asked.count > reads && !model.events.isEmpty }
+
+            panel.theme = .paper
+            // Jumping to today would let the far days go.
+            try await Self.settle { !model.events.contains { $0.id == "day 70" } }
+            #expect(model.events.contains { $0.id == "day 70" })
+
+            panel.theme = .frame
+            try await Task.sleep(nanoseconds: 100_000_000)
+            panel.showsCalendar = false
+            try await Self.settle { panel.rows["day 70"] != nil }
+            #expect(Set(panel.rows.keys) == ["day 70"])
+        }
+    }
+}
+
+/// What VoiceOver offers on Frame's names: a long press isn't its gesture.
+@MainActor
+struct HomePeopleAccessibilityTests {
+    @Test func aNameOffersItsPageAndEveryoneDoesNot() async throws {
+        let anna = FamilyMember(name: "Anna", color: 0, picture: .default)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 400, height: 200)
+        let host = UIHostingController(rootView: HomePeople(
+            tiles: [MemberTile(member: anna)], selected: nil, tap: { _ in }, open: { _ in }, height: 100
+        ))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 300_000_000)
+
+        let names = Self.elements(in: host.view).reduce(into: [String: [String]]()) { found, element in
+            guard let label = element.accessibilityLabel else { return }
+            found[label] = (element.accessibilityCustomActions ?? []).map(\.name)
+        }
+        #expect(names["Anna"] == ["Open Page"])
+        #expect(names["Everyone"] == [])
+    }
+
+    private static func elements(in root: NSObject) -> [NSObject] {
+        let inside = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+        let views = (root as? UIView)?.subviews ?? []
+        return [root] + (inside + views).flatMap(elements)
     }
 }
 

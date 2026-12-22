@@ -223,6 +223,10 @@ private struct HomePersonName: View {
                 ? Text("Shows everyone's calendars.")
                 : Text("Shows only their calendars. Touch and hold for their page."))
             .accessibilityAction(.default, tap)
+            // On the element itself: inside it, `.ignore` would drop the action.
+            .accessibilityActions {
+                if tile != nil { Button("Open Page", action: open) }
+            }
     }
 
     private var face: some View {
@@ -301,7 +305,6 @@ private struct OpensPage: ViewModifier {
         } else {
             content
                 .onLongPressGesture(minimumDuration: 0.5, perform: open) { pressed = $0 }
-                .accessibilityAction(named: Text("Open Page"), open)
         }
     }
 }

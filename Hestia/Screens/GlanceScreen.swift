@@ -56,18 +56,13 @@ struct GlanceScreen: View {
                         countdowns: countdowns, filter: picked, chores: chores(of: picked),
                         openWeather: openWeather,
                         tapMember: { id in
-                            if let id { reading.wrappedValue.filter.tap(id) } else { reading.wrappedValue.filter.clear() }
-                            Log.display.notice("home filter \(reading.wrappedValue.filter.member == nil ? "off" : "on", privacy: .public)")
+                            change { if let id { $0.filter.tap(id) } else { $0.filter.clear() } }
                         },
                         openMember: openMember,
                         step: { count in
-                            reading.wrappedValue.step(count, now: context.date, calendar: calendar.calendar)
-                            logDay()
+                            change { $0.step(count, now: context.date, calendar: calendar.calendar) }
                         },
-                        returnToToday: {
-                            reading.wrappedValue.returnToToday()
-                            logDay()
-                        },
+                        returnToToday: { change { $0.returnToToday() } },
                         messages: messages, dismissMessage: dismissMessage
                     )
                 case .paper:
@@ -118,9 +113,19 @@ struct GlanceScreen: View {
         )
     }
 
-    private func logDay() {
-        let isToday = reading.wrappedValue.isToday(now: Date(), calendar: calendar.calendar)
-        Log.display.notice("home day \(isToday ? "today" : "browsed", privacy: .public)")
+    /// Applies a tap and logs what it changed. The Glance page fading out sees
+    /// the end of the touch that woke the panel too; it changes nothing there.
+    private func change(_ apply: (inout ReadingContext) -> Void) {
+        let before = reading.wrappedValue
+        apply(&reading.wrappedValue)
+        let after = reading.wrappedValue
+        guard after != before else { return }
+        if after.filter != before.filter {
+            Log.display.notice("home filter \(after.filter.member == nil ? "off" : "on", privacy: .public)")
+        } else {
+            let isToday = after.isToday(now: Date(), calendar: calendar.calendar)
+            Log.display.notice("home day \(isToday ? "today" : "browsed", privacy: .public)")
+        }
     }
 
     /// The picked member's chores, when they have a child's list.

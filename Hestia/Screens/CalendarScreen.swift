@@ -97,15 +97,9 @@ struct CalendarScreen: View {
             }
         }
         .animation(.easeInOut(duration: Motion.tab), value: person)
-        .onChange(of: theme) { new in
+        .onChange(of: theme) { [theme] new in
             opened = nil
-            guard new == .frame, let page else { return }
-            let now = Date()
-            if page.contains(now, calendar: calendar.calendar) {
-                reading.returnToToday()
-            } else {
-                reading.show(page.anchor, now: now, calendar: calendar.calendar)
-            }
+            carryDay(from: theme, to: new, now: Date())
         }
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
@@ -138,8 +132,9 @@ struct CalendarScreen: View {
     }
 
     /// The page on show: in Frame the one that holds the day being read;
-    /// elsewhere the one browsed to, or today's, in a view this theme offers. A page browsed in another theme moves to this theme's view
-    /// (#53 review), so no theme is handed a view it lacks.
+    /// elsewhere the one browsed to, or today's, in a view this theme offers.
+    /// A page browsed in another theme moves to this theme's view (#53
+    /// review), so no theme is handed a view it lacks.
     private func shownPage(now: Date) -> CalendarPage {
         if theme == .frame { return page(mode, now: now) }
         return (page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar))
@@ -149,6 +144,23 @@ struct CalendarScreen: View {
     /// Frame's page in a view: the one with the day being read.
     private func page(_ mode: CalendarMode, now: Date) -> CalendarPage {
         CalendarPage.current(mode, now: reading.day(now: now, calendar: calendar.calendar), calendar: calendar.calendar)
+    }
+
+    /// Another theme shows the same days: Frame reads a day, the others a page.
+    private func carryDay(from old: Theme, to new: Theme, now: Date) {
+        let days = calendar.calendar
+        if old == .frame, new != .frame {
+            let chosen = Theme.frame.calendarMode(CalendarMode(rawValue: modeName) ?? .agenda)
+            page = reading.isToday(now: now, calendar: days) ? nil : page(chosen, now: now)
+        } else if new == .frame, let page {
+            // The day Frame left is still on the page: it goes on with it.
+            if page.contains(reading.day(now: now, calendar: days), calendar: days) { return }
+            if page.contains(now, calendar: days) {
+                reading.returnToToday()
+            } else {
+                reading.show(page.anchor, now: now, calendar: days)
+            }
+        }
     }
 
     /// The view last chosen, as this theme shows it (`Theme.calendarMode`).

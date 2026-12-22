@@ -59,6 +59,49 @@ struct ReadingContextTests {
         #expect(reading.day(now: now, calendar: gmt) == at(2027, 1, 26))
     }
 
+    /// A shorter month shows its last day, but the way back finds the 31st.
+    @Test(arguments: [(at(2026, 1, 31), 1, at(2026, 2, 28)), (at(2026, 12, 31), -1, at(2026, 11, 30))])
+    func monthsForwardAndBackReturnToToday(today: Date, step: Int, shorter: Date) {
+        var reading = ReadingContext()
+
+        reading.step(step, by: .month, now: today, calendar: gmt)
+        #expect(reading.day(now: today, calendar: gmt) == shorter)
+        reading.step(-step, by: .month, now: today, calendar: gmt)
+        #expect(reading == ReadingContext())
+    }
+
+    @Test func aPickedDayKeepsItsPlaceInTheMonth() {
+        var reading = ReadingContext()
+        reading.show(at(2027, 1, 31), now: now, calendar: gmt)
+
+        reading.step(1, by: .month, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2027, 2, 28))
+        reading.step(1, by: .month, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2027, 3, 31))
+        reading.step(-2, by: .month, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2027, 1, 31))
+    }
+
+    /// Any other move picks a day of its own: the 31st is forgotten.
+    @Test func anotherMoveForgetsTheMonthsDay() {
+        var reading = ReadingContext()
+        reading.show(at(2027, 1, 31), now: now, calendar: gmt)
+        reading.step(1, by: .month, now: now, calendar: gmt)
+
+        reading.step(-1, now: now, calendar: gmt)
+        reading.step(1, by: .month, now: now, calendar: gmt)
+        #expect(reading.day(now: now, calendar: gmt) == at(2027, 3, 27))
+    }
+
+    /// Landing on today follows the clock, so nothing is kept for later.
+    @Test func landingOnTodayForgetsTheMonthsDay() {
+        let today = at(2027, 2, 28)
+        var reading = ReadingContext()
+        reading.show(at(2027, 1, 31), now: today, calendar: gmt)
+        reading.step(1, by: .month, now: today, calendar: gmt)
+        #expect(reading == ReadingContext())
+    }
+
     /// Clocks go forward on 29 March 2026 and back on 25 October in Belgrade.
     @Test(arguments: [(3, 28), (10, 24)])
     func aDayWithAClockChangeIsOneStep(month: Int, day: Int) {

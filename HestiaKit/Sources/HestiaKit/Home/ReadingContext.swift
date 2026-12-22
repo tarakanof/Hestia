@@ -9,6 +9,9 @@ public struct ReadingContext: Equatable, Sendable {
     public var filter = FamilyFilter()
     /// The day picked, at its start; nil follows today, midnight included.
     private var picked: Date?
+    /// The day of the month to find again, while paging by month has left
+    /// `picked` on the last day of a shorter one. Any other move forgets it.
+    private var monthDay: Int?
 
     public init() {}
 
@@ -23,21 +26,31 @@ public struct ReadingContext: Equatable, Sendable {
     }
 
     /// Moves so many pages of a Calendar view on (or back): days, weeks or
-    /// months. Landing on today follows the clock again.
+    /// months. Landing on today follows the clock again. Months keep the day:
+    /// from the 31st through February and back is the 31st.
     public mutating func step(_ count: Int, by mode: CalendarMode = .day, now: Date, calendar: Calendar) {
         let from = day(now: now, calendar: calendar)
-        let next = mode == .month
-            ? calendar.date(byAdding: .month, value: count, to: from)!
-            : calendar.date(byAdding: .day, value: count * CalendarPage(mode: mode, anchor: from).length, to: from)!
-        show(next, now: now, calendar: calendar)
+        guard mode == .month else {
+            let days = count * CalendarPage(mode: mode, anchor: from).length
+            return show(calendar.date(byAdding: .day, value: days, to: from)!, now: now, calendar: calendar)
+        }
+        let wanted = monthDay ?? calendar.component(.day, from: from)
+        let first = calendar.date(
+            byAdding: .month, value: count, to: calendar.dateInterval(of: .month, for: from)!.start
+        )!
+        let landed = min(wanted, calendar.range(of: .day, in: .month, for: first)!.count)
+        show(calendar.date(byAdding: .day, value: landed - 1, to: first)!, now: now, calendar: calendar)
+        if picked != nil, landed < wanted { monthDay = wanted }
     }
 
     public mutating func show(_ day: Date, now: Date, calendar: Calendar) {
         picked = calendar.isDate(day, inSameDayAs: now) ? nil : calendar.startOfDay(for: day)
+        monthDay = nil
     }
 
     public mutating func returnToToday() {
         picked = nil
+        monthDay = nil
     }
 
     /// Someone removed in Settings can't stay picked.
@@ -48,7 +61,7 @@ public struct ReadingContext: Equatable, Sendable {
     /// Nobody has touched the panel for a while: everyone and today again.
     public mutating func displayChanged(to state: DisplayState) {
         filter.displayChanged(to: state)
-        if state != .active { picked = nil }
+        if state != .active { returnToToday() }
     }
 }
 
