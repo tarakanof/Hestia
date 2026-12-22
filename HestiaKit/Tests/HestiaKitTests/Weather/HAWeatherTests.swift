@@ -395,6 +395,51 @@ struct HAWeatherOptionalFieldTests {
         #expect(try await report(state: "cloudy").now.isDaylight == nil)
     }
 
+    // MARK: Sunrise and sunset (#115)
+
+    private func reportWithSun(_ sun: String?, state: String = "cloudy") async throws -> WeatherReport {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"\(state)","attributes":{"temperature":5,"temperature_unit":"°C","supported_features":0}}
+            """)
+        if let sun { transport.answer("/api/states/sun.sun", sun) }
+        return try await source(transport, entity: "weather.home").report()
+    }
+
+    private func sun(rising: String, setting: String, state: String = "above_horizon") -> String {
+        #"{"entity_id":"sun.sun","state":"\#(state)","attributes":{"next_rising":"\#(rising)","next_setting":"\#(setting)","elevation":12.5}}"#
+    }
+
+    @Test func readsTheNextSunriseAndSunsetOfTheHome() async throws {
+        let now = try await reportWithSun(nil).fetchedAt
+        let format = ISO8601DateFormatter()
+        let (rise, set) = (now.addingTimeInterval(20 * 3600), now.addingTimeInterval(5 * 3600))
+        let weather = try await reportWithSun(sun(rising: format.string(from: rise), setting: format.string(from: set)))
+
+        #expect(abs(try #require(weather.sun?.nextSunrise).timeIntervalSince(rise)) < 1)
+        #expect(abs(try #require(weather.sun?.nextSunset).timeIntervalSince(set)) < 1)
+        // A cloudy sky doesn't say whether it is day; the sun does.
+        #expect(weather.now.isDaylight == true)
+    }
+
+    @Test func theSkysOwnWordOnDaylightComesFirst() async throws {
+        let sun = #"{"entity_id":"sun.sun","state":"above_horizon","attributes":{}}"#
+        #expect(try await reportWithSun(sun, state: "clear-night").now.isDaylight == false)
+    }
+
+    /// The sun is extra: without it, or with one that can't be, the weather stays.
+    @Test(arguments: [
+        nil, "[]", "not json", #"{"state":"unavailable","attributes":{}}"#,
+        #"{"state":"5","attributes":{"next_rising":7,"next_setting":"tomorrow"}}"#,
+        #"{"state":"unknown","attributes":{"next_rising":"1970-01-01T07:00:00+00:00","next_setting":"2199-01-01T07:00:00+00:00"}}"#,
+    ] as [String?])
+    func anUnreadableSunIsLeftOut(_ sun: String?) async throws {
+        let weather = try await reportWithSun(sun)
+        #expect(weather.sun == nil)
+        #expect(weather.now.isDaylight == nil)
+        #expect(weather.now.temperature == 5)
+    }
+
     @Test func failsClosedOnATemperatureThatCannotBe() async {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.home", """

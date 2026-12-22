@@ -328,6 +328,10 @@ struct RootView: View {
     private var panel: some View {
         ZStack {
             stateScreen
+                .environment(\.headerMotion, Motion.header(
+                    model.state, screen: model.screen, memberOpen: model.member != nil,
+                    settingsOpen: showsSettings, inFront: scenePhase == .active
+                ))
                 // VoiceOver reads only Settings while it is open.
                 .accessibilityHidden(showsSettings)
                 .transition(.opacity)

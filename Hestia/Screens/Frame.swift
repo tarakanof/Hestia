@@ -12,8 +12,6 @@ enum Frame {
     static let mute = Color(red: 0.322, green: 0.408, blue: 0.416)  // #52686A
     static let teal = Color(red: 0.090, green: 0.369, blue: 0.322)  // #175E52
     static let rule = Color(red: 0.871, green: 0.875, blue: 0.839)  // #DEDFD6
-    /// The top of the header's fade into the paper, until the city lands (#115).
-    static let sky = Color(red: 0.804, green: 0.871, blue: 0.906)  // #CDDEE7
     static let lit = Color(red: 0.984, green: 0.855, blue: 0.635)  // #FBDAA2
     static let alert = Color(red: 0.804, green: 0.239, blue: 0.149)  // #CD3D26
 
