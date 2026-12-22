@@ -11,7 +11,7 @@ struct AmbientWeather: View {
     var body: some View {
         HStack(alignment: .top, spacing: 22) {
             Text(degrees(report.now.temperature))
-                .font(Frame.number(118))
+                .font(Frame.number(96))
                 .lineLimit(1)
             VStack(alignment: .leading, spacing: 8) {
                 ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 18)

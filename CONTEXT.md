@@ -43,39 +43,40 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   theme's **calendar views**), House. Picked from the **rail**, which Active
   always shows; it returns to Today whenever Active ends.
 - **Home**: Glance and Active's Today. Every theme's Home has the family
-  strip and the Countdown, and Paper's and Dial's the next days. Frame's follows
-  ha-frame-starter's home page. Top row: the clock and date, the temperature with the condition,
-  high, low and feels, the serif weather note, and every other hour for the
-  next twelve (rain columns tinted, a temperature curve behind). Under a
-  thick rule, on the left: the
-  current or next event as a big card in its colour ("Now, 20 min left",
-  "In 2 h", "Tomorrow, 09:00"), whose it is (a member by their calendar,
-  **Everyone** for a shared one) and the day's timeline from 3 to 21 with NOW
-  marked; then today and the days after tomorrow with events, each row with the
+  strip and the Countdown, and Paper's and Dial's the next days. **Frame**'s is
+  a newspaper page (#105). The header, about a fifth of the screen, fades from
+  sky to paper: the clock on the left; the temperature, warm from 15 °C and cool
+  below, with the weather note, condition, high, low and feels in the middle;
+  the members on the right (`HomePeople`). The date, shown only here, sits on
+  the header's lower edge. Under it the next twelve hours across the page (rain
+  columns tinted, a temperature curve behind), then the agenda card: what is
+  left of today, tomorrow and the days after with events, each row with the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
-  Everyone), the title and the place; finished events fade. That list scrolls
-  and opens at the event on now or next, or at "Nothing more today", with
-  today's all-day events; finished ones are drawn above, a scroll up away when
-  the rest fills the list (#84). Only later days show their date.
-  The temperature is smaller than the clock, warm from 15 °C and cool below.
-  On the right, a column of cards: **Countdown** (the nearest countdown still
-  to come, a tap shows the next; hidden when none) above **Tomorrow** (five
-  rows, then "+ N more"). The days' weather is one tap on the weather away.
-  Along the foot, the **family strip** (#78): one slim button (64 pt) per family
-  member, linked to a Home Assistant person or not (none without members):
-  their picture in their colour and their name, where they are when linked
-  (Home, Away or the zone, small under the name; nothing when HA doesn't know),
-  and for a big & simple member with a list their chores left ("2 left" and a
-  number on the picture, or a tick when all are done), counted only while the
-  list is live. With five to eight members the chores are the number only.
-  One tap, from Glance too, opens their **person page** over Home (HOME still
-  marked); it closes with its ×, any rail item, and whenever Active ends. The
-  places follow the persons live over the buttons' WebSocket for as long as
-  the panel is signed in (not only while Home shows, so a walk-by never
-  resubscribes), stop for good when HA refuses the sign-in twice, and show
-  nothing while signed out or once the link has been down for five minutes.
-  Every member's to-do list is followed the same way, from `RootView`.
-  Layout logic is `HomeLayout` in HestiaKit; the strip's is `Family.tiles`.
+  Everyone), the title and, where it fits, the place. The event on now or next
+  today is lit and says how soon ("In 2 h", "Now, 20 min left"); with nothing
+  left the card opens with "Nothing more today" or "Nothing planned today".
+  Only later days show their date. Beside the agenda, about 60:40, a column
+  with **Countdown** (the nearest countdown still to come, a tap shows the
+  next), Home Assistant's messages (each until **Done**; those that don't fit
+  are counted) or a picked child's chores; with none of them the agenda takes
+  the whole width.
+  In Paper's and Dial's Home, the **family strip** (#78) runs along the foot:
+  one slim button (64 pt) per family member, linked to a Home Assistant person
+  or not (none without members): their picture in their colour and their name,
+  where they are when linked (Home, Away or the zone, small under the name;
+  nothing when HA doesn't know), and for a big & simple member with a list
+  their chores left ("2 left" and a number on the picture, or a tick when all
+  are done), counted only while the list is live. With five to eight members
+  the chores are the number only. Frame's Home has the members on its top right
+  instead: a tap, from Glance too, shows only their calendars, a long press
+  opens their **person page** over Home (HOME still marked); it closes with its
+  ×, any rail item, and whenever Active ends. The places follow the persons
+  live over the buttons' WebSocket for as long as the panel is signed in (not
+  only while Home shows, so a walk-by never resubscribes), stop for good when
+  HA refuses the sign-in twice, and show nothing while signed out or once the
+  link has been down for five minutes. Every member's to-do list is followed
+  the same way, from `RootView`.
+  Layout logic is `HomeLayout` in HestiaKit; the members' is `Family.tiles`.
   **Paper**'s Home (#80): clock, temperature and date over a hairline, Today
   over Tomorrow as ruled lists (five rows each; finished events give way
   first), a ruled right column, and ruled member buttons with a bar of their
@@ -107,8 +108,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   on; climate and numeric sensors show a big number. Its Buttons / Dashboard
   switch opens the dashboard. Frame's look in every theme.
 - **Theme**: a whole look for every screen, not only a palette; the themes
-  differ in layout. **Frame** (default: warm paper, thick rules, narrow heavy
-  numbers, cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
+  differ in layout. **Frame** (default: a newspaper page in warm paper, dark ink
+  and teal actions; bundled Oswald figures, Bitter headings and Golos Text;
+  cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
   Night and the Calendar screen have a view per theme;

@@ -118,7 +118,7 @@ struct LanguageTests {
         case .frame:
             return AnyView(GlanceContent(
                 now: now, access: .granted, isLoaded: true, days: days,
-                next: Agenda.next(GlanceSample.events, now: now), calendar: .current, weather: weather,
+                calendar: .current, weather: weather,
                 openWeather: {}
             ))
         case .paper:

@@ -94,10 +94,11 @@ extension WeatherNote {
 struct WeatherNoteView: View {
     let note: WeatherNote
     var size: CGFloat = 46
+    var alignment: HorizontalAlignment = .trailing
 
     var body: some View {
         let lines = note.lines
-        VStack(alignment: .trailing, spacing: 0) {
+        VStack(alignment: alignment, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(line)
                     .font(index == 0 && lines.count > 1 ? Frame.serif(size).italic() : Frame.serif(size))
@@ -106,7 +107,7 @@ struct WeatherNoteView: View {
                     .minimumScaleFactor(0.6)
             }
         }
-        .multilineTextAlignment(.trailing)
+        .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
     }
 }
 

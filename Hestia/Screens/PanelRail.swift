@@ -75,7 +75,7 @@ struct PanelRail: View {
     }
 }
 
-/// An icon; the selected one is an ink block.
+/// An icon; the selected one is a teal block.
 private struct RailItem: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -88,7 +88,7 @@ private struct RailItem: View {
                 .font(.system(size: 26, weight: .semibold))
                 .frame(width: PanelRail.width, height: PanelRail.itemHeight)
             .foregroundColor(selected ? Frame.paper : Frame.ink)
-            .background(selected ? Frame.ink : Color.clear)
+            .background(selected ? Frame.teal : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

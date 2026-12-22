@@ -10,6 +10,16 @@
      (HADiscovery), so nobody has to type its address. -->
 <plist version="1.0">
 <dict>
+	<!-- Frame's bundled faces (Hestia/Fonts, THIRD_PARTY_NOTICES.md). -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>Oswald-SemiBold.ttf</string>
+		<string>Bitter.ttf</string>
+		<string>GolosText-Regular.ttf</string>
+		<string>GolosText-Medium.ttf</string>
+		<string>GolosText-SemiBold.ttf</string>
+		<string>GolosText-Bold.ttf</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hestia connects to Home Assistant on your home network.</string>
 	<key>NSBonjourServices</key>

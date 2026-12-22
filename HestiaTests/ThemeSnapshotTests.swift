@@ -16,6 +16,8 @@ import UIKit
 @MainActor
 struct ThemeSnapshotTests {
     private static let size = CGSize(width: 1024, height: 768)
+    /// A newer iPad's landscape, for the `-wide` pictures (#105).
+    private static let wide = CGSize(width: 1194, height: 834)
 
     private static var now: Date {
         Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)!
@@ -61,6 +63,8 @@ struct ThemeSnapshotTests {
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
         "rail-frame-today-members-long", "frame-glance-messages", "rail-frame-today-messages", "frame-person-big-now", "rail-frame-person-big",
         "frame-person-big-stars", "frame-person-big-goal-reached", "rail-frame-today-picked-stars",
+        "frame-ambient", "frame-page-bare", "frame-page-bare-wide", "frame-page-long", "rail-frame-page-long", "frame-page-long-wide",
+        "frame-glance-members-4-wide", "rail-frame-today-members-8-wide",
     ] + ["paper", "dial"].flatMap { theme in
         ["house", "house-long-names", "house-empty"].map { "\(theme)-\($0)" }
             + ["rail-\(theme)-house", "rail-\(theme)-house-signed-out"]
@@ -93,7 +97,7 @@ struct ThemeSnapshotTests {
         return AnyView(GlanceContent(
             now: time, access: access, isLoaded: loaded,
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
-            next: Agenda.next(shown, now: time), calendar: .current,
+            calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
             openWeather: {}, messages: messages
@@ -130,6 +134,19 @@ struct ThemeSnapshotTests {
             return MemberTile(member: member, place: place, chores: tile.chores)
         }
         return home(at: now, members: tiles)
+    }
+
+    /// Eight people with a long name, long titles and places, a countdown and
+    /// messages: the most the page holds.
+    private static var longPage: AnyView {
+        var tiles = MemberSample.tiles(8)
+        var member = tiles[0].member
+        member.name = "Александра-Константина"
+        tiles[0] = MemberTile(member: member, place: tiles[0].place, chores: tiles[0].chores)
+        return home(
+            at: now, countdowns: [countdown("A very long summer holiday at the sea with the grandparents", in: 170, emoji: "🏖")],
+            members: tiles, sample: busy, messages: messages
+        )
     }
 
     /// A countdown `days` after today, as Settings would keep it.
@@ -518,6 +535,16 @@ struct ThemeSnapshotTests {
             chores: PersonToDo(items: FamilySample.items, status: nil, pending: [], canTick: true,
                                stars: ChoreStars(banked: 6, today: 1, goal: 20, reward: "Cinema"))
         ))),
+        ("frame-ambient", AnyView(AmbientScreen(
+            calendar: CalendarModel(source: SampleCalendar(), requestAccess: { true }), weather: .preview
+        ))),
+        ("frame-page-bare", home(at: now, events: false, weather: false)),
+        ("frame-page-bare-wide", home(at: now, events: false, weather: false)),
+        ("frame-page-long", longPage),
+        ("rail-frame-page-long", rail(.today, longPage)),
+        ("frame-page-long-wide", longPage),
+        ("frame-glance-members-4-wide", members(4)),
+        ("rail-frame-today-members-8-wide", rail(.today, members(8))),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
             ("Living room", ["climate.living"]),
@@ -590,10 +617,11 @@ struct ThemeSnapshotTests {
         // resetting would change it under one that is still waiting.
         if chosen != .system { AppText.use(chosen) }
         let content = try #require(Self.screens.first { $0.0 == name }?.1)
-        let renderer = ImageRenderer(content: content.appLanguage(chosen).frame(width: Self.size.width, height: Self.size.height))
+        let size = name.hasSuffix("-wide") ? Self.wide : Self.size
+        let renderer = ImageRenderer(content: content.appLanguage(chosen).frame(width: size.width, height: size.height))
         renderer.scale = 2
         let image = try #require(renderer.uiImage)
-        #expect(image.size == Self.size)
+        #expect(image.size == size)
 
         if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
             let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"

@@ -333,6 +333,8 @@ struct PersonToDoList: View {
     /// The member's colour: the bar, the ticks and the celebration take it.
     let tint: Color
     let look: FamilyLook
+    /// Home's side column: the card takes the height it is offered.
+    var fills = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What is being celebrated, for a few seconds.
     @State private var celebrating: Celebration.Kind?
@@ -360,7 +362,7 @@ struct PersonToDoList: View {
             }
         }
         .padding(big && !compact ? 24 : 18)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
         .overlay { if let celebrating { Celebration(kind: celebrating, tint: tint, look: look, reduceMotion: reduceMotion) } }
         .onChange(of: reading) { [reading] new in

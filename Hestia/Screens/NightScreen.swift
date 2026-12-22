@@ -8,11 +8,8 @@ struct NightScreen: View {
         TimelineView(.everyMinute) { context in
             let time = ClockText.time(context.date, locale: .app, timeZone: .autoupdatingCurrent)
             VStack(alignment: .leading, spacing: 10) {
-                Text(time)
-                .rollingDigits(time)
-                .font(Frame.number(260))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                FrameClock(time: time, size: 230)
+                    .minimumScaleFactor(0.5)
                 FrameDateLine(date: context.date, size: 18)
             }
             .foregroundColor(Color(red: 0.227, green: 0.184, blue: 0.149))  // #3A2F26

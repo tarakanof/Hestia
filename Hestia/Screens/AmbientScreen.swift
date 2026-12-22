@@ -23,11 +23,8 @@ struct AmbientScreen: View {
                 }
                 .padding(.bottom, 22)
                 FrameRule()
-                Text(time)
-                .rollingDigits(time)
-                .font(Frame.number(380))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
+                FrameClock(time: time, size: 320)
+                    .minimumScaleFactor(0.4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 FrameRule()
                 HStack(alignment: .top) {
