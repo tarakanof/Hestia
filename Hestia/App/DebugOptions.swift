@@ -55,7 +55,8 @@ struct SampleWeather: WeatherSource {
             return HourForecast(
                 date: date, temperature: temperature,
                 condition: rain ? .rain : (daylight ? (hour < 13 ? .partlyCloudy : .cloudy) : .clear),
-                precipitationChance: rain ? 0.8 : 0.1, isDaylight: daylight, precipitationAmount: rain ? 1.2 : 0
+                precipitationChance: rain ? 0.8 : 0.1, isDaylight: daylight, precipitationAmount: rain ? 1.2 : 0,
+                feelsLike: temperature - 2, cloudCover: rain ? 1 : 0.4, wind: WeatherWind(speed: 4, gust: 7)
             )
         }
         let week: [(Double, Double, WeatherCondition, Double)] = [
@@ -73,7 +74,10 @@ struct SampleWeather: WeatherSource {
             )
         }
         return WeatherReport(
-            now: WeatherNow(temperature: 6, condition: .partlyCloudy, feelsLike: 4, isDaylight: true),
+            now: WeatherNow(
+                temperature: 6, condition: .partlyCloudy, feelsLike: 4, isDaylight: true, cloudCover: 0.4,
+                wind: WeatherWind(speed: 4, gust: 7)
+            ),
             hours: hours, days: days, provider: .sample, fetchedAt: now,
             attribution: WeatherAttribution(text: "Sample weather")
         )

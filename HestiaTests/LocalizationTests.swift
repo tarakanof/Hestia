@@ -37,7 +37,8 @@ struct LocalizationTests {
     /// Text built outside views: the extractor only sees it through
     /// `String(localized:)`, so `l10n-missing.sh` can't catch a lost one.
     @Test(arguments: [
-        "Partly cloudy", "Thunderstorm", "Warm coat.", "Rain from %@.", "No rain ahead.", "High %@",
+        "Partly cloudy", "Thunderstorm", "warm coat", "Rain from %@.", "No rain ahead.",
+        "Windy from %@.", "Forecast out of date.", "Rain forecast unavailable.", "High %@",
         "Updated %lld min ago", "up to date", "Home Assistant's home", "Couldn't reach the weather service.",
         "Not registered", "This iPad's front camera isn't available to Hestia.", "Not in Home Assistant",
         "This afternoon", "Tomorrow morning", "Overnight", "weather.dry", "Blue",

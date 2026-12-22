@@ -33,6 +33,8 @@ struct ThemeSnapshotTests {
     nonisolated static let names = [
         "frame-glance", "frame-glance-now", "frame-glance-tomorrow", "frame-glance-tomorrow-afternoon", "frame-glance-no-events",
         "frame-glance-not-read-yet", "frame-glance-calendars-off", "frame-glance-no-weather",
+        "frame-glance-note-windy-rain", "frame-glance-note-rain-to-snow", "frame-glance-note-out-of-date",
+        "frame-glance-note-no-hours", "frame-note-ambient-size", "rail-frame-note-rain-to-snow",
         "frame-glance-countdown", "frame-glance-countdown-today", "frame-glance-countdown-no-weather",
         "frame-glance-busy", "rail-frame-today-busy", "rail-frame-today-over", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
@@ -87,14 +89,15 @@ struct ThemeSnapshotTests {
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
         loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = [],
-        sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil
+        sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil,
+        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil
     ) -> AnyView {
         let shown = events ? sample ?? GlanceSample.events : []
         return AnyView(GlanceContent(
             now: time, access: access, isLoaded: loaded,
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
             next: Agenda.next(shown, now: time), calendar: .current,
-            weather: weather ? SampleWeather.report(now: time) : nil,
+            weather: weather ? report ?? SampleWeather.report(now: time) : nil, weatherAge: weatherAge,
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
             openWeather: {}, messages: messages
         ).environment(\.calendarScrolls, false))
@@ -186,6 +189,25 @@ struct ThemeSnapshotTests {
         var report = SampleWeather.report(now: now)
         report.hours = noHours ? [] : report.hours.map { var hour = $0; hours(&hour); return hour }
         report.days = report.days.map { var day = $0; days(&day); return day }
+        return report
+    }
+
+    /// The longest advice: a hood and boots, a change of kind and strong wind.
+    private static func stormy(_ kind: WeatherCondition, then: WeatherCondition) -> WeatherReport {
+        var report = weather { hour in
+            let wet = hour.date > now.addingTimeInterval(2 * 3600)
+            hour.condition = hour.date > now.addingTimeInterval(5 * 3600) ? then : wet ? kind : .cloudy
+            hour.temperature = -1
+            hour.wind = WeatherWind(speed: 9, gust: wet ? 18 : 10)
+        }
+        report.now.wind = WeatherWind(speed: 8, gust: 10)
+        return report
+    }
+
+    /// The sample weather as kept since `hours` ago, without rain in it.
+    private static func old(hours: Double) -> WeatherReport {
+        var report = weather { $0.condition = .cloudy; $0.precipitationChance = 0; $0.precipitationAmount = 0 }
+        report.fetchedAt = now.addingTimeInterval(-hours * 3600)
         return report
     }
 
@@ -424,6 +446,18 @@ struct ThemeSnapshotTests {
         ("frame-glance-not-read-yet", home(at: now, events: false, loaded: false)),
         ("frame-glance-calendars-off", home(at: now, events: false, access: .denied)),
         ("frame-glance-no-weather", home(at: now, weather: false)),
+        ("frame-glance-note-windy-rain", home(at: now, members: MemberSample.tiles(4), report: stormy(.rain, then: .rain))),
+        ("frame-glance-note-rain-to-snow", home(at: now, members: MemberSample.tiles(4), report: stormy(.rain, then: .snow))),
+        ("frame-glance-note-out-of-date", home(at: now, report: old(hours: 5), weatherAge: .hours(5))),
+        ("frame-glance-note-no-hours", home(at: now, report: weather(noHours: true))),
+        ("rail-frame-note-rain-to-snow", rail(
+            .today, home(at: now, members: MemberSample.tiles(4), report: stormy(.rain, then: .snow))
+        )),
+        ("frame-note-ambient-size", AnyView(
+            WeatherNoteView(note: WeatherNote(stormy(.rain, then: .snow), now: now), size: 46)
+                .padding(60).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .foregroundColor(Frame.ink).background(Frame.paper)
+        )),
         ("frame-glance-countdown", home(at: now, countdowns: [
             countdown("Summer holiday", in: 17, emoji: "🏖"), countdown("Past", in: -3),
             countdown("Birthday", in: 40, emoji: "🎂"),

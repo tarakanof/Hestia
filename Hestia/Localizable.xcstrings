@@ -568,6 +568,16 @@
         }
       }
     },
+    "boots" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ботинки"
+          }
+        }
+      }
+    },
     "Brightness" : {
       "localizations" : {
         "ru" : {
@@ -839,12 +849,22 @@
         }
       }
     },
-    "Coat." : {
+    "coat" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пальто."
+            "value" : "пальто"
+          }
+        }
+      }
+    },
+    "Colder from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С %@ холоднее."
           }
         }
       }
@@ -1425,6 +1445,16 @@
         }
       }
     },
+    "Forecast out of date." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прогноз устарел."
+          }
+        }
+      }
+    },
     "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad." : {
       "localizations" : {
         "ru" : {
@@ -1816,6 +1846,16 @@
         }
       }
     },
+    "hood" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "капюшон"
+          }
+        }
+      }
+    },
     "House" : {
       "localizations" : {
         "ru" : {
@@ -1955,12 +1995,12 @@
         }
       }
     },
-    "Jacket." : {
+    "jacket" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Куртка."
+            "value" : "куртка"
           }
         }
       }
@@ -2315,6 +2355,16 @@
         }
       }
     },
+    "No jacket needed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Куртка не нужна."
+          }
+        }
+      }
+    },
     "No lesson" : {
       "localizations" : {
         "ru" : {
@@ -2351,6 +2401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без дождя."
+          }
+        }
+      }
+    },
+    "No rain before %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без дождя до %@."
           }
         }
       }
@@ -2867,6 +2927,16 @@
         }
       }
     },
+    "Rain around %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь около %@."
+          }
+        }
+      }
+    },
     "Rain for hours." : {
       "localizations" : {
         "ru" : {
@@ -2877,12 +2947,52 @@
         }
       }
     },
+    "Rain forecast unavailable." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прогноз осадков недоступен."
+          }
+        }
+      }
+    },
+    "Rain from %@, snow from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь с %1$@, снег с %2$@."
+          }
+        }
+      }
+    },
     "Rain from %@." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дождь с %@."
+          }
+        }
+      }
+    },
+    "Rain now, snow from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас дождь, с %@ снег."
+          }
+        }
+      }
+    },
+    "Rain now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас дождь."
           }
         }
       }
@@ -2903,6 +3013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Дождь до %@."
+          }
+        }
+      }
+    },
+    "raincoat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дождевик"
           }
         }
       }
@@ -3287,6 +3407,16 @@
         }
       }
     },
+    "Snow around %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег около %@."
+          }
+        }
+      }
+    },
     "Snow for hours." : {
       "localizations" : {
         "ru" : {
@@ -3297,12 +3427,42 @@
         }
       }
     },
+    "Snow from %@, rain from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег с %1$@, дождь с %2$@."
+          }
+        }
+      }
+    },
     "Snow from %@." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Снег с %@."
+          }
+        }
+      }
+    },
+    "Snow now, rain from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас снег, с %@ дождь."
+          }
+        }
+      }
+    },
+    "Snow now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас снег."
           }
         }
       }
@@ -3882,6 +4042,26 @@
         }
       }
     },
+    "umbrella" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "зонт"
+          }
+        }
+      }
+    },
+    "umbrella or raincoat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "зонт или дождевик"
+          }
+        }
+      }
+    },
     "Unavailable" : {
       "localizations" : {
         "ru" : {
@@ -4181,12 +4361,12 @@
         }
       }
     },
-    "Warm coat." : {
+    "warm coat" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тёплое пальто."
+            "value" : "тёплое пальто"
           }
         }
       }
@@ -4197,6 +4377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тёплая бумага, крупные цифры и карточки."
+          }
+        }
+      }
+    },
+    "Warmer from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С %@ теплее."
           }
         }
       }
@@ -4293,6 +4483,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ветрено"
+          }
+        }
+      }
+    },
+    "Windy around %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено около %@."
+          }
+        }
+      }
+    },
+    "Windy for hours." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено надолго."
+          }
+        }
+      }
+    },
+    "Windy from %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено с %@."
+          }
+        }
+      }
+    },
+    "Windy now." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас ветрено."
+          }
+        }
+      }
+    },
+    "Windy until %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветрено до %@."
           }
         }
       }

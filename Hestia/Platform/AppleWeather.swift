@@ -23,15 +23,20 @@ struct AppleWeather: HestiaWeatherSource {
             now: WeatherNow(
                 temperature: current.temperature.celsius,
                 condition: HestiaWeatherCondition(current.condition),
-                feelsLike: current.apparentTemperature.celsius,
-                isDaylight: current.isDaylight
+                feelsLike: WeatherAmount.celsius(current.apparentTemperature.celsius),
+                isDaylight: current.isDaylight,
+                cloudCover: WeatherAmount.share(current.cloudCover),
+                wind: HestiaWeatherWind(speed: current.wind.speed, gust: current.wind.gust)
             ),
             hours: hourly.forecast.map {
                 HourForecast(
                     date: $0.date, temperature: $0.temperature.celsius,
                     condition: HestiaWeatherCondition($0.condition),
                     precipitationChance: $0.precipitationChance, isDaylight: $0.isDaylight,
-                    precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value)
+                    precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value),
+                    feelsLike: WeatherAmount.celsius($0.apparentTemperature.celsius),
+                    cloudCover: WeatherAmount.share($0.cloudCover),
+                    wind: HestiaWeatherWind(speed: $0.wind.speed, gust: $0.wind.gust)
                 )
             },
             days: daily.forecast.map {
@@ -69,6 +74,15 @@ enum AppleWeatherFailure {
 
 private extension Measurement where UnitType == UnitTemperature {
     var celsius: Double { converted(to: .celsius).value }
+}
+
+extension HestiaWeatherWind {
+    init?(speed: Measurement<UnitSpeed>, gust: Measurement<UnitSpeed>?) {
+        self.init(
+            speed: speed.converted(to: .metersPerSecond).value,
+            gust: gust?.converted(to: .metersPerSecond).value
+        )
+    }
 }
 
 extension HestiaWeatherCondition {

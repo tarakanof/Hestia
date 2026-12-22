@@ -6,3 +6,4 @@ import HestiaKit
 typealias HestiaWeatherSource = WeatherSource
 typealias HestiaWeatherCondition = WeatherCondition
 typealias HestiaWeatherAttribution = WeatherAttribution
+typealias HestiaWeatherWind = WeatherWind
