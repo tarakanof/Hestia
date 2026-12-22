@@ -82,12 +82,45 @@ struct WeatherNoteSkyTests {
         let later = report(hours: hours([.cloudy, .cloudy, .rain, .rain, .snow]))
         #expect(WeatherNote(later, now: at(14)).sky == .turns(.rain, from: at(16), to: .snow, at(18)))
 
-        // A dry hour between doesn't hide the snow.
-        let broken = report(now: WeatherNow(temperature: 2, condition: .rain), hours: hours([.rain, .cloudy, .snow]))
-        #expect(WeatherNote(broken, now: at(14)).sky == .turns(.rain, from: nil, to: .snow, at(16)))
-
         let thaw = report(hours: hours([.cloudy, .snow, .rain]))
         #expect(WeatherNote(thaw, now: at(14)).sky == .turns(.snow, from: at(15), to: .rain, at(16)))
+    }
+
+    @Test func rainThatEndsBeforeTheSnowKeepsItsEnd() {
+        let raining = WeatherNow(temperature: 2, condition: .rain)
+        let broken = report(now: raining, hours: hours([.rain, .cloudy, .cloudy, .snow]))
+        #expect(WeatherNote(broken, now: at(14)).sky == .both(.rain, .until(at(15)), .snow, .from(at(17))))
+
+        let later = report(hours: hours([.cloudy, .rain, .cloudy, .snow]))
+        #expect(WeatherNote(later, now: at(14)).sky == .both(.rain, .from(at(15)), .snow, .from(at(17))))
+    }
+
+    @Test func aChangeAcrossAGapHasNoExactTimes() {
+        // Every third hour.
+        let sparse = [WeatherCondition.cloudy, .rain, .snow].enumerated().map {
+            HourForecast(date: at(14 + $0.offset * 3), temperature: 2, condition: $0.element)
+        }
+        #expect(WeatherNote(report(hours: sparse), now: at(14)).sky == .both(.rain, .around(at(17)), .snow, .around(at(20))))
+
+        // The gap is before the rain only.
+        let first = [HourForecast(date: at(14), temperature: 2, condition: .cloudy)] + hours(from: 18, [.rain, .snow])
+        #expect(WeatherNote(report(hours: first), now: at(14)).sky == .both(.rain, .around(at(18)), .snow, .from(at(19))))
+
+        // Rain now, then nothing known until the snow.
+        let raining = report(
+            now: WeatherNow(temperature: 2, condition: .rain),
+            hours: [HourForecast(date: at(14), temperature: 2, condition: .rain)] + hours(from: 18, [.snow])
+        )
+        #expect(WeatherNote(raining, now: at(14)).sky == .both(.rain, .now, .snow, .around(at(18))))
+    }
+
+    @Test func theReadingDoesNotFillInAnHourThatSaysNothing() {
+        var forecast = hours(Array(repeating: .cloudy, count: 12))
+        forecast[0].condition = .unknown
+        #expect(WeatherNote(report(hours: forecast), now: at(14, 5)).sky == .unavailable)
+
+        forecast[1].condition = .rain
+        #expect(WeatherNote(report(hours: forecast), now: at(14, 5)).sky == .falls(.rain, .around(at(15))))
     }
 
     @Test func looksOnlyTwelveHoursAhead() {
@@ -322,6 +355,20 @@ struct WeatherNoteWindTests {
         #expect(gear(gusty) == .hood)
         #expect(gear(calm) == .umbrella)
         #expect(gear(nil) == .either)
+    }
+
+    @Test func gustsForecastForTheRainyHourUnderwayCountWhateverTheReading() {
+        func gear(_ now: WeatherCondition, _ wind: WeatherWind?, hour: WeatherWind?) -> WeatherNote.RainGear? {
+            let reading = WeatherNow(temperature: 6, condition: now, wind: wind)
+            let weather = report(now: reading, hours: blowing([hour, calm, calm], hours([.rain, .cloudy, .cloudy])))
+            return WeatherNote(weather, now: at(14, 5)).rainGear
+        }
+
+        #expect(gear(.rain, calm, hour: gusty) == .hood)
+        #expect(gear(.cloudy, calm, hour: gusty) == .hood)
+        #expect(gear(.rain, gusty, hour: calm) == .hood)
+        #expect(gear(.rain, calm, hour: calm) == .umbrella)
+        #expect(gear(.rain, calm, hour: nil) == .either)
     }
 
     @Test func snowAsksForBootsNotAnUmbrella() {

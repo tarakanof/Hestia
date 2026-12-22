@@ -48,6 +48,9 @@ or more under a sky that isn't clear, or at least 0.1 mm is expected.
   "Rain forecast unavailable".
 - **A missing wind isn't calm.** The note never says it is calm. Wind from 8 m/s
   without gusts counts as not known.
+- **Now** is the reading and the forecast's hour underway together: rain or strong
+  wind in either counts. The reading replaces a missing hour, not an hour that
+  says nothing.
 - **Rain after a gap** is "around 18:00", not "from"; rain now with no known end
   is "Rain now".
 - **An old report** (40 minutes, when its age shows) no longer counts as the
@@ -63,5 +66,6 @@ or more under a sky that isn't clear, or at least 0.1 mm is expected.
 | Rain at 16:00, gusts 13.9 m/s / 14 m/s | Umbrella / raincoat or hood |
 | Rain at 16:00, wind 7.9 m/s / 8 m/s, no gusts given | Umbrella / umbrella or raincoat |
 | Rain now, snow at 17:00 | Umbrella, boots, "Rain now, snow from 17:00" |
+| Rain now, dry at 15:00, snow at 17:00 | "Rain until 15:00. Snow from 17:00." |
 | Dry for 11 hours from 14:00, then nothing | "No rain before 01:00" |
 | Dry, fetched 39 / 40 minutes ago | "No rain ahead" / "Forecast out of date" |

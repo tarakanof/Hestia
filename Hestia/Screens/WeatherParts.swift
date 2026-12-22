@@ -98,8 +98,8 @@ extension WeatherNote {
     // Whole sentences: Russian can't be built from a word and a time.
     private var skyLine: String {
         switch sky {
-        case .falls(.rain, let timing): Self.rainLine(timing)
-        case .falls(.snow, let timing): Self.snowLine(timing)
+        case .falls(let kind, let timing): Self.line(kind, timing)
+        case .both(let first, let start, let second, let next): Self.line(first, start) + " " + Self.line(second, next)
         case .turns(.rain, from: let start?, to: _, let date):
             String(localized: "Rain from \(hourText(start)), snow from \(hourText(date)).", bundle: .app, locale: .app)
         case .turns(.rain, from: nil, to: _, let date):
@@ -113,6 +113,10 @@ extension WeatherNote {
         case .unavailable: String(localized: "Rain forecast unavailable.", bundle: .app, locale: .app)
         case .outdated: String(localized: "Forecast out of date.", bundle: .app, locale: .app)
         }
+    }
+
+    private static func line(_ kind: Precipitation, _ timing: Timing) -> String {
+        kind == .snow ? snowLine(timing) : rainLine(timing)
     }
 
     private static func rainLine(_ timing: Timing) -> String {

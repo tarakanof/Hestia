@@ -36,8 +36,12 @@ public struct WeatherNote: Equatable, Sendable {
 
     public enum Sky: Equatable, Sendable {
         case falls(Precipitation, Timing)
-        /// One kind (`from` nil: falling now), and the other from the last date.
+        /// One kind (`from` nil: falling now) that runs on into the other,
+        /// which starts at the last date.
         case turns(Precipitation, from: Date?, to: Precipitation, Date)
+        /// One kind, then the other after dry or unknown hours, or with no
+        /// exact start: each has its own timing.
+        case both(Precipitation, Timing, Precipitation, Timing)
         /// Nothing for the whole outlook.
         case dry
         /// Nothing up to this date, where the known hours end.
@@ -129,27 +133,40 @@ private struct Outlook {
 
     // MARK: Timing
 
+    /// What holds now, from the reading and the hour underway: true when either
+    /// says so. Otherwise it is the hour's word, so an hour that says nothing stays
+    /// a gap; the reading stands in only where there is no hour.
+    private func current(_ reading: Bool?, _ hourly: (HourForecast) -> Bool?) -> Bool? {
+        guard let underway else { return reading }
+        let hour = hourly(underway)
+        return reading == true || hour == true ? true : hour
+    }
+
     /// When `state` holds, for now and by the hour; nil when it never does.
     /// `state` is nil where the source doesn't say.
     func timing(now state: Bool?, _ hourly: (HourForecast) -> Bool?) -> WeatherNote.Timing? {
-        let underwayState = underway.flatMap(hourly)
-        var covered = firstEnd ?? now
-        guard state == true || underwayState == true else {
-            var known = (state ?? underwayState) != nil
-            for hour in later {
-                let holds = hourly(hour)
-                if holds == true { return known && hour.date <= covered ? .from(hour.date) : .around(hour.date) }
-                known = holds != nil
-                covered = hour.end
-            }
-            return nil
+        let state = current(state, hourly)
+        guard state == true else {
+            return later.first { hourly($0) == true }.map { start(of: $0, now: state, hourly) }
         }
+        var covered = firstEnd ?? now
         for hour in later {
             guard hour.date <= covered, let holds = hourly(hour) else { break }
             if !holds { return .until(hour.date) }
             covered = hour.end
         }
         return covered >= longSpellEnd ? .continues : .now
+    }
+
+    /// `hour` is where something starts: exactly there when the time right
+    /// before it is known (`state` is what holds now).
+    private func start(of hour: HourForecast, now state: Bool?, _ hourly: (HourForecast) -> Bool?) -> WeatherNote.Timing {
+        let isKnown = if let before = later.last(where: { $0.date < hour.date }) {
+            before.end >= hour.date && hourly(before) != nil
+        } else {
+            (firstEnd ?? now) >= hour.date && state != nil
+        }
+        return isKnown ? .from(hour.date) : .around(hour.date)
     }
 
     private var longSpellEnd: Date {
@@ -170,19 +187,39 @@ private struct Outlook {
     }
 
     var falling: WeatherNote.Sky? {
-        guard let timing = timing(now: reading.flatMap(Self.isWet), Self.isWet),
-              let first = kindNow ?? later.lazy.compactMap(\.expected).first
+        let wetNow = reading.flatMap(Self.isWet)
+        guard let first = kindNow ?? later.lazy.compactMap(\.expected).first,
+              let timing = timing(now: wetNow, Self.isWet)
         else { return nil }
+        guard let turn = later.first(where: { $0.expected != nil && $0.expected != first }), let second = turn.expected
+        else { return .falls(first, timing) }
+
         let start = kindNow == nil ? later.first { $0.expected != nil }?.date : nil
-        if let turn = later.first(where: { $0.expected != nil && $0.expected != first }), let kind = turn.expected {
-            return .turns(first, from: start, to: kind, turn.date)
+        if start == nil || timing == start.map(WeatherNote.Timing.from), runsOn(from: start, to: turn) {
+            return .turns(first, from: start, to: second, turn.date)
         }
-        return .falls(first, timing)
+        let ownTiming = self.timing(now: wetNow.map { $0 && kindNow == first }) { hour in
+            Self.isWet(hour).map { $0 && hour.expected == first }
+        }
+        return .both(
+            first, ownTiming ?? timing, second,
+            self.start(of: turn, now: current(wetNow, Self.isWet), Self.isWet)
+        )
+    }
+
+    /// Whether it falls without a break or a gap from `start` (nil: now) up to `hour`.
+    private func runsOn(from start: Date?, to hour: HourForecast) -> Bool {
+        var covered = start ?? firstEnd ?? now
+        for wet in later where wet.date >= (start ?? now) && wet.date <= hour.date {
+            guard wet.date <= covered, wet.expected != nil else { return false }
+            covered = wet.end
+        }
+        return true
     }
 
     /// How far nothing is known to fall.
     var dryness: WeatherNote.Sky {
-        guard var dry = firstEnd, (reading.flatMap(Self.isWet) ?? underway.flatMap(Self.isWet)) == false
+        guard var dry = firstEnd, current(reading.flatMap(Self.isWet), Self.isWet) == false
         else { return .unavailable }
         // The reading alone promises nothing about the next hour.
         var isForecast = underway != nil
@@ -209,10 +246,9 @@ private struct Outlook {
         guard kinds.contains(.rain) else { return nil }
         var winds = later.filter { $0.expected == .rain }.map { WeatherNote.isStrong($0.wind, $0.condition) }
         if kindNow == .rain || underway?.expected == .rain {
-            winds.append(
-                reading.flatMap { WeatherNote.isStrong($0.wind, $0.condition) }
-                    ?? underway.flatMap { WeatherNote.isStrong($0.wind, $0.condition) }
-            )
+            winds.append(current(reading.flatMap { WeatherNote.isStrong($0.wind, $0.condition) }) {
+                WeatherNote.isStrong($0.wind, $0.condition)
+            })
         }
         if winds.contains(true) { return .hood }
         return winds.contains(nil) ? .either : .umbrella

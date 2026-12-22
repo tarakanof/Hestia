@@ -81,6 +81,10 @@ struct WeatherNoteTextTests {
             "Тёплое пальто, зонт, ботинки.", "Дождь с \(time(2, .russian)), снег с \(time(4, .russian)).",
         ])
 
+        let apart = Self.note([0: .rain, 3: .snow], temperature: 1)
+        #expect(lines(apart, .english)[1] == "Rain until \(time(1, .english)). Snow from \(time(3, .english)).")
+        #expect(lines(apart, .russian)[1] == "Дождь до \(time(1, .russian)). Снег с \(time(3, .russian)).")
+
         let already = Self.note([0: .rain, 1: .rain, 2: .snow], temperature: 1)
         #expect(lines(already, .english)[1] == "Rain now, snow from \(time(2, .english)).")
         #expect(lines(already, .russian)[1] == "Сейчас дождь, с \(time(2, .russian)) снег.")
