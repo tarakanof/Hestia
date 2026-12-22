@@ -74,6 +74,7 @@ struct WeatherReportTests {
         weather.hours[0].cloudCover = 0.9
         weather.hours[0].wind = WeatherWind(speed: 6, gust: nil)
         weather.hours[0].feelsLike = 3
+        weather.sun = WeatherSun(nextSunrise: at(7, 21, day: 1), nextSunset: at(16, 2))
 
         let data = try JSONEncoder().encode(weather)
 

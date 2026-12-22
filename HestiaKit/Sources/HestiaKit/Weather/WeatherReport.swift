@@ -157,6 +157,18 @@ public struct DayForecast: Codable, Equatable, Sendable {
     }
 }
 
+/// The next sunrise and sunset after a report was fetched, from a source that
+/// knows the sun apart from its days (Home Assistant). At least one is known.
+public struct WeatherSun: Codable, Equatable, Sendable {
+    public var nextSunrise: Date?
+    public var nextSunset: Date?
+
+    public init(nextSunrise: Date?, nextSunset: Date?) {
+        self.nextSunrise = nextSunrise
+        self.nextSunset = nextSunset
+    }
+}
+
 /// Where the weather came from.
 public enum WeatherProvider: String, Codable, Equatable, Sendable {
     case apple, homeAssistant, sample
@@ -188,10 +200,12 @@ public struct WeatherReport: Codable, Equatable, Sendable {
     public var provider: WeatherProvider
     public var fetchedAt: Date
     public var attribution: WeatherAttribution?
+    /// Nil when the days say it, or nobody does.
+    public var sun: WeatherSun?
 
     public init(
         now: WeatherNow, hours: [HourForecast], days: [DayForecast],
-        provider: WeatherProvider, fetchedAt: Date, attribution: WeatherAttribution? = nil
+        provider: WeatherProvider, fetchedAt: Date, attribution: WeatherAttribution? = nil, sun: WeatherSun? = nil
     ) {
         self.now = now
         self.hours = hours.sorted { $0.date < $1.date }
@@ -199,6 +213,7 @@ public struct WeatherReport: Codable, Equatable, Sendable {
         self.provider = provider
         self.fetchedAt = fetchedAt
         self.attribution = attribution
+        self.sun = sun
     }
 
     /// Up to `count` hours, from the one underway at `now`.

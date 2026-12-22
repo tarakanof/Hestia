@@ -12,6 +12,8 @@ struct HomeWeather: View {
     let report: WeatherReport
     let now: Date
     let age: WeatherRefresh.Age?
+    /// By the sky behind it (#115).
+    var ink = HeaderInk(isLight: false)
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -19,7 +21,7 @@ struct HomeWeather: View {
             Text(degrees(report.now.temperature))
                 .font(Frame.number(46))
                 .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
-                    ? Frame.warmNumber : Frame.coldNumber)
+                    ? ink.warm : ink.cold)
                 .lineLimit(1)
                 .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
@@ -34,9 +36,9 @@ struct HomeWeather: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 HStack(spacing: 10) {
-                    WeatherAgeMark(age: age, size: 11)
+                    WeatherAgeMark(age: age, size: 11, tint: ink.text)
                     // The source's credit goes wherever its data shows.
-                    WeatherAttributionView(report: report, tint: Frame.ink, size: 10)
+                    WeatherAttributionView(report: report, tint: ink.text, onDark: ink.isLight, size: 10)
                 }
             }
         }

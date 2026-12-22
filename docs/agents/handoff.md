@@ -3,6 +3,35 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Belgrade in Frame's header (#115)
+
+- Summary: Frame Home's header is an original drawing of Belgrade in the
+  weather and the light of now: Saint Sava, the Ada Bridge, the fortress with
+  Pobednik, the river; clouds by cover and wind, gusts, rain, snow, fog, stars
+  and lamps with their reflections. `HeaderScene` (HestiaKit) decides what it
+  shows; `HeaderArt` draws each picture once per look, off the main thread;
+  `HeaderScenery` layers them and Core Animation moves them. The header went
+  from 21 to 25 % of the screen so that the city stays under the text, and the
+  members have a light card behind them. Home Assistant's `sun.sun` is read with
+  the weather for the sunrise and sunset (optional: one more GET per refresh).
+- Files changed: `HestiaKit/…/Weather/HeaderScene.swift` (new),
+  `WeatherReport.swift` (`WeatherSun`), `HAWeather.swift`, `HomeLayout.swift`;
+  `Hestia/Screens/HeaderArt.swift`, `HeaderPalette.swift`, `HeaderScenery.swift`
+  (new), `GlanceScreen.swift`, `HomeParts.swift`, `Frame.swift`, `Motion.swift`,
+  `RootView.swift`; tests `HeaderSceneTests`, `HeaderSceneryTests` (new),
+  `HAWeatherTests`, `ThemeSnapshotTests` (`frame-header-*`).
+- Tests run: `./scripts/check.sh`; RU and EN snapshots at 1024 × 768 and
+  1194 × 834; contrast measured over every light and weather; the moving header
+  compared with a still one (numbers in the PR).
+- Risks: speed, memory and colours on the wall iPad are unchecked (A9, 2 GB).
+  Its log says `header …`, `header drew …` and `stall`, see
+  `docs/testing/device-testing.md`.
+- Next action: #117 (the moon) is unblocked. Draw it from the real time, between
+  the stars and the clouds, only when `light` is `.night`; `HeaderScene` leaves
+  the moon out on purpose.
+- Follow-ups: #118's wall-iPad checks cover this header.
+- Docs updated: `CONTEXT.md` (Header scene, Motion), device testing, this file.
+
 ## Frame Home as a newspaper page (#105)
 
 - Summary: Frame's Home (Glance and Active's Today) is the newspaper page of

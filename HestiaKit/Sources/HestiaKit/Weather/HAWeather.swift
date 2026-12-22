@@ -15,7 +15,7 @@ public struct HAWeatherEntity: Equatable, Hashable, Sendable, Identifiable {
 /// the weather entity): the entity's state and attributes for now, and the
 /// `weather.get_forecasts` action, called with `return_response`, for the hours
 /// and days. Strict: a temperature, time, rain chance or amount that can't be
-/// one fails the whole read (fail closed). Wind, clouds and feels-like are extra:
+/// one fails the whole read (fail closed). Wind, clouds, feels-like and the sun are extra:
 /// an impossible or unreadable one is left out and the rest is kept.
 public enum HAWeather {
     /// `weather.` and a lowercase object id; nothing that could change the path.
@@ -191,6 +191,34 @@ public enum HAWeather {
         }
     }
 
+    /// What `GET /api/states/sun.sun` says
+    /// (home-assistant.io/integrations/sun): whether the sun is up, and the
+    /// next sunrise and sunset, left out unless they come within two days of `now`
+    /// and agree with the state.
+    static func sun(fromState data: Data, now: Date) -> (isUp: Bool?, next: WeatherSun?) {
+        struct State: Decodable {
+            var state: String
+            var attributes: [String: LooseJSONValue]
+        }
+        guard let entity = try? JSONDecoder().decode(State.self, from: data) else { return (nil, nil) }
+        func next(_ key: String) -> Date? {
+            // A minute's grace: HA's clock isn't the panel's.
+            entity.attributes[key]?.string.flatMap { date($0, dateOnlyIn: nil) }
+                .flatMap { (-60...48 * 3600).contains($0.timeIntervalSince(now)) ? $0 : nil }
+        }
+        let isUp: Bool
+        switch entity.state {
+        case "above_horizon": isUp = true
+        case "below_horizon": isUp = false
+        default: return (nil, nil)
+        }
+        let (rise, set) = (next("next_rising"), next("next_setting"))
+        if rise == nil, set == nil { return (isUp, nil) }
+        // The sun is up exactly when it sets before it next rises.
+        if let rise, let set, (set < rise) != isUp { return (isUp, nil) }
+        return (isUp, WeatherSun(nextSunrise: rise, nextSunset: set))
+    }
+
     private static func cloudCover(_ percent: LooseJSONValue?) -> Double? {
         percent?.number.flatMap { WeatherAmount.share($0 / 100) }
     }
@@ -294,9 +322,13 @@ public struct HAWeatherSource: WeatherSource {
         if reading.isDaylight == nil {
             reading.isDaylight = hours.last { $0.isUnderway(at: fetchedAt) }?.isDaylight
         }
+        // The sun is extra: without it only the light in Home's header is less sure.
+        let sun = (try? await get("/api/states/sun.sun", missing: .noEntity))
+            .map { HAWeather.sun(fromState: $0, now: fetchedAt) }
+        reading.isDaylight = reading.isDaylight ?? sun?.isUp
         return WeatherReport(
             now: reading, hours: hours, days: days, provider: .homeAssistant, fetchedAt: fetchedAt,
-            attribution: current.attribution.map { WeatherAttribution(text: $0) }
+            attribution: current.attribution.map { WeatherAttribution(text: $0) }, sun: sun?.next
         )
     }
 
