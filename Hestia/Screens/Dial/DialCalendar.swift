@@ -10,8 +10,8 @@ struct DialCalendar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             DialCalendarHeader(shown: shown)
-            CalendarPages(shown: shown) {
-                if shown.access == .denied {
+            CalendarPages(shown: shown, theme: .dial) {
+                if shown.showsOff {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Calendars are off").font(DialPalette.font(30, weight: .regular))
                         Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
@@ -127,7 +127,7 @@ private struct DialAgenda: View {
             keeping: shown.calendar.startOfDay(for: shown.now)
         )
         if days.isEmpty {
-            Text("Nothing planned these seven days")
+            Text(CoverageText.empty(shown.coverage, free: String(localized: "Nothing planned these seven days", bundle: .app, locale: .app)))
                 .font(DialPalette.font(28, weight: .regular)).foregroundColor(DialPalette.day.dim)
                 .padding(.top, 40)
         } else {

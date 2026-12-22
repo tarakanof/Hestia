@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ as of %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: данные на %2$@"
+          }
+        }
+      }
+    },
     "%@'s colour" : {
       "localizations" : {
         "ru" : {
@@ -354,12 +364,52 @@
         }
       }
     },
+    "Calendars as of %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари на %@"
+          }
+        }
+      }
+    },
+    "Calendars may be out of date" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари могли устареть"
+          }
+        }
+      }
+    },
     "Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вызовите это действие из автоматизации или в Инструментах разработчика, с заголовком и текстом. В теме Frame сообщение остаётся на главном экране, пока кто-нибудь не нажмёт «Готово»; в Paper и Dial оно показывается 30 секунд. Добавьте data: tag, чтобы потом заменить его; отправьте clear_notification с тем же tag, чтобы убрать его. Если в Home Assistant несколько Hestia, используйте notify.send_message с notify-объектом этой панели."
+          }
+        }
+      }
+    },
+    "Checking the calendars…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверяем календари…"
+          }
+        }
+      }
+    },
+    "May be out of date: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Могли устареть: %@"
           }
         }
       }
@@ -2115,6 +2165,16 @@
         }
       }
     },
+    "No calendars to show" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет календарей"
+          }
+        }
+      }
+    },
     "No countdowns yet." : {
       "localizations" : {
         "ru" : {
@@ -2181,6 +2241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет в Home Assistant"
+          }
+        }
+      }
+    },
+    "Not loaded yet" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё не загружено"
           }
         }
       }
@@ -2582,6 +2652,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Розовый"
+          }
+        }
+      }
+    },
+    "Plans may be missing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы могли не загрузиться"
           }
         }
       }
@@ -3006,6 +3086,26 @@
         }
       }
     },
+    "Some plans may be missing" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, видны не все планы"
+          }
+        }
+      }
+    },
+    "Some plans may be missing: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, видны не все планы: %@"
+          }
+        }
+      }
+    },
     "Source" : {
       "localizations" : {
         "ru" : {
@@ -3122,6 +3222,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В календарях пусто на ближайшие дни."
+          }
+        }
+      }
+    },
+    "The calendars can't be read right now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Календари сейчас недоступны"
           }
         }
       }
@@ -3536,6 +3646,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Недоступно"
+          }
+        }
+      }
+    },
+    "Unavailable calendar" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоступный календарь"
           }
         }
       }

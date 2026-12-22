@@ -287,4 +287,133 @@ struct HomeAssistantCalendarTests {
         #expect(listed.map(\.name) == ["Family", "Mila"])
         #expect(ha.asked == [list])
     }
+
+    // MARK: How far a read goes (#111)
+
+    @Test func saysHowReadingEachCalendarWent() async throws {
+        let clock = Clock(at(12))
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[\(event("Swimming", 16))]")
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, "[]")
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { clock.now })
+
+        let first = try await source.read(range)
+        #expect(first.calendars == [.init(id: "calendar.family", name: "Family"), .init(id: "calendar.mila", name: "Mila")])
+        clock.now = at(12, 5)
+        let second = try await source.read(range)
+        // The stand-in keeps the time it was read, not the time it stood in.
+        #expect(second.calendars.last?.outcome == .failed(standIn: [.init(range: range, readAt: at(12), isStandIn: true)]))
+        clock.now = at(12, 10)
+        let third = try await source.read(range)
+        #expect(third.calendars.map(\.outcome) == [.read, .read])
+        #expect(third.events.isEmpty)
+    }
+
+    @Test func aCalendarThatNeverAnsweredHasNothingToStandIn() async throws {
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+
+        let read = try await HomeAssistantCalendar(ha: ha, panel: utc).read(range)
+
+        #expect(read.calendars.map(\.outcome) == [.read, .failed(standIn: [])])
+    }
+
+    @Test func anAnswerWithAMalformedEventIsNotWhole() async throws {
+        // The good events show; the calendar isn't vouched for, now or as a
+        // later stand-in.
+        let ha = FakeHA()
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.answer(milaPath, #"[\#(event("Swimming", 16)), {"summary": "Piano", "start": "soon"}]"#)
+        ha.answer(list, twoCalendars)
+        ha.answer(familyPath, "[]")
+        ha.fail(milaPath)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+
+        let read = try await source.read(range)
+        #expect(read.events.map(\.title) == ["Swimming"])
+        #expect(read.calendars.map(\.outcome) == [.read, .partly])
+        #expect(try await source.read(range).calendars.last?.outcome == .failed(standIn: []))
+    }
+
+    @Test func aListWithAMalformedEntryIsNotWhole() async throws {
+        let ha = FakeHA()
+        ha.answer(list, #"[{"entity_id": "calendar.family", "name": "Family"}, {"name": "Mila"}]"#)
+        ha.answer(familyPath, "[]")
+
+        let read = try await HomeAssistantCalendar(ha: ha, panel: utc).read(range)
+
+        #expect(read.calendars.map(\.id) == ["calendar.family"])
+        #expect(!read.isListWhole)
+    }
+
+    @Test func anOlderReadThatFinishesLastDoesNotBecomeTheStandIn() async throws {
+        let ha = HeldHA()
+        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        let older = Task { try await source.read(range) }
+        await ha.waitForRequests(1)
+        let newer = Task { try await source.read(range) }
+        await ha.waitForRequests(2)
+        // The newer read: Swimming was cancelled.
+        ha.answer(1, twoCalendars)
+        await ha.waitForRequests(4)
+        ha.answer(path: familyPath, "[]")
+        ha.answer(path: milaPath, "[]")
+        _ = try await newer.value
+        ha.answer(0, twoCalendars)
+        await ha.waitForRequests(6)
+        ha.answer(path: familyPath, "[]")
+        ha.answer(path: milaPath, "[\(event("Swimming", 16))]")
+        _ = try await older.value
+
+        let next = Task { try await source.read(range) }
+        await ha.waitForRequests(7)
+        ha.answer(6, twoCalendars)
+        await ha.waitForRequests(9)
+        ha.answer(path: familyPath, "[]")
+        ha.answer(path: milaPath, nil)
+
+        #expect(try await next.value.events.isEmpty)
+    }
+}
+
+/// Holds every request until the test answers it (nil fails it).
+private final class HeldHA: HARequests, @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [(path: String, continuation: CheckedContinuation<String, Error>?)] = []
+
+    func send(path: String, method: String, body: Data?) async throws -> (Data, HTTPURLResponse) {
+        let json = try await withCheckedThrowingContinuation { continuation in
+            lock.withLock { held.append((path, continuation)) }
+        }
+        let http = HTTPURLResponse(url: URL(string: "http://ha.local:8123" + path)!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        return (Data(json.utf8), http)
+    }
+
+    func answer(_ index: Int, _ json: String?) {
+        let continuation = lock.withLock { () -> CheckedContinuation<String, Error>? in
+            defer { held[index].continuation = nil }
+            return held[index].continuation
+        }
+        if let json { continuation?.resume(returning: json) } else { continuation?.resume(throwing: URLError(.timedOut)) }
+    }
+
+    /// Answers the one open request for `path`.
+    func answer(path: String, _ json: String?) {
+        guard let index = lock.withLock({ held.firstIndex { $0.path == path && $0.continuation != nil } }) else { return }
+        answer(index, json)
+    }
+
+    func waitForRequests(_ count: Int) async {
+        while lock.withLock({ held.count }) < count { await Task.yield() }
+    }
 }

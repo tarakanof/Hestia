@@ -61,6 +61,9 @@ struct ThemeSnapshotTests {
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
         "rail-frame-today-members-long", "frame-glance-messages", "rail-frame-today-messages", "frame-person-big-now", "rail-frame-person-big",
         "frame-person-big-stars", "frame-person-big-goal-reached", "rail-frame-today-picked-stars",
+        "frame-glance-empty-missing", "frame-glance-empty-offline", "rail-frame-today-old", "rail-frame-week-missing",
+        "rail-frame-month-checking", "frame-calendar-offline", "paper-agenda-missing", "dial-week-old",
+        "frame-person-missing", "frame-person-big-missing", "paper-glance-missing", "dial-glance-old",
     ] + ["paper", "dial"].flatMap { theme in
         ["house", "house-long-names", "house-empty"].map { "\(theme)-\($0)" }
             + ["rail-\(theme)-house", "rail-\(theme)-house-signed-out"]
@@ -86,12 +89,12 @@ struct ThemeSnapshotTests {
     /// calendars with nothing in them.
     private static func home(
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
-        loaded: Bool = true, countdowns: [Countdown] = [], members: [MemberTile] = [],
+        coverage: ScheduleCoverage = .confirmed, countdowns: [Countdown] = [], members: [MemberTile] = [],
         sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil
     ) -> AnyView {
         let shown = events ? sample ?? GlanceSample.events : []
         return AnyView(GlanceContent(
-            now: time, access: access, isLoaded: loaded,
+            now: time, access: access, coverage: coverage,
             days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
             next: Agenda.next(shown, now: time), calendar: .current,
             weather: weather ? SampleWeather.report(now: time) : nil,
@@ -319,6 +322,34 @@ struct ThemeSnapshotTests {
         return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
     }
 
+    /// Mila's calendar can't be read, and Dad's is from this morning (#111).
+    private static var missing: ScheduleCoverage {
+        ScheduleCoverage(parts: [
+            .init(name: "Family", standing: .confirmed), .init(name: "Mila", standing: .missing),
+            .init(name: "Dad", standing: .old(asOf: now.addingTimeInterval(-6 * 3600))),
+        ])
+    }
+
+    /// Home Assistant can't be reached since yesterday.
+    private static var offline: ScheduleCoverage {
+        ScheduleCoverage(parts: [.init(name: "Family", standing: .old(asOf: now.addingTimeInterval(-20 * 3600)))])
+    }
+
+    private static func calendar(_ theme: Theme, _ mode: CalendarMode, coverage: ScheduleCoverage, events: Bool = true) -> AnyView {
+        let sample = CalendarSample.shown(mode, now: now, calendar: .current)
+        let shown = CalendarShown(
+            page: sample.page, now: now, events: events ? sample.events : [], access: .granted, calendar: .current,
+            family: FamilySample.family, coverage: coverage
+        )
+        return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
+    }
+
+    private static func person(_ member: FamilyMember, coverage: ScheduleCoverage) -> AnyView {
+        var shown = FamilySample.person(member, now: lateEvening, calendar: .current)
+        shown.coverage = coverage
+        return AnyView(PersonPage(shown: shown, look: .of(.frame)).environment(\.calendarScrolls, false))
+    }
+
     private static func calendar(_ theme: Theme, _ mode: CalendarMode, access: CalendarAccess = .granted) -> AnyView {
         AnyView(
             ThemedCalendar(theme: theme, shown: CalendarSample.shown(mode, now: now, access: access, calendar: .current))
@@ -421,7 +452,7 @@ struct ThemeSnapshotTests {
         ("frame-glance-tomorrow", home(at: lateEvening)),
         ("frame-glance-tomorrow-afternoon", home(at: now, sample: nextIsTomorrow)),
         ("frame-glance-no-events", home(at: now, events: false)),
-        ("frame-glance-not-read-yet", home(at: now, events: false, loaded: false)),
+        ("frame-glance-not-read-yet", home(at: now, events: false, coverage: .checking)),
         ("frame-glance-calendars-off", home(at: now, events: false, access: .denied)),
         ("frame-glance-no-weather", home(at: now, weather: false)),
         ("frame-glance-countdown", home(at: now, countdowns: [
@@ -518,6 +549,18 @@ struct ThemeSnapshotTests {
             chores: PersonToDo(items: FamilySample.items, status: nil, pending: [], canTick: true,
                                stars: ChoreStars(banked: 6, today: 1, goal: 20, reward: "Cinema"))
         ))),
+        ("frame-glance-empty-missing", home(at: now, events: false, coverage: missing)),
+        ("frame-glance-empty-offline", home(at: now, events: false, coverage: offline)),
+        ("rail-frame-today-old", rail(.today, home(at: now, coverage: offline, members: MemberSample.tiles(4)))),
+        ("rail-frame-week-missing", rail(.calendar, calendar(.frame, .week, coverage: missing))),
+        ("rail-frame-month-checking", rail(.calendar, calendar(.frame, .month, coverage: .checking, events: false))),
+        ("frame-calendar-offline", calendar(.frame, .day, coverage: offline)),
+        ("paper-agenda-missing", calendar(.paper, .agenda, coverage: missing, events: false)),
+        ("dial-week-old", calendar(.dial, .week, coverage: offline)),
+        ("frame-person-missing", person(FamilySample.dad, coverage: offline)),
+        ("frame-person-big-missing", person(FamilySample.mila, coverage: missing)),
+        ("paper-glance-missing", AnyView(PaperGlance(now: now, access: .granted, coverage: missing, days: Agenda.days([], now: now, count: 2, calendar: .current)))),
+        ("dial-glance-old", AnyView(DialGlance(now: now, access: .granted, coverage: offline, days: days(2), calendar: .current))),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
             ("Living room", ["climate.living"]),

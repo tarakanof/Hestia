@@ -234,8 +234,8 @@ struct HomeEventCard: View {
     static var time: Date.FormatStyle { Date.FormatStyle.appDateTime.hour().minute() }
 }
 
-/// Nothing left today: still today's card, in a deep colour, saying so, with
-/// what comes next and today's hours.
+/// Nothing left today: still today's card, in a deep colour, saying so (or
+/// that plans may be missing), with what comes next and today's hours.
 struct HomeFreeCard: View {
     let today: AgendaDay
     let days: [AgendaDay]
@@ -243,6 +243,7 @@ struct HomeFreeCard: View {
     let next: CalendarEvent?
     let now: Date
     let calendar: Calendar
+    var coverage = ScheduleCoverage.confirmed
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -284,8 +285,10 @@ struct HomeFreeCard: View {
     private var headline: Text {
         switch HomeLayout.free(days) {
         case .allDay(let title, _): return Text(verbatim: title)
-        case .done: return Text("Nothing more today")
-        case .empty: return Text("Nothing planned today")
+        case .done:
+            return Text(CoverageText.empty(coverage, free: String(localized: "Nothing more today", bundle: .app, locale: .app)))
+        case .empty:
+            return Text(CoverageText.empty(coverage, free: String(localized: "Nothing planned today", bundle: .app, locale: .app)))
         }
     }
 }

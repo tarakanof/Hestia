@@ -31,6 +31,11 @@ struct GlanceScreen: View {
                 events, now: context.date,
                 count: CalendarModel.dayCount, calendar: calendar.calendar
             )
+            let shownDays = theme == .frame ? CalendarModel.dayCount : 2
+            let coverage = calendar.coverage(
+                of: Agenda.range(now: context.date, count: shownDays, calendar: calendar.calendar),
+                only: family.calendars(for: picked), family: family, now: context.date
+            )
             let report = weather.shown(at: context.date)
             let age = weather.age(at: context.date)
             let members = family.tiles(
@@ -40,7 +45,7 @@ struct GlanceScreen: View {
             switch theme {
             case .frame:
                 GlanceContent(
-                    now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
+                    now: context.date, access: calendar.access, coverage: coverage, days: days,
                     next: Agenda.next(events, now: context.date), calendar: calendar.calendar,
                     weather: report, weatherAge: age, family: family, members: members,
                     countdowns: countdowns, filter: picked, chores: chores(of: picked),
@@ -54,13 +59,13 @@ struct GlanceScreen: View {
                 )
             case .paper:
                 PaperGlance(
-                    now: context.date, access: calendar.access, isLoaded: calendar.hasLoaded, days: days,
+                    now: context.date, access: calendar.access, coverage: coverage, days: days,
                     calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
                     countdowns: countdowns, openWeather: openWeather, openMember: openMember
                 )
             case .dial:
                 DialGlance(
-                    now: context.date, access: calendar.access, days: days,
+                    now: context.date, access: calendar.access, coverage: coverage, days: days,
                     calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
                     countdowns: countdowns, openWeather: openWeather, openMember: openMember
                 )
@@ -84,8 +89,9 @@ struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let now: Date
     let access: CalendarAccess
-    /// The calendars have been read: only then is an empty agenda a free one.
-    var isLoaded = true
+    /// Whether every plan for the days is here: only then is an empty agenda
+    /// a free one.
+    var coverage = ScheduleCoverage.confirmed
     /// Today first, then the coming days, already filtered.
     let days: [AgendaDay]
     /// The next event, whenever it is: the free card names it.
@@ -122,7 +128,14 @@ struct GlanceContent: View {
                 HomeDayList(
                     days: days, now: now, calendar: calendar, family: family
                 ) {
-                    todayCard.padding(.bottom, 18)
+                    VStack(alignment: .leading, spacing: 8) {
+                        todayCard
+                        if access != .denied {
+                            CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.frame))
+                                .padding(.horizontal, 6)
+                        }
+                    }
+                    .padding(.bottom, 18)
                 }
                 .frame(maxWidth: .infinity)
                 // Always there, so the days keep the source's width with
@@ -216,14 +229,14 @@ struct GlanceContent: View {
     }
 
     /// Today, always: the event on now or next today with today's hours, or
-    /// a free card naming what comes next.
+    /// a free card naming what comes next (or saying that plans may be missing).
     @ViewBuilder private var todayCard: some View {
         if access == .denied {
             AccessOffCard()
         } else if let today = days.first, let event = HomeLayout.today(days) {
             HomeEventCard(event: event, now: now, calendar: calendar, family: family, day: today, days: days)
-        } else if isLoaded, let today = days.first {
-            HomeFreeCard(today: today, days: days, next: next, now: now, calendar: calendar)
+        } else if let today = days.first {
+            HomeFreeCard(today: today, days: days, next: next, now: now, calendar: calendar, coverage: coverage)
         }
     }
 }

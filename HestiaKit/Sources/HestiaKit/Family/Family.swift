@@ -113,7 +113,19 @@ public struct Family: Equatable, Sendable, Codable {
         members.first { $0.calendars.contains(calendarID) }
     }
 
+    /// Every calendar the household set up: the members' and the shared ones,
+    /// each once.
+    public var usedCalendars: [String] {
+        Self.unique(members.flatMap(\.calendars) + sharedCalendars)
+    }
+
     // MARK: Filter
+
+    /// The calendars `events(_:for:)` shows, so a screen can tell whether
+    /// they were all read; nil for all of them.
+    public func calendars(for member: UUID?) -> Set<String>? {
+        self.member(member).map { Set($0.calendars + sharedCalendars) }
+    }
 
     /// What the Calendar shows with `member`'s chip on: their calendars,
     /// and the shared ones dimmed. Everyone's events, unchanged, when no
@@ -213,6 +225,16 @@ public enum PersonAgenda {
         case .standard: 4
         case .bigAndSimple: 2
         }
+    }
+
+    /// The calendars whose events `days` shows.
+    public static func calendars(of member: FamilyMember, family: Family) -> Set<String> {
+        // Big & simple leaves out the shared ones, and someone no longer in
+        // the family has only their own.
+        guard member.layout != .bigAndSimple, let shown = family.calendars(for: member.id) else {
+            return Set(member.calendars)
+        }
+        return shown
     }
 
     /// The days the page shows, from the start of today: load this.
