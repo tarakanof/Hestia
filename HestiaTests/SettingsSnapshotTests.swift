@@ -14,6 +14,7 @@ struct SettingsSnapshotTests {
     nonisolated static let names = [
         "settings-pin", "settings-main", "settings-main-full", "settings-family",
         "settings-member", "settings-member-person-full", "settings-member-standard-list-full", "settings-countdowns", "settings-countdown",
+        "settings-school", "settings-school-full", "settings-school-new-full",
     ]
 
     @Test(arguments: names)
@@ -50,6 +51,29 @@ struct SettingsSnapshotTests {
         }
     }
 
+    /// Made up: a double lesson, a gap, a free day, and another order after New Year.
+    private static let timetable: SchoolTimetable = {
+        func period(_ hour: Int, _ minute: Int, _ subjects: [String]) -> SchoolPeriod {
+            SchoolPeriod(
+                start: TimeOfDay(hour: hour, minute: minute), end: TimeOfDay(hour: hour, minute: minute + 40),
+                subjects: subjects
+            )
+        }
+        return SchoolTimetable(
+            first: [
+                period(9, 0, ["Pottery", "Chess", "Botany", "", "Drama"]),
+                period(10, 0, ["Pottery", "", "Chess", "", "Botany"]),
+                period(11, 0, ["Ancient history and geography", "Drama", "", "", "Pottery"]),
+            ],
+            second: [
+                period(13, 0, ["Pottery", "Chess", "Botany", "", "Pottery"]),
+                period(14, 0, ["Pottery", "", "Chess", "", "Drama"]),
+                period(15, 0, ["Botany", "Drama", "", "", "Botany"]),
+            ],
+            referenceWeek: CountdownDay(year: 2026, month: 12, day: 21)
+        )
+    }()
+
     private static func page(_ name: String) async throws -> AnyView {
         let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
         defaults.removePersistentDomain(forName: "settings-snapshots")
@@ -76,6 +100,14 @@ struct SettingsSnapshotTests {
             return AnyView(NavigationStack {
                 CountdownEditor(countdown: holiday, isNew: false, onActivity: {}, save: { _ in }, remove: {})
             })
+        case "settings-school", "settings-school-full", "settings-school-new-full":
+            let isNew = name.contains("new")
+            return AnyView(NavigationStack {
+                SchoolTimetableEditor(
+                    timetable: isNew ? nil : Self.timetable, today: CountdownDay(year: 2026, month: 12, day: 23),
+                    save: { _ in true }, remove: isNew ? nil : {}
+                )
+            })
         case "settings-family":
             return AnyView(NavigationStack {
                 FamilySettings(
@@ -88,7 +120,7 @@ struct SettingsSnapshotTests {
                 MemberEditor(
                     member: FamilySample.mila, isNew: false,
                     calendars: calendars, toDo: toDo, people: people, signedIn: false,
-                    onActivity: {}, save: { _ in }, remove: {}
+                    panel: panel, onActivity: {}, save: { _ in }, remove: {}
                 )
             })
         case "settings-member-standard-list-full":
@@ -98,7 +130,7 @@ struct SettingsSnapshotTests {
                 MemberEditor(
                     member: FamilySample.dad, isNew: false,
                     calendars: calendars, toDo: toDo, people: people, signedIn: false,
-                    onActivity: {}, save: { _ in }, remove: {}
+                    panel: panel, onActivity: {}, save: { _ in }, remove: {}
                 )
             })
         case "settings-member-person-full":
@@ -110,7 +142,7 @@ struct SettingsSnapshotTests {
                 MemberEditor(
                     member: mila, isNew: false,
                     calendars: calendars, toDo: toDo, people: people, signedIn: true,
-                    onActivity: {}, save: { _ in }, remove: {}
+                    panel: panel, onActivity: {}, save: { _ in }, remove: {}
                 )
             })
         default:
