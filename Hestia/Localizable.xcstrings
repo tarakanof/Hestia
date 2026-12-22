@@ -3447,16 +3447,6 @@
         }
       }
     },
-    "since %@, until %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "с %1$@ до %2$@"
-          }
-        }
-      }
-    },
     "Slate" : {
       "localizations" : {
         "ru" : {

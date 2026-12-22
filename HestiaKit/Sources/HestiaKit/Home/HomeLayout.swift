@@ -21,37 +21,6 @@ public enum HomeLead: Equatable, Sendable {
     case later(at: Date)
 }
 
-/// The day timeline inside Home's event card: the hours from 3 to 21, the
-/// day's timed events as pills and now as a mark. Positions run from 0 (3:00)
-/// to 1 (21:00).
-public struct HomeTimeline: Equatable, Sendable {
-    public static let firstHour = 3
-    public static let lastHour = 21
-
-    public struct Pill: Equatable, Identifiable, Sendable {
-        public var id: String
-        public var start: Double
-        public var end: Double
-        /// Overlapping events sit on separate rows, from 0.
-        public var lane: Int
-        public var isOver: Bool
-    }
-
-    public struct Tick: Equatable, Sendable {
-        public var hour: Int
-        public var position: Double
-        /// Too close to now: NOW's label takes its place.
-        public var isHidden: Bool
-    }
-
-    public var pills: [Pill]
-    /// Rows the pills need, at least 1.
-    public var lanes: Int
-    /// Nil on another day, or before 3:00 and after 21:00.
-    public var now: Double?
-    public var ticks: [Tick]
-}
-
 /// One column of Home's hourly strip: a few hours in one.
 public struct HomeHourColumn: Equatable, Sendable {
     public var date: Date
@@ -68,8 +37,34 @@ public enum HomeTemperatureTone: Sendable {
     case warm, cool
 }
 
+/// Home's two columns under the header. No side column when it has nothing.
+public struct HomeColumnWidths: Equatable, Sendable {
+    public var agenda: Double
+    public var side: Double?
+
+    public init(agenda: Double, side: Double?) {
+        self.agenda = agenda
+        self.side = side
+    }
+}
+
 /// Layout logic for Frame's Home page (Active's Today and Glance).
 public enum HomeLayout {
+    // MARK: The page
+
+    /// The header's share of the screen (#105).
+    public static func headerHeight(screen: Double) -> Double {
+        (screen * 0.21).rounded()
+    }
+
+    /// The agenda and the side column, about 60:40. With nothing for the side
+    /// there is no column.
+    public static func columnWidths(total: Double, spacing: Double, hasSide: Bool) -> HomeColumnWidths {
+        guard hasSide else { return HomeColumnWidths(agenda: total, side: nil) }
+        let agenda = ((total - spacing) * 0.6).rounded()
+        return HomeColumnWidths(agenda: agenda, side: total - spacing - agenda)
+    }
+
     // MARK: Short lists
 
     /// `day` cut to `limit` rows, all-day events first: finished events give
@@ -151,60 +146,6 @@ public enum HomeLayout {
             return HomeDuration(hours: minutes / 60, minutes: minutes % 60)
         }
         return HomeDuration(hours: Int((Double(minutes) / 60).rounded()), minutes: 0)
-    }
-
-    // MARK: The day timeline
-
-    /// A pill is drawn at least this wide (half an hour), so short events
-    /// close together take separate rows.
-    static let shortestPill = 0.5 / Double(HomeTimeline.lastHour - HomeTimeline.firstHour)
-    static let maxLanes = 3
-    /// An hour's label this close to now (in hours) gives way to NOW.
-    static let nowLabelRoom = 2.0
-
-    public static func timeline(_ day: AgendaDay, now: Date, calendar: Calendar) -> HomeTimeline {
-        let first = calendar.date(bySettingHour: HomeTimeline.firstHour, minute: 0, second: 0, of: day.day)!
-        let last = calendar.date(bySettingHour: HomeTimeline.lastHour, minute: 0, second: 0, of: day.day)!
-        let span = last.timeIntervalSince(first)
-        func position(_ date: Date) -> Double { date.timeIntervalSince(first) / span }
-
-        var laneEnds: [Double] = []
-        var pills: [HomeTimeline.Pill] = []
-        for entry in day.timed where entry.event.end > first && entry.event.start < last {
-            let start = max(0, position(entry.event.start))
-            let end = min(1, position(entry.event.end))
-            let reach = max(end, start + shortestPill)
-            let lane: Int
-            if let free = laneEnds.firstIndex(where: { $0 <= start }) {
-                lane = free
-            } else if laneEnds.count < maxLanes {
-                lane = laneEnds.count
-                laneEnds.append(0)
-            } else {
-                // Every row is taken: the one that frees up first.
-                lane = laneEnds.indices.min { laneEnds[$0] < laneEnds[$1] }!
-            }
-            laneEnds[lane] = reach
-            pills.append(.init(id: entry.id, start: start, end: end, lane: lane, isOver: entry.isOver))
-        }
-
-        let nowPosition: Double? = calendar.isDate(now, inSameDayAs: day.day) && now >= first && now <= last
-            ? position(now) : nil
-        let hours = Double(HomeTimeline.lastHour - HomeTimeline.firstHour)
-        let ticks = stride(from: HomeTimeline.firstHour, through: HomeTimeline.lastHour, by: 3).map { hour in
-            let at = Double(hour - HomeTimeline.firstHour) / hours
-            let hidden = nowPosition.map { abs($0 - at) * hours < nowLabelRoom } ?? false
-            return HomeTimeline.Tick(hour: hour, position: at, isHidden: hidden)
-        }
-        return HomeTimeline(pills: pills, lanes: max(1, laneEnds.count), now: nowPosition, ticks: ticks)
-    }
-
-    /// The featured event's card draws today's hours whatever day the event is
-    /// on, so another day's event never sits on a bar that reads as today (#79).
-    public static func cardTimeline(_ days: [AgendaDay], now: Date, calendar: Calendar) -> HomeTimeline {
-        let today = days.first { calendar.isDate($0.day, inSameDayAs: now) }
-            ?? Agenda.days([], now: now, count: 1, calendar: calendar)[0]
-        return timeline(today, now: now, calendar: calendar)
     }
 
     // MARK: The coming days

@@ -1,43 +1,87 @@
 import HestiaKit
 import SwiftUI
 
-/// The Frame theme (design note "Look and themes"): warm paper, ink, thick
-/// rules, narrow heavy numbers and serif text. System fonts stand in for
-/// Archivo and Instrument Serif until they are bundled.
+/// The Frame theme (design note "Frame Home"): a newspaper page in warm
+/// paper, dark ink and teal actions, with Oswald figures, Bitter headings and
+/// Golos Text for everything else, all bundled (`Hestia/Fonts`).
 enum Frame {
-    static let paper = Color(red: 0.949, green: 0.933, blue: 0.902)  // #F2EEE6
-    static let card = Color(red: 0.984, green: 0.980, blue: 0.965)  // #FBFAF6
-    static let fill = Color(red: 0.914, green: 0.890, blue: 0.847)  // #E9E3D8
-    static let ink = Color(red: 0.078, green: 0.078, blue: 0.078)  // #141414
-    static let mute = Color(red: 0.549, green: 0.529, blue: 0.494)  // #8C877E
+    static let paper = Color(red: 0.969, green: 0.957, blue: 0.922)  // #F7F4EB
+    static let card = Color(red: 1.000, green: 0.992, blue: 0.973)  // #FFFDF8
+    static let fill = Color(red: 0.914, green: 0.898, blue: 0.855)  // #E9E5DA
+    static let ink = Color(red: 0.098, green: 0.212, blue: 0.251)  // #193640
+    static let mute = Color(red: 0.322, green: 0.408, blue: 0.416)  // #52686A
+    static let teal = Color(red: 0.090, green: 0.369, blue: 0.322)  // #175E52
+    static let rule = Color(red: 0.871, green: 0.875, blue: 0.839)  // #DEDFD6
+    /// The top of the header's fade into the paper, until the city lands (#115).
+    static let sky = Color(red: 0.804, green: 0.871, blue: 0.906)  // #CDDEE7
     static let lit = Color(red: 0.984, green: 0.855, blue: 0.635)  // #FBDAA2
-    static let alert = Color(red: 0.878, green: 0.192, blue: 0.169)  // #E0312B
-    /// The Today card with nothing left today.
-    static let deep = Color(red: 0.188, green: 0.149, blue: 0.420)  // #30266B
-    /// The right column's live cards (Home Assistant's messages), their
-    /// raised buttons, rules and icon discs (#94).
-    static let navy = Color(red: 0.118, green: 0.035, blue: 0.357)  // #1E095B
-    static let navyRaised = Color(red: 0.259, green: 0.188, blue: 0.459)  // #423075
-    static let navyLine = Color(red: 0.337, green: 0.267, blue: 0.541)  // #56448A
-    static let lavender = Color(red: 0.847, green: 0.808, blue: 0.969)  // #D8CEF7
+    static let alert = Color(red: 0.804, green: 0.239, blue: 0.149)  // #CD3D26
 
-    /// Narrow heavy numbers (clock, temperatures).
-    static func number(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .heavy).width(.compressed).monospacedDigit()
+    /// The bundled faces, by PostScript name. Bitter is one variable file and
+    /// these are its named instances.
+    enum Face: String, CaseIterable {
+        case figures = "Oswald-SemiBold"
+        case heading = "Bitter-Bold"
+        case serif = "Bitter-Medium"
+        case textRegular = "GolosText-Regular"
+        case textMedium = "GolosText-Medium"
+        case textSemibold = "GolosText-SemiBold"
+        case textBold = "GolosText-Bold"
+
+        func font(_ size: CGFloat) -> Font { .custom(rawValue, fixedSize: size) }
     }
 
-    /// Dates, headings and notes.
+    /// Condensed figures (clock, temperatures).
+    static func number(_ size: CGFloat) -> Font {
+        Face.figures.font(size)
+    }
+
+    /// Section and date headings.
+    static func heading(_ size: CGFloat) -> Font {
+        Face.heading.font(size)
+    }
+
+    /// Dates, titles and the weather note.
     static func serif(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .regular, design: .serif)
+        Face.serif.font(size)
     }
 
     /// Small uppercase labels.
     static func caps(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .heavy)
+        Face.textBold.font(size)
     }
 
     static func text(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight)
+        let face: Face = switch weight {
+        case .ultraLight, .thin, .light, .regular: .textRegular
+        case .medium: .textMedium
+        case .semibold: .textSemibold
+        default: .textBold
+        }
+        return face.font(size)
+    }
+
+    /// `time` with every digit a zero, Oswald's widest: the room a clock keeps,
+    /// as the face has no tabular figures.
+    static func clockTemplate(_ time: String) -> String {
+        String(time.map { $0.isNumber ? "0" : $0 })
+    }
+}
+
+/// A big clock that keeps one width, whatever its digits.
+struct FrameClock: View {
+    let time: String
+    let size: CGFloat
+
+    var body: some View {
+        Text(verbatim: Frame.clockTemplate(time))
+            .hidden()
+            .overlay(alignment: .leading) { Text(verbatim: time).rollingDigits(time) }
+            .font(Frame.number(size))
+            .monospacedDigit()
+            .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: time))
     }
 }
 

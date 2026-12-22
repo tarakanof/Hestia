@@ -157,13 +157,14 @@ extension WeatherNote {
     }
 }
 
-/// The serif note, right-aligned: "Coat, umbrella." in italic over "Rain from
-/// 18:00.". One size for all its lines, the largest at which each fits on one;
+/// The serif note, right-aligned unless told otherwise: "Coat, umbrella." in
+/// italic over "Rain from 18:00.". One size for all its lines, the largest at which each fits on one;
 /// where none does (Home's header beside the rail) they run on as one small
 /// paragraph, so no time or advice is cut.
 struct WeatherNoteView: View {
     let note: WeatherNote
     var size: CGFloat = 46
+    var alignment: HorizontalAlignment = .trailing
 
     var body: some View {
         let lines = note.lines
@@ -173,11 +174,11 @@ struct WeatherNoteView: View {
             block(lines, size: size * 0.7)
             paragraph(lines, size: size * 0.62)
         }
-        .multilineTextAlignment(.trailing)
+        .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
     }
 
     private func block(_ lines: [String], size: CGFloat) -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        VStack(alignment: alignment, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(line)
                     .font(index == 0 && lines.count > 1 ? Frame.serif(size).italic() : Frame.serif(size))

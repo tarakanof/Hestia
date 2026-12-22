@@ -2,8 +2,7 @@ import HestiaKit
 import SwiftUI
 
 /// Home Assistant's messages on Frame's Home, newest first, each until someone
-/// taps Done (#90): one navy card with a row per message, as the source shows
-/// its appliances (#94). A new one slides in from the top; Done fades it away.
+/// taps Done (#90): one card with a row per message. A new one slides in from the top; Done fades it away.
 /// `GlanceContent` animates the changes, so the first row and the last glide too.
 struct HomeMessages: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -12,6 +11,8 @@ struct HomeMessages: View {
     let shown: Int
     let now: Date
     let calendar: Calendar
+    /// The card takes the height it is offered, to end level with the agenda.
+    var fills = false
     let dismiss: (UUID) -> Void
 
     var body: some View {
@@ -19,7 +20,7 @@ struct HomeMessages: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, message in
                 VStack(spacing: 0) {
-                    if index > 0 { Rectangle().fill(Frame.navyLine).frame(height: 1) }
+                    if index > 0 { Rectangle().fill(Frame.rule).frame(height: 1) }
                     HomeMessageCard(message: message, now: now, calendar: calendar) { dismiss(message.id) }
                 }
                 .transition(.asymmetric(
@@ -30,18 +31,19 @@ struct HomeMessages: View {
             if messages.count > shown {
                 Text("More messages: \(messages.count - shown)")
                     .font(Frame.text(13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundColor(Frame.mute)
                     .padding(.top, 2)
                     .padding(.bottom, 10)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
-        .background(Frame.navy, in: RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
+        .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
-/// One message: a bell in a lavender disc, the title, the text and the time,
+/// One message: a bell in a warm disc, the title, the text and the time,
 /// and Done. The pill is the source's size; it takes touches 60 pt around, a
 /// child's target.
 struct HomeMessageCard: View {
@@ -57,9 +59,9 @@ struct HomeMessageCard: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "bell.fill")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(Frame.navy)
+                .foregroundColor(Frame.ink)
                 .frame(width: 36, height: 36)
-                .background(Frame.lavender, in: Circle())
+                .background(Frame.lit, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: message.title ?? message.message)
@@ -83,7 +85,8 @@ struct HomeMessageCard: View {
                     .font(Frame.text(14, weight: .heavy))
                     .padding(.horizontal, 18)
                     .frame(height: 60 - 2 * Self.reach)
-                    .background(Frame.navyRaised, in: Capsule())
+                    .foregroundColor(.white)
+                    .background(Frame.teal, in: Capsule())
                     .padding(Self.reach)
                     .contentShape(Rectangle())
                     // On Glance the waking touch takes it: Active replaces
@@ -96,7 +99,7 @@ struct HomeMessageCard: View {
             .buttonStyle(.plain)
         }
         .padding(.vertical, 12)
-        .foregroundColor(.white)
+        .foregroundColor(Frame.ink)
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Done"), done)
     }

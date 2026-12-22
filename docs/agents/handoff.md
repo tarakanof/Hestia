@@ -3,11 +3,32 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home as a newspaper page (#105)
+
+- Summary: Frame's Home (Glance and Active's Today) is the newspaper page of
+  #104: a header fading from sky to paper (clock, weather, members), the date
+  once on its lower edge, a twelve-hour strip, and the agenda beside a side
+  column that exists only with content. The Today card and its 3–21 timeline
+  are gone: the current or next event is a lit agenda row. Frame's theme, on
+  every one of its screens, uses bundled Oswald, Bitter and Golos Text and the
+  new paper, ink and teal. The city scene (#115), right rail (#106), date
+  browsing (#107) and school content are later tickets.
+- Files changed: `Frame.swift`, `GlanceScreen.swift`, `HomeParts.swift`, the
+  side cards, `HomeLayout`, `Hestia/Fonts/`, `Config/Hestia-Info.plist`,
+  `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`, tests.
+- Tests run: `./scripts/check.sh` green; RU and EN snapshots at 1024 × 768 and
+  1194 × 834 with synthetic data.
+- Risks: not seen on the wall iPad (iPadOS 16; there is no iOS 16 simulator
+  here). The launch log line `frame fonts: all registered` confirms the faces.
+- Next action: the next unblocked ticket of #104.
+- Follow-ups: #118's wall-iPad checks cover this page.
+- Docs updated: `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`, this handoff.
+
 ## Frame Home design ready for implementation ([#104](https://github.com/tarakanof/Hestia/issues/104))
 
 - Summary: the approved target for Frame Home covers the illustrated header,
   person selection, rotating school weeks, linked forecast and agenda, and
-  calendar coverage. This is planned work. The shipped layout is still #94.
+  calendar coverage. Its layout slice (#105, above) has shipped.
 - Files changed: this handoff and the private design note. Local references
   under `~/Obsidian/Personal/Hestia/Specs/` are
   `2026-12-22-frame-home-design.md` and

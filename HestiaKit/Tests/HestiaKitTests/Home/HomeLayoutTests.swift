@@ -45,110 +45,6 @@ struct HomeLeadTests {
     }
 }
 
-struct HomeTimelineTests {
-    private func today(_ events: [CalendarEvent], now: Date) -> AgendaDay {
-        Agenda.days(events, now: now, count: 1, calendar: utc)[0]
-    }
-
-    @Test func placesEventsAndNowOnTheHoursFromThreeToTwentyOne() {
-        let day = today([event("Dentist", at(9), at(12)), event("Carving", at(16), at(18))], now: at(17, 40))
-
-        let line = HomeLayout.timeline(day, now: at(17, 40), calendar: utc)
-
-        #expect(line.pills.map(\.id) == ["Dentist", "Carving"])
-        #expect(line.pills[0].start == 6.0 / 18)
-        #expect(line.pills[0].end == 9.0 / 18)
-        #expect(line.pills[0].isOver)
-        #expect(!line.pills[1].isOver)
-        #expect(close(line.now, (14.0 + 40.0 / 60) / 18))
-        #expect(line.lanes == 1)
-    }
-
-    @Test func clipsEventsToTheWindowAndDropsThoseOutside() {
-        let day = today([
-            event("Early swim", at(2), at(4)),
-            event("Night out", at(20), at(2, day: 1)),
-            event("Way too early", at(0, 30), at(2, 30)),
-            event("All day", at(0), at(0, day: 1), allDay: true),
-        ], now: at(10))
-
-        let line = HomeLayout.timeline(day, now: at(10), calendar: utc)
-
-        #expect(line.pills.map(\.id) == ["Early swim", "Night out"])
-        #expect(line.pills[0].start == 0)
-        #expect(line.pills[1].end == 1)
-    }
-
-    @Test func overlappingEventsTakeLanesUpToThree() {
-        let day = today([
-            event("Football", at(18), at(19)),
-            event("Parents", at(18, 30), at(19, 30)),
-            event("Choir", at(18, 45), at(20, 15)),
-            event("Late", at(19), at(20)),
-            event("After", at(20, 30), at(21)),
-        ], now: at(9))
-
-        let line = HomeLayout.timeline(day, now: at(9), calendar: utc)
-
-        #expect(line.lanes == 3)
-        #expect(line.pills.map(\.lane) == [0, 1, 2, 0, 0])
-    }
-
-    @Test func aShortEventStillTakesRoomForItsPill() {
-        // Ten minutes apart, but each pill is drawn at least half an hour wide.
-        let day = today([event("Call", at(9), at(9, 5)), event("Call 2", at(9, 15), at(9, 20))], now: at(8))
-
-        let line = HomeLayout.timeline(day, now: at(8), calendar: utc)
-
-        #expect(line.pills.map(\.lane) == [0, 1])
-    }
-
-    @Test func nowIsLeftOutOnAnotherDayOrOutsideTheWindow() {
-        let tomorrow = Agenda.days([], from: at(0, day: 1), count: 1, now: at(14), calendar: utc)[0]
-        #expect(HomeLayout.timeline(tomorrow, now: at(14), calendar: utc).now == nil)
-        #expect(HomeLayout.timeline(today([], now: at(22)), now: at(22), calendar: utc).now == nil)
-        #expect(HomeLayout.timeline(today([], now: at(2)), now: at(2), calendar: utc).now == nil)
-    }
-
-    @Test func hoursNearNowGiveWayToItsLabel() {
-        let line = HomeLayout.timeline(today([], now: at(17, 40)), now: at(17, 40), calendar: utc)
-
-        #expect(line.ticks.map(\.hour) == [3, 6, 9, 12, 15, 18, 21])
-        #expect(line.ticks.filter(\.isHidden).map(\.hour) == [18])
-        #expect(line.ticks[1].position == 3.0 / 18)
-    }
-}
-
-struct HomeCardTimelineTests {
-    private func days(_ events: [CalendarEvent], now: Date) -> [AgendaDay] {
-        Agenda.days(events, now: now, count: 2, calendar: utc)
-    }
-
-    @Test func marksOnlyTodaysEvents() {
-        let swim = event("Swimming", at(16, 30), at(17, 30))
-        let capoeira = event("Capoeira", at(19, day: 1), at(20, day: 1))
-
-        let today = HomeLayout.cardTimeline(days([swim, capoeira], now: at(14)), now: at(14), calendar: utc)
-        #expect(today.pills.map(\.id) == ["Swimming"])
-
-        let dentist = event("Dentist", at(9), at(10))
-        let tomorrow = HomeLayout.cardTimeline(days([dentist, capoeira], now: at(14)), now: at(14), calendar: utc)
-        #expect(tomorrow.pills.map(\.id) == ["Dentist"])
-        #expect(close(tomorrow.now, 11.0 / 18))
-    }
-
-    @Test func drawsAnEmptyTodayWithoutItsDay() {
-        let tomorrow = Agenda.days(
-            [event("Capoeira", at(19, day: 1), at(20, day: 1))], from: at(0, day: 1), count: 1, now: at(14), calendar: utc
-        )
-
-        let line = HomeLayout.cardTimeline(tomorrow, now: at(14), calendar: utc)
-
-        #expect(line.pills.isEmpty)
-        #expect(close(line.now, 11.0 / 18))
-    }
-}
-
 struct HomeHoursTests {
     private func hour(_ h: Int, _ temperature: Double, _ condition: WeatherCondition = .cloudy, chance: Double? = nil) -> HourForecast {
         HourForecast(date: at(h), temperature: temperature, condition: condition, precipitationChance: chance)
@@ -342,5 +238,22 @@ struct HomeTodayCardTests {
         dinner.isDimmed = true
         #expect(HomeLayout.today(Agenda.days([dinner, swim], now: at(12), count: 1, calendar: utc))?.title == "Swimming")
         #expect(HomeLayout.today(Agenda.days([dinner], now: at(12), count: 1, calendar: utc))?.title == "Dinner")
+    }
+}
+
+struct HomePageLayoutTests {
+    @Test func theHeaderIsAboutAFifthOfTheScreen() {
+        #expect(HomeLayout.headerHeight(screen: 768) == 161)
+        #expect(HomeLayout.headerHeight(screen: 1024) == 215)
+    }
+
+    @Test func theAgendaTakesSixTenthsAndTheSideTheRest() {
+        let columns = HomeLayout.columnWidths(total: 1014, spacing: 14, hasSide: true)
+        #expect(columns == HomeColumnWidths(agenda: 600, side: 400))
+        #expect(columns.agenda + 14 + columns.side! == 1014)
+    }
+
+    @Test func withNothingForTheSideTheAgendaTakesTheWholeWidth() {
+        #expect(HomeLayout.columnWidths(total: 1014, spacing: 14, hasSide: false) == HomeColumnWidths(agenda: 1014, side: nil))
     }
 }

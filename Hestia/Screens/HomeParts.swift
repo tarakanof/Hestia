@@ -6,55 +6,54 @@ import SwiftUI
 
 // MARK: Weather
 
-/// The temperature with the condition and "High · Low", "Feels", the serif
-/// note on the right, and the next twelve hours under them.
+/// The header's middle: the temperature, then the advice big with the
+/// condition, "High · Low", "Feels" and the source's credit under it.
 struct HomeWeather: View {
     let report: WeatherReport
     let now: Date
     let age: WeatherRefresh.Age?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .top, spacing: 12) {
-                // Smaller than the clock and toned by the weather, so the two
-                // don't read as one number (#84).
-                Text(degrees(report.now.temperature))
-                    .font(Frame.number(78))
-                    .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
-                        ? Frame.warmNumber : Frame.coldNumber)
-                    .lineLimit(1)
-                    .fixedSize()
-                VStack(alignment: .leading, spacing: 2) {
-                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 13)
-                        .foregroundColor(Frame.ink)
-                    Text(highLowText(today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: nil))
-                        .font(Frame.text(14, weight: .regular))
-                    if let feels = report.now.feelsLike {
-                        Text("Feels \(degrees(feels))").font(Frame.text(12, weight: .regular))
-                    }
-                    WeatherAgeMark(age: age, size: 11)
-                }
-                .foregroundColor(Frame.mute)
+        HStack(alignment: .top, spacing: 14) {
+            // Toned by the weather, so it doesn't read as a second clock (#84).
+            Text(degrees(report.now.temperature))
+                .font(Frame.number(46))
+                .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
+                    ? Frame.warmNumber : Frame.coldNumber)
                 .lineLimit(1)
-                // Shrinks, then cuts, when the People column leaves it little
-                // room (a long condition in Russian beside the rail).
-                .minimumScaleFactor(0.7)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    WeatherNoteView(note: WeatherNote(report, now: now), size: 23)
-                    // The source's credit goes wherever its data shows.
-                    WeatherAttributionView(report: report, size: 9)
+                .fixedSize()
+            VStack(alignment: .leading, spacing: 3) {
+                WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
+                HStack(spacing: 10) {
+                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 11)
+                    Text(highLowText(
+                        today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
+                    ))
+                    .font(Frame.text(13, weight: .regular))
                 }
-                .padding(.top, 4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                HStack(spacing: 10) {
+                    WeatherAgeMark(age: age, size: 11)
+                    // The source's credit goes wherever its data shows.
+                    WeatherAttributionView(report: report, tint: Frame.ink, size: 10)
+                }
             }
-            HomeHourStrip(columns: HomeLayout.columns(report.hours(from: now, count: 12), step: 2, count: 6))
         }
     }
 }
 
-/// Every other hour: time, sky and temperature, rain columns tinted with
+/// The forecast across the page, under the date.
+struct HomeForecast: View {
+    let report: WeatherReport
+    let now: Date
+
+    var body: some View {
+        HomeHourStrip(columns: HomeLayout.columns(report.hours(from: now, count: 12), step: 1, count: 12))
+    }
+}
+
+/// Each column: the hour, sky and temperature, rain columns tinted with
 /// their chance, and a thin temperature curve over a faint fill behind.
 struct HomeHourStrip: View {
     let columns: [HomeHourColumn]
@@ -63,12 +62,12 @@ struct HomeHourStrip: View {
         HStack(spacing: 4) {
             ForEach(columns, id: \.date) { column in
                 VStack(spacing: 1) {
-                    Text(hourText(column.date)).font(Frame.caps(10)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(hourText(column.date)).font(Frame.caps(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: column.condition.symbol(daylight: column.isDaylight))
                         .font(.system(size: 14))
                         .foregroundColor(column.isWet ? Frame.rain : Frame.ink)
                         .frame(height: 18)
-                    Text(degrees(column.temperature)).font(Frame.caps(12))
+                    Text(degrees(column.temperature)).font(Frame.number(19)).lineLimit(1)
                     Text(verbatim: column.isWet ? column.precipitationChance.map(percent) ?? " " : " ")
                         .font(Frame.text(9.5, weight: .bold))
                         .foregroundColor(Frame.rain)
@@ -151,246 +150,11 @@ struct PersonDisc: View {
     }
 }
 
-// MARK: The featured event
-
-/// The current or next event, big in its colour: how long is left or how
-/// soon it starts, the title, whose it is and when, an all-day event of the
-/// day as a tag, and today's timeline.
-struct HomeEventCard: View {
-    let event: CalendarEvent
-    let now: Date
-    let calendar: Calendar
-    let family: Family
-    /// The day the event is on (today, unless nothing is left today).
-    let day: AgendaDay
-    /// Today first, then the coming days: the timeline is today's.
-    let days: [AgendaDay]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .top, spacing: 12) {
-                Text(Self.lead(event, now: now, calendar: calendar))
-                    .font(Frame.serif(20))
-                    .opacity(0.92)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    // The all-day tag gives way first.
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
-                if let allDay = day.allDay.first {
-                    AllDayTag(title: allDay.title, more: day.allDay.count - 1)
-                }
-            }
-            Text(event.title)
-                .font(Frame.serif(36).italic())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(detailText)
-                .font(Frame.text(14, weight: .medium))
-                .opacity(0.92)
-                .lineLimit(1)
-            HomeTimelineView(
-                timeline: HomeLayout.cardTimeline(days, now: now, calendar: calendar),
-                featured: event.id, tint: .white
-            )
-            .padding(.top, 10)
-        }
-        .foregroundColor(.white)
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(event.color.color, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    /// "Now, 20 min left", "In 40 min", "Tomorrow, 12:00", or the weekday and time.
-    static func lead(_ event: CalendarEvent, now: Date, calendar: Calendar) -> String {
-        switch HomeLayout.lead(event, now: now, calendar: calendar) {
-        case .now(let left): String(localized: "Now, \(left.text) left", bundle: .app, locale: .app)
-        case .soon(let wait): String(localized: "In \(wait.text)", bundle: .app, locale: .app)
-        case .tomorrow(let at): String(localized: "Tomorrow, \(at.formatted(Self.time))", bundle: .app, locale: .app)
-        case .later(let at): at.formatted(.appDateTime.weekday(.wide).hour().minute()).capitalizedFirst
-        }
-    }
-
-    /// "Everyone · since 16:00, until 18:00", or "Mila · 16:30–17:30".
-    private var detailText: String {
-        let who = family.whose(event).name
-        let (start, end) = (shown(event.start), shown(event.end))
-        let when = event.start <= now
-            ? String(localized: "since \(start), until \(end)", bundle: .app, locale: .app)
-            : "\(start)–\(end)"
-        return who.isEmpty ? when : "\(who) · \(when)"
-    }
-
-    /// A time on the card's day, or with its weekday when on another (an
-    /// overnight event).
-    private func shown(_ date: Date) -> String {
-        calendar.isDate(date, inSameDayAs: day.day)
-            ? date.formatted(Self.time)
-            : date.formatted(.appDateTime.weekday(.abbreviated).hour().minute())
-    }
-
-    static var time: Date.FormatStyle { Date.FormatStyle.appDateTime.hour().minute() }
-}
-
-/// Nothing left today: still today's card, in a deep colour, saying so (or
-/// that plans may be missing), with what comes next and today's hours.
-struct HomeFreeCard: View {
-    let today: AgendaDay
-    let days: [AgendaDay]
-    /// The next event, whenever it is.
-    let next: CalendarEvent?
-    let now: Date
-    let calendar: Calendar
-    var coverage = ScheduleCoverage.confirmed
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            headline
-                .font(Frame.serif(34).italic())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            if case .allDay(_, let more) = HomeLayout.free(days) {
-                HStack(spacing: 6) {
-                    Text("ALL DAY")
-                    if more > 0 { Text(verbatim: "+\(more)") }
-                }
-                .font(Frame.text(12, weight: .bold))
-                .tracking(1.2)
-                .opacity(0.85)
-            }
-            if let next {
-                Text(verbatim: HomeEventCard.lead(next, now: now, calendar: calendar) + " · " + next.title)
-                    .font(Frame.text(14, weight: .medium))
-                    .opacity(0.85)
-                    .lineLimit(1)
-            }
-            HomeTimelineView(
-                timeline: HomeLayout.timeline(today, now: now, calendar: calendar),
-                featured: nil, tint: .white
-            )
-            .padding(.top, 10)
-        }
-        .foregroundColor(.white)
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Frame.deep, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    /// Today's all-day event when it has one, so the card never says
-    /// nothing is planned above a birthday in the list.
-    private var headline: Text {
-        switch HomeLayout.free(days) {
-        case .allDay(let title, _): return Text(verbatim: title)
-        case .done:
-            return Text(CoverageText.empty(coverage, free: String(localized: "Nothing more today", bundle: .app, locale: .app)))
-        case .empty:
-            return Text(CoverageText.empty(coverage, free: String(localized: "Nothing planned today", bundle: .app, locale: .app)))
-        }
-    }
-}
-
-/// An all-day event of the day, as an outlined tag: "○ Recycling day +1".
-private struct AllDayTag: View {
-    let title: String
-    let more: Int
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Circle().strokeBorder(lineWidth: 2).frame(width: 11, height: 11)
-            Text(title).font(Frame.text(12)).lineLimit(1)
-            if more > 0 {
-                Text(verbatim: "+\(more)").font(Frame.text(12, weight: .semibold)).opacity(0.8)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Color.white.opacity(0.2), in: Capsule())
-        .frame(maxWidth: 260, alignment: .trailing)
-    }
-}
-
-/// The hours from 3 to 21 on a faint track: the day's events as pills (the
-/// featured one filled), NOW as a line, and the hours under it.
-struct HomeTimelineView: View {
-    let timeline: HomeTimeline
-    let featured: String?
-    let tint: Color
-
-    /// Room at each end, so the first and last hours' labels fit.
-    private let inset: CGFloat = 14
-    /// Pills thin out a little when events overlap.
-    private var laneHeight: CGFloat { timeline.lanes == 1 ? 18 : timeline.lanes == 2 ? 14 : 11 }
-    private var height: CGFloat { CGFloat(timeline.lanes) * laneHeight + 6 }
-
-    var body: some View {
-        VStack(spacing: 4) {
-            GeometryReader { geometry in
-                let width = geometry.size.width - 2 * inset
-                ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 13).fill(tint.opacity(0.14))
-                    ForEach(timeline.pills) { pill in
-                        let x = inset + CGFloat(pill.start) * width
-                        let w = max(CGFloat(pill.end - pill.start) * width, 26)
-                        pillShape(pill, height: laneHeight - 2)
-                            .frame(width: w, height: laneHeight - 2)
-                            .offset(x: x, y: 3 + CGFloat(pill.lane) * laneHeight + 1)
-                    }
-                    if let now = timeline.now {
-                        Capsule()
-                            .fill(tint)
-                            .frame(width: 3, height: height + 6)
-                            .offset(x: inset + CGFloat(now) * width - 1.5, y: -3)
-                    }
-                }
-            }
-            .frame(height: height)
-
-            GeometryReader { geometry in
-                let width = geometry.size.width - 2 * inset
-                ZStack(alignment: .topLeading) {
-                    ForEach(timeline.ticks.filter { !$0.isHidden }, id: \.hour) { tick in
-                        Text(verbatim: "\(tick.hour)")
-                            .font(Frame.caps(10))
-                            .opacity(0.75)
-                            .fixedSize()
-                            .position(x: inset + CGFloat(tick.position) * width, y: 8)
-                    }
-                    if let now = timeline.now {
-                        Text("NOW")
-                            .font(Frame.caps(10))
-                            .tracking(0.6)
-                            .fixedSize()
-                            .position(x: inset + CGFloat(now) * width, y: 8)
-                    }
-                }
-            }
-            .frame(height: 14)
-        }
-        .foregroundColor(tint)
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private func pillShape(_ pill: HomeTimeline.Pill, height: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: height / 2)
-        if pill.id == featured {
-            shape.fill(tint)
-        } else {
-            shape.fill(tint.opacity(0.12))
-                .overlay(shape.strokeBorder(tint, lineWidth: 2))
-                .opacity(pill.isOver ? 0.45 : 1)
-        }
-    }
-}
-
 // MARK: The coming days
 
-/// Home's one scroll (#91): the lead (the Today card), then what is left of
-/// today, tomorrow and the days after with events, each under its caps label and a
-/// thick rule. Runs to the foot of the page and scrolls when it runs over.
+/// The agenda's one scroll (#91): what opens it (calendars off, or today done),
+/// then what is left of today, tomorrow and the days after with events, each
+/// under its heading and a rule. Fills its card and scrolls when it runs over.
 struct HomeDayList<Lead: View>: View {
     @Environment(\.calendarScrolls) private var scrolls
     /// Today first.
@@ -398,7 +162,7 @@ struct HomeDayList<Lead: View>: View {
     let now: Date
     let calendar: Calendar
     let family: Family
-    /// What opens the scroll and leaves with it: the Today card (#91).
+    /// What opens the scroll and leaves with it.
     @ViewBuilder var lead: Lead
 
     var body: some View {
@@ -429,26 +193,28 @@ struct HomeDayList<Lead: View>: View {
         .mask(
             VStack(spacing: 0) {
                 Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16)
             }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var rows: some View {
-        // A day with nothing (today included: the Today card says so) is left out.
+        // A day with nothing (today included: the lead says so) is left out.
         let shown = HomeLayout.ahead(days).filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
+        // What is on now, or next today, is marked and says how soon.
+        let featured = HomeLayout.today(days)?.id
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
-                header(day).padding(.top, index == 0 ? 0 : 18)
-                events(day)
+                header(day).padding(.top, index == 0 ? 0 : 16)
+                events(day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// TODAY, TOMORROW, then the weekday, with the date in serif beside it.
-    /// Today needs no date: it is under the clock (#84).
+    /// Today, Tomorrow, then the weekday, with the date beside it. Today needs
+    /// no date: it is in the page's date row (#84).
     private func header(_ day: AgendaDay) -> some View {
         let isToday = calendar.isDate(day.day, inSameDayAs: now)
         let label: String
@@ -457,37 +223,39 @@ struct HomeDayList<Lead: View>: View {
         } else if calendar.isDate(day.day, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now) ?? now) {
             label = String(localized: "Tomorrow", bundle: .app, locale: .app)
         } else {
-            label = day.day.formatted(.appDateTime.weekday(.wide))
+            label = day.day.formatted(.appDateTime.weekday(.wide)).capitalizedFirst
         }
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(label.uppercased()).font(Frame.caps(12.5)).tracking(1.2)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(label).font(Frame.heading(isToday ? 25 : 21))
                 if !isToday {
                     Text(day.day.formatted(.appDateTime.day().month(.wide)))
-                        .font(Frame.serif(18)).foregroundColor(Frame.mute)
+                        .font(Frame.text(15, weight: .medium)).foregroundColor(Frame.mute)
                 }
             }
-            FrameRule(height: 2)
+            Rectangle().fill(Frame.ink).frame(height: 1.5)
         }
-        .padding(.bottom, 4)
     }
 
     /// All-day events first, then the timed ones.
-    @ViewBuilder private func events(_ day: AgendaDay) -> some View {
+    @ViewBuilder private func events(_ day: AgendaDay, featured: String?) -> some View {
         ForEach(day.allDay) { event in
             HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
         }
         ForEach(day.timed) { entry in
             HomeDayRow(
                 event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
-                isOver: entry.isOver, family: family
+                isOver: entry.isOver, family: family,
+                lead: entry.event.id == featured
+                    ? HomeDayRow.lead(entry.event, now: now, calendar: calendar) : nil
             )
         }
     }
 }
 
-/// One event: the time (ALL DAY, or NOW in red), the person's disc, the
-/// title in bold and the place in grey. Finished events fade.
+/// One event: the time (All day, or Now in red), the person's disc, the title
+/// and the place in grey. The featured one is lit and says how long is left or
+/// how soon it starts. Finished events fade.
 struct HomeDayRow: View {
     enum Time {
         case allDay, now
@@ -499,9 +267,10 @@ struct HomeDayRow: View {
                 self = .now
                 return
             }
+            let time = Date.FormatStyle.appDateTime.hour().minute()
             switch entry.time {
-            case .starts(let start): self = .at(start.formatted(HomeEventCard.time))
-            case .ends(let end): self = .at("…" + end.formatted(HomeEventCard.time))
+            case .starts(let start): self = .at(start.formatted(time))
+            case .ends(let end): self = .at("…" + end.formatted(time))
             case .allDay: self = .allDay
             }
         }
@@ -519,29 +288,76 @@ struct HomeDayRow: View {
     let time: Time
     let isOver: Bool
     let family: Family
+    /// "In 40 min" or "Now, 20 min left", on the featured row only.
+    var lead: String?
+
+    private var title: some View {
+        Text(event.title)
+            .font(Frame.text(19, weight: .semibold))
+            .lineLimit(1)
+    }
+
+    /// "Now, 20 min left", "In 40 min", "Tomorrow, 12:00", or the weekday and time.
+    static func lead(_ event: CalendarEvent, now: Date, calendar: Calendar) -> String {
+        let time = Date.FormatStyle.appDateTime.hour().minute()
+        switch HomeLayout.lead(event, now: now, calendar: calendar) {
+        case .now(let left): return String(localized: "Now, \(left.text) left", bundle: .app, locale: .app)
+        case .soon(let wait): return String(localized: "In \(wait.text)", bundle: .app, locale: .app)
+        case .tomorrow(let at): return String(localized: "Tomorrow, \(at.formatted(time))", bundle: .app, locale: .app)
+        case .later(let at): return at.formatted(.appDateTime.weekday(.wide).hour().minute()).capitalizedFirst
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             time.text
-                .font(Frame.caps(11.5))
+                .font(Frame.text(15, weight: .semibold))
+                .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: 60, alignment: .leading)
-            PersonDisc(owner: family.whose(event), color: event.color.color, size: 21)
-            Text(event.title)
-                .font(Frame.text(15.5))
-                .lineLimit(1)
-                .layoutPriority(1)
-            if let place = event.location {
-                Text(place)
-                    .font(Frame.text(12.5, weight: .regular))
-                    .foregroundColor(Frame.mute)
-                    .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(width: 68, alignment: .leading)
+            PersonDisc(owner: family.whose(event), color: event.color.color, size: 22)
+            // The place only where it can be read, never squeezed to a stub.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    title.fixedSize()
+                    if let place = event.location {
+                        Text(place)
+                            .font(Frame.text(14, weight: .regular))
+                            .foregroundColor(Frame.mute)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                title
             }
             Spacer(minLength: 0)
+            if let lead {
+                Text(lead)
+                    .font(Frame.text(14, weight: .semibold))
+                    .foregroundColor(Frame.teal)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
         }
-        .padding(.vertical, 5)
+        .padding(.horizontal, 8)
+        .frame(minHeight: 40)
+        .background(lead == nil ? Color.clear : Frame.lit.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .bottom) { Rectangle().fill(Frame.rule).frame(height: 1) }
         .opacity(isOver ? 0.4 : event.shade)
+        .background(GeometryReader { box in
+            Color.clear.preference(key: HomeRowFrames.self, value: [event.id: box.frame(in: .global)])
+        })
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where each agenda row is, so tests can hold the page to what it shows.
+struct HomeRowFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { first, _ in first }
     }
 }
 

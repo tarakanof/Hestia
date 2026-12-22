@@ -27,7 +27,7 @@ struct ThemedHomeTests {
                     // to four share the header, roomy with fewer.
                     #expect(frame.width >= 60 && frame.height >= 36)
                     #expect(frame.height <= HomePeople.roomy)
-                    #expect(frame.maxY <= GlanceContent.headerHeight + 20)
+                    #expect(frame.maxY <= HomeLayout.headerHeight(screen: size.height) + 8)
                     if count <= 3 { #expect(frame.height >= HomePeople.roomy) }
                 } else {
                     // A child's target, wholly on the screen.

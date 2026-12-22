@@ -11,6 +11,8 @@ struct CountdownCard: View {
     let countdowns: [Countdown]
     let now: Date
     let calendar: Calendar
+    /// Frame: the card takes the height it is offered, to end level with the agenda.
+    var fills = false
     /// Which of the upcoming ones is shown; wraps around.
     @State private var shown = 0
 
@@ -72,7 +74,7 @@ struct CountdownCard: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
         .contentShape(RoundedRectangle(cornerRadius: 16))
     }
