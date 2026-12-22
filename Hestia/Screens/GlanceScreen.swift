@@ -82,7 +82,6 @@ struct GlanceScreen: View {
 /// child's chores, when there are any.
 struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.calendarScrolls) private var scrolls
     let now: Date
     let access: CalendarAccess
     /// The calendars have been read: only then is an empty agenda a free one.
@@ -209,7 +208,7 @@ struct GlanceContent: View {
     /// Calendars off, or a today with nothing left or nothing at all.
     @ViewBuilder private var agendaLead: some View {
         if access == .denied {
-            AccessOffCard()
+            AccessOffCard(sides: 0)
         } else if isLoaded, HomeLayout.today(days) == nil, days.first?.allDay.isEmpty ?? true {
             Group {
                 if HomeLayout.free(days) == .done {
@@ -232,35 +231,24 @@ struct GlanceContent: View {
     private var hasSide: Bool { choresShown || countdownShown || !messages.isEmpty }
 
     /// The Countdown first, then Home Assistant's messages, or a picked child's
-    /// chores. The last card reaches the agenda's foot; messages that don't
-    /// fit are counted.
-    @ViewBuilder private var sideColumn: some View {
-        if choresShown {
-            // A picked child's chores keep their room: one message above them.
-            sideCards(messagesShown: 1)
-        } else if messages.isEmpty {
-            sideCards(messagesShown: 0)
-        } else {
-            ViewThatFits(in: .vertical) {
-                sideCards(messagesShown: 4)
-                sideCards(messagesShown: 3)
-                sideCards(messagesShown: 2)
-                sideCards(messagesShown: 1)
-            }
-        }
-    }
-
-    private func sideCards(messagesShown: Int) -> some View {
+    /// chores. The last card reaches the agenda's foot. One stack for every
+    /// mix, so the Countdown keeps the one picked and the cards glide.
+    private var sideColumn: some View {
         VStack(alignment: .leading, spacing: 12) {
             if countdownShown {
                 CountdownCard(countdowns: countdowns, now: now, calendar: calendar, fills: messages.isEmpty)
                     .transition(.opacity)
             }
             if !messages.isEmpty {
-                HomeMessages(
-                    messages: messages, shown: messagesShown, now: now, calendar: calendar,
-                    fills: !choresShown, dismiss: dismissMessage
-                )
+                // Messages that don't fit are counted. A picked child's chores
+                // keep their room: one message above them.
+                let most = choresShown ? 1 : 4
+                ViewThatFits(in: .vertical) {
+                    messageCard(shown: most)
+                    messageCard(shown: min(3, most))
+                    messageCard(shown: min(2, most))
+                    messageCard(shown: 1)
+                }
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             if choresShown, let chores, let member = family.member(filter) {
@@ -269,6 +257,13 @@ struct GlanceContent: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func messageCard(shown: Int) -> some View {
+        HomeMessages(
+            messages: messages, shown: shown, now: now, calendar: calendar,
+            fills: !choresShown, dismiss: dismissMessage
+        )
     }
 }
 
@@ -302,6 +297,9 @@ struct HomeCardColumn: View {
 
 /// Shown instead of the next event when calendar access is off.
 struct AccessOffCard: View {
+    /// The text's side inset: none where it sits inside another card.
+    var sides: CGFloat = 22
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Calendars are off").font(Frame.heading(25))
@@ -310,6 +308,7 @@ struct AccessOffCard: View {
                 .foregroundColor(Frame.mute)
         }
         .padding(.vertical, 14)
+        .padding(.horizontal, sides)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Frame.card, in: RoundedRectangle(cornerRadius: 22))
     }
