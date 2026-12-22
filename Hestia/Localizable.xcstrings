@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@: lesson %lld can't start before lesson %lld ends." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: урок %2$lld не может начаться раньше, чем закончится урок %3$lld."
+          }
+        }
+      }
+    },
+    "%@: lesson %lld has no subject on any day. Type one or remove the lesson." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: у урока %2$lld нет предмета ни в один день. Впишите предмет или удалите урок."
+          }
+        }
+      }
+    },
+    "%@: lesson %lld must end after it starts." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: урок %2$lld должен закончиться позже, чем начался."
+          }
+        }
+      }
+    },
     "%@'s colour" : {
       "localizations" : {
         "ru" : {
@@ -314,6 +344,16 @@
         }
       }
     },
+    "Add Lesson" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить урок"
+          }
+        }
+      }
+    },
     "Add Member" : {
       "localizations" : {
         "ru" : {
@@ -350,36 +390,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Все дела сделаны"
-          }
-        }
-      }
-    },
-    "Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вызовите это действие из автоматизации или в Инструментах разработчика, с заголовком и текстом. В теме Frame сообщение остаётся на главном экране, пока кто-нибудь не нажмёт «Готово»; в Paper и Dial оно показывается 30 секунд. Добавьте data: tag, чтобы потом заменить его; отправьте clear_notification с тем же tag, чтобы убрать его. Если в Home Assistant несколько Hestia, используйте notify.send_message с notify-объектом этой панели."
-          }
-        }
-      }
-    },
-    "Messages to Home" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сообщения на экран"
-          }
-        }
-      }
-    },
-    "More messages: %lld" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ещё сообщений: %lld"
           }
         }
       }
@@ -649,6 +659,26 @@
         }
       }
     },
+    "Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вызовите это действие из автоматизации или в Инструментах разработчика, с заголовком и текстом. В теме Frame сообщение остаётся на главном экране, пока кто-нибудь не нажмёт «Готово»; в Paper и Dial оно показывается 30 секунд. Добавьте data: tag, чтобы потом заменить его; отправьте clear_notification с тем же tag, чтобы убрать его. Если в Home Assistant несколько Hestia, используйте notify.send_message с notify-объектом этой панели."
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмена"
+          }
+        }
+      }
+    },
     "Change PIN" : {
       "localizations" : {
         "ru" : {
@@ -675,6 +705,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Придумайте PIN-код для настроек"
+          }
+        }
+      }
+    },
+    "Choose a week and its shift; the weeks before and after it alternate. If the school changes the order, correct it here." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите неделю и её смену: недели до и после неё чередуются. Если школа изменит порядок, поправьте его здесь."
           }
         }
       }
@@ -1032,22 +1072,22 @@
         }
       }
     },
-    "COUNTDOWN" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ОБРАТНЫЙ ОТСЧЁТ"
-          }
-        }
-      }
-    },
     "Countdown" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обратный отсчёт"
+          }
+        }
+      }
+    },
+    "COUNTDOWN" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОБРАТНЫЙ ОТСЧЁТ"
           }
         }
       }
@@ -1122,6 +1162,26 @@
         }
       }
     },
+    "Discard" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не сохранять"
+          }
+        }
+      }
+    },
+    "Discard the changes?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти без сохранения?"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "ru" : {
@@ -1148,6 +1208,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Осушение"
+          }
+        }
+      }
+    },
+    "Each shift has its own times, the same on every day. Leave a lesson empty on the days it doesn't take place." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У каждой смены своё время уроков, одинаковое во все дни. Если в какой-то день урока нет, оставьте поле пустым."
           }
         }
       }
@@ -1325,12 +1395,32 @@
         }
       }
     },
+    "First shift" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Первая смена"
+          }
+        }
+      }
+    },
     "Fog" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Туман"
+          }
+        }
+      }
+    },
+    "For a school with two shifts that alternate week by week." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для школы, где первая и вторая смены чередуются по неделям."
           }
         }
       }
@@ -1375,22 +1465,22 @@
         }
       }
     },
-    "Goal reached!" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Цель достигнута!"
-          }
-        }
-      }
-    },
     "Goal reached: %@!" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цель достигнута: %@!"
+          }
+        }
+      }
+    },
+    "Goal reached!" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цель достигнута!"
           }
         }
       }
@@ -1875,12 +1965,62 @@
         }
       }
     },
+    "Known Week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Известная неделя"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Язык"
+          }
+        }
+      }
+    },
+    "Lesson %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Урок %lld"
+          }
+        }
+      }
+    },
+    "Lesson %lld ends" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Конец урока %lld"
+          }
+        }
+      }
+    },
+    "Lesson %lld starts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начало урока %lld"
+          }
+        }
+      }
+    },
+    "Lessons" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уроки"
           }
         }
       }
@@ -1955,12 +2095,32 @@
         }
       }
     },
+    "Messages to Home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщения на экран"
+          }
+        }
+      }
+    },
     "Month" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Месяц"
+          }
+        }
+      }
+    },
+    "More messages: %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё сообщений: %lld"
           }
         }
       }
@@ -2065,6 +2225,16 @@
         }
       }
     },
+    "Next week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая неделя"
+          }
+        }
+      }
+    },
     "Night" : {
       "localizations" : {
         "ru" : {
@@ -2145,6 +2315,36 @@
         }
       }
     },
+    "No lesson" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет урока"
+          }
+        }
+      }
+    },
+    "No lessons" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уроков нет"
+          }
+        }
+      }
+    },
+    "No lessons yet." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уроков пока нет."
+          }
+        }
+      }
+    },
     "No rain ahead." : {
       "localizations" : {
         "ru" : {
@@ -2195,6 +2395,16 @@
         }
       }
     },
+    "Not Saved" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не сохранено"
+          }
+        }
+      }
+    },
     "Not set up for this build of Hestia yet (WeatherKit is off for its App ID)." : {
       "localizations" : {
         "ru" : {
@@ -2206,6 +2416,7 @@
       }
     },
     "Nothing coming up" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -2255,22 +2466,22 @@
         }
       }
     },
-    "Nothing planned today" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На сегодня ничего"
-          }
-        }
-      }
-    },
     "Nothing planned these seven days" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "На эти семь дней ничего не запланировано"
+          }
+        }
+      }
+    },
+    "Nothing planned today" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На сегодня ничего"
           }
         }
       }
@@ -2331,6 +2542,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет связи"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ОК"
           }
         }
       }
@@ -2596,12 +2817,32 @@
         }
       }
     },
+    "Preview" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка"
+          }
+        }
+      }
+    },
     "Previous" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Назад"
+          }
+        }
+      }
+    },
+    "Previous week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущая неделя"
           }
         }
       }
@@ -2716,12 +2957,52 @@
         }
       }
     },
+    "Remove lesson %lld" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить урок %lld"
+          }
+        }
+      }
+    },
     "Remove Member" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить из семьи"
+          }
+        }
+      }
+    },
+    "Remove this lesson from every day of the shift?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить этот урок из всех дней смены?"
+          }
+        }
+      }
+    },
+    "Remove this timetable?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить это расписание?"
+          }
+        }
+      }
+    },
+    "Remove Timetable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить расписание"
           }
         }
       }
@@ -2746,12 +3027,52 @@
         }
       }
     },
+    "Save the member first, then open them again to add a timetable." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала сохраните члена семьи, потом откройте его снова и добавьте расписание."
+          }
+        }
+      }
+    },
+    "School" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Школа"
+          }
+        }
+      }
+    },
+    "School Timetable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расписание уроков"
+          }
+        }
+      }
+    },
     "Search by name" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поиск по названию"
+          }
+        }
+      }
+    },
+    "Second shift" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вторая смена"
           }
         }
       }
@@ -3117,6 +3438,7 @@
       }
     },
     "The calendars are clear for the next few days." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -3272,6 +3594,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Утром"
+          }
+        }
+      }
+    },
+    "This timetable has a time or a date that doesn't exist." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В расписании есть время или дата, которых не существует."
+          }
+        }
+      }
+    },
+    "This Week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта неделя"
           }
         }
       }
@@ -3506,6 +3848,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Повторить"
+          }
+        }
+      }
+    },
+    "Turned off, the timetable is kept but not used." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключенное расписание хранится, но не используется."
           }
         }
       }
@@ -3809,6 +4161,16 @@
         }
       }
     },
+    "Use This Timetable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать расписание"
+          }
+        }
+      }
+    },
     "Violet" : {
       "localizations" : {
         "ru" : {
@@ -3911,6 +4273,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неделя %lld · Эта неделя"
+          }
+        }
+      }
+    },
+    "Weekends have no lessons. School holidays aren't taken into account." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По выходным уроков нет. Каникулы не учитываются."
           }
         }
       }

@@ -94,6 +94,9 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
 public struct Family: Equatable, Sendable, Codable {
     public var members: [FamilyMember]
     public var sharedCalendars: [String]
+    /// School timetables by member ID, so a new name, colour or order never
+    /// moves one; `validated()` drops those whose member is gone.
+    public private(set) var timetables: [UUID: SchoolTimetable] = [:]
 
     /// As many chips as fit beside the legend on the Calendar screen.
     public static let maxMembers = 8
@@ -111,6 +114,26 @@ public struct Family: Equatable, Sendable, Codable {
     /// The first member who has the calendar.
     public func owner(of calendarID: String) -> FamilyMember? {
         members.first { $0.calendars.contains(calendarID) }
+    }
+
+    // MARK: School
+
+    /// Keeps `timetable` for a member, or removes theirs (nil). False, and
+    /// nothing changes, when it has a problem or there is no such member.
+    @discardableResult
+    public mutating func setTimetable(_ timetable: SchoolTimetable?, for member: UUID) -> Bool {
+        guard let timetable else {
+            timetables[member] = nil
+            return true
+        }
+        guard members.contains(where: { $0.id == member }), let valid = timetable.validated() else { return false }
+        timetables[member] = valid
+        return true
+    }
+
+    /// The member's timetable, unless it is turned off.
+    public func activeTimetable(of member: UUID) -> SchoolTimetable? {
+        timetables[member].flatMap { $0.isOn ? $0 : nil }
     }
 
     // MARK: Filter
@@ -147,8 +170,8 @@ public struct Family: Equatable, Sendable, Codable {
 
     /// Fit to show: names trimmed and capped (members without one dropped),
     /// colours in the palette, a known picture, a `todo.*` list, a
-    /// `person.*` entity, nothing repeated, and no more members than there
-    /// are chips.
+    /// `person.*` entity, nothing repeated, no more members than there are
+    /// chips, and only sound timetables of those members.
     public func validated() -> Family {
         var seen = Set<UUID>()
         var valid: [FamilyMember] = []
@@ -163,7 +186,11 @@ public struct Family: Equatable, Sendable, Codable {
             valid.append(member)
             if valid.count == Self.maxMembers { break }
         }
-        return Family(members: valid, sharedCalendars: Self.unique(sharedCalendars))
+        var family = Family(members: valid, sharedCalendars: Self.unique(sharedCalendars))
+        for member in valid {
+            if let timetable = timetables[member.id] { family.setTimetable(timetable, for: member.id) }
+        }
+        return family
     }
 
     private static func unique(_ ids: [String]) -> [String] {
@@ -172,13 +199,35 @@ public struct Family: Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case members, sharedCalendars
+        case members, sharedCalendars, timetables
+    }
+
+    /// A timetable that may not decode, so a damaged one loses only itself.
+    private struct Lenient: Decodable {
+        let timetable: SchoolTimetable?
+
+        init(from decoder: Decoder) throws {
+            timetable = try? SchoolTimetable(from: decoder)
+        }
     }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         members = try values.decodeIfPresent([FamilyMember].self, forKey: .members) ?? []
         sharedCalendars = (try? values.decodeIfPresent([String].self, forKey: .sharedCalendars)) ?? []
+        for (key, saved) in (try? values.decodeIfPresent([String: Lenient].self, forKey: .timetables)) ?? [:] {
+            if let id = UUID(uuidString: key) { timetables[id] = saved.timetable }
+        }
+    }
+
+    /// Timetables are keyed by the ID as text: a dictionary with `UUID` keys
+    /// would be saved as a flat array.
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(members, forKey: .members)
+        try values.encode(sharedCalendars, forKey: .sharedCalendars)
+        let keyed = Dictionary(uniqueKeysWithValues: timetables.map { ($0.key.uuidString, $0.value) })
+        try values.encode(keyed, forKey: .timetables)
     }
 }
 

@@ -10,6 +10,8 @@ struct SettingsPage<Trailing: View, Content: View>: View {
     let title: Text
     /// The first page has no way back, only its trailing Done.
     var isRoot = false
+    /// For a page with a lot to lose: Cancel in place of Back, asking first.
+    var cancel: (() -> Void)?
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
@@ -20,7 +22,10 @@ struct SettingsPage<Trailing: View, Content: View>: View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
                 HStack(spacing: 16) {
-                    if !isRoot {
+                    if let cancel {
+                        Button("Cancel", action: cancel)
+                            .buttonStyle(FrameButtonStyle(kind: .outline))
+                    } else if !isRoot {
                         Button { dismiss() } label: {
                             Label("Back", systemImage: "chevron.left")
                         }
