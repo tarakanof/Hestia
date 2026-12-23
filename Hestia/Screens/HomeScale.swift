@@ -757,6 +757,9 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         if laid != (bounds.size, hourWidth) {
             laid = (bounds.size, hourWidth)
             place()
+            // That ends a glide, and UIKit may not say so (the menu opening
+            // during one).
+            if isDriven { restIfLetGo() }
         }
         for (start, host) in dayHosts {
             move(host.view, from: start, to: host.rootView.day.end)
@@ -861,8 +864,13 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     /// and UIKit may then not say that it has come to rest.
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
+        restIfLetGo()
+    }
+
+    /// The movement is over, unless a finger or a glide still has the scale.
+    private func restIfLetGo() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, !self.isDecelerating, !self.isDragging else { return }
+            guard let self, !self.isTracking, !self.isDecelerating, !self.isDragging else { return }
             self.finish()
         }
     }

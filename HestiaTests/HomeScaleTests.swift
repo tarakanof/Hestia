@@ -649,6 +649,24 @@ struct HomeScaleTests {
         }
     }
 
+    /// The menu opening narrows the page, which stops a gliding scale without
+    /// a word from UIKit: the list comes all the same.
+    @Test func aPageNarrowedMidGlideEndsTheMovement() async throws {
+        try await Self.show { page, scale, _ in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            try await Self.pause()
+            #expect(page.read.isEmpty)
+
+            page.width = 1024 - RailMetrics.width(screen: 1024)
+            try await Self.settle { page.day == on(12) && !scale.isDriven }
+            try await Self.pause()
+            #expect(page.day == on(12) && page.read.count == 1 && !scale.isDriven)
+            #expect(Set(page.rows.keys) == ["train"])
+        }
+    }
+
     /// An arrow steps from the day the date shows, not the one the list holds.
     @Test func anArrowMidGlideStepsFromTheDayShown() async throws {
         let tree = try AccessibilityTree()

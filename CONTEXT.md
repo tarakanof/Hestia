@@ -121,7 +121,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   move; the school day, the agenda and the cards change once, when it comes to
   rest, so that the wall's iPad keeps up (#118). Days not loaded yet have no
   track until then. An arrow or another person taken while it still moves
-  starts from the day the date shows. A tap on a bar
+  starts from the day the date shows; putting the scale away or leaving Home
+  while it still moves drops the movement, and the page stays where it was. A tap on a bar
   chooses its event, and a tap on an agenda row centres its start. The agenda
   lights the event on at the cursor (others on at the same time more faintly),
   else the next one, else says "Nothing later this day" (when the **coverage**
