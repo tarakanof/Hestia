@@ -56,6 +56,8 @@ struct HomeScale: View {
     let timeline: HomeTimeline
     /// The day the page reads.
     let day: AgendaDay
+    /// Whether all of that day's plans are known.
+    var coverage = ScheduleCoverage.confirmed
     /// The instant under the cursor when nothing moves it.
     let center: Date
     /// The event chosen by a tap.
@@ -105,6 +107,8 @@ struct HomeScale: View {
             }
         }
         .frame(height: Self.height)
+        // Put away while it glides: the page is where it was last told.
+        .onDisappear { scrub.stop() }
         .allowsHitTesting(moves)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Time scale"))
@@ -133,7 +137,7 @@ struct HomeScale: View {
         return [
             HomeDayText.heading(day.day, now: now, calendar: calendar),
             ClockText.time(center, locale: .app, timeZone: calendar.timeZone),
-            HomeFocusText.place(focus.place), event?.schoolTitle,
+            HomeFocusText.place(focus.place, coverage: coverage), event?.schoolTitle,
         ].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -163,12 +167,14 @@ struct HomeScale: View {
 }
 
 enum HomeFocusText {
-    /// What a lit row says beside its title.
-    static func place(_ place: HomeFocus.Place) -> String? {
+    /// What a lit row says beside its title, or the day after its last one:
+    /// that nothing more comes only when that is known.
+    static func place(_ place: HomeFocus.Place, coverage: ScheduleCoverage) -> String? {
         switch place {
         case .on: String(localized: "At this time", bundle: .app, locale: .app)
         case .next: String(localized: "Up next", bundle: .app, locale: .app)
-        case .after: String(localized: "Nothing later this day", bundle: .app, locale: .app)
+        case .after:
+            CoverageText.empty(coverage, free: String(localized: "Nothing later this day", bundle: .app, locale: .app))
         case .empty: nil
         }
     }
@@ -370,6 +376,10 @@ private struct ScaleScroller: UIViewRepresentable {
         // other way round; whatever takes the page elsewhere stops the scrub.
         if scrub.instant == nil { view.go(to: center, animated: animates) }
     }
+
+    static func dismantleUIView(_ view: ScaleScrollView, coordinator: ()) {
+        view.retire()
+    }
 }
 
 /// Turns points into instants. The content is a long empty stretch of time
@@ -481,6 +491,16 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
             place()
             setNeedsLayout()
         }
+    }
+
+    /// It has left the page, which may be another by now: a glide's late end
+    /// tells it nothing.
+    func retire() {
+        delegate = nil
+        letGo()
+        moved = { _ in }
+        ended = { _ in }
+        tapped = { _, _ in }
     }
 
     /// Takes the scale out of the finger's hold, or its glide.

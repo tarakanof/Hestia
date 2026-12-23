@@ -208,6 +208,8 @@ struct HomeDayList<Lead: View>: View {
     var restored = 0
     /// Every row of the first day, not only what is left of it.
     var isWhole = false
+    /// Whether all plans of the days are known.
+    var coverage = ScheduleCoverage.confirmed
     /// The instant whose row is lit; nil lights none but today's next event.
     var moment: Date?
     /// The event chosen at `moment`.
@@ -299,7 +301,7 @@ struct HomeDayList<Lead: View>: View {
                     focus: day.day == days.first?.day ? focus : nil
                 )
             }
-            if focus?.place == .after, let text = HomeFocusText.place(.after) {
+            if focus?.place == .after, let text = HomeFocusText.place(.after, coverage: coverage) {
                 Text(verbatim: text)
                     .font(Frame.text(15, weight: .medium))
                     .foregroundColor(Frame.mute)
@@ -340,7 +342,7 @@ struct HomeDayList<Lead: View>: View {
                 family: family,
                 lead: entry.event.id == featured
                     ? HomeDayRow.lead(entry.event, now: now, calendar: calendar)
-                    : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place) : nil },
+                    : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place, coverage: coverage) : nil },
                 isAlongside: focus?.alongside.contains(entry.event.id) == true,
                 namesStudent: isEveryone,
                 choose: choose.map { choose in { choose(entry.event, day.day) } }

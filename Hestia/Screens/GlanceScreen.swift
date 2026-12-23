@@ -272,7 +272,7 @@ struct GlanceContent: View {
                 // must not move while it is dragged from day to day.
                 if school.weeks.isEmpty, let timeline, let center, let shown = days.first {
                     HomeScale(
-                        timeline: timeline, day: shown, center: center, selected: selected, now: now,
+                        timeline: timeline, day: shown, coverage: coverage, center: center, selected: selected, now: now,
                         calendar: calendar, scrub: finger, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
                     )
                     .padding(.horizontal, Self.margin)
@@ -377,7 +377,7 @@ struct GlanceContent: View {
     private func agenda(_ school: HomeSchool, hasSide: Bool) -> some View {
         HomeDayList(
             days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored,
-            isWhole: !isLive, moment: isLive ? nil : center, selected: selected, scrub: finger,
+            isWhole: !isLive, coverage: coverage, moment: isLive ? nil : center, selected: selected, scrub: finger,
             choose: timeline == nil || !scaleMoves ? nil : { choose($0, on: $1) }
         ) {
             agendaLead(school)

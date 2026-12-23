@@ -26,6 +26,7 @@ struct HomeScaleTests {
         @Published var now = on(11, 14, 35)
         @Published var width: CGFloat = 1024
         @Published var showsScale = true
+        @Published var coverage = ScheduleCoverage.confirmed
         /// Every instant the page was given to read.
         var read: [Date] = []
         var rows: [String: CGRect] = [:]
@@ -52,7 +53,7 @@ struct HomeScaleTests {
         var body: some View {
             let live = page.reading.isLive(now: page.now, calendar: utc)
             GlanceContent(
-                now: page.now, access: .granted,
+                now: page.now, access: .granted, coverage: page.coverage,
                 days: Agenda.days(
                     HomeScaleTests.events, from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
                 ),
@@ -207,6 +208,31 @@ struct HomeScaleTests {
         }
     }
 
+    // MARK: What is known
+
+    /// "Nothing later" is only for a day whose calendars are all known: the
+    /// day's rows may be lessons alone.
+    @Test func aDayNotReadYetIsNotSaidToBeOver() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, _, view in
+            @MainActor func said() -> [String] {
+                AccessibilityTree.elements(in: view).flatMap { [$0.accessibilityLabel, $0.accessibilityValue].compactMap { $0 } }
+            }
+            page.reading.scrub(to: on(11, 21), calendar: utc)
+            try await Self.settle { said().contains { $0.contains("Nothing later this day") } }
+            // The list's line, and the scale's value after the day and time.
+            #expect(said().contains("Nothing later this day"))
+            #expect(said().contains { $0.hasSuffix(", Nothing later this day") })
+
+            page.coverage = ScheduleCoverage(parts: [.init(name: "", standing: .checking)])
+            try await Self.settle { !said().contains { $0.contains("Nothing later this day") } }
+            #expect(!said().contains { $0.contains("Nothing later this day") })
+            #expect(said().contains("Not loaded yet"))
+            #expect(said().contains { $0.hasSuffix(", Not loaded yet") })
+        }
+    }
+
     // MARK: Following the clock
 
     @Test func opensAtNowAndFollowsTheClock() async throws {
@@ -240,6 +266,29 @@ struct HomeScaleTests {
             }
             #expect(page.reading.moment == moment)
             #expect(Self.isAt(scale, moment))
+        }
+    }
+
+    /// The rail puts the scale away while it still glides. What the glide had
+    /// not told the page yet is dropped, and the scale comes back with the page.
+    @Test func aScalePutAwayMidGlideComesBackWithThePage() async throws {
+        try await Self.show { page, scale, view in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 5)
+            let read = page.read
+            page.showsScale = false
+            try await Self.settle { Self.scale(in: view) == nil }
+            // UIKit may still say that the glide is over.
+            scale.scrollViewDidEndDecelerating(scale)
+            #expect(page.read == read)
+
+            page.showsScale = true
+            try await Self.settle { Self.scale(in: view)?.bounds.width ?? 0 > 0 }
+            let back = try #require(Self.scale(in: view))
+            #expect(Self.isAt(back, try #require(page.reading.moment)))
+            page.reading.scrub(to: on(12, 9), calendar: utc)
+            try await Self.settle { Self.isAt(back, on(12, 9)) }
+            #expect(Self.isAt(back, on(12, 9)))
         }
     }
 
