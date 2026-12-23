@@ -50,6 +50,9 @@ struct ThemedGlance: View {
     var countdowns: [Countdown] = []
     /// Whose plans and which day Frame shows, shared with the Calendar screen.
     var reading: Binding<ReadingContext> = .constant(ReadingContext())
+    /// Frame's time scale, and whether a finger can move it.
+    var showsScale = false
+    var scaleMoves = true
     /// Set on Active's Today, where a tap on the weather opens its screen.
     var openWeather: (() -> Void)?
     /// One tap on a member's button on Home.
@@ -61,7 +64,8 @@ struct ThemedGlance: View {
     var body: some View {
         GlanceScreen(
             theme: theme, calendar: calendar, weather: weather, family: family, people: people, toDo: toDo,
-            countdowns: countdowns, reading: reading, openWeather: openWeather, openMember: openMember,
+            countdowns: countdowns, reading: reading, showsScale: showsScale, scaleMoves: scaleMoves,
+            openWeather: openWeather, openMember: openMember,
             messages: messages, dismissMessage: dismissMessage
         )
         .liveAnimation(calendar.events)

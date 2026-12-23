@@ -38,19 +38,30 @@ final class DisplayModel: ObservableObject {
     /// Frame's rail on the right (#106): shut until asked for, and again
     /// whenever Active ends.
     @Published private(set) var menuOpen = false
+    /// Frame's Home has its time scale (#112): until it is put away, and then
+    /// until it is asked for, across launches.
+    @Published private(set) var showsScale: Bool {
+        didSet { defaults?.set(showsScale, forKey: Self.scaleKey) }
+    }
     /// The latest presence result, for the HA presence sensor.
     @Published private(set) var personSeen = false
 
     private var machine: DisplayStateMachine
     private let now: () -> Date
     private let onChange: (DisplayChange) -> Void
+    /// Where the scale's choice is kept; nil keeps it for this run only.
+    private let defaults: UserDefaults?
+    static let scaleKey = "home.timeScale"
 
     init(
         settings: DisplaySettings = .init(),
         calendar: Calendar = .autoupdatingCurrent,
         now: @escaping () -> Date = { Date() },
+        defaults: UserDefaults? = nil,
         onChange: @escaping (DisplayChange) -> Void = Log.displayChange
     ) {
+        self.defaults = defaults
+        showsScale = defaults?.object(forKey: Self.scaleKey) as? Bool ?? true
         self.now = now
         self.onChange = onChange
         machine = DisplayStateMachine(settings: settings, calendar: calendar, now: now())
@@ -172,6 +183,19 @@ final class DisplayModel: ObservableObject {
         show(.today)
         if closes { reading.closeSchoolWeek() } else { reading.openSchoolWeek(in: family) }
         Log.display.notice("school week \(self.reading.showsSchoolWeek ? "opened" : "closed", privacy: .public)")
+    }
+
+    /// The time scale is on screen: Home shows a day, with nothing over it.
+    var scaleOnScreen: Bool { showsScale && screen == .today && member == nil && !reading.showsSchoolWeek }
+
+    /// The rail's time scale: put away when it is on screen, else Home with it.
+    /// The day and the person stay.
+    func toggleScale() {
+        send(.touch)
+        let hides = scaleOnScreen
+        if !hides { showPlace(.today) }
+        showsScale = !hides
+        Log.display.notice("time scale \(hides ? "hidden" : "shown", privacy: .public)")
     }
 
     /// One tap on a member's button on Home: that is a touch, and opens their

@@ -1,0 +1,189 @@
+import Foundation
+
+/// Where an instant lies across the page: the one horizontal axis of Frame's
+/// Home, for the scale's hours and bars (#112) and whatever else lines up with
+/// them. It runs by elapsed time, so an hour is as wide on the day clocks
+/// change, and the hour that comes twice has room for both.
+public struct TimeAxis: Equatable, Sendable {
+    /// The hours across a page, whatever its width.
+    public static let hoursShown = 30.0
+
+    /// The instant at x = 0.
+    public var origin: Date
+    public var hourWidth: Double
+
+    public init(origin: Date, hourWidth: Double) {
+        self.origin = origin
+        self.hourWidth = hourWidth
+    }
+
+    public static func hourWidth(page: Double) -> Double { page / hoursShown }
+
+    public func x(of date: Date) -> Double {
+        date.timeIntervalSince(origin) / 3600 * hourWidth
+    }
+
+    public func date(at x: Double) -> Date {
+        origin.addingTimeInterval(x / hourWidth * 3600)
+    }
+
+    public func length(of interval: DateInterval) -> Double {
+        interval.duration / 3600 * hourWidth
+    }
+}
+
+/// What Home's time scale draws: a few local days in a row and the timed
+/// events on them. All-day events stay in the agenda.
+public struct HomeTimeline: Equatable, Sendable {
+    public struct Day: Equatable, Sendable {
+        /// Its midnight, and the next one.
+        public var start: Date
+        public var end: Date
+        /// The hours to name. One that a clock change leaves out isn't there;
+        /// one that comes twice is named once.
+        public var hours: [Date]
+        /// Every plan for the day is known: only then is a gap a free one.
+        public var isConfirmed: Bool
+    }
+
+    /// One event, whole: through midnight it is still one bar.
+    public struct Bar: Equatable, Identifiable, Sendable {
+        public var event: CalendarEvent
+        public var start: Date
+        public var end: Date
+        /// Events at the same time share the height: this one's row, of how many.
+        public var row: Int
+        public var rows: Int
+
+        public var id: String { event.id }
+    }
+
+    /// Days drawn on each side of the one read: more than the page shows, so
+    /// that a drag has the next day's before it gets there.
+    static let margin = 2
+
+    public var days: [Day]
+    public var bars: [Bar]
+
+    /// The days around the one `day` falls on, with the same events and
+    /// lessons as the agenda. `isConfirmed` answers for one day's range.
+    public init(
+        _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, around day: Date,
+        calendar: Calendar, isConfirmed: (DateInterval) -> Bool
+    ) {
+        let first = calendar.startOfDay(for: day)
+        days = (-Self.margin...Self.margin).map { offset in
+            let start = calendar.date(byAdding: .day, value: offset, to: first)!
+            let end = calendar.date(byAdding: .day, value: 1, to: start)!
+            let hours = stride(from: 0, to: 24, by: 2).compactMap { hour -> Date? in
+                let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: start)
+                return date.flatMap { calendar.component(.hour, from: $0) == hour ? $0 : nil }
+            }
+            return Day(
+                start: start, end: end, hours: hours, isConfirmed: isConfirmed(DateInterval(start: start, end: end))
+            )
+        }
+        let span = DateInterval(start: days.first!.start, end: days.last!.end)
+        var timed = family.events(events, for: member, shared: theme.sharedInPersonalView)
+            .filter { !$0.isAllDay && $0.overlaps(span) }
+        if theme.showsSchool {
+            timed += days.flatMap { family.lessons(on: $0.start, for: member, calendar: calendar) }
+        }
+        bars = WeekLayout.sideBySide(timed).map {
+            Bar(event: $0.event, start: $0.start, end: $0.end, row: $0.column, rows: $0.columns)
+        }
+    }
+
+    /// The events to have loaded around `day`: its week and the ones beside it,
+    /// so that a drag asks for more once a week and not once a day.
+    public static func loaded(around day: Date, calendar: Calendar) -> DateInterval {
+        let week = calendar.dateInterval(of: .weekOfYear, for: day)!
+        return DateInterval(
+            start: calendar.date(byAdding: .day, value: -7, to: week.start)!,
+            end: calendar.date(byAdding: .day, value: 7, to: week.end)!
+        )
+    }
+
+    public var span: DateInterval {
+        DateInterval(start: days.first!.start, end: days.last!.end)
+    }
+
+    /// The event a tap means: the bar under it, or the nearest one near enough
+    /// for the smallest touch target. `height` is how far down the bars the
+    /// finger was, from 0 to 1.
+    public func event(at date: Date, height: Double, hourWidth: Double) -> CalendarEvent? {
+        func points(_ interval: TimeInterval) -> Double { interval / 3600 * hourWidth }
+        let near = bars.compactMap { bar -> (event: CalendarEvent, beside: Double, across: Double)? in
+            let beside = max(points(bar.start.timeIntervalSince(date)), points(date.timeIntervalSince(bar.end)), 0)
+            let reach = max((RailMetrics.target - points(bar.end.timeIntervalSince(bar.start))) / 2, 0)
+            guard beside <= reach else { return nil }
+            return (bar.event, beside, abs((Double(bar.row) + 0.5) / Double(bar.rows) - height))
+        }
+        return near.min { ($0.beside, $0.across) < ($1.beside, $1.across) }?.event
+    }
+
+    // MARK: Where the scale stands
+
+    /// The instant under the cursor: the one browsed to, else now on today,
+    /// else where the day's plans begin (noon on a day without any).
+    public static func center(of day: AgendaDay, moment: Date?, now: Date, calendar: Calendar) -> Date {
+        if let moment { return moment }
+        if calendar.isDate(day.day, inSameDayAs: now) { return now }
+        if let first = day.timed.first { return start(of: first.event, on: day.day, calendar: calendar) }
+        return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day.day) ?? day.day
+    }
+
+    /// Where choosing `event` puts the cursor: its start, or the day's own for
+    /// one that began before it, so that the day stays.
+    public static func start(of event: CalendarEvent, on day: Date, calendar: Calendar) -> Date {
+        let midnight = calendar.startOfDay(for: day)
+        return event.start < midnight && event.end > midnight ? midnight : event.start
+    }
+
+    /// The next half hour, or the one before, for a step without a drag.
+    public static func step(from date: Date, forward: Bool, calendar: Calendar) -> Date {
+        let half: TimeInterval = 1800
+        let day = calendar.startOfDay(for: date)
+        let halves = date.timeIntervalSince(day) / half
+        // Back from a midnight is the day before's last half hour.
+        return day.addingTimeInterval((forward ? halves.rounded(.down) + 1 : halves.rounded(.up) - 1) * half)
+    }
+}
+
+/// Which agenda row belongs to an instant: what is on then, else what comes
+/// next that day.
+public struct HomeFocus: Equatable, Sendable {
+    public enum Place: Equatable, Sendable {
+        case on, next
+        /// The day's last event is over, or it has none.
+        case after, empty
+    }
+
+    /// The event to light and bring into view.
+    public var row: String?
+    public var place: Place
+    /// The others on at the same time.
+    public var alongside: Set<String> = []
+
+    init(row: String?, place: Place, alongside: Set<String> = []) {
+        self.row = row
+        self.place = place
+        self.alongside = alongside
+    }
+
+    /// Of several on at once the last to begin leads, so a lesson isn't lost in
+    /// a whole day's event; `selected`, chosen by a tap, comes before it.
+    public init(at moment: Date, in day: AgendaDay, selected: String?) {
+        let events = day.timed.map(\.event)
+        // One with no length lasts the minute it is on the scale.
+        let on = events.filter { $0.start <= moment && max($0.end, $0.start.addingTimeInterval(60)) > moment }
+        let latest = on.map(\.start).max()
+        if let lead = on.first(where: { $0.id == selected }) ?? on.first(where: { $0.start == latest }) {
+            self.init(row: lead.id, place: .on, alongside: Set(on.map(\.id)).subtracting([lead.id]))
+        } else if let next = events.first(where: { $0.start > moment }) {
+            self.init(row: next.id, place: .next)
+        } else {
+            self.init(row: nil, place: events.isEmpty ? .empty : .after)
+        }
+    }
+}

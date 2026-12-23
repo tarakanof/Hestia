@@ -14,6 +14,12 @@ public struct ReadingContext: Equatable, Sendable {
     public private(set) var showsSchoolWeek = false
     /// The day picked, at its start; nil follows today, midnight included.
     private var picked: Date?
+    /// The instant Home's time scale was moved to (#112), always on the day
+    /// picked. Nil while the scale follows the clock, or stands where a day
+    /// opens. Another day picked any other way lets go of it.
+    public private(set) var moment: Date?
+    /// The event a tap chose, among those on at `moment`.
+    public private(set) var selected: String?
     /// The day of the month to find again, while paging by month has left
     /// `picked` on the last day of a shorter one. Any other move forgets it.
     private var monthDay: Int?
@@ -28,6 +34,27 @@ public struct ReadingContext: Equatable, Sendable {
     /// True as well for a picked day that midnight has turned into today.
     public func isToday(now: Date, calendar: Calendar) -> Bool {
         calendar.isDate(day(now: now, calendar: calendar), inSameDayAs: now)
+    }
+
+    /// Home is today's as it goes by: no other day and no other hour.
+    public func isLive(now: Date, calendar: Calendar) -> Bool {
+        moment == nil && isToday(now: now, calendar: calendar)
+    }
+
+    /// Home's time scale moved: `instant` and the day it falls on, today's
+    /// included, so that midnight passing doesn't move it.
+    public mutating func scrub(to instant: Date, calendar: Calendar) {
+        moment = instant
+        selected = nil
+        picked = calendar.startOfDay(for: instant)
+        monthDay = nil
+    }
+
+    /// A tap on an event, in the agenda or on the scale: `instant` is where
+    /// the scale goes for it.
+    public mutating func select(_ event: String, at instant: Date, calendar: Calendar) {
+        scrub(to: instant, calendar: calendar)
+        selected = event
     }
 
     /// Moves so many pages of a Calendar view on (or back): days, weeks or
@@ -51,6 +78,8 @@ public struct ReadingContext: Equatable, Sendable {
     public mutating func show(_ day: Date, now: Date, calendar: Calendar) {
         picked = calendar.isDate(day, inSameDayAs: now) ? nil : calendar.startOfDay(for: day)
         monthDay = nil
+        moment = nil
+        selected = nil
     }
 
     /// A tap on a name: that person, or everyone when they were picked already;
@@ -92,6 +121,8 @@ public struct ReadingContext: Equatable, Sendable {
         showsSchoolWeek = false
         picked = nil
         monthDay = nil
+        moment = nil
+        selected = nil
     }
 
     /// Someone removed in Settings can't stay picked, nor the school week stay

@@ -624,6 +624,77 @@ struct CalendarModelTests {
         #expect(source.count == 3)
     }
 
+    /// Dragging on and straight back (#112): the page left behind is still the
+    /// one shown, and the read for the other one, back late, can't take it.
+    @Test func turningBackBeforeALateReadKeepsThePageShown() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let starting = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [swimming()])
+        await starting.value
+        let page = DateInterval(start: at(0, day: 47), end: at(0, day: 54))
+        let first = Task { await model.browse(page) }
+        await source.waitForFetches(2)
+        source.answer(1, with: [nextPage()])
+        await first.value
+
+        let on = Task { await model.browse(DateInterval(start: at(0, day: 60), end: at(0, day: 67))) }
+        await source.waitForFetches(3)
+        await model.browse(page)
+        source.answer(2, with: [])
+        await on.value
+
+        #expect(model.events == [swimming(), nextPage()])
+        #expect(model.coverage(of: page, family: Family(), now: at(14, 35)).isConfirmed)
+        #expect(source.count == 3)
+    }
+
+    /// The same with a scheduled refresh in flight: it is kept, and the page
+    /// shown is read after it.
+    @Test func turningBackDuringARefreshReadsThePageShownAfterIt() async {
+        let source = HeldSource()
+        let model = CalendarModel(
+            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
+        )
+        let starting = Task { await model.start() }
+        await source.waitForFetches(1)
+        source.answer(0, with: [swimming()])
+        await starting.value
+        let page = DateInterval(start: at(0, day: 47), end: at(0, day: 54))
+        let first = Task { await model.browse(page) }
+        await source.waitForFetches(2)
+        source.answer(1, with: [nextPage()])
+        await first.value
+
+        let on = Task { await model.browse(DateInterval(start: at(0, day: 60), end: at(0, day: 67))) }
+        await source.waitForFetches(3)
+        let refresh = Task { await model.reload() }
+        await source.waitForFetches(4)
+        await model.browse(page)
+        source.answer(2, with: [])
+        await on.value
+        source.answer(3, with: [swimming()])
+        await source.waitForFetches(5)
+        source.answer(4, with: [])
+        await source.waitForFetches(6)
+        #expect(source.asked[5] == page)
+        source.answer(5, with: [nextPage()])
+        await refresh.value
+
+        #expect(model.events == [swimming(), nextPage()])
+    }
+
+    /// Yesterday is a drag away on every day, also when a week and a month
+    /// both begin today.
+    @Test func homesRangeHoldsYesterday() {
+        let first = utc.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 9))!
+        #expect(utc.component(.weekday, from: first) == utc.firstWeekday)
+        #expect(CalendarModel.homeRange(now: first, calendar: utc).start == first.addingTimeInterval(-33 * 3600))
+    }
+
     @Test func readsOnlyTheMissingWeekOfAPageNextToHomesRange() async {
         let source = FakeSource()
         let model = CalendarModel(

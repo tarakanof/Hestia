@@ -268,6 +268,9 @@ final class CalendarModel: ObservableObject {
             lastFailed = false
             if all { keepHomeRange() }
             Log.calendar.notice("loaded \(self.events.count, privacy: .public) events in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s\(all ? "" : " (paging)", privacy: .public), \(self.confirmedCount, privacy: .public) of \(self.ledger.entries.count, privacy: .public) calendars confirmed")
+            // Paged back to what was loaded while a full read was under way
+            // for another page: this one is read again.
+            if let browsing, !covers(browsing) { await load(all: false) }
         } catch {
             guard mine == generation else { return }
             settled = mine
@@ -295,12 +298,13 @@ final class CalendarModel: ObservableObject {
         }.count
     }
 
-    /// What Home's load covers: the agenda days, and the Calendar's current
-    /// week and month pages (their whole weeks), one range from the earliest
-    /// start to the latest end.
+    /// What Home's load covers: the agenda days, yesterday (a short drag of
+    /// Home's time scale away), and the Calendar's current week and month pages
+    /// (their whole weeks), one range from the earliest start to the latest end.
     static func homeRange(now: Date, calendar: Calendar) -> DateInterval {
         let ranges = [
             Agenda.range(now: now, count: dayCount, calendar: calendar),
+            Agenda.range(now: calendar.date(byAdding: .day, value: -1, to: now)!, count: 1, calendar: calendar),
             CalendarPage.current(.week, now: now, calendar: calendar).range(calendar: calendar),
             CalendarPage.current(.month, now: now, calendar: calendar).range(calendar: calendar),
         ]
@@ -331,8 +335,20 @@ final class CalendarModel: ObservableObject {
             if wasBrowsing, !keepHomeRangeOnly() { await reload() }
             return
         }
-        if covers(wanted) { return }
+        if covers(wanted) {
+            // Turned back before the next page's read is in: it isn't wanted
+            // any more, and would take the place of this one.
+            dropPagingLoad()
+            return
+        }
         await load(all: false)
+    }
+
+    /// Drops a paging load in flight; a full read goes on.
+    private func dropPagingLoad() {
+        guard generation > settled, fullLoad <= settled else { return }
+        generation += 1
+        settled = generation
     }
 
     private func covers(_ range: DateInterval) -> Bool {

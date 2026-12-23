@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Shows the screen for the current display state.
 struct RootView: View {
-    @StateObject private var model = DisplayModel()
+    @StateObject private var model = DisplayModel(defaults: .standard)
     /// One per app: the HA session is shared by the sign-in, the panel
     /// device, the calendars, the buttons' WebSocket and the dashboard.
     private static let transport = URLSessionTransport()
@@ -305,6 +305,7 @@ struct RootView: View {
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
+                showsScale: model.showsScale, scaleMoves: false,
                 openMember: openMember,
                 messages: control.messages.all, dismissMessage: control.dismissMessage
             )
@@ -345,12 +346,14 @@ struct RootView: View {
         }
     }
 
-    /// The school week, while there is a timetable in what is being read.
+    /// Frame's time scale; and the school week, while there is a timetable in
+    /// what is being read.
     private var railActions: [RailAction] {
         let family = panelSettings.settings.family
-        guard panelSettings.settings.theme.showsSchool,
-              HomeSchool.isAvailable(in: family, for: model.reading.filter.member) else { return [] }
-        return [.schoolWeek(isOpen: model.schoolWeekOnScreen) { model.toggleSchoolWeek(in: family) }]
+        guard panelSettings.settings.theme == .frame else { return [] }
+        let scale = RailAction.timeScale(isOpen: model.scaleOnScreen) { model.toggleScale() }
+        guard HomeSchool.isAvailable(in: family, for: model.reading.filter.member) else { return [scale] }
+        return [scale, .schoolWeek(isOpen: model.schoolWeekOnScreen) { model.toggleSchoolWeek(in: family) }]
     }
 
     /// What the display state shows, with any banner over it.
@@ -414,7 +417,7 @@ struct RootView: View {
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
-                reading: $model.reading,
+                reading: $model.reading, showsScale: model.showsScale,
                 openWeather: { model.show(.weather) },
                 openMember: openMember,
                 messages: control.messages.all, dismissMessage: control.dismissMessage

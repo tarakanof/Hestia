@@ -191,10 +191,12 @@ struct HomeWhose: View {
 /// The agenda's one scroll (#91): whose plans they are and what the day says
 /// when it has none, then what is left of today, and tomorrow and the days
 /// after with events, each under its heading and a rule. Another day (#107)
-/// shows alone and whole, what is over included. Fills its card and scrolls
-/// when it runs over.
+/// shows alone and whole, what is over included, and so does today once the
+/// time scale leaves now (#112): then the row on at the cursor, or the next
+/// one, is lit and kept in view. Fills its card and scrolls when it runs over.
 struct HomeDayList<Lead: View>: View {
     @Environment(\.calendarScrolls) private var scrolls
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Today first; or the one other day.
     let days: [AgendaDay]
     let now: Date
@@ -204,22 +206,53 @@ struct HomeDayList<Lead: View>: View {
     var isEveryone = false
     /// A new value scrolls back to the top.
     var restored = 0
+    /// Every row of the first day, not only what is left of it.
+    var isWhole = false
+    /// The instant whose row is lit; nil lights none but today's next event.
+    var moment: Date?
+    /// The event chosen at `moment`.
+    var selected: String?
+    /// Follows the finger on the time scale.
+    @ObservedObject var scrub: HomeScrub
+    /// A tap on a row; nil without a time scale to show it on.
+    var choose: ((CalendarEvent, Date) -> Void)?
     /// What opens the scroll and leaves with it.
     @ViewBuilder var lead: Lead
 
+    private var focus: HomeFocus? {
+        guard let first = days.first, let instant = scrub.instant ?? moment else { return nil }
+        return HomeFocus(at: instant, in: first, selected: scrub.instant == nil ? selected : nil)
+    }
+
+    /// The row to bring into view.
+    private func target(_ focus: HomeFocus?) -> HomeRowID? {
+        guard let focus, let day = days.first?.day else { return nil }
+        if let row = focus.row { return .event(row, day) }
+        return focus.place == .after ? .end : nil
+    }
+
     var body: some View {
-        Group {
+        let focus = focus
+        let target = target(focus)
+        return Group {
             if scrolls {
                 ScrollViewReader { reader in
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 0) {
                             lead
-                            rows
+                            rows(focus)
                         }
                         .id(Self.top)
                         .padding(.bottom, 24)
                     }
                     .onChange(of: restored) { _ in withAnimation { reader.scrollTo(Self.top, anchor: .top) } }
+                    .onChange(of: target) { target in
+                        guard let target else { return }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { reader.scrollTo(target, anchor: Self.sight) }
+                    }
+                    .onAppear {
+                        if let target { reader.scrollTo(target, anchor: Self.sight) }
+                    }
                 }
                 // A new day starts from the top.
                 .id(days.first?.day)
@@ -229,7 +262,7 @@ struct HomeDayList<Lead: View>: View {
                     .overlay(alignment: .top) {
                         VStack(alignment: .leading, spacing: 0) {
                             lead
-                            rows
+                            rows(focus)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -246,20 +279,33 @@ struct HomeDayList<Lead: View>: View {
     }
 
     private static var top: String { "top" }
+    /// Where the lit row comes to rest: with the ones before it above.
+    private static var sight: UnitPoint { UnitPoint(x: 0.5, y: 0.32) }
 
-    private var rows: some View {
+    private func rows(_ focus: HomeFocus?) -> some View {
         // A day with nothing (the first included: the lead says so) is left out.
-        let shown = HomeLayout.listed(days, now: now, calendar: calendar)
+        let shown = (isWhole ? days : HomeLayout.listed(days, now: now, calendar: calendar))
             .filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
         // What is on now, or next today, is marked and says how soon.
-        let featured = HomeLayout.today(days)?.id
+        let featured = isWhole ? nil : HomeLayout.today(days)?.id
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
                 // The page's date row names the first day.
                 if day.day != days.first?.day {
                     header(day).padding(.top, index == 0 ? 8 : 16)
                 }
-                events(day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil)
+                events(
+                    day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil,
+                    focus: day.day == days.first?.day ? focus : nil
+                )
+            }
+            if focus?.place == .after, let text = HomeFocusText.place(.after) {
+                Text(verbatim: text)
+                    .font(Frame.text(15, weight: .medium))
+                    .foregroundColor(Frame.mute)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 10)
+                    .id(HomeRowID.end)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -284,7 +330,7 @@ struct HomeDayList<Lead: View>: View {
     }
 
     /// All-day events first, then the timed ones.
-    @ViewBuilder private func events(_ day: AgendaDay, featured: String?) -> some View {
+    @ViewBuilder private func events(_ day: AgendaDay, featured: String?, focus: HomeFocus?) -> some View {
         ForEach(day.allDay) { event in
             HomeDayRow(event: event, time: .allDay, family: family)
         }
@@ -293,17 +339,29 @@ struct HomeDayList<Lead: View>: View {
                 event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
                 family: family,
                 lead: entry.event.id == featured
-                    ? HomeDayRow.lead(entry.event, now: now, calendar: calendar) : nil,
-                namesStudent: isEveryone
+                    ? HomeDayRow.lead(entry.event, now: now, calendar: calendar)
+                    : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place) : nil },
+                isAlongside: focus?.alongside.contains(entry.event.id) == true,
+                namesStudent: isEveryone,
+                choose: choose.map { choose in { choose(entry.event, day.day) } }
             )
+            .id(HomeRowID.event(entry.event.id, day.day))
         }
     }
+}
+
+/// Where the agenda can scroll to. An event through midnight has a row on
+/// each of its days.
+private enum HomeRowID: Hashable {
+    case event(String, Date)
+    /// The words after the day's last row.
+    case end
 }
 
 /// One event: the time (All day, or Now in red), the person's disc, the title
 /// and the place in grey; a lesson has a book in the disc and says whose and
 /// which it is. The featured one is lit and says how long is left or
-/// how soon it starts.
+/// how soon it starts. With a time scale over the agenda a tap shows it there.
 struct HomeDayRow: View {
     enum Time {
         case allDay, now
@@ -335,10 +393,14 @@ struct HomeDayRow: View {
     let event: CalendarEvent
     let time: Time
     let family: Family
-    /// "In 40 min" or "Now, 20 min left", on the featured row only.
+    /// "In 40 min" or "Now, 20 min left", on the featured row only; "At this
+    /// time" or "Up next" where the time scale stands.
     var lead: String?
+    /// On at the same time as the lit row.
+    var isAlongside = false
     /// Everyone's plans are listed, so a lesson says whose it is.
     var namesStudent = false
+    var choose: (() -> Void)?
 
     private var title: some View {
         Text(event.schoolTitle)
@@ -374,6 +436,20 @@ struct HomeDayRow: View {
     }
 
     var body: some View {
+        if let choose {
+            Button(action: choose) { row.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Shows it on the time scale"))
+        } else {
+            row
+        }
+    }
+
+    private var light: Color {
+        lead != nil ? Frame.lit.opacity(0.55) : isAlongside ? Frame.lit.opacity(0.25) : .clear
+    }
+
+    private var row: some View {
         HStack(spacing: 10) {
             time.text
                 .font(Frame.text(15, weight: .semibold))
@@ -418,7 +494,7 @@ struct HomeDayRow: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 40)
-        .background(lead == nil ? Color.clear : Frame.lit.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+        .background(light, in: RoundedRectangle(cornerRadius: 8))
         .overlay(alignment: .bottom) { Rectangle().fill(Frame.rule).frame(height: 1) }
         .opacity(event.shade)
         .background(GeometryReader { box in

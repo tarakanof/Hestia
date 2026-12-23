@@ -117,9 +117,6 @@ public struct WeekLayout: Equatable, Sendable {
                     isOver: event.end <= now
                 )
             }
-            blocks.sort { a, b in
-                a.start != b.start ? a.start < b.start : (a.end != b.end ? a.end > b.end : a.event.id < b.event.id)
-            }
             placeSideBySide(&blocks)
 
             for block in blocks {
@@ -150,9 +147,26 @@ public struct WeekLayout: Equatable, Sendable {
         return Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60 + Double(clock.second ?? 0) / 3600
     }
 
-    /// Groups blocks that overlap, directly or through others, and gives each
-    /// the first column free at its start; a group shares out the width.
+    /// The events whole, not cut into days, with the columns they'd have on a
+    /// grid: Home's time scale lies them in rows (#112).
+    static func sideBySide(_ events: [CalendarEvent]) -> [WeekBlock] {
+        var blocks = events.map {
+            WeekBlock(
+                event: $0, start: $0.start, end: max($0.end, $0.start), column: 0, columns: 1,
+                startsBeforeDay: false, endsAfterDay: false, isOver: false
+            )
+        }
+        placeSideBySide(&blocks)
+        return blocks
+    }
+
+    /// Sorts the blocks by start, groups those that overlap, directly or
+    /// through others, and gives each the first column free at its start; a
+    /// group shares out the width.
     private static func placeSideBySide(_ blocks: inout [WeekBlock]) {
+        blocks.sort { a, b in
+            a.start != b.start ? a.start < b.start : (a.end != b.end ? a.end > b.end : a.event.id < b.event.id)
+        }
         var group: [Int] = []
         var groups = 0
         var groupEnd = Date.distantPast

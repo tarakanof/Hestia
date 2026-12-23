@@ -385,6 +385,29 @@ struct HomeBrowsingTests {
         }
     }
 
+    /// Dragged on for three weeks, day by day (#112): a read a week at most,
+    /// and the days dragged to are there when it stops.
+    @Test func aLongDragAsksOnceAWeek() async throws {
+        let source = SlowSource((60...90).map(Self.event))
+        try await Self.show(source) { panel, _ in
+            Self.step(panel, 60)
+            try await Self.settle { panel.rows["day 60"] != nil }
+            let reads = source.asked.count
+            for offset in 61...81 {
+                panel.reading.scrub(to: Self.event(offset).start, calendar: Self.calendar)
+                try await Task.sleep(nanoseconds: 30_000_000)
+            }
+            try await Self.settle { Set(panel.rows.keys) == ["day 81"] }
+            #expect(Set(panel.rows.keys) == ["day 81"])
+            #expect((2...4).contains(source.asked.count - reads), "\(source.asked.count - reads)")
+
+            // And back on today's hour nothing of it lingers.
+            panel.reading.returnToToday()
+            try await Self.settle { panel.rows.isEmpty }
+            #expect(panel.rows.isEmpty)
+        }
+    }
+
     @Test func anotherPersonKeepsTheDayAndSeesOnlyTheirs() async throws {
         try await Self.show(SlowSource((0...3).map(Self.event))) { panel, _ in
             Self.step(panel, 2)
@@ -412,10 +435,11 @@ struct HomeBrowsingTests {
             let reads = source.asked.count
 
             panel.showsCalendar = true
-            // Its page with the ones beside it is more than Home's three days.
-            let later = Self.event(72).start
-            try await Self.settle { source.asked.dropFirst(reads).contains { $0.end > later } }
-            #expect(source.asked.dropFirst(reads).contains { $0.end > later })
+            // Its page, and the days Home had read around it, are there.
+            let later = Agenda.range(now: Self.event(72).start, count: 1, calendar: Self.calendar)
+            try await Self.settle { model.coverage(of: later, family: Family(), now: .now).isConfirmed }
+            #expect(model.coverage(of: later, family: Family(), now: .now).isConfirmed)
+            #expect(source.asked.count >= reads)
             #expect(model.events.contains { $0.id == "day 70" })
 
             panel.showsCalendar = false
