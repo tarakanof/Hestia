@@ -10,6 +10,7 @@ public struct HomeForecastTrack: Equatable, Sendable {
         public var end: Date
         public var temperature: Double
         public var condition: WeatherCondition
+        /// The source's word, else by the report's sunrise and sunset.
         public var isDaylight: Bool?
         public var precipitationChance: Double?
         /// What is expected to fall in it.
@@ -36,6 +37,7 @@ public struct HomeForecastTrack: Equatable, Sendable {
         // one stays missing.
         let dates = report.hours.map(\.date)
         let today = calendar.startOfDay(for: now)
+        let sun = SunTimes(report)
         hours = report.hours.enumerated().map { index, entry in
             let near = [
                 index > 0 ? entry.date.timeIntervalSince(dates[index - 1]) : nil,
@@ -44,7 +46,8 @@ public struct HomeForecastTrack: Equatable, Sendable {
             return Hour(
                 date: entry.date,
                 end: entry.date.addingTimeInterval(min(near.min() ?? 3600, Self.longestStep)),
-                temperature: entry.temperature, condition: entry.condition, isDaylight: entry.isDaylight,
+                temperature: entry.temperature, condition: entry.condition,
+                isDaylight: entry.isDaylight ?? sun.isUp(at: entry.date),
                 precipitationChance: entry.precipitationChance, wet: entry.expected
             )
         }

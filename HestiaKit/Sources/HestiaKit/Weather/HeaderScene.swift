@@ -93,18 +93,20 @@ public struct HeaderScene: Equatable, Sendable {
     }
 }
 
-/// The sunrises and sunsets a report knows of, around a time. Only the light
-/// is drawn from them; they are never shown as times.
-private struct SunTimes {
+/// The sunrises and sunsets a report knows of, around a time. The header's
+/// light and the forecast's night hours come from them; they are never shown
+/// as times.
+struct SunTimes {
     private let rises: [Date]
     private let sets: [Date]
     private static let day: TimeInterval = 24 * 3600
 
     init(_ report: WeatherReport?) {
         // A day's difference moves either by a few minutes at most where people
-        // live: near enough for the light, when a source names only the next.
+        // live: near enough for the light and the night hours, as far as a
+        // forecast reaches, when a source names only the next.
         func around(_ next: Date?) -> [Date] {
-            next.map { [$0.addingTimeInterval(-Self.day), $0, $0.addingTimeInterval(Self.day)] } ?? []
+            next.map { next in (-1...10).map { next.addingTimeInterval(Double($0) * Self.day) } } ?? []
         }
         let days = report?.days ?? []
         let (daysRises, daysSets) = (days.compactMap(\.sunrise), days.compactMap(\.sunset))
@@ -133,7 +135,7 @@ private struct SunTimes {
     }
 
     /// By the last sunrise or sunset, or else the next, within a day.
-    private func isUp(at now: Date) -> Bool? {
+    func isUp(at now: Date) -> Bool? {
         let recent = now.addingTimeInterval(-Self.day)
         let soon = now.addingTimeInterval(Self.day)
         let (rise, set) = (rises.last { $0 <= now && $0 > recent }, sets.last { $0 <= now && $0 > recent })

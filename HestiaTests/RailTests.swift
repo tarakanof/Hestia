@@ -100,6 +100,16 @@ struct MenuSessionTests {
         #expect(at(970) == .menu)
         #expect(at(900) == nil)
     }
+
+    /// The header's moon opens its phases with the waking touch too (#117).
+    @Test func theMoonIsOneOfGlancesTargets() {
+        let moon = CGRect(x: 200, y: 70, width: 44, height: 44)
+        let at = { (x: CGFloat) in
+            GlanceTarget.at(CGPoint(x: x, y: 90), messages: [:], members: [:], days: [:], moon: moon)
+        }
+        #expect(at(220) == .moon)
+        #expect(at(300) == nil)
+    }
 }
 
 /// The rail and the screen beside it, hosted as `RootView` lays them out.

@@ -301,7 +301,7 @@ struct ScaleStrip: View, Equatable {
         if let forecast {
             ZStack(alignment: .topLeading) {
                 ForEach(forecast.samples(calendar: calendar).filter { timeline.span.contains($0.date) }, id: \.date) { hour in
-                    ForecastSymbol(condition: hour.condition, isDaylight: hour.isDaylight, size: 16)
+                    ForecastSymbol(condition: hour.condition, isDaylight: hour.isDaylight, date: hour.date, size: 16)
                         .position(x: x(hour.date), y: Layout.symbolY)
                 }
             }

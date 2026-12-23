@@ -3,6 +3,30 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Silver lunar phases (#117)
+
+- Summary: Frame Home shows now's lunar phase under the header's temperature,
+  opening a window with the next four principal phases; each night hour of the
+  forecast has the phase of its own date. `MoonPhase` (HestiaKit) computes it
+  from the instant. Forecast hours whose source says nothing about daylight now
+  take it from the report's sunrise and sunset.
+- Files changed: `HestiaKit/…/Weather/MoonPhase.swift` (new),
+  `Home/HomeForecastTrack.swift`, `Weather/HeaderScene.swift` (`SunTimes`);
+  `Hestia/Screens/MoonViews.swift` (new), `WeatherParts.swift`
+  (`ForecastSymbol(date:)`), `GlanceScreen.swift`, `HomeParts.swift`,
+  `HomeDay.swift`, `PanelRail.swift`, `App/DisplayModel.swift`
+  (`PanelScreen.moon`), `RootView.swift`, `Localizable.xcstrings`; tests
+  `MoonPhaseTests`, `MoonTests` (new), `HomeForecastTrackTests`,
+  `DisplayWiringTests`, `RailTests`, `ThemeSnapshotTests` (`rail-frame-moon`).
+- Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up reports.
+- Risks: not seen on the wall iPad: the disc's size from across the room, and
+  the night icons at 16 pt. The Weather window keeps the system's crescent for
+  its night hours.
+- Next action: #113 if not merged, then #118; the owner's wall-iPad steps are
+  in the PR.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md` (Moon, Header scene), this file.
+
 ## The forecast on the time scale (#116)
 
 - Summary: Frame Home's forecast is drawn on the scale's own `TimeAxis`: hour,

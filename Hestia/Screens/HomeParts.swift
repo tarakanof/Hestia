@@ -15,6 +15,17 @@ struct HomeWeather: View {
     /// By the sky behind it (#115).
     var ink = HeaderInk(isLight: false)
 
+    /// No fixed crescent beside the phase the moon under the temperature
+    /// shows (#117).
+    private var nightSymbol: String? {
+        guard report.now.isDaylight == false else { return nil }
+        return switch report.now.condition {
+        case .clear: "sparkles"
+        case .partlyCloudy: "cloud"
+        default: nil
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             // Toned by the weather, so it doesn't read as a second clock (#84).
@@ -27,7 +38,9 @@ struct HomeWeather: View {
             VStack(alignment: .leading, spacing: 3) {
                 WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
                 HStack(spacing: 10) {
-                    ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 11)
+                    ConditionLabel(
+                        condition: report.now.condition, daylight: report.now.isDaylight, size: 11, symbol: nightSymbol
+                    )
                     Text(highLowText(
                         today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
                     ))
@@ -83,7 +96,10 @@ struct HomeHourStrip: View {
                 VStack(spacing: 1) {
                     Text(hourText(slot.date, timeZone: calendar.timeZone))
                         .font(Frame.caps(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
-                    ForecastSymbol(condition: hour?.condition ?? .unknown, isDaylight: hour?.isDaylight, size: 14)
+                    ForecastSymbol(
+                        condition: hour?.condition ?? .unknown, isDaylight: hour?.isDaylight,
+                        date: hour?.date ?? slot.date, size: 14
+                    )
                         .frame(height: 18)
                     Text(verbatim: hour.map { degrees($0.temperature) } ?? " ").font(Frame.number(19)).lineLimit(1)
                     Text(verbatim: isWet ? hour?.precipitationChance.map(percent) ?? " " : " ")
