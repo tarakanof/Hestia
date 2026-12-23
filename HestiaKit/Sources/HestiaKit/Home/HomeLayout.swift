@@ -21,18 +21,6 @@ public enum HomeLead: Equatable, Sendable {
     case later(at: Date)
 }
 
-/// One column of Home's hourly strip: a few hours in one.
-public struct HomeHourColumn: Equatable, Sendable {
-    public var date: Date
-    public var temperature: Double
-    public var condition: WeatherCondition
-    public var isDaylight: Bool?
-    /// The highest chance among its hours.
-    public var precipitationChance: Double?
-    /// Rain or snow is expected in one of its hours.
-    public var isWet: Bool
-}
-
 public enum HomeTemperatureTone: Sendable {
     case warm, cool
 }
@@ -170,26 +158,7 @@ public enum HomeLayout {
         days.allSatisfy { $0.allDay.isEmpty && $0.timed.isEmpty }
     }
 
-    // MARK: The hourly strip
-
-    /// `count` columns of `step` hours each, from the first of `hours`. A
-    /// column shows its first hour, or its wettest when rain is due.
-    public static func columns(_ hours: [HourForecast], step: Int, count: Int) -> [HomeHourColumn] {
-        guard step > 0 else { return [] }
-        return stride(from: 0, to: min(hours.count, step * count), by: step).map { index in
-            let group = hours[index..<min(index + step, hours.count)]
-            let first = group.first!
-            let wet = group.filter { $0.precipitation != nil }
-            let wettest = wet.max { ($0.precipitationChance ?? 0) < ($1.precipitationChance ?? 0) }
-            let shown = wettest ?? first
-            return HomeHourColumn(
-                date: first.date, temperature: first.temperature, condition: shown.condition,
-                isDaylight: shown.isDaylight,
-                precipitationChance: group.compactMap(\.precipitationChance).max(),
-                isWet: !wet.isEmpty
-            )
-        }
-    }
+    // MARK: The compact forecast
 
     /// The temperature curve's heights, from 0 (bottom) to 1 (top): the
     /// coldest at `inset`, the warmest at `1 - inset`, a flat line in the middle.

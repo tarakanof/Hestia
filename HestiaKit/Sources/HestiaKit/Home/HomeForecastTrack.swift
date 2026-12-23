@@ -1,0 +1,134 @@
+import Foundation
+
+/// The forecast's hours as Home draws them (#116): on the scale's `TimeAxis`
+/// and in the compact strip. Only what the source covered is here, so a place
+/// without an hour has no forecast; the weather now never stands in.
+public struct HomeForecastTrack: Equatable, Sendable {
+    public struct Hour: Equatable, Sendable {
+        public var date: Date
+        /// How far it speaks for: one hour, or the source's step around it.
+        public var end: Date
+        public var temperature: Double
+        public var condition: WeatherCondition
+        public var isDaylight: Bool?
+        public var precipitationChance: Double?
+        /// What is expected to fall in it.
+        public var wet: Precipitation?
+    }
+
+    /// A column of the compact strip: its time and, when covered, its hour.
+    public struct Slot: Equatable, Sendable {
+        public var date: Date
+        public var hour: Hour?
+    }
+
+    /// The names along the axis are this far apart.
+    static let spacing: TimeInterval = 7200
+    /// The sparsest source whose hours still join up.
+    private static let longestStep: TimeInterval = 3 * 3600
+
+    /// Those reaching into today or later, in order.
+    public private(set) var hours: [Hour]
+
+    public init(_ report: WeatherReport, now: Date, calendar: Calendar) {
+        // Each entry reaches as far as its nearer neighbour is away, so a
+        // forecast may thin out partway, and one hour missing from an hourly
+        // one stays missing.
+        let dates = report.hours.map(\.date)
+        let today = calendar.startOfDay(for: now)
+        hours = report.hours.enumerated().map { index, entry in
+            let near = [
+                index > 0 ? entry.date.timeIntervalSince(dates[index - 1]) : nil,
+                index + 1 < dates.count ? dates[index + 1].timeIntervalSince(entry.date) : nil,
+            ].compactMap { $0 }.filter { $0 >= 3600 }
+            return Hour(
+                date: entry.date,
+                end: entry.date.addingTimeInterval(min(near.min() ?? 3600, Self.longestStep)),
+                temperature: entry.temperature, condition: entry.condition, isDaylight: entry.isDaylight,
+                precipitationChance: entry.precipitationChance, wet: entry.expected
+            )
+        }
+        .filter { $0.end > today }
+    }
+
+    public func hour(at date: Date) -> Hour? {
+        hours.last { $0.date <= date && date < $0.end }
+    }
+
+    /// The hours that join up: the temperature trace is drawn within each and
+    /// never across the gap between two.
+    public var runs: [[Hour]] {
+        hours.reduce(into: []) { runs, hour in
+            if let last = runs.last?.last, hour.date <= last.end {
+                runs[runs.count - 1].append(hour)
+            } else {
+                runs.append([hour])
+            }
+        }
+    }
+
+    public var temperatures: ClosedRange<Double>? {
+        let all = hours.map(\.temperature)
+        guard let low = all.min(), let high = all.max() else { return nil }
+        return low...high
+    }
+
+    /// The hours named with a symbol and a temperature, about every other one:
+    /// the odd ones, so that none sits on a midnight line, and every one where
+    /// the source skips hours.
+    public func samples(calendar: Calendar) -> [Hour] {
+        var last: Date?
+        return hours.filter { hour in
+            guard hour.end.timeIntervalSince(hour.date) > 3600 || !calendar.component(.hour, from: hour.date).isMultiple(of: 2) else { return false }
+            if let last, hour.date.timeIntervalSince(last) < Self.spacing { return false }
+            last = hour.date
+            return true
+        }
+    }
+
+    /// The axis's own hours that no sample stands near enough to name.
+    public func unsampled(_ axisHours: [Date], calendar: Calendar) -> [Date] {
+        let samples = samples(calendar: calendar).map(\.date)
+        return axisHours.filter { hour in
+            !samples.contains { abs($0.timeIntervalSince(hour)) < Self.spacing }
+        }
+    }
+
+    /// The stretches of `day` with no forecast.
+    public func gaps(in day: DateInterval) -> [DateInterval] {
+        var from = day.start
+        var gaps: [DateInterval] = []
+        for hour in hours where hour.end > day.start && hour.date < day.end {
+            if hour.date > from { gaps.append(DateInterval(start: from, end: hour.date)) }
+            from = max(from, hour.end)
+        }
+        if from < day.end { gaps.append(DateInterval(start: from, end: day.end)) }
+        return gaps
+    }
+
+    /// The compact strip's twelve columns: today the next twelve hours, any
+    /// other day its own, two hours to each.
+    public func slots(on day: Date, now: Date, calendar: Calendar) -> [Slot] {
+        if calendar.isDate(day, inSameDayAs: now) {
+            let first = calendar.dateInterval(of: .hour, for: now)!.start
+            return (0..<12).map {
+                let date = first.addingTimeInterval(Double($0) * 3600)
+                return Slot(date: date, hour: hour(at: date))
+            }
+        }
+        let midnight = calendar.startOfDay(for: day)
+        let next = calendar.date(byAdding: .day, value: 1, to: midnight)!
+        // By the wall clock, so each column keeps its name on a day of 23 or
+        // 25 hours.
+        let starts = stride(from: 0, to: 24, by: 2).map {
+            calendar.date(bySettingHour: $0, minute: 0, second: 0, of: midnight)!
+        }
+        return starts.enumerated().map { index, start in
+            let end = index + 1 < starts.count ? starts[index + 1] : next
+            let within = hours.filter { $0.date < end && $0.end > start }
+            let wettest = within.filter { $0.wet != nil }
+                .max { ($0.precipitationChance ?? 0) < ($1.precipitationChance ?? 0) }
+            return Slot(date: start, hour: wettest ?? within.first)
+        }
+    }
+}

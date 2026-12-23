@@ -3,6 +3,30 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## The forecast on the time scale (#116)
+
+- Summary: Frame Home's forecast is drawn on the scale's own `TimeAxis`: hour,
+  symbol, temperature, a warm trace and blue shading over wet hours, with "No
+  forecast" where nothing is covered. With the scale put away the day shown has
+  its own compact strip. A tap on the forecast opens the Weather window. The
+  scale's own hour names moved to the odd hours, clear of midnight.
+- Files changed: `HestiaKit/…/Home/HomeForecastTrack.swift` (new),
+  `HomeTimeline.swift`, `HomeLayout.swift` (the old column maker removed);
+  `Hestia/Screens/HomeScale.swift`, `HomeParts.swift`, `GlanceScreen.swift`,
+  `WeatherParts.swift` (`ForecastSymbol`), `Localizable.xcstrings`; tests
+  `HomeForecastTrackTests` (new), `HomeScaleTests`, `ThemeSnapshotTests`
+  (`*-forecast-*`).
+- Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up reports.
+- Risks: not seen on the wall iPad (iPadOS 16, A9): the palette-coloured
+  symbols and how smoothly the taller strip drags. A partly cloudy night from
+  Home Assistant shows a sun when the source doesn't say it is night.
+- For #113: more lanes go under `ScaleStrip.Layout.lane`, which `height`
+  follows. For #117: `ForecastSymbol` is the one view to a named hour (in
+  `ScaleStrip.symbols` and the compact strip); give the night ones the moon.
+- Next action: #113, then #117; the owner's wall-iPad steps are in the PR.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md` (Home, Forecast on Home), this file.
+
 ## Home's time scale (#112)
 
 - Summary: Frame's Home has a strip under the date row that slides under a red

@@ -183,7 +183,8 @@ struct ThemeSnapshotTests {
         family: Family = FamilySample.school(), access: CalendarAccess = .granted, coverage: ScheduleCoverage = .confirmed,
         countdowns: [(String, Int)] = [], messages: [PanelMessage] = [], chores: Bool = false,
         at cursor: (hour: Int, minute: Int)? = nil, selected: String? = nil, missing: Int? = nil, scale: Bool = true,
-        items: [HAToDoItem] = Array(FamilySample.items.prefix(3)), stars: ChoreStars? = nil
+        items: [HAToDoItem] = Array(FamilySample.items.prefix(3)), stars: ChoreStars? = nil,
+        forecast: ((inout WeatherReport, _ lastBell: Date) -> Void)? = nil
     ) -> AnyView {
         let calendar = Calendar.current
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
@@ -205,6 +206,9 @@ struct ThemeSnapshotTests {
         let day = calendar.date(byAdding: .day, value: offset, to: now)!
         let member = family.member(filter?.id)?.id
         let moment = cursor.map { at(11 + offset, $0.hour, $0.minute) }
+        var report = SampleWeather.report(now: now)
+        let lessons = family.lessons(on: at(11, 0), for: FamilySample.mila.id, calendar: calendar)
+        forecast?(&report, lessons.map(\.end).max() ?? now)
         return AnyView(GlanceContent(
             now: now, access: access,
             coverage: coverage.joined(with: family.schoolCoverage(for: member, theme: .frame)),
@@ -212,7 +216,7 @@ struct ThemeSnapshotTests {
                 events, family: family, member: member, theme: .frame, browsed: offset == 0 && moment == nil ? nil : day,
                 count: CalendarModel.dayCount, now: now, calendar: calendar
             ),
-            calendar: calendar, weather: SampleWeather.report(now: now), family: family,
+            calendar: calendar, weather: report, family: family,
             members: family.members.map { MemberTile(member: $0) },
             countdowns: countdowns.map { title, days in
                 Countdown(title: title, day: CountdownDay(year: 2026, month: 9, day: 11 + days), emoji: "🏖")
@@ -271,7 +275,26 @@ struct ThemeSnapshotTests {
         "rail-frame-chores-long", "rail-frame-open-school-chores",
         "frame-scale-live", "frame-scale-gap-wide", "frame-scale-concurrent", "frame-scale-midnight",
         "rail-frame-scale-after-last", "frame-scale-empty", "frame-scale-missing", "frame-scale-off", "rail-frame-open-scale",
+        "rail-frame-forecast-school-rain", "frame-forecast-past", "frame-forecast-sparse", "frame-forecast-short",
+        "frame-forecast-off-tomorrow", "frame-forecast-off-past", "frame-forecast-off-short",
     ]
+
+    /// Rain from the last bell of the sample Friday, for two hours.
+    private static func rainAtTheBell(_ report: inout WeatherReport, _ bell: Date) {
+        report.hours = report.hours.map { hour in
+            var hour = hour
+            let rains = hour.date >= bell && hour.date < bell.addingTimeInterval(7200)
+            hour.condition = rains ? .rain : .partlyCloudy
+            hour.precipitationChance = rains ? 0.8 : 0.1
+            hour.precipitationAmount = rains ? 1 : 0
+            return hour
+        }
+    }
+
+    /// Only the next few hours, as a short forecast gives.
+    private static func short(_ report: inout WeatherReport, _: Date) {
+        report.hours = Array(report.hours.prefix(7))
+    }
 
     private static var schoolScreens: [(String, AnyView)] {
         let two = FamilySample.school([FamilySample.dad])
@@ -287,6 +310,18 @@ struct ThemeSnapshotTests {
             ("frame-scale-concurrent", school(at: (10, 40), selected: "Work")),
             ("frame-scale-midnight", school(mila, day: 2, at: (23, 10))),
             ("rail-frame-scale-after-last", rail(.today, school(mila, at: (21, 0)))),
+            // The forecast on the scale (#116): rain from the last bell, a
+            // past day, every third hour, a forecast that ends early, and the
+            // compact strip with the scale put away.
+            ("rail-frame-forecast-school-rain", rail(.today, school(mila, at: (12, 30), forecast: rainAtTheBell))),
+            ("frame-forecast-past", school(mila, day: -1, at: (12, 0))),
+            ("frame-forecast-sparse", school(mila, forecast: { report, _ in
+                report.hours = report.hours.enumerated().filter { $0.offset.isMultiple(of: 3) }.map(\.element)
+            })),
+            ("frame-forecast-short", school(mila, forecast: short)),
+            ("frame-forecast-off-tomorrow", school(mila, day: 1, scale: false)),
+            ("frame-forecast-off-past", school(mila, day: -1, scale: false)),
+            ("frame-forecast-off-short", school(mila, scale: false, forecast: short)),
             ("frame-scale-empty", school(FamilySample.dad, day: 2)),
             ("frame-scale-missing", school(mila, day: 1, missing: 13)),
             ("frame-scale-off", school(mila, at: (12, 30), scale: false)),

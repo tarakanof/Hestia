@@ -268,19 +268,19 @@ struct GlanceContent: View {
                     .frame(height: Self.dateRow)
                     .padding(.top, -Self.dateRow / 2)
                     .padding(.horizontal, Self.margin)
-                // Over the forecast, which comes and goes with today: the scale
-                // must not move while it is dragged from day to day.
+                // The scale carries the forecast on its own axis; put away, the
+                // selected day's forecast stands in its place.
                 if school.weeks.isEmpty, let timeline, let center, let shown = days.first {
                     HomeScale(
                         timeline: timeline, day: shown, coverage: coverage, center: center, selected: selected, now: now,
-                        calendar: calendar, scrub: finger, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
+                        calendar: calendar, scrub: finger,
+                        forecast: weather.map { HomeForecastTrack($0, now: now, calendar: calendar) },
+                        openWeather: openWeather, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
                     )
                     .padding(.horizontal, Self.margin)
                     .padding(.top, 2)
-                }
-                // The hours ahead are today's; another day's come with #116.
-                if isToday, school.weeks.isEmpty, let weather, !weather.hours(from: now, count: 1).isEmpty {
-                    HomeForecast(report: weather, now: now)
+                } else if school.weeks.isEmpty, let weather {
+                    HomeForecast(report: weather, day: day, now: now, calendar: calendar)
                         .opensWeather(openWeather)
                         .padding(.horizontal, Self.margin)
                         .padding(.top, 2)

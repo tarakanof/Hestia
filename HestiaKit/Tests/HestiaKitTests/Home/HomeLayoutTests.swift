@@ -50,31 +50,6 @@ struct HomeHoursTests {
         HourForecast(date: at(h), temperature: temperature, condition: condition, precipitationChance: chance)
     }
 
-    @Test func groupsHoursInStepsAndKeepsTheWettest() {
-        let hours = [
-            hour(19, 12), hour(20, 12, chance: 0.3),
-            hour(21, 12), hour(22, 11, .rain, chance: 0.7),
-            hour(23, 11),
-        ]
-
-        let columns = HomeLayout.columns(hours, step: 2, count: 6)
-
-        #expect(columns.map(\.date) == [at(19), at(21), at(23)])
-        #expect(columns.map(\.temperature) == [12, 12, 11])
-        #expect(columns.map(\.isWet) == [false, true, false])
-        #expect(columns[0].precipitationChance == 0.3)
-        #expect(columns[1].precipitationChance == 0.7)
-        // A wet column shows the wet hour's sky.
-        #expect(columns[1].condition == .rain)
-        #expect(columns[0].condition == .cloudy)
-    }
-
-    @Test func stopsAtCount() {
-        let hours = (0..<24).map { hour($0, Double($0)) }
-        #expect(HomeLayout.columns(hours, step: 2, count: 6).count == 6)
-        #expect(HomeLayout.columns([], step: 2, count: 6).isEmpty)
-    }
-
     @Test func curveSpansTheStripInsideItsInset() {
         let points = HomeLayout.curve([10, 12, 8, 11], inset: 0.2)
 
