@@ -60,6 +60,11 @@ public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
         return start < interval.end && end > interval.start
     }
 
+    /// Under way at `instant`; one with no length lasts its minute.
+    public func isOn(at instant: Date) -> Bool {
+        start <= instant && max(end, start.addingTimeInterval(60)) > instant
+    }
+
     /// Overlaps `range`, for keeping a loaded range's events: one with no
     /// length counts at its start.
     public func falls(in range: DateInterval) -> Bool {

@@ -42,8 +42,6 @@ public struct HomeTimeline: Equatable, Sendable {
         /// The hours to name. One that a clock change leaves out isn't there;
         /// one that comes twice is named once.
         public var hours: [Date]
-        /// Every plan for the day is known: only then is a gap a free one.
-        public var isConfirmed: Bool
     }
 
     /// One event, whole: through midnight it is still one bar.
@@ -56,6 +54,34 @@ public struct HomeTimeline: Equatable, Sendable {
         public var rows: Int
 
         public var id: String { event.id }
+
+        /// A student's school from first bell to last: time taken, breaks and
+        /// all, under its lessons. No agenda row is the whole of it, so a tap
+        /// never chooses it.
+        public var isSchoolDay: Bool {
+            if case .day = event.school?.part { return true }
+            return false
+        }
+    }
+
+    public enum LaneOwner: Equatable, Sendable {
+        /// The one lane: a picked person's, or a household's without members.
+        case all
+        case member(UUID)
+        /// What no member was given: shared and unassigned calendars.
+        case household
+    }
+
+    /// One row of the scale, on the axis all of them share.
+    public struct Lane: Equatable, Sendable {
+        public var owner: LaneOwner
+        public var bars: [Bar]
+        /// For each of `days`: only where confirmed is a gap one in recorded
+        /// plans.
+        public var coverage: [ScheduleCoverage]
+        /// For each of `days`: its all-day plans. They have no bar, and are
+        /// still recorded.
+        public var allDay: [[CalendarEvent]]
     }
 
     /// Days drawn on each side of the one read: more than the page shows, so
@@ -63,34 +89,88 @@ public struct HomeTimeline: Equatable, Sendable {
     static let margin = 2
 
     public var days: [Day]
-    public var bars: [Bar]
+    /// Everyone has a lane for each member and one for the household; a picked
+    /// person, or a household without members, has one.
+    public var lanes: [Lane]
+
+    /// Every lane's, so an event two members were given is there twice.
+    public var bars: [Bar] { lanes.flatMap(\.bars) }
 
     /// The days around the one `day` falls on, with the same events and
-    /// lessons as the agenda. `isConfirmed` answers for one day's range.
+    /// lessons as the agenda. `coverage` answers for one lane and one day's
+    /// range.
     public init(
         _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, around day: Date,
-        calendar: Calendar, isConfirmed: (DateInterval) -> Bool
+        calendar: Calendar, coverage: (LaneOwner, DateInterval) -> ScheduleCoverage
     ) {
         let first = calendar.startOfDay(for: day)
-        days = (-Self.margin...Self.margin).map { offset in
+        let days = (-Self.margin...Self.margin).map { offset in
             let start = calendar.date(byAdding: .day, value: offset, to: first)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
             let hours = stride(from: 1, to: 24, by: 2).compactMap { hour -> Date? in
                 let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: start)
                 return date.flatMap { calendar.component(.hour, from: $0) == hour ? $0 : nil }
             }
-            return Day(
-                start: start, end: end, hours: hours, isConfirmed: isConfirmed(DateInterval(start: start, end: end))
+            return Day(start: start, end: end, hours: hours)
+        }
+        self.days = days
+        let span = DateInterval(start: days.first!.start, end: days.last!.end)
+        let shown = family.events(events, for: member, shared: theme.sharedInPersonalView)
+            .filter { $0.overlaps(span) }
+        let timed = shown.filter { !$0.isAllDay }
+
+        func lane(
+            _ owner: LaneOwner, school student: UUID?, ofAll: Bool = false, holds: (CalendarEvent) -> Bool
+        ) -> Lane {
+            let events = timed.filter(holds)
+            let allDay = shown.filter { $0.isAllDay && holds($0) }
+            var lessons: [CalendarEvent] = []
+            var schooldays: [CalendarEvent] = []
+            if theme.showsSchool, student != nil || ofAll {
+                for day in days {
+                    lessons += family.lessons(on: day.start, for: student, calendar: calendar)
+                    schooldays += family.schoolDays(on: day.start, for: student, calendar: calendar)
+                }
+            }
+            return Lane(
+                owner: owner, bars: Self.bars(events + schooldays, lessons: lessons),
+                coverage: days.map { coverage(owner, DateInterval(start: $0.start, end: $0.end)) },
+                allDay: days.map { day in
+                    allDay.filter { $0.overlaps(DateInterval(start: day.start, end: day.end)) }
+                }
             )
         }
-        let span = DateInterval(start: days.first!.start, end: days.last!.end)
-        var timed = family.events(events, for: member, shared: theme.sharedInPersonalView)
-            .filter { !$0.isAllDay && $0.overlaps(span) }
-        if theme.showsSchool {
-            timed += days.flatMap { family.lessons(on: $0.start, for: member, calendar: calendar) }
+
+        let picked = family.member(member)
+        guard picked == nil, !family.members.isEmpty else {
+            lanes = [lane(.all, school: picked?.id, ofAll: picked == nil) { _ in true }]
+            return
         }
-        bars = WeekLayout.sideBySide(timed).map {
+        lanes = family.members.map { member in
+            let own = Set(member.calendars)
+            return lane(.member(member.id), school: member.id) { own.contains($0.calendarID) }
+        }
+        let household = lane(.household, school: nil) { family.owner(of: $0.calendarID) == nil }
+        // By its calendars, not the days' plans, so that a drag keeps the height.
+        if !household.bars.isEmpty || household.allDay.contains(where: { !$0.isEmpty }) || !household.coverage.allSatisfy(\.hasNoCalendars) {
+            lanes.append(household)
+        }
+    }
+
+    /// One lane's: what overlaps shares its height. A lesson is drawn on its
+    /// school day, in that one's row.
+    private static func bars(_ events: [CalendarEvent], lessons: [CalendarEvent]) -> [Bar] {
+        let bars = WeekLayout.sideBySide(events).map {
             Bar(event: $0.event, start: $0.start, end: $0.end, row: $0.column, rows: $0.columns)
+        }
+        return bars + lessons.compactMap { lesson in
+            let school = bars.first {
+                $0.isSchoolDay && $0.event.school?.student == lesson.school?.student
+                    && $0.start <= lesson.start && $0.end >= lesson.end
+            }
+            return school.map {
+                Bar(event: lesson, start: lesson.start, end: lesson.end, row: $0.row, rows: $0.rows)
+            }
         }
     }
 
@@ -109,17 +189,25 @@ public struct HomeTimeline: Equatable, Sendable {
     }
 
     /// The event a tap means: the bar under it, or the nearest one near enough
-    /// for the smallest touch target. `height` is how far down the bars the
-    /// finger was, from 0 to 1.
-    public func event(at date: Date, height: Double, hourWidth: Double) -> CalendarEvent? {
+    /// for the smallest touch target, in its own lane before a neighbour's.
+    /// `y` is how far below the first lane's top the finger was.
+    public func event(at date: Date, y: Double, rowHeight: Double, gap: Double, hourWidth: Double) -> CalendarEvent? {
         func points(_ interval: TimeInterval) -> Double { interval / 3600 * hourWidth }
-        let near = bars.compactMap { bar -> (event: CalendarEvent, beside: Double, across: Double)? in
-            let beside = max(points(bar.start.timeIntervalSince(date)), points(date.timeIntervalSince(bar.end)), 0)
-            let reach = max((RailMetrics.target - points(bar.end.timeIntervalSince(bar.start))) / 2, 0)
-            guard beside <= reach else { return nil }
-            return (bar.event, beside, abs((Double(bar.row) + 0.5) / Double(bar.rows) - height))
+        let y = min(max(y, 0), Double(lanes.count) * (rowHeight + gap) - gap)
+        let near = lanes.enumerated().flatMap { index, lane -> [(event: CalendarEvent, away: Double, beside: Double, across: Double)] in
+            let top = Double(index) * (rowHeight + gap)
+            let away = max(top - y, y - top - rowHeight, 0)
+            guard away <= max((RailMetrics.target - rowHeight) / 2, 0) else { return [] }
+            let share = min(max((y - top) / rowHeight, 0), 1)
+            return lane.bars.compactMap { bar in
+                guard !bar.isSchoolDay else { return nil }
+                let beside = max(points(bar.start.timeIntervalSince(date)), points(date.timeIntervalSince(bar.end)), 0)
+                let reach = max((RailMetrics.target - points(bar.end.timeIntervalSince(bar.start))) / 2, 0)
+                guard beside <= reach else { return nil }
+                return (bar.event, away, beside, abs((Double(bar.row) + 0.5) / Double(bar.rows) - share))
+            }
         }
-        return near.min { ($0.beside, $0.across) < ($1.beside, $1.across) }?.event
+        return near.min { ($0.away, $0.beside, $0.across) < ($1.away, $1.beside, $1.across) }?.event
     }
 
     // MARK: Where the scale stands
@@ -175,8 +263,7 @@ public struct HomeFocus: Equatable, Sendable {
     /// a whole day's event; `selected`, chosen by a tap, comes before it.
     public init(at moment: Date, in day: AgendaDay, selected: String?) {
         let events = day.timed.map(\.event)
-        // One with no length lasts the minute it is on the scale.
-        let on = events.filter { $0.start <= moment && max($0.end, $0.start.addingTimeInterval(60)) > moment }
+        let on = events.filter { $0.isOn(at: moment) }
         let latest = on.map(\.start).max()
         if let lead = on.first(where: { $0.id == selected }) ?? on.first(where: { $0.start == latest }) {
             self.init(row: lead.id, place: .on, alongside: Set(on.map(\.id)).subtracting([lead.id]))

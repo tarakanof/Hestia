@@ -140,7 +140,14 @@ struct GlanceScreen: View {
         guard theme == .frame, showsScale, !reading.wrappedValue.showsSchoolWeek else { return nil }
         return HomeTimeline(
             calendar.events, family: family, member: member, theme: theme, around: day, calendar: calendar.calendar
-        ) { coverage(of: $0, for: member, now: now).isConfirmed }
+        ) { owner, range in
+            switch owner {
+            case .all: coverage(of: range, for: member, now: now)
+            // Their own calendars and school: the shared ones are the household's.
+            case .member(let id): coverage(of: range, for: id, now: now)
+            case .household: calendar.householdCoverage(of: range, family: family, now: now)
+            }
+        }
     }
 
     /// The time scale moved the page. Only the day it is on is logged.
@@ -275,8 +282,8 @@ struct GlanceContent: View {
                 // selected day's forecast stands in its place.
                 if school.weeks.isEmpty, let timeline, let center, let shown = days.first {
                     HomeScale(
-                        timeline: timeline, day: shown, coverage: coverage, center: center, selected: selected, now: now,
-                        calendar: calendar, scrub: finger,
+                        timeline: timeline, day: shown, coverage: coverage, center: center, selected: selected,
+                        family: family, now: now, calendar: calendar, scrub: finger,
                         forecast: weather.map { HomeForecastTrack($0, now: now, calendar: calendar) },
                         openWeather: openWeather, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
                     )
@@ -344,7 +351,7 @@ struct GlanceContent: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             if !members.isEmpty {
                 HomePeople(
-                    tiles: members, selected: filter, tap: tapMember, open: openMember,
+                    tiles: members, selected: filter, tap: switchReader, open: openMember,
                     // Clear of the date row and the padding above.
                     height: height - Self.dateRow / 2 - 12
                 )
@@ -357,6 +364,17 @@ struct GlanceContent: View {
         .frame(height: height, alignment: .top)
         .foregroundColor(scene.ink.text)
         .background(HeaderScenery(scene: scene, height: height).ignoresSafeArea())
+    }
+
+    /// Another person keeps the time the scale stands at. An opened day stands
+    /// at its first plan, which would be another for them, so that instant is
+    /// held first. Today goes on following the clock.
+    private func switchReader(to id: UUID?) {
+        if timeline != nil, !isToday, moment == nil, let center {
+            finger.stop()
+            scrub(center)
+        }
+        tapMember(id)
     }
 
     private func date(isWeek: Bool) -> some View {

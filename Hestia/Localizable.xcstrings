@@ -1996,6 +1996,16 @@
         }
       }
     },
+    "Household" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общее"
+          }
+        }
+      }
+    },
     "http://homeassistant.local:8123" : {
       "shouldTranslate" : false
     },
@@ -2782,6 +2792,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На сегодня ничего"
+          }
+        }
+      }
+    },
+    "Nothing recorded" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не записано"
           }
         }
       }

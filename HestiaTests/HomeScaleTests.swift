@@ -28,6 +28,7 @@ struct HomeScaleTests {
         @Published var showsScale = true
         @Published var coverage = ScheduleCoverage.confirmed
         @Published var weather: WeatherReport?
+        @Published var family = Family()
         var weatherOpened = 0
         /// Every instant the page was given to read.
         var read: [Date] = []
@@ -57,15 +58,20 @@ struct HomeScaleTests {
             GlanceContent(
                 now: page.now, access: .granted, coverage: page.coverage,
                 days: Agenda.days(
-                    HomeScaleTests.events, from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
+                    page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
+                    from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
                 ),
                 calendar: utc, weather: page.weather,
+                family: page.family, members: page.family.members.map { MemberTile(member: $0) },
+                filter: page.reading.filter.member,
                 openWeather: { page.weatherOpened += 1 },
+                tapMember: { page.reading.tap($0, in: page.family) },
                 step: { page.reading.step($0, now: page.now, calendar: utc) },
                 returnToToday: { page.reading.returnToToday() },
                 timeline: page.showsScale ? HomeTimeline(
-                    HomeScaleTests.events, family: Family(), member: nil, theme: .frame, around: page.day, calendar: utc
-                ) { _ in true } : nil,
+                    HomeScaleTests.events, family: page.family, member: page.reading.filter.member, theme: .frame,
+                    around: page.day, calendar: utc
+                ) { _, _ in .confirmed } : nil,
                 moment: page.reading.moment, selected: page.reading.selected,
                 scrub: {
                     page.read.append($0)
@@ -165,7 +171,7 @@ struct HomeScaleTests {
         let width: CGFloat = 988
         let timeline = HomeTimeline(
             Self.events, family: Family(), member: nil, theme: .frame, around: utc.startOfDay(for: center), calendar: utc
-        ) { _ in true }
+        ) { _, _ in .confirmed }
         let day = Agenda.days(Self.events, from: center, count: 1, now: center, calendar: utc)[0]
         let renderer = ImageRenderer(content: HomeScale(
             timeline: timeline, day: day, center: center, now: on(11, 14, 35), calendar: utc, scrub: HomeScrub(),
@@ -241,6 +247,164 @@ struct HomeScaleTests {
             #expect(said().contains("Not loaded yet"))
             #expect(said().contains { $0.hasSuffix(", Not loaded yet") })
         }
+    }
+
+    // MARK: Lanes (#113)
+
+    /// Made-up people; the first has the sample plans' calendar.
+    private static func members(_ count: Int) -> Family {
+        Family(members: (0..<count).map {
+            FamilyMember(name: "Person \($0 + 1)", color: $0, picture: .default, calendars: [$0 == 0 ? "home" : "none \($0)"])
+        })
+    }
+
+    /// Eight lanes and the household's still leave the agenda on the wall's page.
+    @Test func eightLanesKeepTheAgendaInReach() async throws {
+        try await Self.show { page, scale, _ in
+            page.weather = SampleWeather.report(now: page.now, calendar: utc)
+            page.family = Self.members(8)
+            try await Self.settle { scale.bounds.height > 200 }
+            let top = try #require(page.rows["work"]?.minY)
+            // Nine lanes under the forecast.
+            #expect(scale.bounds.height == 222)
+            #expect(top < 768 - 150, "\(top)")
+        }
+    }
+
+    @Test func aPersonalViewIsOneLaneAtTheSameTime() async throws {
+        try await Self.show { page, scale, _ in
+            page.family = Self.members(3)
+            try await Self.settle { scale.bounds.height > 100 }
+            let everyone = scale.bounds.height
+            page.reading.scrub(to: on(11, 16), calendar: utc)
+            try await Self.settle { Self.isAt(scale, on(11, 16)) }
+
+            page.reading.tap(page.family.members[0].id, in: page.family)
+            try await Self.settle { scale.bounds.height < everyone }
+            #expect(scale.bounds.height < everyone)
+            #expect(page.reading.moment == on(11, 16) && Self.isAt(scale, on(11, 16)))
+
+            page.reading.tap(page.family.members[0].id, in: page.family)
+            try await Self.settle { scale.bounds.height == everyone }
+            #expect(scale.bounds.height == everyone && Self.isAt(scale, on(11, 16)))
+        }
+    }
+
+    /// A day opened by an arrow stands at its first plan, which is another
+    /// for each person: the switch keeps the time instead.
+    @Test func aSwitchOnAnOpenedDayKeepsTheTime() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            page.family = Self.members(2)
+            page.reading.show(on(14), now: page.now, calendar: utc)
+            try await Self.settle { Self.isAt(scale, on(14, 10)) }
+            // The second person has nothing that day.
+            let name = try #require(AccessibilityTree.elements(in: view).first {
+                $0.accessibilityLabel?.contains("Person 2") == true && $0.accessibilityTraits.contains(.button)
+            })
+            #expect(name.accessibilityActivate())
+            try await Self.settle { page.reading.filter.member != nil && scale.bounds.height < 60 }
+            #expect(page.reading.filter.member == page.family.members[1].id)
+            #expect(Self.isAt(scale, on(14, 10)) && page.day == on(14))
+        }
+    }
+
+    /// The only lane under Everyone is still somebody's.
+    @Test func aSoleMembersLaneUnderEveryoneIsNamed() {
+        let family = Self.members(1)
+        let timeline = HomeTimeline(
+            [], family: family, member: nil, theme: .frame, around: on(11), calendar: utc
+        ) { owner, _ in owner == .household ? ScheduleCoverage(parts: []) : .confirmed }
+        #expect(timeline.lanes.count == 1)
+        let said = ScaleLaneText.spoken(
+            timeline.lanes, day: 2, at: on(11, 12), family: family, now: on(11, 14), calendar: utc
+        )
+        #expect(said?.hasPrefix("Person 1: ") == true)
+    }
+
+    /// An all-day plan is a recorded one, and a bell with no length is on for
+    /// its minute, as in the agenda.
+    @Test func aLaneSpeaksAllDayPlansAndOnesWithoutALength() throws {
+        let family = Self.members(2)
+        let trip = CalendarEvent(
+            id: "trip", title: "trip", start: on(11), end: on(12), isAllDay: true, calendarID: "none 1",
+            color: EventColor(red: 0, green: 0, blue: 0)
+        )
+        let timeline = HomeTimeline(
+            [trip, Self.event("bell", on(11, 12), on(11, 12))], family: family, member: nil, theme: .frame,
+            around: on(11), calendar: utc
+        ) { owner, _ in owner == .household ? ScheduleCoverage(parts: []) : .confirmed }
+        let locale = Locale(identifier: "en")
+        func said(_ day: Int, _ time: Date) -> String? {
+            ScaleLaneText.spoken(
+                timeline.lanes, day: day, at: time, family: family, now: on(11, 14), calendar: utc, locale: locale
+            )
+        }
+        let nothing = String(localized: "Nothing recorded", bundle: .app, locale: locale)
+        let allDay = String(localized: "all day", bundle: .app, locale: locale)
+        #expect(said(2, on(11, 12)) == "Person 1: bell; Person 2: trip (\(allDay))")
+        #expect(said(3, on(12, 12)) == "Person 1: \(nothing); Person 2: \(nothing)")
+    }
+
+    /// In a break, with an all-day plan too, a student is still at school.
+    @Test func aBreakIsSchoolWhateverElseTheDayHolds() throws {
+        let family = FamilySample.school()
+        let mila = FamilySample.mila
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 11))!
+        let party = CalendarEvent(
+            id: "party", title: "party", start: day, end: day.addingTimeInterval(86_400), isAllDay: true,
+            calendarID: mila.calendars[0], color: EventColor(red: 0, green: 0, blue: 0)
+        )
+        let timeline = HomeTimeline(
+            [party], family: family, member: nil, theme: .frame, around: day, calendar: .current
+        ) { _, _ in .confirmed }
+        let lessons = family.lessons(on: day, for: mila.id, calendar: .current)
+        let locale = Locale(identifier: "en")
+        let said = try #require(ScaleLaneText.spoken(
+            timeline.lanes, day: 2, at: lessons[0].end.addingTimeInterval(60), family: family, now: day,
+            calendar: .current, locale: locale
+        ))
+        let school = String(localized: "School", bundle: .app, locale: locale)
+        let allDay = String(localized: "all day", bundle: .app, locale: locale)
+        #expect(said.contains("Mila: \(school), party (\(allDay))"))
+    }
+
+    /// Colour and place alone don't say whose a lane is.
+    @Test func eachLaneIsSpokenByName() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, _, view in
+            @MainActor func said() -> [String] {
+                AccessibilityTree.elements(in: view).compactMap(\.accessibilityValue)
+            }
+            page.family = Self.members(2)
+            page.reading.scrub(to: on(11, 12), calendar: utc)
+            let nothing = String(localized: "Nothing recorded", bundle: .app, locale: .app)
+            try await Self.settle { said().contains { $0.contains("Person 2") } }
+            #expect(said().contains { $0.contains("Person 1: work; Person 2: \(nothing)") })
+        }
+    }
+
+    /// A lane that couldn't be read is never said to hold nothing.
+    @Test func anUnreadLaneSaysWhoseInsteadOfNothing() throws {
+        let family = Self.members(2)
+        let timeline = HomeTimeline(
+            [], family: family, member: nil, theme: .frame, around: on(11), calendar: utc
+        ) { owner, _ in
+            owner == .member(family.members[1].id)
+                ? ScheduleCoverage(parts: [.init(name: "Person 2", standing: .missing)])
+                : owner == .household ? ScheduleCoverage(parts: []) : .confirmed
+        }
+        let locale = Locale(identifier: "en")
+        let said = try #require(ScaleLaneText.spoken(
+            timeline.lanes, day: 2, at: on(11, 12), family: family, now: on(11, 14), calendar: utc, locale: locale
+        ))
+        let line = try #require(CoverageText.line(
+            timeline.lanes[1].coverage[2], now: on(11, 14), calendar: utc, locale: locale
+        ))
+        let nothing = String(localized: "Nothing recorded", bundle: .app, locale: locale)
+        #expect(said == "Person 1: \(nothing); Person 2: \(line)")
     }
 
     // MARK: Following the clock
@@ -379,13 +543,13 @@ struct HomeScaleTests {
             #expect(page.reading.moment == on(11, 11) && page.reading.selected == "work")
 
             // The two on at one: the lower bar is the call's.
-            scale.tapped(on(11, 13, 30), 0.9)
+            scale.tapped(on(11, 13, 30), 25)
             try await Self.settle { Self.isAt(scale, on(11, 13)) }
             #expect(page.reading.selected == "call" && page.reading.moment == on(11, 13))
             #expect(Self.isAt(scale, on(11, 13)))
 
             // Nothing there: that hour.
-            scale.tapped(on(11, 21, 10), 0.5)
+            scale.tapped(on(11, 21, 10), 14)
             #expect(page.reading.selected == nil && page.reading.moment == on(11, 21, 10))
             // Moving the scale for a tap is no drag of its own.
             try await Task.sleep(nanoseconds: 500_000_000)
@@ -399,13 +563,13 @@ struct HomeScaleTests {
         try await Self.show { page, scale, _ in
             page.weather = SampleWeather.report(now: page.now, calendar: utc)
             try await Self.settle { scale.bounds.height > 100 }
-            scale.tapped(on(11, 13, 30), -1)
+            scale.tapped(on(11, 13, 30), -28)
             #expect(page.weatherOpened == 1 && page.reading.moment == nil)
-            scale.tapped(on(11, 13, 30), 0.9)
+            scale.tapped(on(11, 13, 30), 25)
             #expect(page.weatherOpened == 1 && page.reading.selected == "call")
             // The row of the days' names, between the two, is the scale's.
-            let lane = ScaleStrip.Layout(hasForecast: true).lane
-            let names = (ScaleStrip.Layout(hasForecast: true).dayNameY - lane.top) / lane.height
+            let layout = ScaleStrip.Layout(hasForecast: true)
+            let names = layout.dayNameY - layout.lane.top
             scale.tapped(on(12, 1), names)
             #expect(page.weatherOpened == 1 && page.day == on(12))
         }
@@ -464,7 +628,7 @@ struct HomeScaleTests {
     /// Without any weather the strip has no forecast to tap.
     @Test func withoutWeatherATapAboveTheBarsIsTheBars() async throws {
         try await Self.show { page, scale, _ in
-            scale.tapped(on(11, 13, 30), -1)
+            scale.tapped(on(11, 13, 30), -28)
             #expect(page.weatherOpened == 0 && page.reading.selected != nil)
         }
     }
@@ -474,7 +638,7 @@ struct HomeScaleTests {
         try await Self.show { page, scale, _ in
             page.reading.scrub(to: on(13, 9), calendar: utc)
             try await Self.settle { Set(page.rows.keys) == ["train"] }
-            scale.tapped(on(13, 3), 0.5)
+            scale.tapped(on(13, 3), 14)
             #expect(page.reading.moment == on(13) && page.reading.selected == "train")
             #expect(page.day == on(13))
         }

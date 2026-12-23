@@ -3,6 +3,29 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Household lanes on the time scale (#113)
+
+- Summary: under Everyone, Frame Home's scale has a named lane per family
+  member and one for the household (shared-only and unassigned calendars), on
+  the forecast's axis. A picked person, or a household without members, keeps
+  one lane. School is a faint first-bell-to-last bar under the lessons, in
+  personal views too. Each lane is dashed and marked on its own coverage.
+- Files changed: `HestiaKit/…/Home/HomeTimeline.swift` (`Lane`, `LaneOwner`,
+  taps by lane; `Day.isConfirmed` moved to `Lane.coverage`),
+  `Hestia/Screens/HomeLanes.swift` (new), `HomeScale.swift`,
+  `GlanceScreen.swift`, `CoverageNotice.swift` (`CoverageLine.symbol`),
+  `App/CalendarModel.swift` (`householdCoverage`), `Localizable.xcstrings`;
+  tests `HomeLaneTests` (new), `HomeTimelineTests`, `HomeScaleTests`,
+  `HomePageTests`, `ThemeSnapshotTests` (`*-lanes-*`).
+- Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up people.
+- Risks: not seen on the wall iPad (iPadOS 16, A9): whether 14 pt lanes and
+  their names read from across the room, hitting a thin bar, how the taller
+  strip drags, and VoiceOver. A lane has no mark for an all-day plan; it stays
+  in the agenda.
+- Next action: #118 (the wall-iPad check; what to check is in the PRs).
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md` (Time scale, Lanes), this file.
+
 ## Silver lunar phases (#117)
 
 - Summary: Frame Home shows now's lunar phase under the header's temperature,
@@ -22,8 +45,7 @@
 - Risks: not seen on the wall iPad: the disc's size from across the room, and
   the night icons at 16 pt. The Weather window keeps the system's crescent for
   its night hours.
-- Next action: #113 if not merged, then #118; the owner's wall-iPad steps are
-  in the PR.
+- Next action: #118; the owner's wall-iPad steps are in the PR.
 - Follow-ups: none.
 - Docs updated: `CONTEXT.md` (Moon, Header scene), this file.
 

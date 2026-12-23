@@ -73,7 +73,7 @@ struct HomePageTests {
             // With the time scale (#112), the most the page has over its rows.
             timeline: HomeTimeline(
                 seven, family: Family(), member: nil, theme: .frame, around: Self.now, calendar: .current
-            ) { _ in true }
+            ) { _, _ in .confirmed }
         )
         .frame(width: size.width, height: size.height)
         .onPreferenceChange(HomeRowFrames.self) { found.frames = $0 }

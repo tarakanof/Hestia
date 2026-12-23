@@ -125,6 +125,34 @@ struct CalendarModelTests {
         #expect(source.asked == [home()])
     }
 
+    /// The household lane's: what no member was given, listed or not.
+    @Test func theHouseholdsCoverageIsOfTheCalendarsNoMemberHas() async {
+        let source = FakeSource()
+        source.calendars = [.init(id: "mum", name: "Mum"), .init(id: "both", name: "Both")]
+        let model = CalendarModel(source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) })
+        await model.start()
+        let range = Agenda.range(now: at(14, 35), count: 1, calendar: utc)
+        let mum = FamilyMember(name: "Mum", color: 0, picture: .default, calendars: ["mum", "both"])
+        func coverage(shared: [String]) -> ScheduleCoverage {
+            model.householdCoverage(of: range, family: Family(members: [mum], sharedCalendars: shared), now: at(14, 35))
+        }
+
+        // Members' calendars alone, one of them shared too: there is none.
+        #expect(coverage(shared: ["both"]).hasNoCalendars)
+        // A shared calendar the source doesn't list leaves a gap unknown.
+        let unlisted = coverage(shared: ["home"])
+        #expect(!unlisted.hasNoCalendars && !unlisted.isConfirmed)
+
+        // One nobody was given is the household's, read or not.
+        source.calendars.append(.init(id: "spare", name: "Spare"))
+        await model.reload()
+        #expect(coverage(shared: []).parts.map(\.name) == ["Spare"])
+        #expect(coverage(shared: []).isConfirmed)
+        source.calendars[2].outcome = .failed(standIn: [])
+        await model.reload()
+        #expect(!coverage(shared: []).isConfirmed)
+    }
+
     @Test func readsNothingWhenAccessIsDenied() async {
         let source = FakeSource()
         let model = CalendarModel(
