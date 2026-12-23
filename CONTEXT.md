@@ -234,8 +234,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   and dark otherwise.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
-  Principal phases are within 15 minutes of the US Naval Observatory's, so one
-  that close to midnight may show the neighbouring date. A silver lit part on a
+  Its principal phases are within 15 minutes of the US Naval Observatory's,
+  which the tests check; no screen shows a phase's date or name. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
   from north of the equator, not tilted by latitude or hour). Frame only, and
   only in the forecast: there is no Moon in the header and no window of its own.
