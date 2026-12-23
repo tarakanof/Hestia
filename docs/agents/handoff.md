@@ -7,21 +7,32 @@
 
 - Summary: a made-up household (`FakeHousehold`) drives Frame's Home and rail
   over the real models on fixed dates (`HouseholdTests`); `GlanceScreen` takes
-  a `fixedNow` for it. Found and fixed: with the school line and four lanes the
-  seventh agenda row was 3 pt short at 1024 × 768; the agenda's scroll back on
-  Now ignored Reduce Motion; `aDayNotReadYetIsNotSaidToBeOver` failed in
-  Russian.
-- Files changed: `Hestia/Screens/GlanceScreen.swift`, `ThemedScreens.swift`,
-  `HomeParts.swift`, `WeatherWindow.swift`, `MoonViews.swift`; tests `FakeHousehold`, `HouseholdTests` (new),
-  `HomeScaleTests`; `docs/testing/regression-checklist.md`, `CONTEXT.md`.
+  a `fixedNow` for it. After the first wall-iPad results: the header's Moon and
+  its window are gone (the phase stays on the forecast's night hours); the
+  scale's lanes have no dashed lines (a lane not known whole has no track); a
+  day crossed draws only the day coming in (each day is its own hosted view),
+  and the agenda keeps its scroll view across days.
+- Wall-iPad figures (same scripted gesture, 8 days out and back at a day each
+  half second, two runs each): a typical day crossing 0.31–0.32 s before the
+  day-by-day strip and 0.17–0.18 s after; longest 0.34–0.35 s and 0.19–0.20 s.
+  The agenda change came later and is measured only in the simulator (a
+  crossing 28–36 ms before, 19–27 ms after).
+- Files changed: `Hestia/Screens/HomeScale.swift`, `HomeParts.swift`,
+  `GlanceScreen.swift`, `MoonViews.swift`, `ThemedScreens.swift`,
+  `WeatherWindow.swift`, `HomeDay.swift`, `PanelRail.swift`, `RootView.swift`,
+  `App/DisplayModel.swift`, `Localizable.xcstrings`;
+  `HestiaKit/…/Home/HomeForecastTrack.swift` (`slice`); tests; docs.
 - Tests run: `./scripts/check.sh`; RU and EN pictures of the household at
   1024 × 768 and 1194 × 834, menu shut and open.
-- Risks: the wall-iPad check (below) is still to do; `HouseholdTests` draws a
-  Friday in September 2026 in the simulator's time zone. The owner waived
-  #118's VoiceOver and Reduce Motion checks (2026-12-23): not done, not passed.
-- Next action: the wall-iPad check; its evidence goes in #118's PR.
-- Follow-ups: #132 (older text tests fail in Russian).
-- Docs updated: `CONTEXT.md` (Home), regression checklist, this file.
+- Risks: the rest of the wall-iPad check is still to do; a crossing is still
+  well over a frame there. `HouseholdTests` draws a Friday in September 2026
+  in the simulator's time zone. The owner waived #118's VoiceOver and Reduce
+  Motion checks (2026-12-23): not done, not passed.
+- Next action: the owner's remaining wall-iPad steps; evidence goes in #118's PR.
+- Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
+  on the wall iPad).
+- Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
+  file.
 
 ## Household lanes on the time scale (#113)
 
