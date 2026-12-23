@@ -117,7 +117,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   midnight and the plans with a time, in proportion, on one axis that slides
   under a red **cursor** fixed in the middle; the real time has its own small
   dark marker. Live it follows the clock. A drag moves the time read, through midnight
-  either way, and the heading, school day and agenda go with it; a tap on a bar
+  either way. While the strip is dragged or flicked only it and the date heading
+  move; the school day, the agenda and the cards change once, when it comes to
+  rest, so that the wall's iPad keeps up (#118). Days not loaded yet have no
+  track until then. An arrow or another person taken while it still moves
+  starts from the day the date shows. A tap on a bar
   chooses its event, and a tap on an agenda row centres its start. The agenda
   lights the event on at the cursor (others on at the same time more faintly),
   else the next one, else says "Nothing later this day" (when the **coverage**

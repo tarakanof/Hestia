@@ -58,9 +58,10 @@ The wall iPad, plugged into the Mac by USB:
 6. Tap **›** at its foot. It closes.
 7. Swipe left starting at the right edge. It opens. Swipe right on it. It closes.
 8. Drag the hours strip under the date slowly left until the date says
-   **Tomorrow**. It follows the finger.
-9. Flick the strip right, then left. It glides and stops; the list matches the
-   date.
+   **Tomorrow**, without lifting the finger. The strip and the date move; the
+   list stays. Lift it: the list changes to the date's day.
+9. Flick the strip right, then left. It glides without stutter; when it stops,
+   the list matches the date.
 10. Tap a thin coloured bar. Its row lights up.
 11. Tap **↩ Today** (or **Now**). The red line shows the time now.
 12. From where you usually stand, read a lane's name, a forecast symbol and
