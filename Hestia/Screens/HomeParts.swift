@@ -265,16 +265,14 @@ struct HomeDayList<Lead: View>: View {
     var moment: Date?
     /// The event chosen at `moment`.
     var selected: String?
-    /// Follows the finger on the time scale.
-    @ObservedObject var scrub: HomeScrub
     /// A tap on a row; nil without a time scale to show it on.
     var choose: ((CalendarEvent, Date) -> Void)?
     /// What opens the scroll and leaves with it.
     @ViewBuilder var lead: Lead
 
     private var focus: HomeFocus? {
-        guard let first = days.first, let instant = scrub.instant ?? moment else { return nil }
-        return HomeFocus(at: instant, in: first, selected: scrub.instant == nil ? selected : nil)
+        guard let first = days.first, let moment else { return nil }
+        return HomeFocus(at: moment, in: first, selected: selected)
     }
 
     /// The row to bring into view.

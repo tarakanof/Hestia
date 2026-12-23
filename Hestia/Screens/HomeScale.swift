@@ -2,10 +2,10 @@ import HestiaKit
 import SwiftUI
 import UIKit
 
-/// Where a finger has Home's time scale. The page itself reads the instant
-/// from the reading context, which changes once a day crossed and when the
-/// scale comes to rest; what follows the finger in between watches this, so a
-/// drag doesn't draw the whole page again at every point.
+/// Where a finger has Home's time scale. While it moves, only the strip and
+/// the date over it follow, by watching this: the page reads the instant when
+/// the scale comes to rest, so the list and the cards don't hold up the drag
+/// (#118).
 @MainActor
 final class HomeScrub: ObservableObject {
     /// The cursor's own time, by the minute.
@@ -17,33 +17,22 @@ final class HomeScrub: ObservableObject {
     let stamp = Stamp()
     /// Nil while nothing moves the scale.
     var instant: Date? { stamp.instant }
-    /// The day the page was last given to read: several points of a fast drag
-    /// come before it has drawn that one.
-    private var day: Date?
+    /// The day under the cursor while the scale moves.
+    @Published private(set) var day: Date?
 
-    /// Whether the page should read `instant`: a drag begins, or it has come
-    /// to another day.
-    func isNews(_ instant: Date, calendar: Calendar) -> Bool {
-        let day = calendar.startOfDay(for: instant)
-        guard stamp.instant == nil || day != self.day else { return false }
-        self.day = day
+    /// Whether `instant` is on another day than the strip was drawn for.
+    func move(to instant: Date, calendar: Calendar) -> Bool {
+        if instant != stamp.instant { stamp.instant = instant }
+        let new = calendar.startOfDay(for: instant)
+        guard new != day else { return false }
+        day = new
         return true
-    }
-
-    /// Tells the agenda only when another of `day`'s rows takes over.
-    func move(to instant: Date, in day: AgendaDay?) {
-        let last = stamp.instant
-        guard instant != last else { return }
-        stamp.instant = instant
-        if let day, let last,
-           HomeFocus(at: last, in: day, selected: nil) == HomeFocus(at: instant, in: day, selected: nil) { return }
-        objectWillChange.send()
     }
 
     func stop() {
         guard stamp.instant != nil else { return }
         stamp.instant = nil
-        objectWillChange.send()
+        day = nil
     }
 }
 
@@ -66,7 +55,12 @@ struct HomeScale: View {
     var family = Family()
     let now: Date
     let calendar: Calendar
-    let scrub: HomeScrub
+    @ObservedObject var scrub: HomeScrub
+    /// The days around another one, for the strip while it moves; without it
+    /// the strip keeps the page's.
+    var around: ((Date) -> HomeTimeline?)?
+    /// The scale has moved on to another day, and not yet come to rest.
+    var crossed: (Date) -> Void = { _ in }
     /// The forecast over the same hours (#116); nil without any weather, and
     /// the strip is then its hours and bars alone.
     var forecast: HomeForecastTrack?
@@ -74,24 +68,27 @@ struct HomeScale: View {
     var openWeather: (() -> Void)?
     /// Glance's scale stands still: the first touch only wakes the panel.
     var moves = true
-    /// A new instant to read: the first of a drag, one on another day, the
-    /// one it ends on, or a step.
+    /// A new instant to read: the one a drag or glide ends on, a tap's, or a
+    /// step.
     let read: (Date) -> Void
     let choose: (CalendarEvent) -> Void
 
-    private var layout: ScaleStrip.Layout {
-        ScaleStrip.Layout(hasForecast: forecast != nil, lanes: timeline.lanes.count)
-    }
-
-    /// Where the day read is among the timeline's.
+    /// The day the strip stands on: the one under the finger while it moves,
+    /// else the page's.
+    private var shownDay: Date { scrub.day ?? day.day }
+    /// Where the page's day is among its timeline's.
     private var readDay: Int? { timeline.days.firstIndex { $0.start == day.day } }
 
     var body: some View {
-        GeometryReader { page in
+        let timeline = scrub.day.flatMap { around?($0) } ?? self.timeline
+        let layout = ScaleStrip.Layout(hasForecast: forecast != nil, lanes: timeline.lanes.count)
+        // Where that day is among the timeline's.
+        let shown = timeline.days.firstIndex { $0.start == shownDay }
+        return GeometryReader { page in
             let width = page.size.width
             let axis = TimeAxis(origin: timeline.span.start, hourWidth: TimeAxis.hourWidth(page: width))
             let strip = ScaleStrip(
-                timeline: timeline, forecast: forecast, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app
+                timeline: timeline, forecast: forecast, day: shownDay, axis: axis, now: now, calendar: calendar, locale: .app
             )
             ZStack(alignment: .top) {
                 if width <= 0 {
@@ -100,7 +97,7 @@ struct HomeScale: View {
                     ScaleScroller(
                         strip: strip, center: center, scrub: scrub, animates: !reduceMotion,
                         moved: moved, ended: ended,
-                        tapped: { tapped(at: $0, y: $1, hourWidth: axis.hourWidth) }
+                        tapped: { tapped(at: $0, y: $1, hourWidth: axis.hourWidth, in: timeline) }
                     )
                 } else {
                     // Snapshots: `ImageRenderer` draws no UIKit view.
@@ -115,8 +112,8 @@ struct HomeScale: View {
                     Spacer()
                     fade(from: .trailing)
                 }
-                if let readDay {
-                    ScaleLaneLabels(lanes: timeline.lanes, day: readDay, family: family, layout: layout)
+                if let shown {
+                    ScaleLaneLabels(lanes: timeline.lanes, day: shown, family: family, layout: layout)
                 }
                 ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
                     .padding(.top, layout.cursorTop)
@@ -172,9 +169,7 @@ struct HomeScale: View {
     }
 
     private func moved(to instant: Date) {
-        let isNews = scrub.isNews(instant, calendar: calendar)
-        scrub.move(to: instant, in: day)
-        if isNews { read(instant) }
+        if scrub.move(to: instant, calendar: calendar) { crossed(instant) }
     }
 
     private func ended(at instant: Date) {
@@ -184,7 +179,8 @@ struct HomeScale: View {
 
     /// `y` is from the first lane's top: above it are the days' names and the
     /// forecast.
-    private func tapped(at instant: Date, y: CGFloat, hourWidth: Double) {
+    private func tapped(at instant: Date, y: CGFloat, hourWidth: Double, in timeline: HomeTimeline) {
+        let layout = ScaleStrip.Layout(hasForecast: forecast != nil, lanes: timeline.lanes.count)
         // The forecast ends above the days' names, which are the scale's.
         if forecast != nil, y + layout.lane.top < ScaleStrip.Layout.forecastBottom, let openWeather {
             openWeather()
@@ -859,6 +855,16 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         panGestureRecognizer.isEnabled = false
         panGestureRecognizer.isEnabled = true
         setContentOffset(contentOffset, animated: false)
+    }
+
+    /// A finger that stops a gliding scale and lifts again doesn't drag it,
+    /// and UIKit may then not say that it has come to rest.
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.isDecelerating, !self.isDragging else { return }
+            self.finish()
+        }
     }
 
     @objc private func tap(_ tap: UITapGestureRecognizer) {

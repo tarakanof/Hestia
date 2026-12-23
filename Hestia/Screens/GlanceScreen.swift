@@ -76,6 +76,8 @@ struct GlanceScreen: View {
                             change { $0.open(day, now: now, calendar: calendar.calendar) }
                         },
                         timeline: timeline(around: browsed ?? now, for: picked, now: now),
+                        around: { timeline(around: $0, for: picked, now: now) },
+                        crossed: { log(day: $0, now: now) },
                         moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
                         scaleMoves: scaleMoves,
                         scrub: { instant in
@@ -151,14 +153,22 @@ struct GlanceScreen: View {
         }
     }
 
+    /// The time scale is on another day. Only how far that is from today is
+    /// logged.
+    private func log(day instant: Date, now: Date) {
+        let offset = calendar.calendar.dateComponents(
+            [.day], from: calendar.calendar.startOfDay(for: now), to: calendar.calendar.startOfDay(for: instant)
+        ).day ?? 0
+        Log.display.notice("time scale on day \(offset, privacy: .public)")
+    }
+
     /// The time scale moved the page. Only the day it is on is logged.
     private func move(now: Date, _ apply: (inout ReadingContext) -> Void) {
         let before = reading.wrappedValue.day(now: now, calendar: calendar.calendar)
         apply(&reading.wrappedValue)
         let day = reading.wrappedValue.day(now: now, calendar: calendar.calendar)
         guard day != before else { return }
-        let offset = calendar.calendar.dateComponents([.day], from: calendar.calendar.startOfDay(for: now), to: day).day ?? 0
-        Log.display.notice("time scale on day \(offset, privacy: .public)")
+        log(day: day, now: now)
     }
 
     /// Applies a tap and logs what it changed. The Glance page fading out sees
@@ -227,12 +237,16 @@ struct GlanceContent: View {
     var openDay: (CountdownDay) -> Void = { _ in }
     /// The time scale's days; nil while it is put away.
     var timeline: HomeTimeline?
+    /// The same around another day, for the strip while it moves.
+    var around: ((Date) -> HomeTimeline?)?
+    var crossed: (Date) -> Void = { _ in }
     /// The instant the scale was moved to; nil on a day as it opens.
     var moment: Date?
     /// The event chosen at that instant.
     var selected: String?
     var scaleMoves = true
-    /// The scale stands at another instant, on any day.
+    /// The scale has come to rest at another instant, or was stepped or
+    /// tapped to one.
     var scrub: (Date) -> Void = { _ in }
     /// An event chosen in the agenda or on the scale, and its instant.
     var choose: (String, Date) -> Void = { _, _ in }
@@ -284,6 +298,7 @@ struct GlanceContent: View {
                     HomeScale(
                         timeline: timeline, day: shown, coverage: coverage, center: center, selected: selected,
                         family: family, now: now, calendar: calendar, scrub: finger,
+                        around: around, crossed: crossed,
                         forecast: weather.map { HomeForecastTrack($0, now: now, calendar: calendar) },
                         openWeather: openWeather, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
                     )
@@ -365,16 +380,23 @@ struct GlanceContent: View {
     /// at its first plan, which would be another for them, so that instant is
     /// held first. Today goes on following the clock.
     private func switchReader(to id: UUID?) {
-        if timeline != nil, !isToday, moment == nil, let center {
-            finger.stop()
-            scrub(center)
-        }
+        if !settle(), timeline != nil, !isToday, moment == nil, let center { scrub(center) }
         tapMember(id)
     }
 
+    /// Ends a scale still moving where it stands, so that what follows starts
+    /// from the day the date shows. Says whether it was moving.
+    @discardableResult
+    private func settle() -> Bool {
+        guard let instant = finger.instant else { return false }
+        finger.stop()
+        scrub(instant)
+        return true
+    }
+
     private func date(isWeek: Bool) -> some View {
-        HomeDateRow(day: day, now: now, calendar: calendar, showsWeek: isWeek, step: {
-            finger.stop()
+        GlidingDateRow(scrub: finger, day: day, now: now, calendar: calendar, showsWeek: isWeek, step: {
+            settle()
             step($0)
         }, returnToToday: {
             finger.stop()
@@ -397,7 +419,7 @@ struct GlanceContent: View {
     private func agenda(_ school: HomeSchool, hasSide: Bool) -> some View {
         HomeDayList(
             days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored,
-            isWhole: !isLive, coverage: coverage, moment: isLive ? nil : center, selected: selected, scrub: finger,
+            isWhole: !isLive, coverage: coverage, moment: isLive ? nil : center, selected: selected,
             choose: timeline == nil || !scaleMoves ? nil : { choose($0, on: $1) }
         ) {
             agendaLead(school)
@@ -530,6 +552,25 @@ struct GlanceContent: View {
         HomeMessages(
             messages: messages, shown: shown, now: now, calendar: calendar,
             fills: !choresShown, dismiss: dismissMessage
+        )
+    }
+}
+
+/// The date row, which goes with the time scale while it moves; the rest of
+/// the page waits for it to stop.
+private struct GlidingDateRow: View {
+    @ObservedObject var scrub: HomeScrub
+    let day: Date
+    let now: Date
+    let calendar: Calendar
+    let showsWeek: Bool
+    let step: (Int) -> Void
+    let returnToToday: () -> Void
+
+    var body: some View {
+        HomeDateRow(
+            day: scrub.day ?? day, now: now, calendar: calendar, showsWeek: showsWeek,
+            step: step, returnToToday: returnToToday
         )
     }
 }
