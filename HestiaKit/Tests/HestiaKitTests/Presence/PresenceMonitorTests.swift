@@ -149,10 +149,28 @@ struct PresenceMonitorTests {
         #expect(h.samples.map(\.observation) == [.person, nil, nil])
     }
 
-    @Test func samplesLessOftenWhileActive() async {
-        let h = Harness([.nobody])
+    @Test func takesNoFrameWhileUnlockedAndSaysNothingOfTheRoom() async {
+        let h = Harness([.person, .person])
+        await h.step()
+        h.monitor.displayState = .glance
+        #expect(await h.step() == 1)
         h.monitor.displayState = .active
-        #expect(await h.step() == 10)
+        await h.step()
+        #expect(await h.camera.framesTaken == 1)
+        #expect(h.reports == [true])
+        // Locked again, what it sees then is news.
+        h.monitor.displayState = .ambient
+        await h.step()
+        #expect(h.reports == [true, true])
+    }
+
+    @Test func anUnlockAndLockBetweenTwoRoundsStillForgets() async {
+        let h = Harness([.person, .person])
+        await h.step()
+        h.monitor.displayState = .active
+        h.monitor.displayState = .ambient
+        await h.step()
+        #expect(h.reports == [true, true])
     }
 
     @Test func checksAgainSoonWhileTheCameraIsOff() async {

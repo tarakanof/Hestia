@@ -17,7 +17,7 @@ struct DisplayStateWithoutPresenceTests {
     @Test func activeFallsBackStraightToAmbient() {
         var m = machine(at: at(12), off)
         m.handle(.touch, at: at(12))
-        m.handle(.tick, at: at(12, 2))
+        m.handle(.tick, at: at(12, 15))
         #expect(m.state == .ambient)
     }
 
@@ -27,13 +27,13 @@ struct DisplayStateWithoutPresenceTests {
         #expect(m.state == .ambient)
     }
 
-    @Test func turningPresenceOffEndsGlanceAfterTheTimeout() {
+    @Test func turningPresenceOffLeavesGlanceItsTime() {
         var m = machine(at: at(12), .init())
         m.handle(.presence(personSeen: true), at: at(12))
         m.settings.presence = .off
-        m.handle(.tick, at: at(12, 1))
+        m.handle(.tick, at: at(12, 14))
         #expect(m.state == .glance)
-        m.handle(.tick, at: at(12, 2))
+        m.handle(.tick, at: at(12, 15))
         #expect(m.state == .ambient)
     }
 }
@@ -48,30 +48,22 @@ struct DisplayStateNightPresenceTests {
         #expect(m.state == .glance)
     }
 
-    @Test func glanceAtNightReturnsToNightAfterThePersonLeaves() {
+    @Test func glanceAtNightReturnsToNightWhenItsTimeRunsOut() {
         var m = machine(at: at(2), dayAndNight)
         m.handle(.presence(personSeen: true), at: at(2))
-        m.handle(.presence(personSeen: false), at: at(2, 1))
-        m.handle(.tick, at: at(2, 2, 59))
+        m.handle(.tick, at: at(2, 14, 59))
         #expect(m.state == .glance)
-        m.handle(.tick, at: at(2, 3))
+        m.handle(.tick, at: at(2, 15))
         #expect(m.state == .night)
     }
 
-    @Test func activeAtNightFallsBackToGlanceWhileThePersonIsThere() {
-        var m = machine(at: at(2), dayAndNight)
-        m.handle(.presence(personSeen: true), at: at(2))
-        m.handle(.touch, at: at(2))
-        m.handle(.tick, at: at(2, 2))
-        #expect(m.state == .glance)
-    }
-
-    @Test func nightStillStartsWithAPersonThereThenWakes() {
+    @Test func nightStillStartsWithAPersonThereThenWakesWhenSeen() {
         var m = machine(at: at(22, 59), dayAndNight)
         m.handle(.presence(personSeen: true), at: at(22, 59))
         #expect(m.state == .glance)
-        m.handle(.presence(personSeen: false), at: at(22, 59, 30))
         m.handle(.tick, at: at(23))
         #expect(m.state == .night)
+        m.handle(.presence(personSeen: true), at: at(23, 0, 2))
+        #expect(m.state == .glance)
     }
 }

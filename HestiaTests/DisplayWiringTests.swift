@@ -17,11 +17,7 @@ struct DisplayModelTests {
         model.send(.touch)
         #expect(model.state == .active)
 
-        time += 120
-        model.send(.tick)
-        #expect(model.state == .glance)
-
-        time += 120
+        time += 900
         model.send(.tick)
         #expect(model.state == .ambient)
     }
@@ -29,16 +25,31 @@ struct DisplayModelTests {
     @Test func publishesTheLatestPresenceResult() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
-        let time = Date(timeIntervalSince1970: 1_796_731_200)
+        var time = Date(timeIntervalSince1970: 1_796_731_200)
         let model = DisplayModel(calendar: calendar, now: { time })
         #expect(!model.personSeen)
         model.send(.presence(personSeen: true))
         #expect(model.personSeen)
         #expect(model.state == .glance)
-        // Nobody seen: Glance stays for its timeout, the sensor turns off now.
+        // The panel is unlocked and the camera off: a look that was still
+        // running doesn't empty the room.
+        model.send(.presence(personSeen: false))
+        #expect(model.personSeen)
+        // Locked, it stands until the camera says otherwise.
+        time += 900
+        model.send(.tick)
+        #expect(model.state == .ambient)
+        #expect(model.personSeen)
         model.send(.presence(personSeen: false))
         #expect(!model.personSeen)
-        #expect(model.state == .glance)
+    }
+
+    @Test func aTouchIsSomeoneThereUnlessPresenceIsOff() {
+        let model = DisplayModel()
+        model.send(.touch)
+        #expect(model.personSeen)
+        model.setPresence(.off)
+        #expect(!model.personSeen)
     }
 
     @Test func opensAScreenFromTheButtonsAndReturnsToTodayWhenActiveEnds() {
@@ -53,17 +64,18 @@ struct DisplayModelTests {
         #expect(model.screen == .calendar)
         #expect(model.state == .active)
 
-        // Choosing a screen counts as a touch: Active lasts 2 minutes from it.
-        time += 100
+        // Choosing a screen counts as a touch: the panel stays unlocked a
+        // quarter of an hour from it.
+        time += 800
         model.show(.weather)
-        time += 100
+        time += 800
         model.send(.tick)
         #expect(model.state == .active)
         #expect(model.screen == .weather)
 
-        time += 120
+        time += 100
         model.send(.tick)
-        #expect(model.state == .glance)
+        #expect(model.state == .ambient)
         #expect(model.screen == .today)
     }
 
@@ -97,7 +109,7 @@ struct DisplayModelTests {
         #expect(model.member == dasha)
 
         model.send(.presence(personSeen: false))
-        time += 600
+        time += 900
         model.send(.tick)
         #expect(model.state != .active)
         #expect(model.member == nil)
@@ -137,7 +149,7 @@ struct DisplayModelTests {
 
         model.show(.moon)
         model.send(.presence(personSeen: false))
-        time += 600
+        time += 900
         model.send(.tick)
         #expect(model.state != .active && model.screen == .today)
     }
@@ -165,12 +177,12 @@ struct DisplayModelTests {
 
         model.send(.touch)
         model.send(.tick)  // no change: not reported
-        time += 120
+        time += 900
         model.send(.tick)
 
         #expect(changes == [
             DisplayChange(from: .ambient, to: .active, cause: .touch),
-            DisplayChange(from: .active, to: .glance, cause: .tick),
+            DisplayChange(from: .active, to: .ambient, cause: .tick),
         ])
     }
 }

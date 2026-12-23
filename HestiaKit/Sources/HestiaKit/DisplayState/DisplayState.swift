@@ -3,6 +3,10 @@ import Foundation
 /// What the panel shows now (see `CONTEXT.md`).
 public enum DisplayState: String, CaseIterable, Sendable {
     case ambient, glance, active, night
+
+    /// Glance and Active: someone has the panel, and the camera is off.
+    /// Ambient and Night are the screensaver.
+    public var isUnlocked: Bool { self == .glance || self == .active }
 }
 
 /// Something the display state reacts to.
@@ -24,8 +28,7 @@ public enum DisplayInput: Equatable, Sendable {
 
 /// Which states presence (a person seen) may change.
 public enum DisplayPresence: String, CaseIterable, Sendable {
-    /// No presence (turned off, camera denied or missing): touch only, and
-    /// Active falls back straight to Ambient.
+    /// No presence (turned off, camera denied or missing): touch only.
     case off
     /// A person seen turns Ambient into Glance; Night waits for a touch.
     case day
@@ -36,20 +39,17 @@ public enum DisplayPresence: String, CaseIterable, Sendable {
 public struct DisplaySettings: Equatable, Sendable {
     public var nightHours: NightHours
     public var presence: DisplayPresence
-    /// How long Glance stays after nobody is seen.
-    public var personTimeout: TimeInterval
-    /// How long Active stays after the last touch.
-    public var touchTimeout: TimeInterval
+    /// How long the panel stays unlocked (Glance or Active) after it was
+    /// unlocked or last touched.
+    public var unlockTimeout: TimeInterval
 
     public init(
         nightHours: NightHours = .default,
         presence: DisplayPresence = .day,
-        personTimeout: TimeInterval = 120,
-        touchTimeout: TimeInterval = 120
+        unlockTimeout: TimeInterval = 900
     ) {
         self.nightHours = nightHours
         self.presence = presence
-        self.personTimeout = personTimeout
-        self.touchTimeout = touchTimeout
+        self.unlockTimeout = unlockTimeout
     }
 }

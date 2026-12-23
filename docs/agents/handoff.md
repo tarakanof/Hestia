@@ -3,6 +3,26 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Camera only on the screensaver (#135)
+
+- Summary: the camera looks only in Ambient (and Night with Also at night).
+  Unlocked (Glance, Active) ends a set time, 15 minutes by default, after
+  unlocking or the last touch, straight to the screensaver. One setting
+  replaces the Active and Glance timeouts; older panels get the default. The
+  HA presence sensor is on while unlocked, off with presence off. The sensor
+  feed no longer drops the second of two changes made at once.
+- Files changed: `HestiaKit/…/DisplayState`, `Presence`,
+  `Settings/PanelSettings.swift`; `App/DisplayModel.swift`,
+  `PresenceModel.swift`, `PanelFeed.swift`, `PanelSettingsModel.swift`;
+  `Screens/PanelSettingsSections.swift`; `Localizable.xcstrings`; tests; docs.
+- Tests run: `./scripts/check.sh`.
+- Risks: not seen on the wall iPad. Someone still there when the time runs out
+  sees the screensaver briefly (accepted on the issue).
+- Next action: the owner tries it (regression checklist, "Camera and lock"),
+  then merge.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, regression checklist, this file.
+
 ## Household lanes on the time scale (#113)
 
 - Summary: under Everyone, Frame Home's scale has a named lane per family

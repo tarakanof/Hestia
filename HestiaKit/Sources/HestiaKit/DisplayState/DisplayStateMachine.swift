@@ -19,8 +19,7 @@ public struct DisplayStateMachine: Sendable {
     /// When HA's overrides lapse: the end of night hours next after the
     /// command. A time, not an edge, so it holds when no input saw the morning.
     private var overridesEnd: Date?
-    /// Start of the running timeout. In Active: the last touch. In Glance: the
-    /// later of entering Glance and the person leaving.
+    /// While unlocked: the later of unlocking and the last touch.
     private var countdownStart: Date
 
     public init(settings: DisplaySettings, calendar: Calendar, now: Date) {
@@ -40,6 +39,7 @@ public struct DisplayStateMachine: Sendable {
         case .touch, .wake:
             state = .active
             countdownStart = now
+            personPresent = false
         case .sleep:
             state = wasNight ? .night : .ambient
             advance(to: now)
@@ -56,9 +56,9 @@ public struct DisplayStateMachine: Sendable {
             if state == .night { state = .ambient }
             advance(to: now)
         case .presence(let personSeen):
-            if state == .glance, personPresent, !personSeen {
-                countdownStart = now
-            }
+            // The camera is off while unlocked: a look that was still
+            // running says nothing.
+            guard !state.isUnlocked else { return }
             personPresent = personSeen
             advance(to: now)
         }
@@ -66,8 +66,8 @@ public struct DisplayStateMachine: Sendable {
 
     /// Applies settings changed while the panel runs. Night hours that now
     /// include the current time darken the panel at once, unless it is Active:
-    /// someone is changing them right there, so Night waits for the touch
-    /// timeout.
+    /// someone is changing them right there, so Night waits for the panel to
+    /// lock.
     public mutating func update(_ settings: DisplaySettings, at now: Date) {
         advance(to: now)
         self.settings = settings
@@ -107,27 +107,18 @@ public struct DisplayStateMachine: Sendable {
         let personPresent = personPresent && presence != .off
         let wakesNight = isNight && presence == .dayAndNight
 
-        if state == .active, now.timeIntervalSince(countdownStart) >= settings.touchTimeout {
-            if isNight, !(wakesNight && personPresent) {
-                state = .night
-            } else if presence == .off {
-                state = .ambient
-            } else {
-                state = .glance
-                // Counted from when Active expired, even if this input is late.
-                countdownStart += settings.touchTimeout
-            }
+        if state.isUnlocked, now.timeIntervalSince(countdownStart) >= settings.unlockTimeout {
+            state = isNight ? .night : .ambient
         }
         if state == .night, !isNight {
             state = .ambient
         }
-        if state == .glance, !personPresent,
-           now.timeIntervalSince(countdownStart) >= settings.personTimeout {
-            state = isNight ? .night : .ambient
-        }
         if state == .ambient || (state == .night && wakesNight), personPresent {
-            if state == .night { countdownStart = now }
             state = .glance
+            countdownStart = now
         }
+        // Unlocked, whoever was seen is forgotten: once it locks, only what
+        // the camera sees then unlocks it.
+        if state.isUnlocked { self.personPresent = false }
     }
 }

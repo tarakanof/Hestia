@@ -15,10 +15,8 @@ struct DisplayStateStartTests {
         #expect(machine(at: at(2)).state == .night)
     }
 
-    @Test func defaultTimeoutsAreTwoMinutes() {
+    @Test func nightHoursDefault() {
         let settings = DisplaySettings()
-        #expect(settings.personTimeout == 120)
-        #expect(settings.touchTimeout == 120)
         #expect(settings.nightHours == .default)
     }
 }
@@ -37,41 +35,22 @@ struct DisplayStateDayTests {
         #expect(m.state == .ambient)
     }
 
-    @Test func glanceStaysWhileThePersonIsThere() {
+    @Test func everyTouchRestartsTheCountdown() {
         var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12))
-        m.handle(.tick, at: at(13))
-        #expect(m.state == .glance)
-    }
-
-    @Test func glanceReturnsToAmbientTwoMinutesAfterThePersonLeaves() {
-        var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12))
-        m.handle(.presence(personSeen: false), at: at(12, 5))
-        m.handle(.tick, at: at(12, 6, 59))
-        #expect(m.state == .glance)
-        m.handle(.tick, at: at(12, 7))
+        m.handle(.touch, at: at(12))
+        m.handle(.touch, at: at(12, 10))
+        m.handle(.tick, at: at(12, 24, 59))
+        #expect(m.state == .active)
+        m.handle(.tick, at: at(12, 25))
         #expect(m.state == .ambient)
     }
 
-    @Test func repeatedMissesDoNotRestartTheCountdown() {
-        var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12))
-        m.handle(.presence(personSeen: false), at: at(12, 1))
-        m.handle(.presence(personSeen: false), at: at(12, 2))
-        m.handle(.tick, at: at(12, 3))
-        #expect(m.state == .ambient)
-    }
-
-    @Test func seeingThePersonAgainRestartsTheCountdown() {
-        var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12))
-        m.handle(.presence(personSeen: false), at: at(12, 1))
-        m.handle(.presence(personSeen: true), at: at(12, 2))
-        m.handle(.presence(personSeen: false), at: at(12, 4))
-        m.handle(.tick, at: at(12, 5, 59))
-        #expect(m.state == .glance)
-        m.handle(.tick, at: at(12, 6))
+    @Test func aSetTimeApplies() {
+        var m = DisplayStateMachine(settings: .init(unlockTimeout: 30), calendar: utc, now: at(12))
+        m.handle(.touch, at: at(12))
+        m.handle(.tick, at: at(12, 0, 29))
+        #expect(m.state == .active)
+        m.handle(.tick, at: at(12, 0, 30))
         #expect(m.state == .ambient)
     }
 
@@ -97,37 +76,6 @@ struct DisplayStateDayTests {
         #expect(m.state == .active)
     }
 
-    @Test func activeFallsBackToGlanceThenAmbientWithNobodySeen() {
-        var m = machine(at: at(12))
-        m.handle(.touch, at: at(12))
-        m.handle(.tick, at: at(12, 1, 59))
-        #expect(m.state == .active)
-        m.handle(.tick, at: at(12, 2))
-        #expect(m.state == .glance)
-        m.handle(.tick, at: at(12, 3, 59))
-        #expect(m.state == .glance)
-        m.handle(.tick, at: at(12, 4))
-        #expect(m.state == .ambient)
-    }
-
-    @Test func everyTouchRestartsTheActiveCountdown() {
-        var m = machine(at: at(12))
-        m.handle(.touch, at: at(12))
-        m.handle(.touch, at: at(12, 1, 30))
-        m.handle(.tick, at: at(12, 3, 29))
-        #expect(m.state == .active)
-        m.handle(.tick, at: at(12, 3, 30))
-        #expect(m.state == .glance)
-    }
-
-    @Test func glanceAfterActiveStaysWhileThePersonIsThere() {
-        var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12))
-        m.handle(.touch, at: at(12))
-        m.handle(.tick, at: at(12, 30))
-        #expect(m.state == .glance)
-    }
-
     @Test func aLateTickAppliesEveryTimeoutThatPassed() {
         var m = machine(at: at(12))
         m.handle(.touch, at: at(12))
@@ -140,23 +88,10 @@ struct DisplayStateDayTests {
         var m = machine(at: at(12))
         m.handle(.touch, at: at(12))
         m.handle(.tick, at: at(9))
-        m.handle(.tick, at: at(9, 2))
-        #expect(m.state == .glance)
-        m.handle(.tick, at: at(8))
-        m.handle(.tick, at: at(8, 2))
+        m.handle(.tick, at: at(9, 15))
         #expect(m.state == .ambient)
     }
 
-    @Test func customTimeoutsApply() {
-        var m = DisplayStateMachine(
-            settings: .init(personTimeout: 10, touchTimeout: 30), calendar: utc, now: at(12)
-        )
-        m.handle(.touch, at: at(12))
-        m.handle(.tick, at: at(12, 0, 30))
-        #expect(m.state == .glance)
-        m.handle(.tick, at: at(12, 0, 40))
-        #expect(m.state == .ambient)
-    }
 }
 
 struct DisplayStateNightTests {
@@ -191,9 +126,9 @@ struct DisplayStateNightTests {
         var m = machine(at: at(2))
         m.handle(.touch, at: at(2))
         #expect(m.state == .active)
-        m.handle(.tick, at: at(2, 1, 59))
+        m.handle(.tick, at: at(2, 14, 59))
         #expect(m.state == .active)
-        m.handle(.tick, at: at(2, 2))
+        m.handle(.tick, at: at(2, 15))
         #expect(m.state == .night)
     }
 
@@ -201,7 +136,7 @@ struct DisplayStateNightTests {
         var m = machine(at: at(2))
         m.handle(.presence(personSeen: true), at: at(2))
         m.handle(.touch, at: at(2))
-        m.handle(.tick, at: at(2, 2))
+        m.handle(.tick, at: at(2, 15))
         #expect(m.state == .night)
     }
 
@@ -230,13 +165,13 @@ struct DisplayStateNightTests {
         #expect(m.state == .glance)
     }
 
-    @Test func activeAcrossTheEndOfNightFallsBackToGlance() {
+    @Test func activeAcrossTheEndOfNightKeepsItsTime() {
         var m = machine(at: at(6, 59))
         m.handle(.touch, at: at(6, 59))
         m.handle(.tick, at: at(7))
         #expect(m.state == .active)
-        m.handle(.tick, at: at(7, 1))
-        #expect(m.state == .glance)
+        m.handle(.tick, at: at(7, 14))
+        #expect(m.state == .ambient)
     }
 
     @Test func aTimeoutThatExpiredBeforeNightEndedLeadsToAmbient() {
@@ -274,7 +209,7 @@ struct DisplayStateSettingsChangeTests {
         m.handle(.tick, at: at(21, 1))
         #expect(m.state == .active)
 
-        m.handle(.tick, at: at(21, 2, 30))
+        m.handle(.tick, at: at(21, 15))
         #expect(m.state == .night)
     }
 
@@ -321,11 +256,11 @@ struct DisplayStateSettingsChangeTests {
         #expect(m.state == .night)
     }
 
-    @Test func aShorterTouchTimeoutAppliesToTheRunningCountdown() {
+    @Test func aShorterTimeAppliesToTheRunningCountdown() {
         var m = machine(at: at(12))
         m.handle(.touch, at: at(12))
-        m.update(DisplaySettings(personTimeout: 120, touchTimeout: 30), at: at(12, 0, 10))
+        m.update(DisplaySettings(unlockTimeout: 30), at: at(12, 0, 10))
         m.handle(.tick, at: at(12, 0, 30))
-        #expect(m.state == .glance)
+        #expect(m.state == .ambient)
     }
 }
