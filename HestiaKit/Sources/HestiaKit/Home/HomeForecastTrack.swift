@@ -6,7 +6,7 @@ import Foundation
 public struct HomeForecastTrack: Equatable, Sendable {
     public struct Hour: Equatable, Sendable {
         public var date: Date
-        /// How far it speaks for: one hour, or the source's own step.
+        /// How far it speaks for: one hour, or the source's step around it.
         public var end: Date
         public var temperature: Double
         public var condition: WeatherCondition
@@ -27,24 +27,28 @@ public struct HomeForecastTrack: Equatable, Sendable {
     /// The sparsest source whose hours still join up.
     private static let longestStep: TimeInterval = 3 * 3600
 
-    /// From today on, in order.
+    /// Those reaching into today or later, in order.
     public private(set) var hours: [Hour]
-    /// The time between the source's entries.
-    private let step: TimeInterval
 
     public init(_ report: WeatherReport, now: Date, calendar: Calendar) {
-        let gaps = zip(report.hours, report.hours.dropFirst())
-            .map { $1.date.timeIntervalSince($0.date) }.filter { $0 >= 3600 }
-        step = min(gaps.min() ?? 3600, Self.longestStep)
+        // Each entry reaches as far as its nearer neighbour is away, so a
+        // forecast may thin out partway, and one hour missing from an hourly
+        // one stays missing.
+        let dates = report.hours.map(\.date)
         let today = calendar.startOfDay(for: now)
-        let step = step
-        hours = report.hours.filter { $0.date >= today }.map {
-            Hour(
-                date: $0.date, end: $0.date.addingTimeInterval(step), temperature: $0.temperature,
-                condition: $0.condition, isDaylight: $0.isDaylight, precipitationChance: $0.precipitationChance,
-                wet: $0.expected
+        hours = report.hours.enumerated().map { index, entry in
+            let near = [
+                index > 0 ? entry.date.timeIntervalSince(dates[index - 1]) : nil,
+                index + 1 < dates.count ? dates[index + 1].timeIntervalSince(entry.date) : nil,
+            ].compactMap { $0 }.filter { $0 >= 3600 }
+            return Hour(
+                date: entry.date,
+                end: entry.date.addingTimeInterval(min(near.min() ?? 3600, Self.longestStep)),
+                temperature: entry.temperature, condition: entry.condition, isDaylight: entry.isDaylight,
+                precipitationChance: entry.precipitationChance, wet: entry.expected
             )
         }
+        .filter { $0.end > today }
     }
 
     public func hour(at date: Date) -> Hour? {
@@ -70,12 +74,12 @@ public struct HomeForecastTrack: Equatable, Sendable {
     }
 
     /// The hours named with a symbol and a temperature, about every other one:
-    /// the odd ones, so that none sits on a midnight line, and every one of a
-    /// source that skips hours.
+    /// the odd ones, so that none sits on a midnight line, and every one where
+    /// the source skips hours.
     public func samples(calendar: Calendar) -> [Hour] {
         var last: Date?
         return hours.filter { hour in
-            guard step > 3600 || !calendar.component(.hour, from: hour.date).isMultiple(of: 2) else { return false }
+            guard hour.end.timeIntervalSince(hour.date) > 3600 || !calendar.component(.hour, from: hour.date).isMultiple(of: 2) else { return false }
             if let last, hour.date.timeIntervalSince(last) < Self.spacing { return false }
             last = hour.date
             return true

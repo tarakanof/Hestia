@@ -171,7 +171,9 @@ struct HomeScale: View {
 
     /// `height` is in bar lanes from their top: above them is the forecast.
     private func tapped(at instant: Date, height: Double, hourWidth: Double) {
-        if forecast != nil, height < -0.3, let openWeather {
+        // The forecast ends above the days' names, which are the scale's.
+        let lane = layout.lane
+        if forecast != nil, height < (ScaleStrip.Layout.forecastBottom - lane.top) / lane.height, let openWeather {
             openWeather()
             return
         }
@@ -561,8 +563,8 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     private(set) var isDriven = false
     /// Its size changes, which is no drag.
     private var isPlacing = false
-    /// The width and scale the content was last laid out for.
-    private var laid: (width: CGFloat, hourWidth: Double) = (0, 0)
+    /// The size and scale the content was last laid out for.
+    private var laid: (size: CGSize, hourWidth: Double) = (.zero, 0)
     private let tapGuard = ScaleTapGuard()
 
     init(strip: ScaleStrip, center: Date) {
@@ -605,9 +607,10 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0 else { return }
-        // The rail opened, say: the same instant stays under the cursor.
-        if laid != (bounds.width, hourWidth) {
-            laid = (bounds.width, hourWidth)
+        // The rail opened, say, or a forecast came or went: the same instant
+        // stays under the cursor, and nothing is left to drag up or down.
+        if laid != (bounds.size, hourWidth) {
+            laid = (bounds.size, hourWidth)
             place()
         }
         let frame = CGRect(x: axis.x(of: strip.axis.origin), y: 0, width: strip.width, height: bounds.height)
@@ -634,7 +637,7 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         let distance = abs(date.timeIntervalSince(current))
         guard distance >= 1 else { return }
         current = date
-        guard laid.width > 0 else {
+        guard laid.size.width > 0 else {
             anchor = date
             return
         }

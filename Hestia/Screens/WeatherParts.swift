@@ -105,11 +105,17 @@ struct ForecastSymbol: View {
 enum ForecastText {
     static var unavailable: String { String(localized: "No forecast", bundle: .app, locale: .app) }
 
-    /// "Rain, 6°", or that there is none.
+    /// "Rain, 6°", or that there is none. A wet hour says its chance, and names
+    /// what falls when the sky's word doesn't.
     static func spoken(_ hour: HomeForecastTrack.Hour?) -> String {
         guard let hour else { return unavailable }
-        return [hour.condition == .unknown ? nil : hour.condition.title, degrees(hour.temperature)]
-            .compactMap { $0 }.joined(separator: ", ")
+        let falls = hour.condition.precipitation == nil ? hour.wet : nil
+        let chance = hour.wet == nil ? nil : hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" }
+        return [
+            hour.condition == .unknown ? nil : hour.condition.title,
+            falls.map { ($0 == .rain ? WeatherCondition.rain : .snow).title },
+            chance, degrees(hour.temperature),
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

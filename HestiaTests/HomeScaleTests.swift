@@ -403,7 +403,37 @@ struct HomeScaleTests {
             #expect(page.weatherOpened == 1 && page.reading.moment == nil)
             scale.tapped(on(11, 13, 30), 0.9)
             #expect(page.weatherOpened == 1 && page.reading.selected == "call")
+            // The row of the days' names, between the two, is the scale's.
+            let lane = ScaleStrip.Layout(hasForecast: true).lane
+            let names = (ScaleStrip.Layout(hasForecast: true).dayNameY - lane.top) / lane.height
+            scale.tapped(on(12, 1), names)
+            #expect(page.weatherOpened == 1 && page.day == on(12))
         }
+    }
+
+    /// A kept report passing its limit takes the forecast away while the
+    /// scale stands elsewhere: nothing is left to drag up or down.
+    @Test func losingTheForecastLeavesNothingToDragUpOrDown() async throws {
+        try await Self.show { page, scale, _ in
+            page.weather = SampleWeather.report(now: page.now, calendar: utc)
+            page.reading.scrub(to: on(12, 9), calendar: utc)
+            try await Self.settle { scale.bounds.height > 100 && Self.isAt(scale, on(12, 9)) }
+            #expect(scale.contentSize.height == scale.bounds.height)
+            page.weather = nil
+            try await Self.settle { scale.bounds.height < 100 && scale.contentSize.height == scale.bounds.height }
+            #expect(scale.contentSize.height == scale.bounds.height)
+            #expect(Self.isAt(scale, on(12, 9)))
+        }
+    }
+
+    @Test func aWetHourIsSpokenWithItsChance() {
+        let cloudy = HourForecast(date: on(11, 18), temperature: 6, condition: .cloudy, precipitationChance: 0.7)
+        let report = WeatherReport(
+            now: WeatherNow(temperature: 6, condition: .cloudy), hours: [cloudy], days: [],
+            provider: .sample, fetchedAt: on(11, 18)
+        )
+        let spoken = ForecastText.spoken(HomeForecastTrack(report, now: on(11, 18), calendar: utc).hour(at: on(11, 18)))
+        #expect(spoken.contains(WeatherCondition.rain.title) && spoken.contains("70"))
     }
 
     /// The symbols are views laid over the drawing, which `ImageRenderer`'s

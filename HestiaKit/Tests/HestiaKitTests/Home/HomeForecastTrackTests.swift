@@ -49,6 +49,14 @@ struct HomeForecastTrackTests {
         #expect(HomeForecastTrack(report(from: on(12, 20), count: 8), now: on(12, 22), calendar: gmt).hours.isEmpty)
     }
 
+    /// A sparse entry from before midnight still speaks for today's first
+    /// hours; one that ends at midnight doesn't.
+    @Test func keepsAnEntryThatReachesIntoToday() {
+        let track = HomeForecastTrack(report(from: on(12, 21, 23), count: 3, step: 3), now: on(12, 22), calendar: gmt)
+        #expect(track.hour(at: on(12, 22, 1))?.date == on(12, 21, 23))
+        #expect(track.gaps(in: DateInterval(start: on(12, 22), end: on(12, 22, 8))).isEmpty)
+    }
+
     /// The school day ends at 14:00 and the rain begins then: one place on the
     /// axis.
     @Test func rainStartsWhereItsHourDoesOnTheScalesAxis() {
@@ -70,6 +78,21 @@ struct HomeForecastTrackTests {
         #expect(hourNumbers(track.samples(calendar: gmt).map(\.date)) == [12, 15, 18, 21])
         #expect(track.runs.count == 1)
         #expect(track.hour(at: on(12, 22, 14))?.date == on(12, 22, 12))
+    }
+
+    /// Hourly at first and every sixth hour later: each entry reaches by its
+    /// own neighbours, and the later ones are still named.
+    @Test func aForecastThatThinsOutKeepsNamingItsEntries() {
+        let head = report(from: on(12, 22), count: 6)
+        var thinning = head
+        thinning.hours += [8, 14, 20].map {
+            HourForecast(date: on(12, 22, $0), temperature: 4, condition: .cloudy)
+        }
+        let track = HomeForecastTrack(thinning, now: on(12, 22), calendar: gmt)
+        #expect(hourNumbers(track.samples(calendar: gmt).map(\.date)) == [1, 3, 5, 8, 14, 20])
+        #expect(track.hour(at: on(12, 22, 16))?.date == on(12, 22, 14))
+        #expect(track.hour(at: on(12, 22, 17)) == nil)
+        #expect(track.hour(at: on(12, 22, 1).addingTimeInterval(3600))?.date == on(12, 22, 2))
     }
 
     @Test func theTraceBreaksWhereHoursAreMissing() {
