@@ -321,6 +321,29 @@ struct ToDoModelTests {
         following.cancel()
     }
 
+    /// Home shows one person's list at a time (#110): a tick on its way stays
+    /// with its own list while another's is read.
+    @Test func aPendingTickStaysWithItsOwnList() async {
+        let (model, following) = await liveModel()
+        defer { following.cancel() }
+        let other = Task { await model.follow("todo.other") }
+        defer { other.cancel() }
+        await eventually { await link.subscribed.contains("todo.other") }
+        await link.push(.live([milk]), to: "todo.other")
+        await eventually { model.connection(of: "todo.other") == .live }
+        await link.holdTheTicks()
+        let tick = Task { await model.toggle("u1", in: "todo.family") }
+        await eventually { await link.heldTicks == 1 }
+
+        #expect(model.personToDo("todo.other").pending.isEmpty)
+        #expect(model.personToDo("todo.other").items.allSatisfy { !$0.isDone })
+        #expect(model.personToDo("todo.family").pending == ["u1"])
+        #expect(model.personToDo("todo.family").items.first?.isDone == true)
+
+        await link.answerTick()
+        await tick.value
+    }
+
     @Test func anUpdateWhileATickIsOnItsWayKeepsTheTickShown() async {
         let (model, following) = await liveModel()
         await link.holdTheTicks()
