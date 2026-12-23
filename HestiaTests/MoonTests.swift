@@ -102,6 +102,20 @@ struct MoonTests {
         #expect(MoonText.day(full, calendar: west).contains("23"))
     }
 
+    /// Belgrade's clocks go forward on 28 March 2027, between now and the
+    /// first quarter of 13 April 22:59 UT: it falls after midnight by the
+    /// summer time, a date later than by the winter one.
+    @Test func theDateFollowsTheClocksOfItsOwnDay() async throws {
+        var belgrade = Self.zone
+        belgrade.timeZone = try #require(TimeZone(identifier: "Europe/Belgrade"))
+        let now = Self.utc("2027-03-24T12:00")
+        let quarter = try #require(MoonPhase.principals(4, after: now).first { $0.kind == .firstQuarter })
+        let expected = MoonText.day(Self.utc("2027-04-14T12:00"), calendar: belgrade)
+        #expect(MoonText.day(quarter.date, calendar: belgrade) == expected)
+        let spoken = try await Self.spoken(MoonWindowContent(now: now, calendar: belgrade, close: {}))
+        #expect(spoken.contains { $0.contains(MoonText.name(quarter.kind)) && $0.contains(expected) }, "\(spoken)")
+    }
+
     /// A day before the full moon almost all of it is lit, and it isn't full.
     @Test func theShareLitNeverContradictsTheName() {
         let before = MoonPhase(at: Self.utc("2026-12-23T12:00"))

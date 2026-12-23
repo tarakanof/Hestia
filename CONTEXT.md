@@ -225,7 +225,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   in the iPad's time zone, closed by ×, a tap beside it, a rail item, and
   whenever Active ends. The sky draws no moon: the phase alone doesn't say it
   is above the horizon. Each night hour of the forecast has the phase of its
-  own date behind its clouds or rain; day hours have none. An hour whose source
+  own date behind its clouds or rain; day hours have none, and nor does an
+  unknown sky, which draws nothing. An hour whose source
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation. Only the header scene's clouds, gusts, rain and snow
