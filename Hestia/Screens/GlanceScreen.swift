@@ -436,6 +436,11 @@ struct GlanceContent: View {
 
     private var choresShown: Bool { chores != nil && family.member(filter) != nil }
 
+    /// The list is this week's, whichever day is read.
+    private var isAnotherWeek: Bool {
+        !CountdownDay(day, calendar: calendar).isSameWeek(as: CountdownDay(now, calendar: calendar))
+    }
+
     private var countdownShown: Bool {
         !choresShown && !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
     }
@@ -471,9 +476,18 @@ struct GlanceContent: View {
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             if choresShown, let chores, let member = family.member(filter) {
-                PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame), fills: true)
-                    .environment(\.cardFoot, above)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
+                PersonToDoList(
+                    toDo: chores, big: true, compact: true, anotherWeek: isAnotherWeek,
+                    tint: member.swatch, look: .of(.frame), fills: true
+                )
+                .environment(\.cardFoot, above)
+                // The next person's card is a new one: nothing of the earlier
+                // list stays, and its ticks are no celebration of theirs.
+                .id(member.id)
+                .transition(.asymmetric(
+                    insertion: reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)),
+                    removal: .identity
+                ))
             }
             if !school.next.isEmpty {
                 NextSchoolDays(

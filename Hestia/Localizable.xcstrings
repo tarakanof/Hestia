@@ -799,6 +799,16 @@
         }
       }
     },
+    "Chores this week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дела на неделю"
+          }
+        }
+      }
+    },
     "Chores done" : {
       "localizations" : {
         "ru" : {
@@ -1158,6 +1168,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отсчёты"
+          }
+        }
+      }
+    },
+    "Current week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текущая неделя"
           }
         }
       }

@@ -252,6 +252,9 @@ extension CountdownDay {
     /// The Monday of its week.
     public var monday: CountdownDay { adding(days: -weekday) }
 
+    /// Both fall in the same Monday-to-Sunday week.
+    public func isSameWeek(as other: CountdownDay) -> Bool { monday == other.monday }
+
     public func adding(days: Int) -> CountdownDay {
         guard let date = date(in: Self.utc) else { return self }
         return CountdownDay(date.addingTimeInterval(Double(days) * 86400), calendar: Self.utc)

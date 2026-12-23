@@ -66,7 +66,12 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   next), Home Assistant's messages (each until **Done**; those that don't fit
   are counted) or a picked child's chores, and the **next school day** at the
   foot; with none of them the agenda takes
-  the whole width.
+  the whole width. The chores card on Home is **Chores this week** (#110): the
+  list as it is now, "1/3" done beside the name (only while the list is live),
+  why it can't be ticked above the rows, and rows small enough that three show
+  above the next school day. A long list scrolls in the card. A day of another
+  Monday-to-Sunday week doesn't change the list, and the card says it is the
+  current week's. Chores are never in the agenda.
   In Paper's and Dial's Home, the **family strip** (#78) runs along the foot:
   one slim button (64 pt) per family member, linked to a Home Assistant person
   or not (none without members): their picture in their colour and their name,
