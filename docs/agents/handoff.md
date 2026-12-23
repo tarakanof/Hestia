@@ -28,7 +28,12 @@
   well over a frame there. `HouseholdTests` draws a Friday in September 2026
   in the simulator's time zone. The owner waived #118's VoiceOver and Reduce
   Motion checks (2026-12-23): not done, not passed.
-- Next action: the owner's remaining wall-iPad steps; evidence goes in #118's PR.
+- Lag, step 14 (2026-12-23): the owner said better but still there, and chose
+  to hold the list and cards until the scale stops (#133, `560ef72`). Not yet
+  measured on the iPad.
+- Next action: measure that on the wall iPad (crossing before and after, and
+  the one update at the stop), install the clean build, then the owner repeats
+  the strip steps; evidence goes in #118's PR.
 - Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
   on the wall iPad).
 - Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
