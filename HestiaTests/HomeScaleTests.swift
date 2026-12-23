@@ -117,6 +117,65 @@ struct HomeScaleTests {
         for step in 1...steps { scale.contentOffset.x = from + points * CGFloat(step) / CGFloat(steps) }
     }
 
+    /// The share of the bars' lane that is drawn in an event's colour, on
+    /// screen and not by `ImageRenderer`, which shows another view.
+    private static func drawnBars(_ scale: ScaleScrollView) throws -> Double {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: scale.bounds.width, height: scale.bounds.height)
+        let picture = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            scale.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
+        }
+        let image = try #require(picture.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try #require(CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let lane = Int(ScaleStrip.lane.top)..<min(Int(ScaleStrip.lane.top + ScaleStrip.lane.height), height)
+        let blue = lane.reduce(0) { sum, y in
+            sum + (0..<width).filter { x in
+                let pixel = (y * width + x) * 4
+                return pixels[pixel + 3] > 200 && Int(pixels[pixel + 2]) > Int(pixels[pixel]) + 60
+            }.count
+        }
+        return Double(blue) / Double(lane.count * width)
+    }
+
+    /// Drawn for real in the scroll view, on the wall's page and a wider one.
+    @Test(arguments: [1024, 1180] as [CGFloat])
+    func theBarsAreDrawnWhereverTheScaleGoes(width: CGFloat) async throws {
+        try await Self.show { page, scale, _ in
+            page.width = width
+            try await Self.settle { scale.bounds.width > width - 60 }
+            try await Task.sleep(nanoseconds: 400_000_000)
+            #expect(try Self.drawnBars(scale) > 0.1)
+
+            page.reading.scrub(to: on(13, 1), calendar: utc)
+            try await Self.settle { Self.isAt(scale, on(13, 1)) }
+            try await Task.sleep(nanoseconds: 400_000_000)
+            #expect(try Self.drawnBars(scale) > 0.1)
+        }
+    }
+
+    /// A picture wider than a Metal texture is not drawn at all, though the
+    /// test above still finds it.
+    @Test func noPictureOfTheScaleIsWiderThanATexture() async throws {
+        try await Self.show { page, scale, _ in
+            page.width = 1366
+            try await Self.settle { scale.bounds.width > 1300 }
+            try await Task.sleep(nanoseconds: 200_000_000)
+            func below(_ layer: CALayer) -> [CALayer] {
+                (layer.sublayers ?? []).flatMap { [$0] + below($0) }
+            }
+            // Below the strip's own view, which holds the pictures.
+            let widths = scale.subviews.flatMap { below($0.layer) }.map { $0.bounds.width * 2 }
+            #expect(widths.reduce(0, +) > 8192 && widths.allSatisfy { $0 <= 4096 }, "\(widths)")
+        }
+    }
+
     // MARK: Following the clock
 
     @Test func opensAtNowAndFollowsTheClock() async throws {

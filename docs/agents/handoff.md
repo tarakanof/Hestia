@@ -3,6 +3,43 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Home's time scale (#112)
+
+- Summary: Frame's Home has a strip under the date row that slides under a red
+  cursor, seven days and more either way. The date, lessons, next school day
+  and agenda follow it; taps on bars and agenda rows choose an event. The rail's
+  ruler hides it (`DisplayModel.toggleScale`, kept in `home.timeScale`).
+  `ReadingContext` holds the instant (`moment`) and the row (`selected`).
+  During a drag only the cursor and the agenda watch the finger (`HomeScrub`);
+  the page reads one instant a day crossed and one at the end, and
+  `CalendarModel.browse` asks at most once a week of dragging.
+- Files changed: `HestiaKit/…/Home/HomeTimeline.swift` (new: `TimeAxis`,
+  `HomeTimeline`, `HomeFocus`), `ReadingContext.swift`, `WeekLayout.swift`;
+  `Hestia/Screens/HomeScale.swift` (new), `GlanceScreen.swift`,
+  `HomeParts.swift`, `PanelRail.swift`, `ThemedScreens.swift`, `RootView.swift`,
+  `App/DisplayModel.swift`, `App/CalendarModel.swift`, `Localizable.xcstrings`;
+  tests `HomeTimelineTests`, `HomeScaleTests` (new), `CalendarModelTests`,
+  `HomeDayTests`, `HomePageTests`, `ThemeSnapshotTests` (`frame-scale-*`).
+- Tests run: `./scripts/check.sh`; EN and RU snapshots; in the iPadOS 27
+  simulator with made-up plans: drags and flings through midnight both ways, a
+  touch that stops a glide, taps on a bar and a row, the edge swipe over the
+  strip, the ruler, Today, and the first touch on Glance.
+- Risks: not seen on the wall iPad (iPadOS 16, A9): how smoothly it drags,
+  VoiceOver, Reduce Motion. Snapshots draw the strip without its scroll view
+  (`ImageRenderer` draws no UIKit), so look at the running app after changing
+  `ScaleScrollView`: one picture wider than 8192 pixels stayed blank there
+  only, hence `ScaleStrip.tile`.
+- For #113, #116 and #117: draw on the same axis. `HomeScale` makes the
+  `TimeAxis`; `ScaleStrip` draws in its points, so lanes, forecast hours and
+  the moon belong there (more `draw…(in:)`), and `HomeScale.height` grows. The
+  strip is above the forecast because the forecast is on today only and the
+  strip must not move during a drag; #116 merges the two.
+- Next action: #113, then #116 and #117; the owner's wall-iPad steps are in the
+  PR.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md` (Time scale, Reading context, Rail, Home), device
+  testing, this file.
+
 ## Lessons in the agenda, the next school day and the school week (#109)
 
 - Summary: Frame's Home and person page list a student's lessons among their

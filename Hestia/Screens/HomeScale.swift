@@ -206,8 +206,8 @@ private struct ScaleCursor: View {
     }
 }
 
-/// The part that slides: a few days' hours, midnights and bars, drawn as one
-/// picture, so that sliding costs nothing but moving it.
+/// The part that slides: a few days' hours, midnights and bars, drawn once,
+/// so that sliding costs nothing but moving them.
 struct ScaleStrip: View, Equatable {
     let timeline: HomeTimeline
     /// The day being read: only the ones beside it are named.
@@ -221,19 +221,34 @@ struct ScaleStrip: View, Equatable {
     /// The bars' part of the height.
     static let lane = (top: CGFloat(38), height: CGFloat(28))
 
+    /// The strip is drawn in pieces: a picture wider than a Metal texture
+    /// (8192 pixels) stays blank. Whole points, so no seam shows.
+    static let tile: CGFloat = 1024
+
     var width: CGFloat { axis.length(of: timeline.span) }
 
     var body: some View {
-        Canvas { context, _ in
-            for day in timeline.days {
-                drawLane(of: day, in: context)
-                drawHours(of: day, in: context)
+        HStack(spacing: 0) {
+            ForEach(0..<Int((width / Self.tile).rounded(.up)), id: \.self) { index in
+                Canvas { context, _ in
+                    context.translateBy(x: -CGFloat(index) * Self.tile, y: 0)
+                    draw(in: context)
+                }
+                .frame(width: Self.tile)
             }
-            drawBars(in: context)
-            drawMidnights(in: context)
-            drawNow(in: context)
         }
+        .frame(width: width, alignment: .leading)
         .accessibilityHidden(true)
+    }
+
+    private func draw(in context: GraphicsContext) {
+        for day in timeline.days {
+            drawLane(of: day, in: context)
+            drawHours(of: day, in: context)
+        }
+        drawBars(in: context)
+        drawMidnights(in: context)
+        drawNow(in: context)
     }
 
     private func x(_ date: Date) -> CGFloat { CGFloat(axis.x(of: date)) }
