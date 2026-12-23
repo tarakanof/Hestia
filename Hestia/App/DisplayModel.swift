@@ -27,6 +27,9 @@ final class DisplayModel: ObservableObject {
     /// tap on their button, closed by its ✕, any rail tap, and when Active
     /// ends, so the panel never sits on a child's page.
     @Published private(set) var member: UUID?
+    /// Whose plans and which day Frame's Home and Calendar show (#107).
+    /// Everyone and today again whenever Active ends.
+    @Published var reading = ReadingContext()
     /// The latest presence result, for the HA presence sensor.
     @Published private(set) var personSeen = false
 
@@ -47,6 +50,12 @@ final class DisplayModel: ObservableObject {
     }
 
     func send(_ input: DisplayInput) {
+        // Time first: a touch long after Active ran out (the app was away)
+        // starts a new Active, not the one before with its screen and person.
+        if input != .tick {
+            machine.handle(.tick, at: now())
+            publish(cause: .tick)
+        }
         machine.handle(input, at: now())
         if case .presence(let seen) = input, seen != personSeen { personSeen = seen }
         publish(cause: input)
@@ -70,6 +79,7 @@ final class DisplayModel: ObservableObject {
             state = machine.state
             if state != .active {
                 screen = .today
+                if reading != ReadingContext() { reading.displayChanged(to: state) }
                 if member != nil {
                     member = nil
                     Log.display.notice("member page closed: active ended")

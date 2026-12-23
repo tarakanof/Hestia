@@ -50,12 +50,23 @@ struct HomePageTests {
         #expect(split.values.allSatisfy { $0.width > 520 && $0.maxX < 1024 * 0.62 })
     }
 
-    private static func rows(size: CGSize, withCards: Bool) async throws -> [String: CGRect] {
+    /// Another day (#107) has the same room, and its rows show in full.
+    @Test func sevenRowsShowOnAnotherDayToo() async throws {
+        let rows = try await Self.rows(size: Self.active, withCards: true, browsed: true)
+        #expect(rows.count == 7)
+        #expect(rows.values.allSatisfy { $0.maxY <= Self.active.height - 14 })
+    }
+
+    private static func rows(size: CGSize, withCards: Bool, browsed: Bool = false) async throws -> [String: CGRect] {
         let day = Calendar.current.date(byAdding: .day, value: 12, to: now)!
         let found = Found()
+        // Seen from the evening after, the day is over and another one.
+        let now = browsed ? Self.now.addingTimeInterval(36 * 3600) : Self.now
         let home = GlanceContent(
             now: now, access: .granted,
-            days: Agenda.days(seven, now: now, count: CalendarModel.dayCount, calendar: .current),
+            days: Agenda.days(
+                seven, from: Self.now, count: browsed ? 1 : CalendarModel.dayCount, now: now, calendar: .current
+            ),
             calendar: .current, weather: SampleWeather.report(now: now),
             members: MemberSample.tiles(4),
             countdowns: withCards ? [Countdown(title: "Holiday", day: CountdownDay(day, calendar: .current))] : []

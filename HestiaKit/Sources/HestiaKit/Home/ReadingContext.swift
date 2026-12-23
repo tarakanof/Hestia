@@ -1,0 +1,83 @@
+import Foundation
+
+/// Whose plans the panel shows and for which day (`CONTEXT.md` › Reading
+/// context). Frame's Home and Calendar share it: another person keeps the day,
+/// another day keeps the person, and both end with Active. The clock and the
+/// current weather never follow it.
+public struct ReadingContext: Equatable, Sendable {
+    /// The person picked; nobody shows everyone.
+    public var filter = FamilyFilter()
+    /// The day picked, at its start; nil follows today, midnight included.
+    private var picked: Date?
+    /// The day of the month to find again, while paging by month has left
+    /// `picked` on the last day of a shorter one. Any other move forgets it.
+    private var monthDay: Int?
+
+    public init() {}
+
+    /// The day on screen, at its start.
+    public func day(now: Date, calendar: Calendar) -> Date {
+        calendar.startOfDay(for: picked ?? now)
+    }
+
+    /// True as well for a picked day that midnight has turned into today.
+    public func isToday(now: Date, calendar: Calendar) -> Bool {
+        calendar.isDate(day(now: now, calendar: calendar), inSameDayAs: now)
+    }
+
+    /// Moves so many pages of a Calendar view on (or back): days, weeks or
+    /// months. Landing on today follows the clock again. Months keep the day:
+    /// from the 31st through February and back is the 31st.
+    public mutating func step(_ count: Int, by mode: CalendarMode = .day, now: Date, calendar: Calendar) {
+        let from = day(now: now, calendar: calendar)
+        guard mode == .month else {
+            let days = count * CalendarPage(mode: mode, anchor: from).length
+            return show(calendar.date(byAdding: .day, value: days, to: from)!, now: now, calendar: calendar)
+        }
+        let wanted = monthDay ?? calendar.component(.day, from: from)
+        let first = calendar.date(
+            byAdding: .month, value: count, to: calendar.dateInterval(of: .month, for: from)!.start
+        )!
+        let landed = min(wanted, calendar.range(of: .day, in: .month, for: first)!.count)
+        show(calendar.date(byAdding: .day, value: landed - 1, to: first)!, now: now, calendar: calendar)
+        if picked != nil, landed < wanted { monthDay = wanted }
+    }
+
+    public mutating func show(_ day: Date, now: Date, calendar: Calendar) {
+        picked = calendar.isDate(day, inSameDayAs: now) ? nil : calendar.startOfDay(for: day)
+        monthDay = nil
+    }
+
+    public mutating func returnToToday() {
+        picked = nil
+        monthDay = nil
+    }
+
+    /// Someone removed in Settings can't stay picked.
+    public mutating func familyChanged(to family: Family) {
+        if filter.member != nil, family.member(filter.member) == nil { filter.clear() }
+    }
+
+    /// Nobody has touched the panel for a while: everyone and today again.
+    public mutating func displayChanged(to state: DisplayState) {
+        filter.displayChanged(to: state)
+        if state != .active { returnToToday() }
+    }
+}
+
+/// A day beside today, by the calendar's days.
+public enum RelativeDay: Equatable, Sendable {
+    case yesterday, today, tomorrow, other
+
+    public init(_ day: Date, now: Date, calendar: Calendar) {
+        let offset = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)
+        ).day
+        switch offset {
+        case -1: self = .yesterday
+        case 0: self = .today
+        case 1: self = .tomorrow
+        default: self = .other
+        }
+    }
+}

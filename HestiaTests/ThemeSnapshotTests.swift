@@ -71,6 +71,8 @@ struct ThemeSnapshotTests {
         "rail-frame-month-checking", "frame-calendar-offline", "paper-agenda-missing", "dial-week-old",
         "frame-person-no-calendars", "frame-glance-no-calendars",
         "frame-person-missing", "frame-person-big-missing", "paper-glance-missing", "dial-glance-old",
+        "frame-day-tomorrow", "rail-frame-day-yesterday", "rail-frame-day-new-year", "frame-day-empty", "frame-day-checking",
+        "rail-frame-day-picked", "frame-day-picked-wide", "rail-frame-today-picked-none",
     ] + ["paper", "dial"].flatMap { theme in
         ["house", "house-long-names", "house-empty"].map { "\(theme)-\($0)" }
             + ["rail-\(theme)-house", "rail-\(theme)-house-signed-out"]
@@ -150,12 +152,13 @@ struct ThemeSnapshotTests {
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
         coverage: ScheduleCoverage = .confirmed, countdowns: [Countdown] = [], members: [MemberTile] = [],
         sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil,
-        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil
+        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil, day offset: Int = 0
     ) -> AnyView {
-        let shown = events ? sample ?? GlanceSample.events : []
+        let shown = FamilySample.family.events(events ? sample ?? GlanceSample.events : [], for: filter, shared: .hidden)
+        let day = Calendar.current.date(byAdding: .day, value: offset, to: time)!
         return AnyView(GlanceContent(
             now: time, access: access, coverage: coverage,
-            days: Agenda.days(shown, now: time, count: CalendarModel.dayCount, calendar: .current),
+            days: Agenda.days(shown, from: day, count: offset == 0 ? CalendarModel.dayCount : 1, now: time, calendar: .current),
             calendar: .current,
             weather: weather ? report ?? SampleWeather.report(now: time) : nil, weatherAge: weatherAge,
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
@@ -246,6 +249,21 @@ struct ThemeSnapshotTests {
                 )
             }
         }
+    }
+
+    /// A day gone by, every event of it over.
+    private static var yesterday: [CalendarEvent] {
+        busy.map { event in
+            var event = event
+            event.start = Calendar.current.date(byAdding: .day, value: -1, to: event.start)!
+            event.end = Calendar.current.date(byAdding: .day, value: -1, to: event.end)!
+            return event
+        }
+    }
+
+    /// The next day is another year's.
+    private static var newYearsEve: Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 14, minute: 35))!
     }
 
     /// Today is over; the next event is tomorrow.
@@ -348,7 +366,7 @@ struct ThemeSnapshotTests {
         let sample = CalendarSample.shown(mode, now: now, calendar: .current)
         let shown = CalendarShown(
             page: sample.page, now: now,
-            events: FamilySample.family.events(sample.events, for: member?.id),
+            events: FamilySample.family.events(sample.events, for: member?.id, shared: theme.sharedInPersonalView),
             access: .granted, calendar: .current,
             family: FamilySample.family, filter: member?.id
         )
@@ -683,6 +701,16 @@ struct ThemeSnapshotTests {
         ("frame-person-big-missing", person(FamilySample.mila, coverage: missing)),
         ("paper-glance-missing", AnyView(PaperGlance(now: now, access: .granted, coverage: missing, days: Agenda.days([], now: now, count: 2, calendar: .current)))),
         ("dial-glance-old", AnyView(DialGlance(now: now, access: .granted, coverage: offline, days: days(2), calendar: .current))),
+        ("frame-day-tomorrow", home(at: now, countdowns: [countdown("Summer holiday", in: 17, emoji: "🏖")], members: MemberSample.tiles(4), day: 1)),
+        ("rail-frame-day-yesterday", rail(.today, home(at: now, members: MemberSample.tiles(3), sample: yesterday, day: -1))),
+        ("rail-frame-day-new-year", rail(.today, home(at: newYearsEve, events: false, members: MemberSample.tiles(8), day: 1))),
+        ("frame-day-empty", home(at: now, events: false, members: MemberSample.tiles(5), day: 3)),
+        ("frame-day-checking", home(at: now, events: false, coverage: .checking, members: MemberSample.tiles(6), day: 40)),
+        ("rail-frame-day-picked", rail(.today, home(at: now, members: MemberSample.tiles(8), filter: FamilySample.mila.id, day: 1))),
+        ("frame-day-picked-wide", home(at: now, members: MemberSample.tiles(8), filter: FamilySample.mila.id, day: 1)),
+        ("rail-frame-today-picked-none", rail(.today, home(
+            at: now, events: false, coverage: ScheduleCoverage(parts: []), members: MemberSample.tiles(3), filter: FamilySample.mila.id
+        ))),
         ("frame-house", house(houseEntities, [
             ("Kitchen", ["light.ceiling", "light.counter", "sensor.co2"]),
             ("Living room", ["climate.living"]),

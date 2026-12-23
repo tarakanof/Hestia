@@ -3,6 +3,32 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## One person, one day at a time in Frame (#107)
+
+- Summary: Frame's Home has Everyone and up to eight names on its top right and
+  a date row with ‹ ›, one heading ("Tomorrow, Wednesday, December 23") and
+  Now / ↩ Today. `ReadingContext` (HestiaKit) holds the person and the day;
+  `DisplayModel.reading` keeps it for Home and Calendar and drops both when
+  Active ends, also when no tick saw it end (`send` now applies the time
+  first). Home lists a browsed day alone, from the rows of that day only, and
+  loads it with its neighbours through `CalendarModel.browse`. In Frame a
+  person's view, their page included, holds only their own calendars
+  (`Theme.sharedInPersonalView`); Paper and Dial are unchanged. On Glance the
+  waking touch also takes a name, a day arrow or a Done (`GlanceTarget`).
+- Files changed: `HestiaKit/…/Home/ReadingContext.swift` (new), `Family.swift`,
+  `HomeLayout.swift`, `Theme.swift`; `Hestia/Screens/HomeDay.swift` (new),
+  `GlanceScreen.swift`, `HomeParts.swift`, `FamilyHome.swift` (`HomePeople`),
+  `CalendarScreen.swift`, `FamilyViews.swift`, `RootView.swift`,
+  `DisplayModel.swift`, `Localizable.xcstrings`; tests.
+- Tests run: `./scripts/check.sh`; RU and EN snapshots at 1024 × 768 and
+  1194 × 834 with synthetic data.
+- Risks: not seen on the wall iPad (iPadOS 16).
+- Next action: #106 (the rail) can route its touches through `GlanceTarget`;
+  #109 and #112 read the day from `model.reading`.
+- Follow-ups: the hours strip shows on today only until #116 gives another day
+  its own.
+- Docs updated: `CONTEXT.md` (Reading context, Home), this file.
+
 ## Belgrade in Frame's header (#115)
 
 - Summary: Frame Home's header is an original drawing of Belgrade in the

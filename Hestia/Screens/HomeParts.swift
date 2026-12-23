@@ -154,28 +154,66 @@ struct PersonDisc: View {
 
 // MARK: The coming days
 
-/// The agenda's one scroll (#91): what opens it (calendars off, or today done),
-/// then what is left of today, tomorrow and the days after with events, each
-/// under its heading and a rule. Fills its card and scrolls when it runs over.
+/// Whose plans the agenda holds (#107): the person picked, or Everyone, over a
+/// rule. Only "Plans" for a panel without members.
+struct HomeWhose: View {
+    let member: FamilyMember?
+    let hasMembers: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                if let member { MemberPicture(member: member, size: 28) }
+                Group {
+                    if let member {
+                        Text(verbatim: member.name)
+                    } else if hasMembers {
+                        Text("Everyone")
+                    } else {
+                        Text("Plans")
+                    }
+                }
+                .font(Frame.heading(25))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+            Rectangle().fill(Frame.ink).frame(height: 1.5)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The agenda's one scroll (#91): whose plans they are and what the day says
+/// when it has none, then what is left of today, and tomorrow and the days
+/// after with events, each under its heading and a rule. Another day (#107)
+/// shows alone and whole, what is over included. Fills its card and scrolls
+/// when it runs over.
 struct HomeDayList<Lead: View>: View {
     @Environment(\.calendarScrolls) private var scrolls
-    /// Today first.
+    /// Today first; or the one other day.
     let days: [AgendaDay]
     let now: Date
     let calendar: Calendar
     let family: Family
+    /// A new value scrolls back to the top.
+    var restored = 0
     /// What opens the scroll and leaves with it.
     @ViewBuilder var lead: Lead
 
     var body: some View {
         Group {
             if scrolls {
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        lead
-                        rows
+                ScrollViewReader { reader in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            lead
+                            rows
+                        }
+                        .id(Self.top)
+                        .padding(.bottom, 24)
                     }
-                    .padding(.bottom, 24)
+                    .onChange(of: restored) { _ in withAnimation { reader.scrollTo(Self.top, anchor: .top) } }
                 }
                 // A new day starts from the top.
                 .id(days.first?.day)
@@ -201,39 +239,39 @@ struct HomeDayList<Lead: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    private static var top: String { "top" }
+
     private var rows: some View {
-        // A day with nothing (today included: the lead says so) is left out.
-        let shown = HomeLayout.ahead(days).filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
+        // A day with nothing (the first included: the lead says so) is left out.
+        let shown = HomeLayout.listed(days, now: now, calendar: calendar)
+            .filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
         // What is on now, or next today, is marked and says how soon.
         let featured = HomeLayout.today(days)?.id
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
-                header(day).padding(.top, index == 0 ? 0 : 16)
+                // The page's date row names the first day.
+                if day.day != days.first?.day {
+                    header(day).padding(.top, index == 0 ? 8 : 16)
+                }
                 events(day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Today, Tomorrow, then the weekday, with the date beside it. Today needs
-    /// no date: it is in the page's date row (#84).
+    /// Tomorrow, then the weekday, with the date beside it.
     private func header(_ day: AgendaDay) -> some View {
-        let isToday = calendar.isDate(day.day, inSameDayAs: now)
         let label: String
-        if isToday {
-            label = String(localized: "Today", bundle: .app, locale: .app)
-        } else if calendar.isDate(day.day, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now) ?? now) {
+        if RelativeDay(day.day, now: now, calendar: calendar) == .tomorrow {
             label = String(localized: "Tomorrow", bundle: .app, locale: .app)
         } else {
             label = day.day.formatted(.appDateTime.weekday(.wide)).capitalizedFirst
         }
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(label).font(Frame.heading(isToday ? 25 : 21))
-                if !isToday {
-                    Text(day.day.formatted(.appDateTime.day().month(.wide)))
-                        .font(Frame.text(15, weight: .medium)).foregroundColor(Frame.mute)
-                }
+                Text(label).font(Frame.heading(21))
+                Text(day.day.formatted(.appDateTime.day().month(.wide)))
+                    .font(Frame.text(15, weight: .medium)).foregroundColor(Frame.mute)
             }
             Rectangle().fill(Frame.ink).frame(height: 1.5)
         }
@@ -242,12 +280,12 @@ struct HomeDayList<Lead: View>: View {
     /// All-day events first, then the timed ones.
     @ViewBuilder private func events(_ day: AgendaDay, featured: String?) -> some View {
         ForEach(day.allDay) { event in
-            HomeDayRow(event: event, time: .allDay, isOver: false, family: family)
+            HomeDayRow(event: event, time: .allDay, family: family)
         }
         ForEach(day.timed) { entry in
             HomeDayRow(
                 event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
-                isOver: entry.isOver, family: family,
+                family: family,
                 lead: entry.event.id == featured
                     ? HomeDayRow.lead(entry.event, now: now, calendar: calendar) : nil
             )
@@ -257,7 +295,7 @@ struct HomeDayList<Lead: View>: View {
 
 /// One event: the time (All day, or Now in red), the person's disc, the title
 /// and the place in grey. The featured one is lit and says how long is left or
-/// how soon it starts. Finished events fade.
+/// how soon it starts.
 struct HomeDayRow: View {
     enum Time {
         case allDay, now
@@ -288,7 +326,6 @@ struct HomeDayRow: View {
 
     let event: CalendarEvent
     let time: Time
-    let isOver: Bool
     let family: Family
     /// "In 40 min" or "Now, 20 min left", on the featured row only.
     var lead: String?
@@ -346,7 +383,7 @@ struct HomeDayRow: View {
         .frame(minHeight: 40)
         .background(lead == nil ? Color.clear : Frame.lit.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
         .overlay(alignment: .bottom) { Rectangle().fill(Frame.rule).frame(height: 1) }
-        .opacity(isOver ? 0.4 : event.shade)
+        .opacity(event.shade)
         .background(GeometryReader { box in
             Color.clear.preference(key: HomeRowFrames.self, value: [event.id: box.frame(in: .global)])
         })

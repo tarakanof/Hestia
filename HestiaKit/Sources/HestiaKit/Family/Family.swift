@@ -144,19 +144,21 @@ public struct Family: Equatable, Sendable, Codable {
 
     // MARK: Filter
 
-    /// The calendars `events(_:for:)` shows, so a screen can tell whether
-    /// they were all read; nil for all of them.
-    public func calendars(for member: UUID?) -> Set<String>? {
-        self.member(member).map { Set($0.calendars + sharedCalendars) }
+    /// The calendars `events(_:for:shared:)` shows, so a screen can tell
+    /// whether they were all read; nil for all of them.
+    public func calendars(for member: UUID?, shared: SharedInPersonalView = .dimmed) -> Set<String>? {
+        self.member(member).map { Set($0.calendars + (shared == .hidden ? [] : sharedCalendars)) }
     }
 
-    /// What the Calendar shows with `member`'s chip on: their calendars,
-    /// and the shared ones dimmed. Everyone's events, unchanged, when no
+    /// What a screen shows with `member` picked: their calendars, and the
+    /// shared ones dimmed or not at all. Everyone's events, unchanged, when no
     /// member (or one no longer there) is chosen.
-    public func events(_ events: [CalendarEvent], for member: UUID?) -> [CalendarEvent] {
+    public func events(
+        _ events: [CalendarEvent], for member: UUID?, shared visibility: SharedInPersonalView = .dimmed
+    ) -> [CalendarEvent] {
         guard let member = self.member(member) else { return events }
         let own = Set(member.calendars)
-        let shared = Set(sharedCalendars)
+        let shared = visibility == .hidden ? [] : Set(sharedCalendars)
         return events.compactMap { event in
             if own.contains(event.calendarID) { return event }
             guard shared.contains(event.calendarID) else { return nil }
@@ -243,6 +245,13 @@ public struct Family: Equatable, Sendable, Codable {
     }
 }
 
+/// What a member's own view does with the calendars everyone shares.
+public enum SharedInPersonalView: Sendable {
+    case dimmed
+    /// Left out: a shared calendar can't say who takes part.
+    case hidden
+}
+
 /// The member whose chip is on: a tap chooses them, a second tap shows
 /// everyone again, and the filter ends when Active ends.
 public struct FamilyFilter: Equatable, Sendable {
@@ -277,10 +286,12 @@ public enum PersonAgenda {
     }
 
     /// The calendars whose events `days` shows.
-    public static func calendars(of member: FamilyMember, family: Family) -> Set<String> {
+    public static func calendars(
+        of member: FamilyMember, family: Family, shared: SharedInPersonalView = .dimmed
+    ) -> Set<String> {
         // Big & simple leaves out the shared ones, and someone no longer in
         // the family has only their own.
-        guard member.layout != .bigAndSimple, let shown = family.calendars(for: member.id) else {
+        guard member.layout != .bigAndSimple, let shown = family.calendars(for: member.id, shared: shared) else {
             return Set(member.calendars)
         }
         return shown
@@ -292,9 +303,10 @@ public enum PersonAgenda {
     }
 
     public static func days(
-        _ events: [CalendarEvent], member: FamilyMember, family: Family, now: Date, calendar: Calendar
+        _ events: [CalendarEvent], member: FamilyMember, family: Family,
+        shared: SharedInPersonalView = .dimmed, now: Date, calendar: Calendar
     ) -> [AgendaDay] {
-        var shown = family.events(events, for: member.id)
+        var shown = family.events(events, for: member.id, shared: shared)
         // A member no longer in the family still sees their own calendars.
         if family.member(member.id) == nil {
             shown = events.filter { member.calendars.contains($0.calendarID) }

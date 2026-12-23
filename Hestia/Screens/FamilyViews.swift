@@ -608,11 +608,14 @@ struct PersonScreen: View {
         TimelineView(.everyMinute) { context in
             PersonPage(shown: PersonShown(
                 member: member,
-                days: PersonAgenda.days(calendar.events, member: member, family: family, now: context.date, calendar: calendar.calendar),
+                days: PersonAgenda.days(
+                    calendar.events, member: member, family: family, shared: theme.sharedInPersonalView,
+                    now: context.date, calendar: calendar.calendar
+                ),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
                 coverage: calendar.coverage(
                     of: PersonAgenda.range(for: member.layout, now: context.date, calendar: calendar.calendar),
-                    only: PersonAgenda.calendars(of: member, family: family), family: family, now: context.date
+                    only: PersonAgenda.calendars(of: member, family: family, shared: theme.sharedInPersonalView), family: family, now: context.date
                 ),
                 toDo: member.toDoList.map { toDo.personToDo($0, now: context.date) },
                 close: close

@@ -99,6 +99,13 @@ public enum HomeLayout {
         return ahead
     }
 
+    /// What the page lists: `ahead` when it starts today; any other day whole
+    /// (#107), so yesterday isn't emptied for being over.
+    public static func listed(_ days: [AgendaDay], now: Date, calendar: Calendar) -> [AgendaDay] {
+        guard let first = days.first, calendar.isDate(first.day, inSameDayAs: now) else { return days }
+        return ahead(days)
+    }
+
     /// What the Today card names (#91): the event on now, or the next one
     /// today; nil once today has nothing left (tomorrow is the list's).
     /// With a name picked, their own event comes before a shared one, which

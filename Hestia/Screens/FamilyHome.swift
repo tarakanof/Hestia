@@ -131,66 +131,77 @@ struct MemberButton: View {
     }
 }
 
-/// Frame's people on Home's top right (#91), listed as the source lists them
-/// (#94): a row per member with their picture, name and where they are. One
-/// tap shows only their events (again: everyone), a long press opens their
-/// page. The rows share the header's height, and each reports where it is so
-/// the touch that wakes Glance picks it too.
+/// Frame's people on Home's top right (#91): Everyone, then a name each
+/// (#107). One tap shows only their events, another tap or Everyone shows all
+/// again, a long press opens their page. The names share the header's height,
+/// and each reports where it is so the touch that wakes Glance picks it too.
 struct HomePeople: View {
     let tiles: [MemberTile]
     let selected: UUID?
-    let tap: (UUID) -> Void
+    /// A tap on a name; nil for Everyone.
+    let tap: (UUID?) -> Void
     var open: (UUID) -> Void = { _ in }
-    /// The header's height, which the rows share.
-    var height: CGFloat = 150
+    /// What the rows share.
+    var height: CGFloat = 130
 
-    /// The source's column, a little wider for longer names; wider again in
-    /// two columns, so each name keeps room (#95 review).
-    static func width(_ count: Int) -> CGFloat { columns(count) == 1 ? 196 : 250 }
-    /// Up to this many rows stack in one column; more go in two.
-    static let oneColumn = 4
-    /// A row's height when there is room for it.
-    static let roomy: CGFloat = 50
+    /// Between the names. The gaps belong to the targets.
+    static let gap: CGFloat = 6
+    /// Up to this many, Everyone included, go in two columns; more in three.
+    static let twoColumns = 6
+    /// A row's height when there is room for it, its gap included.
+    static let roomy: CGFloat = 52
+
+    static func width(_ members: Int) -> CGFloat { columns(members) == 2 ? 256 : 330 }
+    static func columns(_ members: Int) -> Int { members + 1 > twoColumns ? 3 : 2 }
+
+    /// Each row's height: roomy when they fit, else an even share of the header.
+    static func rowHeight(members: Int, in height: CGFloat) -> CGFloat {
+        let columns = columns(members)
+        return min(roomy, height / CGFloat((members + columns) / columns))
+    }
 
     var body: some View {
         let columns = Self.columns(tiles.count)
-        let row = Self.rowHeight(count: tiles.count, in: height)
-        HStack(alignment: .top, spacing: 6) {
-            ForEach(0..<columns, id: \.self) { column in
-                VStack(spacing: 0) {
-                    ForEach(Array(tiles.enumerated()).filter { $0.offset % columns == column }, id: \.element.id) { _, tile in
-                        HomePersonRow(
-                            tile: tile, selected: selected == tile.id, height: row, compact: columns > 1,
-                            tap: { tap(tile.id) }, open: { open(tile.id) }
-                        )
+        let row = Self.rowHeight(members: tiles.count, in: height)
+        let names = [nil] + tiles.map(Optional.some)
+        VStack(spacing: 0) {
+            ForEach(Array(stride(from: 0, to: names.count, by: columns)), id: \.self) { start in
+                HStack(spacing: 0) {
+                    ForEach(start..<start + columns, id: \.self) { index in
+                        if index < names.count {
+                            name(names[index], height: row, compact: columns > 2)
+                        } else {
+                            Color.clear.frame(height: row)
+                        }
                     }
                 }
             }
         }
-        .frame(width: Self.width(tiles.count), alignment: .topLeading)
+        .frame(width: Self.width(tiles.count), alignment: .topTrailing)
     }
 
-    static func columns(_ count: Int) -> Int { count > oneColumn ? 2 : 1 }
-
-    /// Each row's height: roomy when they fit, else an even share of the header.
-    static func rowHeight(count: Int, in height: CGFloat) -> CGFloat {
-        let rows = (count + columns(count) - 1) / columns(count)
-        guard rows > 0 else { return roomy }
-        return min(roomy, height / CGFloat(rows))
+    private func name(_ tile: MemberTile?, height: CGFloat, compact: Bool) -> some View {
+        HomePersonName(
+            tile: tile, selected: selected == tile?.id, height: height, compact: compact,
+            tap: { tap(tile?.id) }, open: { if let tile { open(tile.id) } }
+        )
     }
 }
 
-private struct HomePersonRow: View {
-    let tile: MemberTile
+/// One name, or Everyone. The one picked is filled and ticked, so it shows
+/// without colour too.
+private struct HomePersonName: View {
+    /// Nil for Everyone.
+    let tile: MemberTile?
     let selected: Bool
+    /// The target's; the pill leaves the gap free.
     let height: CGFloat
-    /// Two columns: no place, and tighter, so the name keeps the room.
+    /// Three columns: no place, so the name keeps the room.
     let compact: Bool
     let tap: () -> Void
     let open: () -> Void
     @State private var pressed = false
 
-    private var member: FamilyMember { tile.member }
     private let look = FamilyLook.of(.frame)
 
     var body: some View {
@@ -199,54 +210,102 @@ private struct HomePersonRow: View {
         face
             .opacity(pressed ? 0.6 : 1)
             .onTapGesture(perform: tap)
-            .onLongPressGesture(minimumDuration: 0.5, perform: open) { pressed = $0 }
+            .modifier(OpensPage(tile: tile, pressed: $pressed, open: open))
             .background(GeometryReader { box in
-                Color.clear.preference(key: MemberFrames.self, value: [tile.id: box.frame(in: .global)])
+                Color.clear.preference(
+                    key: MemberFrames.self, value: tile.map { [$0.id: box.frame(in: .global)] } ?? [:]
+                )
             })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: accessibilityText))
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityHint(Text("Shows only their calendars. Touch and hold for their page."))
+            .accessibilityHint(tile == nil
+                ? Text("Shows everyone's calendars.")
+                : Text("Shows only their calendars. Touch and hold for their page."))
             .accessibilityAction(.default, tap)
-            .accessibilityAction(named: Text("Open Page"), open)
+            // On the element itself: inside it, `.ignore` would drop the action.
+            .accessibilityActions {
+                if tile != nil { Button("Open Page", action: open) }
+            }
     }
 
     private var face: some View {
-        let picture = compact ? min(24, height - 10) : min(30, height - 10)
-        return HStack(spacing: compact ? 6 : 10) {
-            MemberPicture(member: member, size: picture)
+        let picture = compact ? 24 : min(30, height - HomePeople.gap - 10)
+        return HStack(spacing: compact ? 5 : 7) {
+            mark(size: picture)
                 .overlay(alignment: .topTrailing) {
-                    if let chores = tile.chores {
-                        ChoresBadge(chores: chores, tint: member.swatch, look: look, size: max(picture * 0.6, 15))
-                            .offset(x: picture * 0.25, y: -picture * 0.15)
+                    if let tile, let chores = tile.chores {
+                        ChoresBadge(chores: chores, tint: tile.member.swatch, look: look, size: max(picture * 0.6, 15))
+                            .offset(x: picture * 0.25, y: -picture * 0.2)
                     }
                 }
-            Text(verbatim: member.name)
-                .font(Frame.text(height < 40 ? 15 : 17, weight: .heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .layoutPriority(1)
-            if !compact, let place = tile.place {
-                Spacer(minLength: 4)
-                Text(verbatim: place.shortLabel)
-                    .font(Frame.text(13, weight: .regular))
-                    .opacity(0.8)
+            VStack(alignment: .leading, spacing: -1) {
+                Text(verbatim: name)
+                    .font(Frame.text(compact ? 14 : 16, weight: .bold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if !compact, let place = tile?.place {
+                    Text(verbatim: place.shortLabel)
+                        .font(Frame.text(11, weight: .medium))
+                        .opacity(0.8)
+                        .lineLimit(1)
+                }
             }
         }
-        .padding(.leading, compact ? 4 : max((height - picture) / 2, 4))
-        .padding(.trailing, compact ? 6 : 12)
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+        .padding(.leading, compact ? 6 : 7)
+        .padding(.trailing, compact ? 7 : 10)
+        .frame(maxWidth: .infinity, minHeight: height - HomePeople.gap, maxHeight: height - HomePeople.gap, alignment: .leading)
         .foregroundColor(selected ? .white : Frame.ink)
-        .background(selected ? member.swatch : Color.clear, in: Capsule())
+        .background(selected ? Frame.teal : Frame.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(selected ? Frame.teal : Frame.rule, lineWidth: 1))
+        .padding(HomePeople.gap / 2)
         .contentShape(Rectangle())
     }
 
+    /// Their picture, a star for Everyone; a tick on the one picked.
+    @ViewBuilder private func mark(size: CGFloat) -> some View {
+        if selected {
+            symbol("checkmark", size: size, color: Frame.teal, on: .white)
+        } else if let tile {
+            MemberPicture(member: tile.member, size: size)
+        } else {
+            symbol("star.fill", size: size, color: .white, on: Frame.mute)
+        }
+    }
+
+    private func symbol(_ name: String, size: CGFloat, color: Color, on disc: Color) -> some View {
+        Image(systemName: name)
+            .font(.system(size: size * 0.48, weight: .heavy))
+            .foregroundColor(color)
+            .frame(width: size, height: size)
+            .background(disc, in: Circle())
+    }
+
+    private var name: String {
+        tile?.member.name ?? String(localized: "Everyone", bundle: .app, locale: .app)
+    }
+
     private var accessibilityText: String {
-        var parts = [member.name]
-        if let place = tile.place { parts.append(place.label) }
-        if let chores = tile.chores { parts.append(ChoresBadge.spoken(chores)) }
+        var parts = [name]
+        if let place = tile?.place { parts.append(place.label) }
+        if let chores = tile?.chores { parts.append(ChoresBadge.spoken(chores)) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A long press on a name opens their page; Everyone has none.
+private struct OpensPage: ViewModifier {
+    let tile: MemberTile?
+    @Binding var pressed: Bool
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        if tile == nil {
+            content
+        } else {
+            content
+                .onLongPressGesture(minimumDuration: 0.5, perform: open) { pressed = $0 }
+        }
     }
 }
 

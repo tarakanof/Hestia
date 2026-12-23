@@ -2295,6 +2295,16 @@
         }
       }
     },
+    "Next day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий день"
+          }
+        }
+      }
+    },
     "Next days" : {
       "localizations" : {
         "ru" : {
@@ -2937,6 +2947,16 @@
         }
       }
     },
+    "Plans" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы"
+          }
+        }
+      }
+    },
     "Plans may be missing" : {
       "localizations" : {
         "ru" : {
@@ -2973,6 +2993,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Назад"
+          }
+        }
+      }
+    },
+    "Previous day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущий день"
           }
         }
       }
@@ -3363,6 +3393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывается на его странице; отметить пункт может любой у панели. Используйте список Local To-do: изменения в нём приходят на панель сразу."
+          }
+        }
+      }
+    },
+    "Shows everyone's calendars." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает календари всех."
           }
         }
       }
@@ -3975,6 +4015,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "сегодня в %@"
+          }
+        }
+      }
+    },
+    "Today, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодня, %@"
           }
         }
       }
@@ -4663,6 +4713,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вчера"
+          }
+        }
+      }
+    },
+    "Yesterday, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вчера, %@"
           }
         }
       }

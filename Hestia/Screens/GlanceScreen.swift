@@ -14,27 +14,31 @@ struct GlanceScreen: View {
     /// The members' lists, for a child's chores (`RootView` follows them).
     @ObservedObject var toDo: ToDoModel
     var countdowns: [Countdown] = []
-    /// The member whose chip is on, shared with the Calendar screen.
-    var filter: Binding<FamilyFilter> = .constant(FamilyFilter())
+    /// Whose plans and which day Frame shows, shared with the Calendar screen.
+    var reading: Binding<ReadingContext> = .constant(ReadingContext())
     var openWeather: (() -> Void)?
     /// One tap on a member's button (Paper, Dial), a long press on a chip (Frame).
     var openMember: (UUID) -> Void = { _ in }
     /// Home Assistant's messages, newest first: cards on Frame's Home (#90).
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
+    /// Whose request for another day's events it is (`CalendarModel.browse`).
+    @State private var screenID = UUID()
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let picked = theme == .frame ? filter.wrappedValue.member : nil
-            let events = family.events(calendar.events, for: picked)
+            let picked = theme == .frame ? reading.wrappedValue.filter.member : nil
+            let events = family.events(calendar.events, for: picked, shared: theme.sharedInPersonalView)
+            // Another day than today, on its own.
+            let browsed = browsedDay(now: context.date)
             let days = Agenda.days(
-                events, now: context.date,
-                count: CalendarModel.dayCount, calendar: calendar.calendar
+                events, from: browsed ?? context.date, count: browsed == nil ? CalendarModel.dayCount : 1,
+                now: context.date, calendar: calendar.calendar
             )
-            let shownDays = theme == .frame ? CalendarModel.dayCount : 2
+            let shownDays = theme == .frame ? days.count : 2
             let coverage = calendar.coverage(
-                of: Agenda.range(now: context.date, count: shownDays, calendar: calendar.calendar),
-                only: family.calendars(for: picked), family: family, now: context.date
+                of: Agenda.range(now: browsed ?? context.date, count: shownDays, calendar: calendar.calendar),
+                only: family.calendars(for: picked, shared: theme.sharedInPersonalView), family: family, now: context.date
             )
             let report = weather.shown(at: context.date)
             let age = weather.age(at: context.date)
@@ -42,34 +46,85 @@ struct GlanceScreen: View {
                 people: people.rows(for: family, at: context.date),
                 chores: toDo.liveItems(in:)
             )
-            switch theme {
-            case .frame:
-                GlanceContent(
-                    now: context.date, access: calendar.access, coverage: coverage, days: days,
-                    calendar: calendar.calendar,
-                    weather: report, weatherAge: age, family: family, members: members,
-                    countdowns: countdowns, filter: picked, chores: chores(of: picked),
-                    openWeather: openWeather,
-                    tapMember: { id in
-                        filter.wrappedValue.tap(id)
-                        Log.display.notice("home filter \(filter.wrappedValue.member == nil ? "off" : "on", privacy: .public)")
-                    },
-                    openMember: openMember,
-                    messages: messages, dismissMessage: dismissMessage
-                )
-            case .paper:
-                PaperGlance(
-                    now: context.date, access: calendar.access, coverage: coverage, days: days,
-                    calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
-                    countdowns: countdowns, openWeather: openWeather, openMember: openMember
-                )
-            case .dial:
-                DialGlance(
-                    now: context.date, access: calendar.access, coverage: coverage, days: days,
-                    calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
-                    countdowns: countdowns, openWeather: openWeather, openMember: openMember
-                )
+            Group {
+                switch theme {
+                case .frame:
+                    GlanceContent(
+                        now: context.date, access: calendar.access, coverage: coverage, days: days,
+                        calendar: calendar.calendar,
+                        weather: report, weatherAge: age, family: family, members: members,
+                        countdowns: countdowns, filter: picked, chores: chores(of: picked),
+                        openWeather: openWeather,
+                        tapMember: { id in
+                            change { if let id { $0.filter.tap(id) } else { $0.filter.clear() } }
+                        },
+                        openMember: openMember,
+                        step: { count in
+                            change { $0.step(count, now: context.date, calendar: calendar.calendar) }
+                        },
+                        returnToToday: { change { $0.returnToToday() } },
+                        messages: messages, dismissMessage: dismissMessage
+                    )
+                case .paper:
+                    PaperGlance(
+                        now: context.date, access: calendar.access, coverage: coverage, days: days,
+                        calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
+                        countdowns: countdowns, openWeather: openWeather, openMember: openMember
+                    )
+                case .dial:
+                    DialGlance(
+                        now: context.date, access: calendar.access, coverage: coverage, days: days,
+                        calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
+                        countdowns: countdowns, openWeather: openWeather, openMember: openMember
+                    )
+                }
             }
+            // Keyed on today too, so a page left open past midnight lets go
+            // of a day that has become today.
+            .task(id: Browse(day: browsedDay(now: context.date), today: calendar.calendar.startOfDay(for: context.date))) {
+                await browse(browsedDay(now: context.date))
+            }
+        }
+        .onDisappear {
+            Task { await calendar.browse(nil, by: screenID) }
+        }
+    }
+
+    private struct Browse: Equatable {
+        let day: Date?
+        let today: Date
+    }
+
+    /// The day picked in Frame; nil on today, and in the other themes.
+    private func browsedDay(now: Date) -> Date? {
+        guard theme == .frame, !reading.wrappedValue.isToday(now: now, calendar: calendar.calendar) else { return nil }
+        return reading.wrappedValue.day(now: now, calendar: calendar.calendar)
+    }
+
+    /// Loads the day with the ones beside it, so the next tap waits for
+    /// nothing; back on today, gives up its hold on the days browsed.
+    private func browse(_ day: Date?) async {
+        let days = calendar.calendar
+        guard let day else { return await calendar.browse(nil, by: screenID) }
+        await calendar.browse(
+            Agenda.range(now: day, count: 1, calendar: days),
+            around: Agenda.range(now: days.date(byAdding: .day, value: -1, to: day)!, count: 3, calendar: days),
+            by: screenID
+        )
+    }
+
+    /// Applies a tap and logs what it changed. The Glance page fading out sees
+    /// the end of the touch that woke the panel too; it changes nothing there.
+    private func change(_ apply: (inout ReadingContext) -> Void) {
+        let before = reading.wrappedValue
+        apply(&reading.wrappedValue)
+        let after = reading.wrappedValue
+        guard after != before else { return }
+        if after.filter != before.filter {
+            Log.display.notice("home filter \(after.filter.member == nil ? "off" : "on", privacy: .public)")
+        } else {
+            let isToday = after.isToday(now: Date(), calendar: calendar.calendar)
+            Log.display.notice("home day \(isToday ? "today" : "browsed", privacy: .public)")
         }
     }
 
@@ -92,7 +147,8 @@ struct GlanceContent: View {
     /// Whether every plan for the days is here: only then is an empty agenda
     /// a free one.
     var coverage = ScheduleCoverage.confirmed
-    /// Today first, then the coming days, already filtered.
+    /// Today first, then the coming days; or the one other day being read.
+    /// Already filtered. The first is the day the page is headed with.
     let days: [AgendaDay]
     let calendar: Calendar
     var weather: WeatherReport?
@@ -103,13 +159,17 @@ struct GlanceContent: View {
     var members: [MemberTile] = []
     /// Settings › Countdowns: the Countdown card shows the nearest to come.
     var countdowns: [Countdown] = []
-    /// The member whose chip is on.
+    /// The member picked; nil for everyone.
     var filter: UUID?
     /// Their chores, when they have a child's list: shown on the right.
     var chores: PersonToDo?
     var openWeather: (() -> Void)?
-    var tapMember: (UUID) -> Void = { _ in }
+    /// A tap on a name; nil for Everyone.
+    var tapMember: (UUID?) -> Void = { _ in }
     var openMember: (UUID) -> Void = { _ in }
+    /// So many days on, or back.
+    var step: (Int) -> Void = { _ in }
+    var returnToToday: () -> Void = {}
     /// Home Assistant's messages, newest first, until Done.
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
@@ -117,7 +177,13 @@ struct GlanceContent: View {
     private static let margin: CGFloat = 18
     private static let spacing: CGFloat = 14
     /// The date row's height; half of it lies over the header's fade.
-    private static let dateRow: CGFloat = 40
+    private static let dateRow = HomeDateRow.height
+    /// Counts taps on Now, each of which brings the agenda back to its top.
+    @State private var restored = 0
+
+    /// The day on the page, by the rows it shows.
+    private var day: Date { days.first?.day ?? calendar.startOfDay(for: now) }
+    private var isToday: Bool { calendar.isDate(day, inSameDayAs: now) }
 
     var body: some View {
         GeometryReader { page in
@@ -131,7 +197,8 @@ struct GlanceContent: View {
                     .frame(height: Self.dateRow)
                     .padding(.top, -Self.dateRow / 2)
                     .padding(.horizontal, Self.margin)
-                if let weather, !weather.hours(from: now, count: 1).isEmpty {
+                // The hours ahead are today's; another day's come with #116.
+                if isToday, let weather, !weather.hours(from: now, count: 1).isEmpty {
                     HomeForecast(report: weather, now: now)
                         .opensWeather(openWeather)
                         .padding(.horizontal, Self.margin)
@@ -181,14 +248,10 @@ struct GlanceContent: View {
             if !members.isEmpty {
                 HomePeople(
                     tiles: members, selected: filter, tap: tapMember, open: openMember,
-                    height: height - 24
+                    // Clear of the date row and the padding above.
+                    height: height - Self.dateRow / 2 - 12
                 )
                 .foregroundColor(Frame.ink)
-                // Its own ground: the names reach down over the city.
-                .background(
-                    Frame.card.opacity(0.88), in: RoundedRectangle(cornerRadius: 14)
-                        .inset(by: -6)
-                )
                 .padding(.top, 4)
             }
         }
@@ -199,17 +262,15 @@ struct GlanceContent: View {
         .background(HeaderScenery(scene: scene, height: height).ignoresSafeArea())
     }
 
-    /// The one place Home says which day it is.
     private var date: some View {
-        let text = now.formatted(.appDateTime.weekday(.wide).day().month(.wide))
-        return Text(verbatim: text.prefix(1).uppercased() + text.dropFirst())
-            .font(Frame.heading(25))
-            .lineLimit(1)
-            .accessibilityAddTraits(.isHeader)
+        HomeDateRow(day: day, now: now, calendar: calendar, step: step) {
+            restored += 1
+            returnToToday()
+        }
     }
 
     private var agenda: some View {
-        HomeDayList(days: days, now: now, calendar: calendar, family: family) {
+        HomeDayList(days: days, now: now, calendar: calendar, family: family, restored: restored) {
             agendaLead
         }
         .padding(.horizontal, 14)
@@ -217,28 +278,40 @@ struct GlanceContent: View {
         .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    /// Calendars off; or a today with nothing left or nothing at all (or
-    /// whose plans may be missing), over whose they are.
+    /// Whose plans these are; then calendars off, or a day with nothing left
+    /// or nothing at all (or whose plans may be missing).
     @ViewBuilder private var agendaLead: some View {
+        HomeWhose(member: family.member(filter), hasMembers: !members.isEmpty)
         if access == .denied {
             AccessOffCard(sides: 0)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                // An all-day event of today's has its own row.
-                if HomeLayout.today(days) == nil, days.first?.allDay.isEmpty ?? true {
-                    Text(CoverageText.empty(coverage, free: HomeLayout.free(days) == .done
-                        ? String(localized: "Nothing more today", bundle: .app, locale: .app)
-                        : String(localized: "Nothing planned today", bundle: .app, locale: .app)))
-                        .font(Frame.heading(25))
-                        .padding(.top, 8)
+                if let empty {
+                    Text(CoverageText.empty(coverage, free: empty))
+                        .font(Frame.text(19, weight: .semibold))
+                        .padding(.top, 10)
                 }
                 // Without calendars the headline says so.
                 if !coverage.hasNoCalendars {
                     CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.frame))
                 }
             }
-            .padding(.bottom, 8)
+            .padding(.top, coverage.isConfirmed ? 0 : 6)
+            .padding(.bottom, coverage.isConfirmed && empty == nil ? 0 : 8)
         }
+    }
+
+    /// What the day says when it has no row to show; nil when it has one. An
+    /// all-day event has its own row.
+    private var empty: String? {
+        guard days.first?.allDay.isEmpty ?? true else { return nil }
+        guard isToday else {
+            return days.first?.timed.isEmpty ?? true ? String(localized: "Nothing planned", bundle: .app, locale: .app) : nil
+        }
+        guard HomeLayout.today(days) == nil else { return nil }
+        return HomeLayout.free(days) == .done
+            ? String(localized: "Nothing more today", bundle: .app, locale: .app)
+            : String(localized: "Nothing planned today", bundle: .app, locale: .app)
     }
 
     private var choresShown: Bool { chores != nil && family.member(filter) != nil }
