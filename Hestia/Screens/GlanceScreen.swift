@@ -21,6 +21,8 @@ struct GlanceScreen: View {
     /// It can be dragged: on Glance the first touch only wakes the panel.
     var scaleMoves = true
     var openWeather: (() -> Void)?
+    /// Frame's header moon: the phases to come (#117).
+    var openMoon: () -> Void = {}
     /// One tap on a member's button (Paper, Dial), a long press on a chip (Frame).
     var openMember: (UUID) -> Void = { _ in }
     /// Home Assistant's messages, newest first: cards on Frame's Home (#90).
@@ -59,7 +61,7 @@ struct GlanceScreen: View {
                         calendar: calendar.calendar,
                         weather: report, weatherAge: age, family: family, members: members,
                         countdowns: countdowns, filter: picked, chores: chores(of: picked),
-                        openWeather: openWeather,
+                        openWeather: openWeather, openMoon: openMoon,
                         tapMember: { id in
                             change { $0.tap(id, in: family) }
                         },
@@ -205,6 +207,7 @@ struct GlanceContent: View {
     /// Their chores, when they have a child's list: shown on the right.
     var chores: PersonToDo?
     var openWeather: (() -> Void)?
+    var openMoon: () -> Void = {}
     /// A tap on a name; nil for Everyone.
     var tapMember: (UUID?) -> Void = { _ in }
     var openMember: (UUID) -> Void = { _ in }
@@ -329,8 +332,12 @@ struct GlanceContent: View {
                 if let weather {
                     HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink)
                         .opensWeather(openWeather)
+                        // Under the temperature, over the weather's own button.
+                        .overlay(alignment: .topLeading) {
+                            MoonButton(now: now, open: openMoon).offset(y: 56)
+                        }
                 } else {
-                    Color.clear
+                    MoonButton(now: now, open: openMoon)
                 }
             }
             .padding(.top, 4)

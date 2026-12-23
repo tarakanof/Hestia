@@ -52,31 +52,51 @@ extension WeatherCondition {
 }
 
 /// An hour's sky on Home, in its own colours: gold rays, grey clouds, blue
-/// rain and pale snow. An unknown sky draws nothing.
+/// rain and pale snow. A night hour has the Moon in the phase it will have
+/// then (#117), behind whatever covers it. An unknown sky draws nothing.
 struct ForecastSymbol: View {
     let condition: WeatherCondition
     var isDaylight: Bool?
+    /// The hour drawn.
+    let date: Date
     let size: CGFloat
 
     private static let cloud = Color(red: 0.51, green: 0.59, blue: 0.66)  // #8297A8
     private static let sun = Color(red: 0.90, green: 0.60, blue: 0.04)  // #E6990A
-    private static let night = Color(red: 0.26, green: 0.35, blue: 0.47)  // #435879
     private static let snow = Color(red: 0.36, green: 0.66, blue: 0.85)  // #5CA8D9
 
     var body: some View {
         if condition == .unknown {
             Color.clear.frame(width: size, height: size)
+        } else if isDaylight != false {
+            sky(name, size: size)
+        } else if condition == .clear {
+            MoonDisc(phase: MoonPhase(at: date), size: size)
         } else {
-            let colors = colors
-            Image(systemName: name)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(colors.0, colors.1, colors.2)
-                .font(.system(size: size))
+            // The Moon above and to the right, the weather over its lower
+            // left: more of the Moon under a partly cloudy sky.
+            let isPartly = condition == .partlyCloudy
+            ZStack {
+                MoonDisc(phase: MoonPhase(at: date), size: size * (isPartly ? 0.9 : 0.7))
+                    .offset(x: size * 0.28, y: -size * 0.16)
+                sky(name, size: size * (isPartly ? 0.68 : 0.95))
+                    .offset(x: -size * 0.14, y: size * 0.16)
+            }
         }
     }
 
+    private func sky(_ name: String, size: CGFloat) -> some View {
+        let colors = colors
+        return Image(systemName: name)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(colors.0, colors.1, colors.2)
+            .font(.system(size: size))
+    }
+
     private var name: String {
-        switch condition {
+        // The night's own moon stands in for the symbol's.
+        if isDaylight == false, condition == .partlyCloudy { return "cloud.fill" }
+        return switch condition {
         case .clear, .partlyCloudy, .cloudy, .fog, .lightning, .drizzle, .rain, .heavyRain, .thunderstorm,
              .snow, .sleet, .hail:
             condition.symbol(daylight: isDaylight) + ".fill"
@@ -87,11 +107,10 @@ struct ForecastSymbol: View {
 
     /// By the symbol's layers, in order.
     private var colors: (Color, Color, Color) {
-        let isNight = isDaylight == false
         let cloud = Self.cloud
         return switch condition {
-        case .clear: isNight ? (Self.night, Self.sun, Self.night) : (Self.sun, Self.sun, Self.sun)
-        case .partlyCloudy: (cloud, isNight ? Self.night : Self.sun, cloud)
+        case .clear: (Self.sun, Self.sun, Self.sun)
+        case .partlyCloudy: (cloud, isDaylight == false ? cloud : Self.sun, cloud)
         case .cloudy, .fog, .unknown: (cloud, cloud, cloud)
         case .windy: (Frame.teal, Frame.teal, Frame.teal)
         case .lightning: (cloud, Self.sun, Self.sun)
@@ -268,10 +287,12 @@ struct ConditionLabel: View {
     let condition: WeatherCondition
     var daylight: Bool?
     var size: CGFloat = 18
+    /// In place of the condition's symbol.
+    var symbol: String?
 
     var body: some View {
         HStack(spacing: size * 0.4) {
-            Image(systemName: condition.symbol(daylight: daylight))
+            Image(systemName: symbol ?? condition.symbol(daylight: daylight))
             Text(condition.title.uppercased()).tracking(size * 0.06)
         }
         .font(Frame.caps(size))

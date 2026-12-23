@@ -11,7 +11,7 @@ struct DisplayChange: Equatable {
 /// The screens the panel shows while it is Active. Settings is a
 /// sheet on top of them, not one of them.
 enum PanelScreen: String, CaseIterable, Identifiable {
-    case today, calendar, weather, dashboard
+    case today, calendar, weather, moon, dashboard
 
     var id: String { rawValue }
 }
@@ -24,7 +24,7 @@ final class DisplayModel: ObservableObject {
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today {
         didSet {
-            // The Weather window is over Home, which stays as it was.
+            // The Weather and Moon windows are over Home, which stays as it was.
             if screen.railItem != .today, reading.showsSchoolWeek { reading.closeSchoolWeek() }
         }
     }
@@ -148,10 +148,10 @@ final class DisplayModel: ObservableObject {
         }
     }
 
-    /// Leaving for Settings (the rail's SETUP), over whatever screen: the
-    /// Weather window and a member's page close, as with any rail item.
+    /// Leaving for Settings (the rail's SETUP), over whatever screen: a
+    /// window over Home and a member's page close, as with any rail item.
     func leaveForSettings() {
-        if screen == .weather { show(.today) }
+        if screen != .today, screen.railItem == .today { show(.today) }
         closeMember()
     }
 
