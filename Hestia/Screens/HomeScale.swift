@@ -62,6 +62,8 @@ struct HomeScale: View {
     let center: Date
     /// The event chosen by a tap.
     var selected: String?
+    /// Whose each lane is.
+    var family = Family()
     let now: Date
     let calendar: Calendar
     let scrub: HomeScrub
@@ -77,7 +79,12 @@ struct HomeScale: View {
     let read: (Date) -> Void
     let choose: (CalendarEvent) -> Void
 
-    private var layout: ScaleStrip.Layout { ScaleStrip.Layout(hasForecast: forecast != nil) }
+    private var layout: ScaleStrip.Layout {
+        ScaleStrip.Layout(hasForecast: forecast != nil, lanes: timeline.lanes.count)
+    }
+
+    /// Where the day read is among the timeline's.
+    private var readDay: Int? { timeline.days.firstIndex { $0.start == day.day } }
 
     var body: some View {
         GeometryReader { page in
@@ -93,7 +100,7 @@ struct HomeScale: View {
                     ScaleScroller(
                         strip: strip, center: center, scrub: scrub, animates: !reduceMotion,
                         moved: moved, ended: ended,
-                        tapped: { tapped(at: $0, height: $1, hourWidth: axis.hourWidth) }
+                        tapped: { tapped(at: $0, y: $1, hourWidth: axis.hourWidth) }
                     )
                 } else {
                     // Snapshots: `ImageRenderer` draws no UIKit view.
@@ -107,6 +114,9 @@ struct HomeScale: View {
                     fade(from: .leading)
                     Spacer()
                     fade(from: .trailing)
+                }
+                if let readDay {
+                    ScaleLaneLabels(lanes: timeline.lanes, day: readDay, family: family, layout: layout)
                 }
                 ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
                     .padding(.top, layout.cursorTop)
@@ -149,6 +159,9 @@ struct HomeScale: View {
             HomeDayText.heading(day.day, now: now, calendar: calendar),
             ClockText.time(center, locale: .app, timeZone: calendar.timeZone),
             HomeFocusText.place(focus.place, coverage: coverage), event?.schoolTitle,
+            readDay.flatMap { ScaleLaneText.spoken(
+                timeline.lanes, day: $0, at: center, family: family, now: now, calendar: calendar
+            ) },
             forecast.map { ForecastText.spoken($0.hour(at: center)) },
         ].compactMap { $0 }.joined(separator: ", ")
     }
@@ -169,16 +182,17 @@ struct HomeScale: View {
         scrub.stop()
     }
 
-    /// `height` is in bar lanes from their top: above them is the forecast.
-    private func tapped(at instant: Date, height: Double, hourWidth: Double) {
+    /// `y` is from the first lane's top: above it are the days' names and the
+    /// forecast.
+    private func tapped(at instant: Date, y: CGFloat, hourWidth: Double) {
         // The forecast ends above the days' names, which are the scale's.
-        let lane = layout.lane
-        if forecast != nil, height < (ScaleStrip.Layout.forecastBottom - lane.top) / lane.height, let openWeather {
+        if forecast != nil, y + layout.lane.top < ScaleStrip.Layout.forecastBottom, let openWeather {
             openWeather()
             return
         }
-        let height = min(max(height, 0), 1)
-        if let event = timeline.event(at: instant, height: height, hourWidth: hourWidth) {
+        if let event = timeline.event(
+            at: instant, y: y, rowHeight: layout.rowHeight, gap: ScaleStrip.Layout.laneGap, hourWidth: hourWidth
+        ) {
             choose(event)
         } else {
             read(instant)
@@ -249,6 +263,12 @@ struct ScaleStrip: View, Equatable {
     /// symbols and temperatures, then the bars.
     struct Layout: Equatable {
         let hasForecast: Bool
+        /// One, or with members a lane each and the household's (#113).
+        var lanes = 1
+
+        static let laneGap: CGFloat = 2
+        /// What several lanes share, so that the agenda stays in reach.
+        private static let lanesBudget: CGFloat = 112
 
         static let hourY: CGFloat = 10
         static let symbolY: CGFloat = 27
@@ -258,8 +278,17 @@ struct ScaleStrip: View, Equatable {
         /// Where the trace's fill and the rain's shading end.
         static let forecastBottom: CGFloat = 57
 
-        /// The bars' part of the height; more lanes go under it.
-        var lane: (top: CGFloat, height: CGFloat) { (hasForecast ? 78 : 38, 28) }
+        var rowHeight: CGFloat {
+            guard lanes > 1 else { return 28 }
+            let share = (Self.lanesBudget - CGFloat(lanes - 1) * Self.laneGap) / CGFloat(lanes)
+            return min(max(share.rounded(.down), 14), 24)
+        }
+        func rowTop(_ index: Int) -> CGFloat { lane.top + CGFloat(index) * (rowHeight + Self.laneGap) }
+        /// The bars' part of the height, all the lanes of it.
+        var lane: (top: CGFloat, height: CGFloat) {
+            let count = CGFloat(max(lanes, 1))
+            return (hasForecast ? 78 : 38, count * rowHeight + (count - 1) * Self.laneGap)
+        }
         var height: CGFloat { lane.top + lane.height + 2 }
         /// The names of the days beside a midnight.
         var dayNameY: CGFloat { hasForecast ? 67 : 28 }
@@ -270,7 +299,7 @@ struct ScaleStrip: View, Equatable {
         var midnightTop: CGFloat { hasForecast ? 0 : 20 }
     }
 
-    var layout: Layout { Layout(hasForecast: forecast != nil) }
+    var layout: Layout { Layout(hasForecast: forecast != nil, lanes: timeline.lanes.count) }
 
     /// The strip is drawn in pieces: a picture wider than a Metal texture
     /// (8192 pixels) stays blank. Whole points, so no seam shows.
@@ -315,8 +344,8 @@ struct ScaleStrip: View, Equatable {
             drawSamples(of: forecast, in: context)
             drawGaps(of: forecast, in: context)
         }
-        for day in timeline.days {
-            drawLane(of: day, in: context)
+        for (index, day) in timeline.days.enumerated() {
+            drawLanes(of: day, at: index, in: context)
             drawHours(of: day, in: context)
         }
         drawBars(in: context)
@@ -416,19 +445,24 @@ struct ScaleStrip: View, Equatable {
         )
     }
 
-    /// Filled where every plan is known, dashed where some may be missing.
-    private func drawLane(of day: HomeTimeline.Day, in context: GraphicsContext) {
-        let lane = CGRect(x: x(day.start), y: layout.lane.top, width: x(day.end) - x(day.start), height: layout.lane.height)
-        if day.isConfirmed {
-            context.fill(Path(lane), with: .color(Frame.fill))
-        } else {
-            let edges = Path { path in
-                for y in [lane.minY + 0.5, lane.maxY - 0.5] {
-                    path.move(to: CGPoint(x: lane.minX, y: y))
-                    path.addLine(to: CGPoint(x: lane.maxX, y: y))
+    /// Each filled where every plan of its own is known, dashed where some
+    /// may be missing.
+    private func drawLanes(of day: HomeTimeline.Day, at index: Int, in context: GraphicsContext) {
+        for (number, lane) in timeline.lanes.enumerated() {
+            let rect = CGRect(
+                x: x(day.start), y: layout.rowTop(number), width: x(day.end) - x(day.start), height: layout.rowHeight
+            )
+            if lane.coverage[index].isConfirmed {
+                context.fill(Path(rect), with: .color(Frame.fill))
+            } else {
+                let edges = Path { path in
+                    for y in [rect.minY + 0.5, rect.maxY - 0.5] {
+                        path.move(to: CGPoint(x: rect.minX, y: y))
+                        path.addLine(to: CGPoint(x: rect.maxX, y: y))
+                    }
                 }
+                context.stroke(edges, with: .color(Frame.mute), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
-            context.stroke(edges, with: .color(Frame.mute), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
     }
 
@@ -444,17 +478,22 @@ struct ScaleStrip: View, Equatable {
     }
 
     private func drawBars(in context: GraphicsContext) {
-        for bar in timeline.bars {
-            let start = max(x(bar.start), 0), end = min(x(bar.end), width)
-            let height = layout.lane.height / CGFloat(bar.rows)
-            let rect = CGRect(
-                x: start + 0.5, y: layout.lane.top + height * CGFloat(bar.row) + 1,
-                width: max(end - start - 1, 3), height: max(height - 2, 2)
-            )
-            context.fill(
-                Path(roundedRect: rect, cornerRadius: min(4, rect.height / 2)),
-                with: .color(bar.event.color.color.opacity(bar.event.shade))
-            )
+        for (number, lane) in timeline.lanes.enumerated() {
+            for bar in lane.bars {
+                let start = max(x(bar.start), 0), end = min(x(bar.end), width)
+                let height = layout.rowHeight / CGFloat(bar.rows)
+                // A thin lane keeps its rows apart by less.
+                let inset = min(1, height / 8)
+                let rect = CGRect(
+                    x: start + 0.5, y: layout.rowTop(number) + height * CGFloat(bar.row) + inset,
+                    width: max(end - start - 1, 3), height: max(height - 2 * inset, 2)
+                )
+                context.fill(
+                    Path(roundedRect: rect, cornerRadius: min(4, rect.height / 2)),
+                    // The school day is faint under its lessons.
+                    with: .color(bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : bar.event.shade))
+                )
+            }
         }
     }
 
@@ -519,7 +558,7 @@ private struct ScaleScroller: UIViewRepresentable {
     let animates: Bool
     let moved: (Date) -> Void
     let ended: (Date) -> Void
-    let tapped: (Date, Double) -> Void
+    let tapped: (Date, CGFloat) -> Void
 
     func makeUIView(context: Context) -> ScaleScrollView {
         ScaleScrollView(strip: strip, center: center)
@@ -549,9 +588,9 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
 
     var moved: (Date) -> Void = { _ in }
     var ended: (Date) -> Void = { _ in }
-    /// The instant, and how far down from the bars' top in lanes: under 0 is
-    /// above them.
-    var tapped: (Date, Double) -> Void = { _, _ in }
+    /// The instant, and how far down from the first lane's top: under 0 is
+    /// above the lanes.
+    var tapped: (Date, CGFloat) -> Void = { _, _ in }
 
     private let host: UIHostingController<ScaleStrip>
     private var strip: ScaleStrip
@@ -673,8 +712,7 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
 
     @objc private func tap(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)
-        let lane = strip.layout.lane
-        tapped(Self.minute(axis.date(at: point.x)), (point.y - lane.top) / lane.height)
+        tapped(Self.minute(axis.date(at: point.x)), point.y - strip.layout.lane.top)
     }
 
     private static func minute(_ date: Date) -> Date {

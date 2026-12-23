@@ -24,7 +24,7 @@ private func event(_ id: String, _ start: Date, _ end: Date, allDay: Bool = fals
 }
 
 private func timeline(_ events: [CalendarEvent], around day: Date, calendar: Calendar = gmt) -> HomeTimeline {
-    HomeTimeline(events, family: Family(), member: nil, theme: .frame, around: day, calendar: calendar) { _ in true }
+    HomeTimeline(events, family: Family(), member: nil, theme: .frame, around: day, calendar: calendar) { _, _ in .confirmed }
 }
 
 private func day(_ events: [CalendarEvent], _ day: Date, now: Date = on(1, 1), calendar: Calendar = gmt) -> AgendaDay {
@@ -114,7 +114,7 @@ struct HomeTimelineTests {
         family.setTimetable(timetable, for: student.id)
         let bars = HomeTimeline(
             [], family: family, member: student.id, theme: .frame, around: on(9, 10), calendar: gmt
-        ) { _ in true }.bars
+        ) { _, _ in .confirmed }.bars.filter { !$0.isSchoolDay }
         #expect(bars.map(\.event.title) == ["Music", "Drama", "Pottery", "Botany"])
         #expect(Set(bars.map(\.id)).count == 4)
     }
@@ -122,8 +122,8 @@ struct HomeTimelineTests {
     @Test func aDayNotKnownWholeSaysSo() {
         let timeline = HomeTimeline(
             [], family: Family(), member: nil, theme: .frame, around: on(12, 22), calendar: gmt
-        ) { $0.start != on(12, 23) }
-        #expect(timeline.days.map(\.isConfirmed) == [true, true, true, false, true])
+        ) { _, day in day.start != on(12, 23) ? .confirmed : .checking }
+        #expect(timeline.lanes[0].coverage.map(\.isConfirmed) == [true, true, true, false, true])
     }
 
     /// Two weeks and more each way: the days beside a week's last are there,
@@ -141,7 +141,7 @@ struct HomeTimelineTests {
             event("over", on(12, 22, 13), on(12, 22, 15)), event("under", on(12, 22, 13), on(12, 22, 14)),
         ], around: on(12, 22))
         func tap(_ hour: Int, _ minute: Int, height: Double = 0.5) -> String? {
-            shown.event(at: on(12, 22, hour, minute), height: height, hourWidth: 33)?.id
+            shown.event(at: on(12, 22, hour, minute), y: height * 28, rowHeight: 28, gap: 2, hourWidth: 33)?.id
         }
         #expect(tap(9, 20) == "lesson")
         #expect(tap(9, 51) == "next")

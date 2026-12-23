@@ -65,7 +65,7 @@ struct CoverageLine: View {
     var body: some View {
         if let text = CoverageText.line(coverage, now: now, calendar: calendar) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Image(systemName: symbol).font(.system(size: size, weight: .semibold))
+                Image(systemName: Self.symbol(coverage)).font(.system(size: size, weight: .semibold))
                 Text(text).font(look.text(size, .semibold)).lineLimit(2)
             }
             // Darker than a caption: a gap on the page depends on it.
@@ -74,7 +74,7 @@ struct CoverageLine: View {
         }
     }
 
-    private var symbol: String {
+    static func symbol(_ coverage: ScheduleCoverage) -> String {
         if coverage.isChecking { return "arrow.triangle.2.circlepath" }
         return coverage.hasNoCalendars ? "calendar" : "exclamationmark.triangle"
     }

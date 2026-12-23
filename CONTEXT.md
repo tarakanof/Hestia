@@ -123,11 +123,26 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   is confirmed). Only the days beside
   the one read are named; ALL DAY plans stay in the agenda; a day whose
   calendars aren't all known has a dashed lane. Glance shows it standing still.
+  Its bars lie in **lanes**.
   The rail's ruler hides and shows it, kept on the iPad (`home.timeScale`).
   `TimeAxis` in HestiaKit turns instants into points by elapsed time, 30 hours
   across, so a day of 23 or 25 hours is that long; whatever else is drawn over
   the hours uses the same axis. `HomeTimeline` is the days and bars on it,
   `HomeFocus` the row lit.
+- **Lanes** (#113): under Everyone, with family members, the time scale has a
+  lane for each of them and one for the **household**, all on the one axis, each
+  named at its left end; a picked person, or a household without members, has
+  one unnamed lane. A member's lane holds the calendars that are theirs (one
+  two members claim is in both) and their school; the household's holds the
+  shared-only and unassigned calendars, once, and is left out when there is no
+  such calendar. Nobody's attendance is guessed. School is a faint bar from
+  first bell to last, breaks included, with the lessons on it; a tap chooses a
+  lesson, never the whole day. Overlaps share the height of their own lane. To-do
+  items never enter a lane. A lane whose own plans aren't confirmed for a day is
+  dashed there, with the coverage line's mark beside its name; a blank stretch
+  is a gap in recorded plans, not a promise that anyone is free, and VoiceOver
+  says "Nothing recorded". Lanes get thinner as they grow (28 to 14 pt), so the
+  agenda stays on the page with eight members.
 - **Forecast on Home** (#116, `HomeForecastTrack` in HestiaKit): the source's
   hours on the time scale's axis, over the bars: every other hour (the odd
   ones, clear of midnight; every time of a source that skips hours) named over

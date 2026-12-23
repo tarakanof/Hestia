@@ -170,7 +170,7 @@ struct ThemeSnapshotTests {
             openWeather: {}, timeline: scale ? HomeTimeline(
                 events ? sample ?? GlanceSample.events : [], family: FamilySample.family, member: filter, theme: .frame,
                 around: day, calendar: .current
-            ) { _ in access == .granted && coverage.isConfirmed } : nil,
+            ) { _, _ in access == .granted ? coverage : .off } : nil,
             messages: messages
         ).environment(\.calendarScrolls, false))
     }
@@ -184,6 +184,8 @@ struct ThemeSnapshotTests {
         countdowns: [(String, Int)] = [], messages: [PanelMessage] = [], chores: Bool = false,
         at cursor: (hour: Int, minute: Int)? = nil, selected: String? = nil, missing: Int? = nil, scale: Bool = true,
         items: [HAToDoItem] = Array(FamilySample.items.prefix(3)), stars: ChoreStars? = nil,
+        // A member whose calendar couldn't be read (#113).
+        unread: FamilyMember? = nil,
         forecast: ((inout WeatherReport, _ lastBell: Date) -> Void)? = nil
     ) -> AnyView {
         let calendar = Calendar.current
@@ -227,7 +229,14 @@ struct ThemeSnapshotTests {
             // `missing`: a day whose plans aren't all known.
             timeline: !scale || week ? nil : HomeTimeline(
                 events, family: family, member: member, theme: .frame, around: day, calendar: calendar
-            ) { access != .denied && (missing.map { at($0, 0) } != $0.start) },
+            ) { owner, range in
+                if access == .denied { return .off }
+                if missing.map({ at($0, 0) }) == range.start { return .checking }
+                if let unread, owner == .member(unread.id) {
+                    return ScheduleCoverage(parts: [.init(name: unread.name, standing: .missing)])
+                }
+                return .confirmed
+            },
             moment: moment, selected: selected, messages: messages
         ).environment(\.calendarScrolls, false))
     }
@@ -263,6 +272,15 @@ struct ThemeSnapshotTests {
         return family
     }
 
+    /// As many lanes as there can be: the sample family and five more.
+    private static var eight: Family {
+        var family = FamilySample.school()
+        family.members += (4...8).map {
+            FamilyMember(name: "Person \($0)", color: $0 - 1, picture: .default, calendars: ["calendar.person\($0)"])
+        }
+        return family
+    }
+
     nonisolated static let schoolNames = [
         "rail-frame-school-everyone", "frame-school-everyone-now", "rail-frame-school-student",
         "rail-frame-school-student-chores", "rail-frame-school-monday", "frame-school-monday-wide",
@@ -273,7 +291,7 @@ struct ThemeSnapshotTests {
         "rail-frame-school-person-big", "rail-frame-school-person", "rail-frame-open-school-day",
         "rail-frame-open-school-week", "rail-frame-chores-next-week", "rail-frame-chores-messages",
         "rail-frame-chores-long", "rail-frame-open-school-chores",
-        "frame-scale-live", "frame-scale-gap-wide", "frame-scale-concurrent", "frame-scale-midnight",
+        "frame-lanes-unread", "rail-frame-lanes-eight", "frame-scale-live", "frame-scale-gap-wide", "frame-scale-concurrent", "frame-scale-midnight",
         "rail-frame-scale-after-last", "frame-scale-empty", "frame-scale-missing", "frame-scale-off", "rail-frame-open-scale",
         "rail-frame-forecast-school-rain", "frame-forecast-past", "frame-forecast-sparse", "frame-forecast-short",
         "frame-forecast-off-tomorrow", "frame-forecast-off-past", "frame-forecast-off-short",
@@ -323,6 +341,9 @@ struct ThemeSnapshotTests {
             ("frame-forecast-off-past", school(mila, day: -1, scale: false)),
             ("frame-forecast-off-short", school(mila, scale: false, forecast: short)),
             ("frame-scale-empty", school(FamilySample.dad, day: 2)),
+            // Household lanes (#113): a calendar unread, and eight members.
+            ("frame-lanes-unread", school(at: (10, 40), unread: FamilySample.dad)),
+            ("rail-frame-lanes-eight", rail(.today, school(family: eight, at: (10, 40)))),
             ("frame-scale-missing", school(mila, day: 1, missing: 13)),
             ("frame-scale-off", school(mila, at: (12, 30), scale: false)),
             ("rail-frame-open-scale", rail(.today, school(mila, at: (9, 20)), actions: [

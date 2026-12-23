@@ -162,6 +162,14 @@ final class CalendarModel: ObservableObject {
         )
     }
 
+    /// The same for what no member was given: the shared calendars and the
+    /// ones nobody chose.
+    func householdCoverage(of range: DateInterval, family: Family, now: Date) -> ScheduleCoverage {
+        let listed = Set(ledger.entries.map(\.id))
+        let ids = listed.union(family.usedCalendars).filter { family.owner(of: $0) == nil }
+        return coverage(of: range, only: ids, family: family, now: now)
+    }
+
     /// Events not confirmed for this many refreshes are no longer current,
     /// even when no read has failed (one that hangs, an app held up).
     static let missedRefreshes = 3.0
