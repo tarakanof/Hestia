@@ -63,6 +63,8 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   `privacy: .public`. Mark a value public only when it holds no personal data:
   state names, levels, counts, versions, the presence result. Never log
   secrets, calendar contents, names, camera images or audio.
+- Frame's rail (#106) logs `menu opened` and `menu closed`, and `menu swipe`
+  after one that a swipe did (not the button or Hide).
 - Messages today, as seen on the iPad:
 
   ```

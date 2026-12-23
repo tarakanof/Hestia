@@ -40,8 +40,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   is off unless Settings › Presence › **Also at night** is on; then a person
   seen wakes Night into Glance.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
-  theme's **calendar views**), House. Picked from the **rail**, which Active
-  always shows; it returns to Today whenever Active ends.
+  theme's **calendar views**), House. Picked from the **rail** (hidden in
+  Frame until asked for); it returns to Today whenever Active ends.
 - **Home**: Glance and Active's Today. Every theme's Home has the family
   strip and the Countdown, and Paper's and Dial's the next days. **Frame**'s is
   a newspaper page (#105). The header, a quarter of the screen, is the
@@ -107,9 +107,21 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   emoji, set in Settings › Countdowns and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
   past ones hide. `Countdowns.upcoming` in HestiaKit.
-- **Rail**: the column down the left edge while Active: HOME (Today), CALENDAR,
-  HOUSE (House) and SETUP (Settings), then a small clock and date (Frame's
-  hides it while Home shows its own clock, #84; a person page brings it back).
+- **Rail**: the navigation column of Active. **Frame**'s (#106) is icons only,
+  about 6 % of the width, down the **right** edge and shut when Active starts:
+  HOME (Today), CALENDAR, HOUSE (House), then SETUP (Settings) and Hide (›) at
+  the foot. Later items (`RailAction`: time scale, school week) show only when
+  there is something behind them. A round **menu button** at the bottom right
+  opens it, on Glance too (that touch wakes the panel and opens it), as does a
+  swipe inward from the rightmost 16 pt (`RailSwipe`; a mostly vertical drag is
+  a scroll). Hide or a swipe outward on the rail shuts it. It stays open across
+  screens and is shut again whenever Active ends. Opening it changes only the
+  width: the screen, person, day and scroll position stay. While shut, the
+  screen has the whole width, and what lies under the button keeps room for it;
+  the Weather window hides the button.
+  Frame's rail has no clock. **Paper**'s and **Dial**'s stay down the left
+  edge, always shown, with a small clock and date (hidden on Home, which has
+  its own, #84; a person page brings it back).
   Weather has no item: it is a window over Home.
 - **Weather window**: a modal over Home, opened by a tap on the weather on
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
@@ -138,7 +150,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
   Night and the Calendar screen have a view per theme;
-  the Weather window, the rail and Settings are Frame's in every theme.
+  the Weather window and Settings are Frame's in every theme.
   Layout logic shared by the themes lives in HestiaKit.
 - **Calendar views**: each theme offers its own (`Theme.calendarModes`).
   Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,

@@ -1615,6 +1615,16 @@
         }
       }
     },
+    "Hide menu" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть меню"
+          }
+        }
+      }
+    },
     "High %@" : {
       "localizations" : {
         "ru" : {
@@ -2181,6 +2191,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Могли устареть: %@"
+          }
+        }
+      }
+    },
+    "Menu" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Меню"
           }
         }
       }
@@ -2772,6 +2792,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открывается…"
+          }
+        }
+      }
+    },
+    "Opens Settings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает настройки"
           }
         }
       }
@@ -3417,12 +3447,52 @@
         }
       }
     },
+    "Shows Home" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает главный экран"
+          }
+        }
+      }
+    },
     "Shows only their calendars. Touch and hold for their page." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оставляет только его календари. Долгое нажатие открывает его страницу."
+          }
+        }
+      }
+    },
+    "Shows the calendar" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает календарь"
+          }
+        }
+      }
+    },
+    "Shows the house controls" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает управление домом"
+          }
+        }
+      }
+    },
+    "Shows the navigation" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает навигацию"
           }
         }
       }

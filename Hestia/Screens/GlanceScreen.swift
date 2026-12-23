@@ -148,6 +148,8 @@ struct GlanceScreen: View {
 /// child's chores and the next school day (#109), when there are any.
 struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The menu button floats over the page's bottom right corner (#106).
+    @Environment(\.menuButtonShown) private var menuButtonShown
     let now: Date
     let access: CalendarAccess
     /// Whether every plan for the days is here: only then is an empty agenda
@@ -222,7 +224,7 @@ struct GlanceContent: View {
                 Group {
                     if school.weeks.isEmpty {
                         HStack(alignment: .top, spacing: Self.spacing) {
-                            agenda(school).frame(width: columns.agenda)
+                            agenda(school, hasSide: hasSide).frame(width: columns.agenda)
                             if let side = columns.side {
                                 sideColumn(school).frame(width: side)
                             }
@@ -293,13 +295,16 @@ struct GlanceContent: View {
         }
     }
 
-    private func agenda(_ school: HomeSchool) -> some View {
+    private func agenda(_ school: HomeSchool, hasSide: Bool) -> some View {
         HomeDayList(
             days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored
         ) {
             agendaLead(school)
         }
         .padding(.horizontal, 14)
+        // With no side column this card is the one under the menu button: it
+        // keeps its width and its rows stop short of it.
+        .padding(.trailing, menuButtonShown && !hasSide ? FrameMenuButton.clearance - 14 : 0)
         .padding(.top, 8)
         .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
     }
@@ -356,12 +361,16 @@ struct GlanceContent: View {
     /// takes the room left. One stack for every mix, so the Countdown keeps the
     /// one picked and the cards glide.
     private func sideColumn(_ school: HomeSchool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        // The menu button is over the last card: the school cards keep clear
+        // of it themselves.
+        let above = school.next.isEmpty ? foot : 0
+        return VStack(alignment: .leading, spacing: 12) {
             if countdownShown {
                 CountdownCard(countdowns: countdowns, now: now, calendar: calendar, fills: messages.isEmpty)
                     // Its text can shrink, so it would ask for less room than
                     // it takes and push the last card off the page.
                     .fixedSize(horizontal: false, vertical: !messages.isEmpty)
+                    .environment(\.cardFoot, messages.isEmpty ? above : 0)
                     .transition(.opacity)
             }
             if !messages.isEmpty {
@@ -374,10 +383,12 @@ struct GlanceContent: View {
                     messageCard(shown: min(2, most))
                     messageCard(shown: 1)
                 }
+                .environment(\.cardFoot, choresShown ? 0 : above)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             if choresShown, let chores, let member = family.member(filter) {
                 PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame), fills: true)
+                    .environment(\.cardFoot, above)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
             }
             if !school.next.isEmpty {
@@ -392,6 +403,9 @@ struct GlanceContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+
+    /// The room the side column's last card keeps under the menu button.
+    private var foot: CGFloat { menuButtonShown ? FrameMenuButton.clearance : 0 }
 
     private func messageCard(shown: Int) -> some View {
         HomeMessages(
