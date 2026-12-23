@@ -49,6 +49,7 @@ struct HomeScaleTests {
         event("call", on(11, 13), on(11, 14)), event("swim", on(11, 18), on(11, 19)),
         event("train", on(12, 22), on(13, 6, 30)), event("market", on(14, 10), on(14, 11)),
     ] + (0..<14).map { event("busy \($0)", on(15, 8 + $0), on(15, 8 + $0, 40)) }
+        + (0..<14).map { event("full \($0)", on(16, 8 + $0), on(16, 8 + $0, 40)) }
 
     private struct Screen: View {
         @ObservedObject var page: Page
@@ -749,6 +750,30 @@ struct HomeScaleTests {
             let far = utc.date(byAdding: .day, value: 400, to: on(17, 12))!
             try await Self.settle { Self.isAt(scale, far) }
             #expect(Self.isAt(scale, far))
+        }
+    }
+
+    /// The agenda keeps its one scroll view across days: making a new one at
+    /// each day crossed held the wall's iPad up (#118).
+    @Test func anotherDayStartsAtTheTopOfTheSameAgenda() async throws {
+        try await Self.show { page, _, view in
+            func agenda(_ view: UIView) -> UIScrollView? {
+                if let scroll = view as? UIScrollView, !(scroll is ScaleScrollView) { return scroll }
+                return view.subviews.lazy.compactMap(agenda).first
+            }
+            page.showsScale = false
+            page.reading.open(CountdownDay(on(15, 0), calendar: utc), now: page.now, calendar: utc)
+            try await Self.settle { page.rows["busy 0"] != nil }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            let first = try #require(agenda(view))
+            first.setContentOffset(CGPoint(x: 0, y: 250), animated: false)
+            try await Task.sleep(nanoseconds: 200_000_000)
+            #expect(first.contentOffset.y == 250)
+
+            page.reading.step(1, now: page.now, calendar: utc)
+            try await Self.settle { page.rows["full 0"] != nil && agenda(view)?.contentOffset.y == 0 }
+            #expect(agenda(view) === first)
+            #expect(agenda(view)?.contentOffset.y == 0)
         }
     }
 

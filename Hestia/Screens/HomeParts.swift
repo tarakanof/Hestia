@@ -284,6 +284,15 @@ struct HomeDayList<Lead: View>: View {
         return focus.place == .after ? .end : nil
     }
 
+    /// What the list was last brought to.
+    private struct Sight: Equatable {
+        let day: Date?
+        let row: HomeRowID?
+    }
+
+    /// The day the list stands on.
+    @State private var shown: Date?
+
     var body: some View {
         let focus = focus
         let target = target(focus)
@@ -301,16 +310,22 @@ struct HomeDayList<Lead: View>: View {
                     .onChange(of: restored) { _ in
                         withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.top, anchor: .top) }
                     }
-                    .onChange(of: target) { target in
-                        guard let target else { return }
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { reader.scrollTo(target, anchor: Self.sight) }
+                    .onChange(of: Sight(day: days.first?.day, row: target)) { sight in
+                        // A new day starts from the top, in the same scroll
+                        // view: a new one at each day crossed was slow.
+                        if sight.day != shown {
+                            shown = sight.day
+                            reader.scrollTo(Self.top, anchor: .top)
+                            if let row = sight.row { reader.scrollTo(row, anchor: Self.sight) }
+                        } else if let row = sight.row {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { reader.scrollTo(row, anchor: Self.sight) }
+                        }
                     }
                     .onAppear {
+                        shown = days.first?.day
                         if let target { reader.scrollTo(target, anchor: Self.sight) }
                     }
                 }
-                // A new day starts from the top.
-                .id(days.first?.day)
             } else {
                 // Snapshots: `ImageRenderer` draws nothing inside a `ScrollView`.
                 Color.clear
