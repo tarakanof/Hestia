@@ -166,6 +166,8 @@ struct CalendarBottomRow<Legend: View>: View {
             }
         }
         .padding(.trailing, menuButtonShown ? Self.menuRoom : 0)
+        // As tall as the button reaches, so the grid above ends clear of it.
+        .frame(minHeight: menuButtonShown ? FrameMenuButton.clearance + 2 : 0)
     }
 }
 
@@ -253,6 +255,8 @@ struct PersonPage: View {
                         .padding(.top, 18)
                 }
             }
+            // With no chores card there, the days stop short of the menu button.
+            .padding(.trailing, menuButtonShown && shown.toDo == nil ? 36 : 0)
         }
         .padding(.horizontal, 40)
         .padding(.top, 22)

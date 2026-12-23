@@ -14,6 +14,7 @@ struct HomeAssistantScreen: View {
     let openSettings: () -> Void
     var theme: Theme = .frame
     @AppStorage("ha.screenMode") private var mode = Mode.buttons
+    @Environment(\.menuButtonShown) private var menuButtonShown
 
     private var look: HouseLook { .of(theme) }
 
@@ -30,6 +31,8 @@ struct HomeAssistantScreen: View {
             Group {
                 if mode == .dashboard, isSignedIn, case .signedIn(let server) = homeAssistant.status {
                     HADashboardView(dashboard: dashboard, server: server)
+                        // The dashboard's own controls stay clear of the menu button.
+                        .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance - 8 : 0)
                 } else {
                     content
                 }

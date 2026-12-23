@@ -22,8 +22,7 @@
   starting on SETUP opens nothing), a vertical drag at the edge, a pan inside
   the page and Settings' PIN from the rail.
 - Risks: not seen on the wall iPad (iPadOS 16): the edge swipe, VoiceOver and
-  Reduce Motion. The menu button covers a corner of Calendar's grid and of the
-  HA dashboard.
+  Reduce Motion.
 - For #109 and the time scale: give `PanelRail(actions:)` a `RailAction` only
   while there is something to show. A card that can sit at the bottom right
   reads `\.cardFoot` (Home sets it on its last side card).

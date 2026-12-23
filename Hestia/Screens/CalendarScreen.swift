@@ -399,9 +399,24 @@ extension EnvironmentValues {
 extension View {
     /// A sideways swipe pages back or forward.
     func calendarSwipe(_ move: @escaping (Int) -> Void) -> some View {
-        contentShape(Rectangle())
+        modifier(CalendarSwipe(move: move))
+    }
+}
+
+private struct CalendarSwipe: ViewModifier {
+    let move: (Int) -> Void
+    /// Frame's rail is shut: a drag from the right edge opens it (#106).
+    @Environment(\.menuButtonShown) private var menuButtonShown
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 40).onEnded { drag in
+                DragGesture(minimumDistance: 40, coordinateSpace: .global).onEnded { drag in
+                    // The panel is full screen, so the screen's width is the window's.
+                    if menuButtonShown, RailMetrics.isEdge(
+                        x: drag.startLocation.x, screenWidth: UIScreen.main.bounds.width
+                    ) { return }
                     let dx = drag.translation.width
                     guard abs(dx) > 80, abs(dx) > abs(drag.translation.height) * 1.5 else { return }
                     move(dx < 0 ? 1 : -1)

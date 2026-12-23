@@ -7,6 +7,11 @@ public enum RailMetrics {
     /// The smallest touch target.
     public static let target = 44.0
 
+    /// Whether a finger landing at `x` is in the opening strip.
+    public static func isEdge(x: Double, screenWidth: Double) -> Bool {
+        x >= screenWidth - edge
+    }
+
     /// About 6 % of the landscape width.
     public static func width(screen: Double) -> Double {
         max(target, (screen * 0.06).rounded())
@@ -42,8 +47,8 @@ public struct RailSwipe: Sendable {
 
     /// Nil when a finger landing at `start` can't be the rail's: in the page.
     public init?(start: RailPoint, screenWidth: Double, isOpen: Bool) {
-        let zone = isOpen ? RailMetrics.width(screen: screenWidth) : RailMetrics.edge
-        guard start.x >= screenWidth - zone else { return nil }
+        let onRail = isOpen && start.x >= screenWidth - RailMetrics.width(screen: screenWidth)
+        guard isOpen ? onRail : RailMetrics.isEdge(x: start.x, screenWidth: screenWidth) else { return nil }
         self.start = start
         self.isOpen = isOpen
     }

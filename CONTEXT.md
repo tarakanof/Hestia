@@ -116,7 +116,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   a scroll). Hide or a swipe outward on the rail shuts it. It stays open across
   screens and is shut again whenever Active ends. Opening it changes only the
   width: the screen, person, day and scroll position stay. While shut, the
-  screen has the whole width, and what lies under the button keeps room for it.
+  screen has the whole width, and what lies under the button keeps room for it;
+  the Weather window hides the button.
   Frame's rail has no clock. **Paper**'s and **Dial**'s stay down the left
   edge, always shown, with a small clock and date (hidden on Home, which has
   its own, #84; a person page brings it back).

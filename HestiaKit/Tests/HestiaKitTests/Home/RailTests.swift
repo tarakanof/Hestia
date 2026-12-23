@@ -60,6 +60,13 @@ struct RailTests {
         #expect(closing.move(to: RailPoint(x: 970, y: 300)) == .failed)
     }
 
+    /// The pages' own swipes leave the same strip alone, so one flick from
+    /// the edge can't also turn a page.
+    @Test func theEdgeStripIsTheRails() {
+        #expect(RailMetrics.isEdge(x: 1008, screenWidth: 1024))
+        #expect(!RailMetrics.isEdge(x: 1007, screenWidth: 1024))
+    }
+
     /// One swipe does one thing.
     @Test func itFiresOnce() throws {
         var swipe = try #require(swipe(at: 1010))

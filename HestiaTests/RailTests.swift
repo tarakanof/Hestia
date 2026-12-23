@@ -132,7 +132,7 @@ struct RailLayoutTests {
         }
     }
 
-    private func host(_ screen: Screen) throws -> (UIWindow, UIView) {
+    private func host<Root: View>(_ screen: Root) throws -> (UIWindow, UIView) {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: Self.size)
@@ -167,6 +167,22 @@ struct RailLayoutTests {
         try await Task.sleep(nanoseconds: 200_000_000)
         #expect(scroll.bounds.width == Self.size.width)
         #expect(scroll.contentOffset.y == 500)
+    }
+
+    /// The Weather window keeps its corner: the button is under it, and the
+    /// screen behind doesn't move.
+    @Test func noButtonOverTheWeatherWindow() async throws {
+        for (screen, shows) in [(PanelScreen.today, true), (.weather, false)] {
+            var frame = CGRect.zero
+            let layout = RailLayout(
+                rail: PanelRail(selected: screen, show: { _ in }, openSettings: {})
+            ) { Color.clear }
+                .onPreferenceChange(MenuButtonFrame.self) { frame = $0 }
+            let (window, _) = try host(layout)
+            try await Task.sleep(nanoseconds: 200_000_000)
+            window.isHidden = true
+            #expect((frame != .zero) == shows, "\(screen.rawValue)")
+        }
     }
 
     /// Time scale and school week come later, each only when there is one.

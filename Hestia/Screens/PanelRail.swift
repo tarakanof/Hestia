@@ -213,11 +213,12 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Floats the menu button over the bottom right corner while `shown`.
-    func frameMenuButton(shown: Bool, open: @escaping () -> Void) -> some View {
+    /// Floats the menu button over the bottom right corner while `shown`. A
+    /// window over the screen `covers` the button: the screen keeps its room.
+    func frameMenuButton(shown: Bool, covered: Bool = false, open: @escaping () -> Void) -> some View {
         environment(\.menuButtonShown, shown)
             .overlay(alignment: .bottomTrailing) {
-                if shown { FrameMenuButton(open: open) }
+                if shown && !covered { FrameMenuButton(open: open) }
             }
     }
 }
@@ -251,7 +252,9 @@ struct RailLayout<Content: View>: View {
             GeometryReader { page in
                 HStack(spacing: 0) {
                     // The same view shut or open, so it keeps its place.
-                    screen.frameMenuButton(shown: !menuOpen, open: openMenu)
+                    screen.frameMenuButton(
+                        shown: !menuOpen, covered: rail.selected == .weather, open: openMenu
+                    )
                     if menuOpen { sized(width: RailMetrics.width(screen: page.size.width)) }
                 }
             }
