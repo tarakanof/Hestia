@@ -65,8 +65,4 @@ The wall iPad, plugged into the Mac by USB:
 11. Tap **↩ Today** (or **Now**). The red line shows the time now.
 12. From where you usually stand, read a lane's name, a forecast symbol and
     the Moon under the temperature.
-13. Open **Settings › Accessibility › Motion**, turn **Reduce Motion** on,
-    return to Hestia. The clouds in the header stand still. Turn it off again.
-14. Open **Settings › Accessibility**, turn **VoiceOver** on, return to Hestia,
-    touch a name, the date arrows and a plan. Each is read by name. Turn it off.
-15. In the log, read the `first frame`, `loaded`, `stall` and `frames late` lines.
+13. In the log, read the `first frame`, `loaded`, `stall` and `frames late` lines.

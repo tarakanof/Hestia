@@ -17,7 +17,8 @@
 - Tests run: `./scripts/check.sh`; RU and EN pictures of the household at
   1024 × 768 and 1194 × 834, menu shut and open.
 - Risks: the wall-iPad check (below) is still to do; `HouseholdTests` draws a
-  Friday in September 2026 in the simulator's time zone.
+  Friday in September 2026 in the simulator's time zone. The owner waived
+  #118's VoiceOver and Reduce Motion checks (2026-12-23): not done, not passed.
 - Next action: the wall-iPad check; its evidence goes in #118's PR.
 - Follow-ups: #132 (older text tests fail in Russian).
 - Docs updated: `CONTEXT.md` (Home), regression checklist, this file.
@@ -39,7 +40,7 @@
 - Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up people.
 - Risks: not seen on the wall iPad (iPadOS 16, A9): whether 14 pt lanes and
   their names read from across the room, hitting a thin bar, how the taller
-  strip drags, and VoiceOver. A lane has no mark for an all-day plan; it stays
+  strip drags. A lane has no mark for an all-day plan; it stays
   in the agenda.
 - Next action: #118 (the wall-iPad check; what to check is in the PRs).
 - Follow-ups: none.
@@ -113,8 +114,8 @@
   simulator with made-up plans: drags and flings through midnight both ways, a
   touch that stops a glide, taps on a bar and a row, the edge swipe over the
   strip, the ruler, Today, and the first touch on Glance.
-- Risks: not seen on the wall iPad (iPadOS 16, A9): how smoothly it drags,
-  VoiceOver, Reduce Motion. Snapshots draw the strip without its scroll view
+- Risks: not seen on the wall iPad (iPadOS 16, A9): how smoothly it drags.
+  Snapshots draw the strip without its scroll view
   (`ImageRenderer` draws no UIKit), so look at the running app after changing
   `ScaleScrollView`: one picture wider than 8192 pixels stayed blank there
   only, hence `ScaleStrip.tile`.
@@ -199,8 +200,7 @@
   and open; in the iPadOS 27 simulator, the edge swipe, the outward swipe (one
   starting on SETUP opens nothing), a vertical drag at the edge, a pan inside
   the page and Settings' PIN from the rail.
-- Risks: not seen on the wall iPad (iPadOS 16): the edge swipe, VoiceOver and
-  Reduce Motion.
+- Risks: not seen on the wall iPad (iPadOS 16): the edge swipe.
 - For the time scale: give `PanelRail(actions:)` a `RailAction` only
   while there is something to show. A card that can sit at the bottom right
   reads `\.cardFoot` (Home sets it on its last side card).
