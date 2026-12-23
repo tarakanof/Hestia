@@ -76,7 +76,8 @@ struct GlanceScreen: View {
                             change { $0.open(day, now: now, calendar: calendar.calendar) }
                         },
                         timeline: timeline(around: browsed ?? now, for: picked, now: now),
-                        around: { timeline(around: $0, for: picked, now: now, margin: 1) },
+                        // One day: what overlaps it shares out its rows all the same.
+                        around: { timeline(around: $0, for: picked, now: now, margin: 0) },
                         crossed: { log(day: $0, now: now) },
                         moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
                         scaleMoves: scaleMoves,

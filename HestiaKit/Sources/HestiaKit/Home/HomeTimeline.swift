@@ -121,7 +121,7 @@ public struct HomeTimeline: Equatable, Sendable {
         let shown = theirs.filter { $0.overlaps(span) }
         // Rows are shared out among all that overlaps, however far it reaches
         // past these days: a bar over a midnight keeps its height on each.
-        let reach = Self.reach(of: span, over: theirs.filter { !$0.isAllDay })
+        let reach = Self.reach(of: span, over: theirs.filter { !$0.isAllDay }, calendar: calendar)
         let timed = theirs.filter { !$0.isAllDay && $0.overlaps(reach) }
         let reached = sequence(first: calendar.startOfDay(for: reach.start)) {
             calendar.date(byAdding: .day, value: 1, to: $0)
@@ -167,14 +167,19 @@ public struct HomeTimeline: Equatable, Sendable {
         }
     }
 
-    /// `span`, grown until nothing that overlaps it reaches past it.
-    private static func reach(of span: DateInterval, over events: [CalendarEvent]) -> DateInterval {
+    /// `span`, grown until nothing that overlaps it reaches past it, two
+    /// weeks each way at most: an event's length is the calendar's word.
+    static func reach(of span: DateInterval, over events: [CalendarEvent], calendar: Calendar) -> DateInterval {
+        let most = DateInterval(
+            start: calendar.date(byAdding: .day, value: -14, to: span.start)!,
+            end: calendar.date(byAdding: .day, value: 14, to: span.end)!
+        )
         var reach = span
         while true {
             let touching = events.filter { $0.overlaps(reach) }
             let grown = DateInterval(
-                start: min(reach.start, touching.map(\.start).min() ?? reach.start),
-                end: max(reach.end, touching.map(\.end).max() ?? reach.end)
+                start: max(min(reach.start, touching.map(\.start).min() ?? reach.start), most.start),
+                end: min(max(reach.end, touching.map(\.end).max() ?? reach.end), most.end)
             )
             if grown == reach { return reach }
             reach = grown

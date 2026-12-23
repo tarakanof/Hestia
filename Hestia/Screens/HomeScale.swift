@@ -891,6 +891,20 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         }
     }
 
+    /// Under a finger the page has changed, the minute's tick among other
+    /// things: what is on screen is built again, one day to a turn.
+    private func refreshOnScreen() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isDriven else { return }
+            let page = Set(self.strip.timeline.days.map(\.start))
+            guard let date = [0, -1, 1].map({ self.day($0, from: self.centre) })
+                .first(where: { !page.contains($0) && !self.days.isCurrent($0) })
+            else { return }
+            self.draw(date)
+            if self.days.isCurrent(date) { self.refreshOnScreen() }
+        }
+    }
+
     private func draw(_ date: Date) {
         guard let picture = days.timeline(for: date).flatMap({ strip.picture(of: date, in: $0) }) else { return }
         put(picture)
@@ -956,11 +970,12 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         return days.isCurrent(next)
     }
 
-    /// A movement nearing the last day drawn gets one more, well off screen.
+    /// A movement nearing the last day drawn gets one more, well off screen,
+    /// and a few frames after the crossing, which has its own work to do.
     private func extend(forward: Bool) {
         let next = day(forward ? 3 : -3, from: centre)
         guard dayHosts[next] == nil else { return }
-        DispatchQueue.main.async { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, self.isDriven, self.dayHosts[next] == nil else { return }
             self.draw(next)
         }
@@ -984,7 +999,7 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
             showDays()
             setNeedsLayout()
         } else if isDriven {
-            showCentre(beyond: Set(strip.timeline.days.map(\.start)))
+            refreshOnScreen()
         }
         prepare()
     }

@@ -81,7 +81,7 @@ struct HomeScaleTests {
                     page.built.append(day)
                     return HomeTimeline(
                         HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
-                        around: day, calendar: utc
+                        around: day, calendar: utc, margin: 0
                     ) { _, _ in .confirmed }
                 },
                 moment: page.reading.moment, selected: page.reading.selected,
