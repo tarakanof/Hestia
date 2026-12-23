@@ -29,11 +29,17 @@
   in the simulator's time zone. The owner waived #118's VoiceOver and Reduce
   Motion checks (2026-12-23): not done, not passed.
 - Lag, step 14 (2026-12-23): the owner said better but still there, and chose
-  to hold the list and cards until the scale stops (#133, `560ef72`). Not yet
-  measured on the iPad.
-- Next action: measure that on the wall iPad (crossing before and after, and
-  the one update at the stop), install the clean build, then the owner repeats
-  the strip steps; evidence goes in #118's PR.
+  to hold the list and cards until the scale stops (#133, `a149902`; fixes
+  after review follow it). Measured on the wall iPad, two runs each, before →
+  after: typical day crossing 0.16 → 0.07 s; late time over a gesture 6.8–6.9 →
+  1.34–1.35 s; longest frame 0.19–0.21 → 0.14 s; the one update at the stop
+  0.07 → 0.14 s (longest 0.18 s).
+- Preparing the neighbouring days at rest was tried and left out: in the
+  simulator (Release) it took the stop update from 18–19 to 12–14 ms, but added
+  a 15–17 ms update right after, a stall of its own on the iPad.
+- Next action: the owner judges the list held until the stop (the strip steps,
+  and the menu mid-glide step of the regression checklist); evidence goes in
+  #118's PR.
 - Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
   on the wall iPad).
 - Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
