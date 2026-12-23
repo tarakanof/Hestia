@@ -117,16 +117,8 @@ struct HomeScaleTests {
         for step in 1...steps { scale.contentOffset.x = from + points * CGFloat(step) / CGFloat(steps) }
     }
 
-    /// The share of the bars' lane that is drawn in an event's colour, on
-    /// screen and not by `ImageRenderer`, which shows another view.
-    private static func drawnBars(_ scale: ScaleScrollView) throws -> Double {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let size = CGSize(width: scale.bounds.width, height: scale.bounds.height)
-        let picture = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            scale.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false)
-        }
-        let image = try #require(picture.cgImage)
+    /// Whether each point of a picture has the plans' blue.
+    private static func blues(_ image: CGImage) throws -> (_ x: Int, _ y: Int) -> Bool {
         let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         let context = try #require(CGContext(
@@ -134,14 +126,53 @@ struct HomeScaleTests {
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        let lane = Int(ScaleStrip.lane.top)..<min(Int(ScaleStrip.lane.top + ScaleStrip.lane.height), height)
-        let blue = lane.reduce(0) { sum, y in
-            sum + (0..<width).filter { x in
-                let pixel = (y * width + x) * 4
-                return pixels[pixel + 3] > 200 && Int(pixels[pixel + 2]) > Int(pixels[pixel]) + 60
-            }.count
+        return { [pixels] x, y in
+            let pixel = (y * width + x) * 4
+            return pixels[pixel + 3] > 200 && Int(pixels[pixel + 2]) > Int(pixels[pixel]) + 60
         }
-        return Double(blue) / Double(lane.count * width)
+    }
+
+    /// The share of the bars' lane that is drawn in an event's colour, on
+    /// screen and not by `ImageRenderer`, which shows another view.
+    private static func drawnBars(_ scale: ScaleScrollView) throws -> Double {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(size: scale.bounds.size, format: format).image { _ in
+            scale.drawHierarchy(in: CGRect(origin: .zero, size: scale.bounds.size), afterScreenUpdates: false)
+        }
+        let image = try #require(picture.cgImage)
+        let isBlue = try blues(image)
+        let lane = Int(ScaleStrip.lane.top)..<min(Int(ScaleStrip.lane.top + ScaleStrip.lane.height), image.height)
+        let blue = lane.reduce(0) { sum, y in sum + (0..<image.width).filter { isBlue($0, y) }.count }
+        return Double(blue) / Double(lane.count * image.width)
+    }
+
+    /// The strip is drawn in pieces, and none paints over another, at
+    /// whichever hour one ends.
+    @Test(arguments: [on(11, 6), on(11, 14), on(11, 22), on(12, 18), on(13, 2)])
+    func everyPlanInSightIsDrawn(center: Date) throws {
+        let width: CGFloat = 988
+        let timeline = HomeTimeline(
+            Self.events, family: Family(), member: nil, theme: .frame, around: utc.startOfDay(for: center), calendar: utc
+        ) { _ in true }
+        let day = Agenda.days(Self.events, from: center, count: 1, now: center, calendar: utc)[0]
+        let renderer = ImageRenderer(content: HomeScale(
+            timeline: timeline, day: day, center: center, now: on(11, 14, 35), calendar: utc, scrub: HomeScrub(),
+            read: { _ in }, choose: { _ in }
+        ).environment(\.calendarScrolls, false).frame(width: width))
+        renderer.scale = 2
+        let isBlue = try Self.blues(try #require(renderer.cgImage))
+        let axis = TimeAxis(origin: center, hourWidth: TimeAxis.hourWidth(page: width))
+        var seen = 0
+        for bar in timeline.bars {
+            let x = width / 2 + axis.x(of: bar.start.addingTimeInterval(bar.end.timeIntervalSince(bar.start) / 2))
+            // Clear of the faded edges, and of the cursor's line.
+            guard x > 40, x < width - 40, abs(x - width / 2) > 4 else { continue }
+            let y = ScaleStrip.lane.top + ScaleStrip.lane.height * (CGFloat(bar.row) + 0.5) / CGFloat(bar.rows)
+            #expect(isBlue(Int(x * 2), Int(y * 2)), "\(bar.event.id)")
+            seen += 1
+        }
+        #expect(seen > 0)
     }
 
     /// Drawn for real in the scroll view, on the wall's page and a wider one.

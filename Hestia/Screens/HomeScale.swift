@@ -230,7 +230,9 @@ struct ScaleStrip: View, Equatable {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(0..<Int((width / Self.tile).rounded(.up)), id: \.self) { index in
-                Canvas { context, _ in
+                Canvas { context, size in
+                    // Or it could paint over the piece before it.
+                    context.clip(to: Path(CGRect(origin: .zero, size: size)))
                     context.translateBy(x: -CGFloat(index) * Self.tile, y: 0)
                     draw(in: context)
                 }
@@ -272,7 +274,7 @@ struct ScaleStrip: View, Equatable {
     private func drawHours(of day: HomeTimeline.Day, in context: GraphicsContext) {
         for hour in day.hours {
             context.draw(
-                Text(verbatim: hourText(hour)).font(Frame.text(11.5, weight: .semibold)).foregroundColor(Frame.mute),
+                Text(verbatim: hourText(hour, timeZone: calendar.timeZone)).font(Frame.text(11.5, weight: .semibold)).foregroundColor(Frame.mute),
                 at: CGPoint(x: x(hour), y: 10)
             )
             let tick = CGRect(x: x(hour) - 0.5, y: Self.lane.top, width: 1, height: Self.lane.height)
