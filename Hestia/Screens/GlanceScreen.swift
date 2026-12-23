@@ -363,6 +363,9 @@ struct GlanceContent: View {
         VStack(alignment: .leading, spacing: 12) {
             if countdownShown {
                 CountdownCard(countdowns: countdowns, now: now, calendar: calendar, fills: messages.isEmpty)
+                    // Its text can shrink, so it would ask for less room than
+                    // it takes and push the last card off the page.
+                    .fixedSize(horizontal: false, vertical: !messages.isEmpty)
                     .transition(.opacity)
             }
             if !messages.isEmpty {
