@@ -226,9 +226,24 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   within what the condition's name allows, or the condition's usual cover; the
   wind sets their speed, and strong wind (the weather note's rule) adds gusts.
   Rain, snow and fog come only from the condition. A reading 40 minutes old
-  gives way to the forecast's hour underway, else the sky is plain. The moon
-  isn't drawn: its phase comes with #117. The text over it is light at night
+  gives way to the forecast's hour underway, else the sky is plain. No moon is
+  drawn in the sky: see **Moon**. The text over it is light at night
   and dark otherwise.
+- **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
+  by the largest terms of Meeus's low-precision series (no service, no place).
+  Principal phases are within 15 minutes of the US Naval Observatory's, so one
+  that close to midnight may show the neighbouring date. A silver lit part on a
+  dark disc, on the right while waxing and on the left while waning (as seen
+  from north of the equator, not tilted by latitude or hour). Frame only. Under
+  the header's temperature, in every light and weather, is now's phase, never
+  the browsed time's; a tap (from Glance too) opens the **Moon window**: the
+  phase now, the share lit and the next four principal phases with their dates
+  in the iPad's time zone, closed by ×, a tap beside it, a rail item, and
+  whenever Active ends. The sky draws no moon: the phase alone doesn't say it
+  is above the horizon. Each night hour of the forecast has the phase of its
+  own date behind its clouds or rain; day hours have none, and nor does an
+  unknown sky, which draws nothing. An hour whose source
+  says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation. Only the header scene's clouds, gusts, rain and snow
   loop: Core Animation moves pictures drawn once, at 10 to 30 frames a second,

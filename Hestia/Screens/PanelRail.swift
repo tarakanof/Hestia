@@ -130,7 +130,7 @@ struct PanelRail: View {
         case .today: return "Shows Home"
         case .calendar: return "Shows the calendar"
         case .dashboard: return "Shows the house controls"
-        case .weather: return nil
+        case .weather, .moon: return nil
         }
     }
 }
@@ -269,7 +269,7 @@ struct RailLayout<Content: View>: View {
                 HStack(spacing: 0) {
                     // The same view shut or open, so it keeps its place.
                     screen.frameMenuButton(
-                        shown: !menuOpen, covered: rail.selected == .weather, open: openMenu
+                        shown: !menuOpen, covered: rail.selected != .today && rail.selected.railItem == .today, open: openMenu
                     )
                     if menuOpen { sized(width: RailMetrics.width(screen: page.size.width)) }
                 }
@@ -294,7 +294,7 @@ struct RailLayout<Content: View>: View {
 
 extension PanelScreen {
     /// The screen whose rail item is marked: Weather is part of Home.
-    var railItem: PanelScreen { self == .weather ? .today : self }
+    var railItem: PanelScreen { self == .weather || self == .moon ? .today : self }
 }
 
 #Preview {

@@ -55,6 +55,7 @@ struct ThemedGlance: View {
     var scaleMoves = true
     /// Set on Active's Today, where a tap on the weather opens its screen.
     var openWeather: (() -> Void)?
+    var openMoon: () -> Void = {}
     /// One tap on a member's button on Home.
     var openMember: (UUID) -> Void = { _ in }
     /// Home Assistant's messages, newest first, on Frame's Home (#90).
@@ -65,7 +66,7 @@ struct ThemedGlance: View {
         GlanceScreen(
             theme: theme, calendar: calendar, weather: weather, family: family, people: people, toDo: toDo,
             countdowns: countdowns, reading: reading, showsScale: showsScale, scaleMoves: scaleMoves,
-            openWeather: openWeather, openMember: openMember,
+            openWeather: openWeather, openMoon: openMoon, openMember: openMember,
             messages: messages, dismissMessage: dismissMessage
         )
         .liveAnimation(calendar.events)

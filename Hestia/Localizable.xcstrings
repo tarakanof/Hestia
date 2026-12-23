@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ lit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Освещено %@"
+          }
+        }
+      }
+    },
     "%@: lesson %lld can't start before lesson %lld ends." : {
       "localizations" : {
         "ru" : {
@@ -476,6 +486,16 @@
     },
     "Apple Weather" : {
       "shouldTranslate" : false
+    },
+    "Approximate dates, in this iPad's time zone." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Даты приблизительные, по часовому поясу этого iPad."
+          }
+        }
+      }
     },
     "Asking Home Assistant…" : {
       "localizations" : {
@@ -1475,6 +1495,16 @@
         }
       }
     },
+    "First quarter" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Первая четверть"
+          }
+        }
+      }
+    },
     "First shift" : {
       "localizations" : {
         "ru" : {
@@ -1541,6 +1571,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Рамка"
+          }
+        }
+      }
+    },
+    "Full moon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полнолуние"
           }
         }
       }
@@ -2115,6 +2155,16 @@
         }
       }
     },
+    "Last quarter" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя четверть"
+          }
+        }
+      }
+    },
     "Lesson %lld" : {
       "localizations" : {
         "ru" : {
@@ -2275,6 +2325,16 @@
         }
       }
     },
+    "Moon: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Луна: %@"
+          }
+        }
+      }
+    },
     "More messages: %lld" : {
       "localizations" : {
         "ru" : {
@@ -2331,6 +2391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новый член семьи"
+          }
+        }
+      }
+    },
+    "New moon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новолуние"
           }
         }
       }
@@ -3617,6 +3687,16 @@
         }
       }
     },
+    "Shows the next four phases" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает четыре ближайшие фазы"
+          }
+        }
+      }
+    },
     "Shows the week's lessons" : {
       "localizations" : {
         "ru" : {
@@ -4741,6 +4821,26 @@
         }
       }
     },
+    "Waning crescent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убывающий серп"
+          }
+        }
+      }
+    },
+    "Waning gibbous" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убывающая луна"
+          }
+        }
+      }
+    },
     "warm coat" : {
       "localizations" : {
         "ru" : {
@@ -4767,6 +4867,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "С %@ теплее."
+          }
+        }
+      }
+    },
+    "Waxing crescent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Растущий серп"
+          }
+        }
+      }
+    },
+    "Waxing gibbous" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Растущая луна"
           }
         }
       }

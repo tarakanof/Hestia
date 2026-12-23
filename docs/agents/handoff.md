@@ -22,9 +22,32 @@
   their names read from across the room, hitting a thin bar, how the taller
   strip drags, and VoiceOver. A lane has no mark for an all-day plan; it stays
   in the agenda.
-- Next action: #117, then #118 (the wall-iPad check; steps are in the PRs).
+- Next action: #118 (the wall-iPad check; what to check is in the PRs).
 - Follow-ups: none.
 - Docs updated: `CONTEXT.md` (Time scale, Lanes), this file.
+
+## Silver lunar phases (#117)
+
+- Summary: Frame Home shows now's lunar phase under the header's temperature,
+  opening a window with the next four principal phases; each night hour of the
+  forecast has the phase of its own date. `MoonPhase` (HestiaKit) computes it
+  from the instant. Forecast hours whose source says nothing about daylight now
+  take it from the report's sunrise and sunset.
+- Files changed: `HestiaKit/…/Weather/MoonPhase.swift` (new),
+  `Home/HomeForecastTrack.swift`, `Weather/HeaderScene.swift` (`SunTimes`);
+  `Hestia/Screens/MoonViews.swift` (new), `WeatherParts.swift`
+  (`ForecastSymbol(date:)`), `GlanceScreen.swift`, `HomeParts.swift`,
+  `HomeDay.swift`, `PanelRail.swift`, `App/DisplayModel.swift`
+  (`PanelScreen.moon`), `RootView.swift`, `Localizable.xcstrings`; tests
+  `MoonPhaseTests`, `MoonTests` (new), `HomeForecastTrackTests`,
+  `DisplayWiringTests`, `RailTests`, `ThemeSnapshotTests` (`rail-frame-moon`).
+- Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up reports.
+- Risks: not seen on the wall iPad: the disc's size from across the room, and
+  the night icons at 16 pt. The Weather window keeps the system's crescent for
+  its night hours.
+- Next action: #118; the owner's wall-iPad steps are in the PR.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md` (Moon, Header scene), this file.
 
 ## The forecast on the time scale (#116)
 

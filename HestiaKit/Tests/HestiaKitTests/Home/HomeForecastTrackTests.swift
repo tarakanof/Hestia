@@ -34,6 +34,29 @@ private func hourNumbers(_ dates: [Date], _ calendar: Calendar = gmt) -> [Int] {
 }
 
 struct HomeForecastTrackTests {
+    /// Home Assistant says nothing about daylight for most of its hours: the
+    /// report's own sunrise and sunset tell, so a night hour gets the moon.
+    @Test func theSunTimesSayWhichHoursAreNightWhenTheSourceDoesNot() {
+        var forecast = report(from: on(12, 22, 12), count: 72)
+        forecast.sun = WeatherSun(nextSunrise: on(12, 23, 7), nextSunset: on(12, 22, 16))
+        let track = HomeForecastTrack(forecast, now: on(12, 22, 12), calendar: gmt)
+        #expect(track.hour(at: on(12, 22, 15))?.isDaylight == true)
+        #expect(track.hour(at: on(12, 22, 16))?.isDaylight == false)
+        #expect(track.hour(at: on(12, 23, 6))?.isDaylight == false)
+        #expect(track.hour(at: on(12, 23, 7))?.isDaylight == true)
+        // Days on, the same times still tell.
+        #expect(track.hour(at: on(12, 24, 23))?.isDaylight == false)
+    }
+
+    /// The source's word wins, and with neither nobody knows.
+    @Test func aForecastKeepsItsOwnDaylight() {
+        var forecast = report(from: on(12, 22, 22), count: 2)
+        #expect(HomeForecastTrack(forecast, now: on(12, 22, 12), calendar: gmt).hours.map(\.isDaylight) == [nil, nil])
+        forecast.hours[0].isDaylight = true
+        forecast.sun = WeatherSun(nextSunrise: on(12, 23, 7), nextSunset: on(12, 23, 16))
+        #expect(HomeForecastTrack(forecast, now: on(12, 22, 12), calendar: gmt).hours.map(\.isDaylight) == [true, false])
+    }
+
     @Test func coversOnlyTheHoursTheSourceGave() {
         let track = HomeForecastTrack(report(from: on(12, 22, 14), count: 4), now: on(12, 22, 14), calendar: gmt)
         #expect(track.hour(at: on(12, 22, 13)) == nil)

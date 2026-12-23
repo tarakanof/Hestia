@@ -91,7 +91,7 @@ struct ThemeSnapshotTests {
         "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "fog", "partial", "stale", "night-rain", "night-snow",
     ]
     nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide"] }
-        + ["rail-frame-header-night"]
+        + ["rail-frame-header-night", "rail-frame-moon"]
 
     /// Home with the header's state: the sample sunrise is 7:21, the sunset 16:02.
     private static func header(_ state: String) -> AnyView {
@@ -538,6 +538,14 @@ struct ThemeSnapshotTests {
         }))
     }
 
+    /// The Moon's phases over Home (#117), as `RootView` lays it out.
+    private static var moonWindow: AnyView {
+        rail(.moon, AnyView(ZStack {
+            today
+            MoonWindowContent(now: now, calendar: .current, close: {})
+        }))
+    }
+
     private static func signedOutHouse(_ theme: Theme = .frame) -> AnyView {
         AnyView(HomeAssistantScreen(
             homeAssistant: HomeAssistantModel(session: SampleHomeAssistant.session(), web: SystemWebSignIn()),
@@ -973,6 +981,7 @@ struct ThemeSnapshotTests {
         })),
         ("rail-frame-weather-no-hours", weatherWindow(weather(noHours: true))),
         ("rail-frame-weather-off", weatherWindow(nil)),
+        ("rail-frame-moon", moonWindow),
         ("rail-frame-day", rail(.calendar, calendar(.frame, .day))),
         ("rail-frame-three-days", rail(.calendar, calendar(.frame, .threeDays))),
         ("rail-frame-event-card", rail(.calendar, card(.week, "Swimming"))),
