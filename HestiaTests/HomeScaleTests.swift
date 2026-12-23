@@ -236,8 +236,6 @@ struct HomeScaleTests {
         }
     }
 
-    /// A day crossed moves the strip's days along and draws the one coming
-    /// in, not all of them again: on the wall's iPad that was the stall (#118).
     // MARK: The days drawn ahead
 
     /// The strip's days are drawn once the page has been still for a moment.
@@ -288,6 +286,18 @@ struct HomeScaleTests {
             Self.drag(scale, hours: 240, steps: 3)
             #expect(Set([20, 21, 22].map { on($0) }).isSubset(of: scale.drawnDays), "\(scale.drawnDays.sorted())")
             #expect(scale.drawnDays.count <= 15)
+        }
+    }
+
+    /// A tap on Now or a row, after flings that went far off.
+    @Test func comingBackFromFarOffFindsThePageDrawn() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 600, steps: 50)
+            scale.go(to: on(11, 14, 35), animated: false)
+            #expect(Set((9...13).map { on($0) }).isSubset(of: scale.drawnDays), "\(scale.drawnDays.sorted())")
+            #expect(scale.markedDays == [on(10), on(11), on(12)], "\(scale.markedDays)")
         }
     }
 

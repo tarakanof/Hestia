@@ -348,3 +348,19 @@ struct ReadingMomentTests {
         }
     }
 }
+
+/// The strip draws each day from its own span, so a bar over a midnight has
+/// one height whichever span it is drawn from (#118).
+@Test func aLongEventKeepsItsRowInEverySpan() {
+    let events = [
+        event("trip", on(12, 14, 10), on(12, 18, 18)),
+        event("dentist", on(12, 14, 12), on(12, 14, 13)),
+    ]
+    func rows(around day: Date) -> [Int] {
+        HomeTimeline(
+            events, family: Family(), member: nil, theme: .frame, around: day, calendar: gmt, margin: 1
+        ) { _, _ in .confirmed }.bars.filter { $0.id == "trip" }.map(\.rows)
+    }
+    #expect(rows(around: on(12, 15)) == [2])
+    #expect(rows(around: on(12, 17)) == [2])
+}

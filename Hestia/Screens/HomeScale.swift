@@ -240,7 +240,8 @@ private struct ScaleCursor: View {
 
 /// The part that slides: a few days' hours, forecast, midnights and bars.
 /// Each day is its own picture, drawn once and then only moved, so that
-/// sliding costs nothing and a day crossed draws one day: the one coming in.
+/// sliding costs nothing, and a day crossed among those drawn ahead draws
+/// nothing.
 /// The scroll view hosts each on its own; the body, for snapshots, lays them
 /// side by side.
 struct ScaleStrip: View, Equatable {
@@ -779,6 +780,8 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     private(set) var current: Date
     /// The days that have a picture.
     var drawnDays: Set<Date> { Set(dayHosts.keys) }
+    /// The days whose midnights and names lie over them.
+    var markedDays: [Date] { marks.rootView.midnights }
     /// A finger moves the scale, or did and it still glides.
     private(set) var isDriven = false
     /// Its size changes, which is no drag.
@@ -902,8 +905,11 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
             return
         }
         let centre = centre
+        // Never the page's own, nor what is on screen.
+        let held = Set(strip.timeline.days.map(\.start) + [-1, 0, 1].map { day($0, from: centre) })
         if dayHosts.count > 2 * ScaleWindow.reach,
-           let far = dayHosts.keys.max(by: { abs($0.timeIntervalSince(centre)) < abs($1.timeIntervalSince(centre)) }),
+           let far = dayHosts.keys.filter({ !held.contains($0) })
+               .max(by: { abs($0.timeIntervalSince(centre)) < abs($1.timeIntervalSince(centre)) }),
            let host = dayHosts.removeValue(forKey: far) {
             host.rootView = picture
             dayHosts[start] = host
@@ -926,8 +932,10 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
             guard let self else { return }
             self.isPreparing = false
             // A movement that ends asks again.
-            guard !self.isDriven, !self.isTracking, self.prepareNext() else { return }
-            self.prepare()
+            guard !self.isDriven else { return }
+            // A finger may only rest on it, and lift without a word: wait.
+            guard !self.isTracking else { return self.prepare() }
+            if self.prepareNext() { self.prepare() }
         }
     }
 
@@ -1000,6 +1008,9 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
             place()
             setNeedsLayout()
         }
+        // A movement it cut short may have left the names, and the host of a
+        // day of the page, far off.
+        showDays()
     }
 
     /// It has left the page, which may be another by now: a glide's late end
