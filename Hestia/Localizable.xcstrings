@@ -2325,6 +2325,16 @@
         }
       }
     },
+    "Next school day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий учебный день"
+          }
+        }
+      }
+    },
     "Next week" : {
       "localizations" : {
         "ru" : {
@@ -3423,6 +3433,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывает следующий отсчёт."
+          }
+        }
+      }
+    },
+    "Shows this day." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает этот день."
           }
         }
       }

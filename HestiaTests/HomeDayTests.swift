@@ -369,10 +369,8 @@ struct HomeBrowsingTests {
 @MainActor
 struct HomePeopleAccessibilityTests {
     @Test func aNameOffersItsPageAndEveryoneDoesNot() async throws {
-        let automation = try Automation()
-        let before = automation.isOn
-        automation.isOn = true
-        defer { automation.isOn = before }
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
 
         let anna = FamilyMember(name: "Anna", color: 0, picture: .default)
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -386,39 +384,12 @@ struct HomePeopleAccessibilityTests {
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 300_000_000)
 
-        let names = Self.elements(in: host.view).reduce(into: [String: [String]]()) { found, element in
+        let names = AccessibilityTree.elements(in: host.view).reduce(into: [String: [String]]()) { found, element in
             guard let label = element.accessibilityLabel else { return }
             found[label] = (element.accessibilityCustomActions ?? []).map(\.name)
         }
         #expect(names["Anna"] == ["Open Page"])
         #expect(names["Everyone"] == [])
-    }
-
-    /// SwiftUI builds its accessibility tree only for someone who reads it. A
-    /// fresh simulator (CI) has nobody, so the test turns on what UI tests
-    /// turn on. No public API does it from inside the app; tests only.
-    private struct Automation {
-        private typealias Get = @convention(c) () -> Int32
-        private typealias Set = @convention(c) (Int32) -> Void
-        private let get: Get
-        private let set: Set
-
-        init() throws {
-            let library = try #require(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
-            get = unsafeBitCast(try #require(dlsym(library, "_AXSAutomationEnabled")), to: Get.self)
-            set = unsafeBitCast(try #require(dlsym(library, "_AXSSetAutomationEnabled")), to: Set.self)
-        }
-
-        var isOn: Bool {
-            get { get() != 0 }
-            nonmutating set { set(newValue ? 1 : 0) }
-        }
-    }
-
-    private static func elements(in root: NSObject) -> [NSObject] {
-        let inside = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
-        let views = (root as? UIView)?.subviews ?? []
-        return [root] + (inside + views).flatMap(elements)
     }
 }
 

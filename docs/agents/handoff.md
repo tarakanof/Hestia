@@ -3,6 +3,34 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Lessons in the agenda, the next school day and the school week (#109)
+
+- Summary: Frame's Home and person page list a student's lessons among their
+  appointments. `Family.lessons(on:for:)` makes them, dated, from the
+  timetable; `HomeLayout.days` puts them with the events for Home (one by one
+  on the day shown, one School row a day after it) and `PersonAgenda.days` for
+  the person page. They are `CalendarEvent`s with a `SchoolMark`, made on the
+  way to the screen, so no calendar, kept file or HA call has them.
+  `Family.schoolCoverage` joins the calendars' coverage. `HomeSchool` holds the
+  day's shift and times, each student's next school day (a card on the side; a
+  tap opens it) and the school week (a table in place of the day).
+- Files changed: `HestiaKit/…/Family/SchoolAgenda.swift` (new),
+  `SchoolTimetable.swift`, `Family.swift`, `ReadingContext.swift`,
+  `CalendarEvent.swift`, `Theme.swift`; `Hestia/Screens/SchoolHome.swift` (new),
+  `GlanceScreen.swift`, `HomeParts.swift`, `HomeDay.swift`, `FamilyViews.swift`,
+  `SchoolSettings.swift` (`SchoolText` shared), `Localizable.xcstrings`; tests
+  `SchoolAgendaTests`, `SchoolHomeTests`, `AccessibilityTree` (new),
+  `ReadingContextTests`, `ThemeSnapshotTests` (`*-school-*`).
+- Tests run: `./scripts/check.sh`; RU and EN snapshots at 1024 × 768 and
+  1194 × 834 with a made-up school on fixed dates.
+- Risks: not seen on the wall iPad (iPadOS 16). School holidays aren't known,
+  so lessons show through them until the timetable is turned off.
+- Next action: #112 and #113 can take a student's day from `Family.lessons` and
+  its first-to-last span from `Family.schoolDays`.
+- Follow-ups: the Calendar screen shows no lessons.
+- Docs updated: `CONTEXT.md` (Lesson, Next school day, School week, Home), this
+  file.
+
 ## One person, one day at a time in Frame (#107)
 
 - Summary: Frame's Home has Everyone and up to eight names on its top right and

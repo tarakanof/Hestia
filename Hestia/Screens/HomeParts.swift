@@ -136,11 +136,15 @@ struct PersonDisc: View {
     let owner: EventOwner
     let color: Color
     var size: CGFloat = 26
+    /// In place of the initial: a lesson's book.
+    var symbol: String?
 
     var body: some View {
         ZStack {
             Circle().fill(color)
-            if owner == .everyone {
+            if let symbol {
+                Image(systemName: symbol).font(.system(size: size * 0.45, weight: .bold))
+            } else if owner == .everyone {
                 Image(systemName: "star.fill").font(.system(size: size * 0.45, weight: .bold))
             } else if let initial = owner.initial {
                 Text(initial).font(.system(size: size * 0.5, weight: .heavy)).lineLimit(1)
@@ -196,6 +200,8 @@ struct HomeDayList<Lead: View>: View {
     let now: Date
     let calendar: Calendar
     let family: Family
+    /// Everyone's plans, not one person's.
+    var isEveryone = false
     /// A new value scrolls back to the top.
     var restored = 0
     /// What opens the scroll and leaves with it.
@@ -287,14 +293,16 @@ struct HomeDayList<Lead: View>: View {
                 event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
                 family: family,
                 lead: entry.event.id == featured
-                    ? HomeDayRow.lead(entry.event, now: now, calendar: calendar) : nil
+                    ? HomeDayRow.lead(entry.event, now: now, calendar: calendar) : nil,
+                namesStudent: isEveryone
             )
         }
     }
 }
 
 /// One event: the time (All day, or Now in red), the person's disc, the title
-/// and the place in grey. The featured one is lit and says how long is left or
+/// and the place in grey; a lesson has a book in the disc and says whose and
+/// which it is. The featured one is lit and says how long is left or
 /// how soon it starts.
 struct HomeDayRow: View {
     enum Time {
@@ -329,11 +337,29 @@ struct HomeDayRow: View {
     let family: Family
     /// "In 40 min" or "Now, 20 min left", on the featured row only.
     var lead: String?
+    /// Everyone's plans are listed, so a lesson says whose it is.
+    var namesStudent = false
 
     private var title: some View {
-        Text(event.title)
+        Text(event.schoolTitle)
             .font(Frame.text(19, weight: .semibold))
             .lineLimit(1)
+    }
+
+    /// "Mila · Lesson 3" in everyone's view, "Lesson 3" in the student's own.
+    /// Where there is no room for it all, whose it is matters most.
+    private var school: (full: String, short: String)? {
+        guard let caption = event.schoolCaption else { return nil }
+        guard namesStudent, case .named(let name) = family.whose(event) else { return (caption, caption) }
+        return ("\(name) · \(caption)", name.count > 12 ? "\(name.prefix(11))…" : name)
+    }
+
+    private func detail(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(Frame.text(14, weight: .regular))
+            .foregroundColor(Frame.mute)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     /// "Now, 20 min left", "In 40 min", "Tomorrow, 12:00", or the weekday and time.
@@ -355,20 +381,31 @@ struct HomeDayRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(width: 68, alignment: .leading)
-            PersonDisc(owner: family.whose(event), color: event.color.color, size: 22)
-            // The place only where it can be read, never squeezed to a stub.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    title.fixedSize()
-                    if let place = event.location {
-                        Text(place)
-                            .font(Frame.text(14, weight: .regular))
-                            .foregroundColor(Frame.mute)
-                            .lineLimit(1)
-                            .fixedSize()
+            PersonDisc(
+                owner: family.whose(event), color: event.color.color, size: 22,
+                symbol: event.school == nil ? nil : SchoolText.symbol
+            )
+            // The place only where it can be read, never squeezed to a stub. A
+            // lesson always says whose it is; its subject gives way.
+            if let school {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        title.fixedSize()
+                        detail(school.full)
+                    }
+                    HStack(spacing: 10) {
+                        title
+                        detail(school.short)
                     }
                 }
-                title
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        title.fixedSize()
+                        if let place = event.location { detail(place) }
+                    }
+                    title
+                }
             }
             Spacer(minLength: 0)
             if let lead {

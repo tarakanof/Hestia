@@ -1,0 +1,135 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+/// School on Frame's Home (#109). The subjects and times are made up.
+@MainActor
+@Suite(.serialized)
+struct SchoolHomeTests {
+    private static let mila = FamilySample.mila.id
+    private static let friday = CountdownDay(year: 2026, month: 9, day: 11)
+
+    private static func school(week: Bool = false) -> HomeSchool {
+        HomeSchool(family: FamilySample.school(), member: mila, day: friday, showsWeek: week)
+    }
+
+    /// Hosts `view` at `size` and waits for it to settle.
+    private static func hosted(
+        _ view: some View, _ size: CGSize, _ body: (UIView) async throws -> Void
+    ) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        let host = UIHostingController(rootView: view)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try await body(host.view)
+    }
+
+    @Test func theNextSchoolDayIsReadWholeAndOpens() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let next = try #require(Self.school().next.first)
+        var opened: [CountdownDay] = []
+
+        try await Self.hosted(
+            NextSchoolDays(students: [next], named: true) { opened.append($0) }, CGSize(width: 380, height: 300)
+        ) { view in
+            let card = try #require(AccessibilityTree.elements(in: view).first {
+                $0.accessibilityLabel?.contains(SchoolText.heading(next.day.day)) == true
+            })
+            let label = try #require(card.accessibilityLabel)
+            #expect(label.hasPrefix("Mila, "))
+            #expect(label.contains(next.day.summary))
+            #expect(label.hasSuffix("Music, Botany, Drama, Pottery"))
+            #expect(card.accessibilityTraits.contains(.button))
+            #expect(card.accessibilityActivate())
+        }
+        #expect(opened == [CountdownDay(year: 2026, month: 9, day: 14)])
+    }
+
+    @Test func everyWeekdayReadsItsLessonsAndOpens() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let weeks = Self.school(week: true).weeks
+        var opened: [CountdownDay] = []
+
+        try await Self.hosted(
+            SchoolWeekView(weeks: weeks, named: false, day: Self.friday) { opened.append($0) },
+            CGSize(width: 920, height: 500)
+        ) { view in
+            let elements = AccessibilityTree.elements(in: view)
+            for day in try #require(weeks.first).week.days {
+                let column = try #require(elements.first { $0.accessibilityLabel == SchoolText.heading(day.day) })
+                let value = try #require(column.accessibilityValue)
+                if day.lessons.isEmpty {
+                    #expect(value == day.summary)
+                } else {
+                    #expect(value.components(separatedBy: ", ").count == day.lessons.count)
+                }
+                #expect(column.accessibilityTraits.contains(.selected) == (day.day == Self.friday))
+                #expect(column.accessibilityActivate())
+            }
+        }
+        #expect(opened == (7...11).map { CountdownDay(year: 2026, month: 9, day: $0) })
+    }
+
+    /// The calendars are off: a student's lessons are there all the same, and
+    /// the calendar model never has them.
+    @Test func lessonsShowWithoutCalendarsAndStayOutOfThem() async throws {
+        let calendar = Calendar.autoupdatingCurrent
+        let model = CalendarModel(source: SampleCalendar(), requestAccess: { false })
+        await model.start()
+        #expect(model.access == .denied)
+
+        let family = FamilySample.school()
+        let timetable = try #require(family.activeTimetable(of: Self.mila))
+        let next = try #require(timetable.nextSchoolDay(after: CountdownDay(.now, calendar: calendar)))
+        var reading = ReadingContext()
+        reading.open(next.day, now: .now, calendar: calendar)
+        let found = Rows()
+        let home = GlanceScreen(
+            calendar: model, weather: WeatherModel.live(session: SampleHomeAssistant.session()), family: family,
+            people: PeopleModel(link: SamplePeopleLink()), toDo: ToDoModel(link: NoToDoLists(), onSignedOut: {}),
+            reading: .constant(reading)
+        )
+        .onPreferenceChange(HomeRowFrames.self) { found.ids = Set($0.keys) }
+
+        try await Self.hosted(home, CGSize(width: 1024, height: 768)) { _ in }
+        #expect(found.ids.count == next.lessons.count)
+        #expect(found.ids.allSatisfy { $0.hasPrefix("school|") })
+        #expect(model.events.isEmpty)
+    }
+
+    @Test func aWeekIsNamedByItsMondayAndFriday() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        func week(_ year: Int, _ month: Int, _ day: Int, _ locale: String = "en_US") -> String {
+            let date = utc.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+            let now = utc.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 12))!
+            return HomeDayText.week(of: date, now: now, calendar: utc, locale: Locale(identifier: locale))
+                // The formatter puts thin spaces around its dash.
+                .replacingOccurrences(of: "\u{2009}", with: " ")
+        }
+        #expect(week(2026, 9, 9) == "September 7 – 11")
+        // A weekend's is the week before it.
+        #expect(week(2026, 9, 13) == "September 7 – 11")
+        #expect(week(2026, 12, 31) == "December 28, 2026 – January 1, 2027")
+        #expect(week(2026, 9, 9, "ru_RU").contains("сентября"))
+    }
+}
+
+private final class Rows {
+    var ids: Set<String> = []
+}
+
+private struct NoToDoLists: HAToDoLink {
+    func toDoLists() async throws -> [HAToDoList] { [] }
+    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
+    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
+    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
+}
