@@ -625,6 +625,19 @@ struct HomeScaleTests {
         }
     }
 
+    /// The system can take away the touch that stopped a glide.
+    @Test func aCancelledTouchThatStoppedTheGlideEndsTheMovement() async throws {
+        try await Self.show { page, scale, _ in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+
+            scale.touchesCancelled([], with: nil)
+            try await Self.settle { page.day == on(12) && !scale.isDriven }
+            #expect(page.day == on(12) && page.read.count == 1 && !scale.isDriven)
+        }
+    }
+
     /// A finger back on a gliding scale takes it on; one that only stops it
     /// ends the movement too, and the list comes then.
     @Test(arguments: [true, false])

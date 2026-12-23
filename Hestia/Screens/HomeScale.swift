@@ -867,6 +867,11 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         restIfLetGo()
     }
 
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        restIfLetGo()
+    }
+
     /// The movement is over, unless a finger or a glide still has the scale.
     private func restIfLetGo() {
         DispatchQueue.main.async { [weak self] in
