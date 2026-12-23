@@ -3,6 +3,34 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame's rail on the right, hidden until asked (#106)
+
+- Summary: Frame's Active has the whole width. A menu button at the bottom
+  right (on Glance too) or a swipe in from the right 16 pt opens an icon-only
+  rail on the right, about 6 % wide; › or an outward swipe shuts it. It is shut
+  whenever Active starts, stays open across screens, and opening it keeps the
+  screen, person, day and scroll. Paper's and Dial's left rail is unchanged.
+  Frame's rail lost its small clock, so Calendar and House show no time.
+- Files changed: `HestiaKit/…/Home/Rail.swift` (new: `RailMetrics`,
+  `RailSwipe`); `Hestia/Platform/RailSwipeObserver.swift` (new);
+  `Hestia/Screens/PanelRail.swift` (rail, menu button, `RailLayout`),
+  `GlanceScreen.swift`, `HomeDay.swift` (`GlanceTarget.menu`), `FamilyViews.swift`,
+  `HomeMessages.swift`, `CountdownCard.swift`, `HouseViews.swift`,
+  `RootView.swift`, `App/DisplayModel.swift`, `Localizable.xcstrings`; tests.
+- Tests run: `./scripts/check.sh`; snapshots at 1024 × 768 with the rail shut
+  and open; in the iPadOS 27 simulator, the edge swipe, the outward swipe (one
+  starting on SETUP opens nothing), a vertical drag at the edge, a pan inside
+  the page and Settings' PIN from the rail.
+- Risks: not seen on the wall iPad (iPadOS 16): the edge swipe, VoiceOver and
+  Reduce Motion. The menu button covers a corner of Calendar's grid and of the
+  HA dashboard.
+- For #109 and the time scale: give `PanelRail(actions:)` a `RailAction` only
+  while there is something to show. A card that can sit at the bottom right
+  reads `\.cardFoot` (Home sets it on its last side card).
+- Next action: #109, then the rest of #104.
+- Follow-ups: #118's wall-iPad checks cover the rail.
+- Docs updated: `CONTEXT.md` (Rail, Screen), device testing, this file.
+
 ## One person, one day at a time in Frame (#107)
 
 - Summary: Frame's Home has Everyone and up to eight names on its top right and

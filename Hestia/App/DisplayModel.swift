@@ -30,6 +30,9 @@ final class DisplayModel: ObservableObject {
     /// Whose plans and which day Frame's Home and Calendar show (#107).
     /// Everyone and today again whenever Active ends.
     @Published var reading = ReadingContext()
+    /// Frame's rail on the right (#106): shut until asked for, and again
+    /// whenever Active ends.
+    @Published private(set) var menuOpen = false
     /// The latest presence result, for the HA presence sensor.
     @Published private(set) var personSeen = false
 
@@ -79,6 +82,7 @@ final class DisplayModel: ObservableObject {
             state = machine.state
             if state != .active {
                 screen = .today
+                menuOpen = false
                 if reading != ReadingContext() { reading.displayChanged(to: state) }
                 if member != nil {
                     member = nil
@@ -97,6 +101,25 @@ final class DisplayModel: ObservableObject {
         machine.settings.presence = presence
         // Applies now, not with the next tick.
         send(.tick)
+    }
+
+    /// The menu button, or a swipe in from the right edge: that is a touch,
+    /// and opens the rail.
+    func openMenu() {
+        send(.touch)
+        setMenu(open: true)
+    }
+
+    /// The rail's Hide, or a swipe out on it.
+    func closeMenu() {
+        send(.touch)
+        setMenu(open: false)
+    }
+
+    private func setMenu(open: Bool) {
+        guard state == .active, menuOpen != open else { return }
+        menuOpen = open
+        Log.display.notice("menu \(open ? "opened" : "closed", privacy: .public)")
     }
 
     /// Home Assistant woke the panel, on a screen when given.
