@@ -361,8 +361,11 @@ private struct PersonDay: View {
 struct PersonToDoList: View {
     let toDo: PersonToDo
     let big: Bool
-    /// Home's narrower column: smaller type, the same 60 pt rows.
+    /// Home's card for the week (#110): the count beside its name in place of
+    /// the bar, and smaller rows, so three show above the next school day.
     var compact = false
+    /// The day being read is in another week: the card says whose list this is.
+    var anotherWeek = false
     /// The member's colour: the bar, the ticks and the celebration take it.
     let tint: Color
     let look: FamilyLook
@@ -384,21 +387,30 @@ struct PersonToDoList: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: big ? 10 : 4) {
-            Text(big ? "Chores" : "To-do").font(look.text(big ? (compact ? 24 : 30) : 20, .bold))
-                .padding(.bottom, big ? 6 : 4)
+        VStack(alignment: .leading, spacing: compact ? 4 : big ? 10 : 4) {
+            if compact {
+                weekHeading
+            } else {
+                Text(big ? "Chores" : "To-do").font(look.text(big ? 30 : 20, .bold))
+                    .padding(.bottom, big ? 6 : 4)
+            }
             if big, let stars = toDo.stars { StarGoalRow(stars: stars, compact: compact, tint: tint, look: look, reduceMotion: reduceMotion) }
-            if big && progress.total > 0 { ChoreBar(progress: progress, tint: tint, look: look, reduceMotion: reduceMotion) }
+            if big && !compact && progress.total > 0 { ChoreBar(progress: progress, tint: tint, look: look, reduceMotion: reduceMotion) }
+            // On Home it stays in view over a list that scrolls.
+            if compact, let status = toDo.status { statusLine(status) }
             // A list longer than the page scrolls inside the card.
             ViewThatFits(in: .vertical) {
                 rows
                 CalendarScroll { rows }
             }
         }
-        .padding(big && !compact ? 24 : 18)
+        .padding(compact ? 14 : big ? 24 : 18)
         .padding(.bottom, cardFoot)
         .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
-        .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+        .background(compact ? Frame.lit.opacity(0.5) : look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+        .background(GeometryReader { box in
+            Color.clear.preference(key: ChoreCardFrame.self, value: compact ? box.frame(in: .global) : .zero)
+        })
         .overlay { if let celebrating { Celebration(kind: celebrating, tint: tint, look: look, reduceMotion: reduceMotion) } }
         .onChange(of: reading) { [reading] new in
             guard big, celebration.update(from: reading, to: new) else { return }
@@ -413,6 +425,36 @@ struct PersonToDoList: View {
         }
     }
 
+    /// "Chores this week" and how many are done; the count only while the
+    /// list is live, so it is never a stale one.
+    private var weekHeading: some View {
+        let counts = toDo.canTick && progress.total > 0
+        let title = String(localized: "Chores this week", bundle: .app, locale: .app)
+        let week = String(localized: "Current week", bundle: .app, locale: .app)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: title).font(look.text(21, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                if counts {
+                    Text(verbatim: "\(progress.done)/\(progress.total)")
+                        .font(look.text(19, .bold)).monospacedDigit()
+                }
+            }
+            if anotherWeek {
+                Text(verbatim: week).font(look.text(14, .semibold)).foregroundColor(look.mute)
+            }
+        }
+        .padding(.bottom, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: anotherWeek ? "\(title), \(week)" : title))
+        .accessibilityValue(counts ? Text("\(progress.done) of \(progress.total)") : Text(verbatim: ""))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func statusLine(_ status: String) -> some View {
+        Text(status).font(look.text(compact ? 15 : big ? 20 : 15, .regular)).foregroundColor(look.mute)
+    }
+
     private func celebrate(_ kind: Celebration.Kind) {
         if case .goal = celebrating { return }
         celebrating = kind
@@ -423,15 +465,15 @@ struct PersonToDoList: View {
     }
 
     private var rows: some View {
-        VStack(alignment: .leading, spacing: big ? 10 : 4) {
+        VStack(alignment: .leading, spacing: compact ? 2 : big ? 10 : 4) {
             ForEach(toDo.items) { item in
                 Button { toDo.toggle(item.uid) } label: {
-                    HStack(spacing: big ? 16 : 12) {
+                    HStack(spacing: compact ? 10 : big ? 16 : 12) {
                         Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: big ? (compact ? 32 : 38) : 26, weight: .regular))
+                            .font(.system(size: compact ? 26 : big ? 38 : 26, weight: .regular))
                             .foregroundColor(item.isDone ? (big ? tint : look.mute) : look.ink)
                         Text(item.summary)
-                            .font(look.text(big ? (compact ? 21 : 28) : 19, .medium))
+                            .font(look.text(compact ? 18 : big ? 28 : 19, .medium))
                             .strikethrough(item.isDone)
                             .foregroundColor(item.isDone ? look.mute : look.ink)
                             .lineLimit(2)
@@ -439,18 +481,37 @@ struct PersonToDoList: View {
                         Spacer(minLength: 0)
                         if toDo.pending.contains(item.uid) { ProgressView() }
                     }
-                    .frame(minHeight: big ? 60 : 44)
+                    .frame(minHeight: big && !compact ? 60 : 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!toDo.canTick)
                 .accessibilityAddTraits(item.isDone ? .isSelected : [])
+                .background(GeometryReader { box in
+                    Color.clear.preference(key: ChoreRowFrames.self, value: compact ? [item.uid: box.frame(in: .global)] : [:])
+                })
             }
-            if let status = toDo.status {
-                Text(status).font(look.text(big ? 20 : 15, .regular)).foregroundColor(look.mute)
-            }
+            if !compact, let status = toDo.status { statusLine(status) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Where Home's chores card is, and each of its rows.
+struct ChoreCardFrame: PreferenceKey {
+    static let defaultValue = CGRect.zero
+
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
+
+struct ChoreRowFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { first, _ in first }
     }
 }
 

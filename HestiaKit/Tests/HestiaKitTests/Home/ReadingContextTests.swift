@@ -300,3 +300,23 @@ struct SchoolWeekReadingTests {
         #expect(!reading.showsSchoolWeek)
     }
 }
+
+/// The chores card says it is this week's when the day read is in another (#110).
+struct SameWeekTests {
+    private func day(_ month: Int, _ day: Int, year: Int = 2026) -> CountdownDay {
+        CountdownDay(year: year, month: month, day: day)
+    }
+
+    @Test func aWeekRunsFromMondayToSunday() {
+        let friday = day(9, 11)
+        #expect(friday.isSameWeek(as: day(9, 7)))
+        #expect(friday.isSameWeek(as: day(9, 13)))
+        #expect(!friday.isSameWeek(as: day(9, 14)))
+        #expect(!friday.isSameWeek(as: day(9, 6)))
+    }
+
+    @Test func aWeekCrossesTheYear() {
+        #expect(day(12, 31).isSameWeek(as: day(1, 1, year: 2027)))
+        #expect(!day(1, 4, year: 2027).isSameWeek(as: day(1, 1, year: 2027)))
+    }
+}

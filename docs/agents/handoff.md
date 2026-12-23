@@ -3,6 +3,28 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## The week's chores on Frame's Home (#110)
+
+- Summary: a picked child's card on Home is **Chores this week**: "1/3" in
+  place of the bar, the offline or error line above the rows, rows of 44 pt, so
+  three show whole above the next school day at 1024 × 768 (before, the third
+  was cut off). Another week says "Current week" (`CountdownDay.isSameWeek`).
+  The card is a new view per member (`.id`), so a switch drops the earlier
+  list at once and no longer celebrates the next child's finished list.
+  The person page is unchanged.
+- Files changed: `HestiaKit/…/Family/SchoolTimetable.swift`,
+  `Hestia/Screens/FamilyViews.swift`, `GlanceScreen.swift`,
+  `Localizable.xcstrings`; tests `HomeChoresTests` (new), `ReadingContextTests`,
+  `ToDoModelTests`, `ThemeSnapshotTests` (`*-chores-*`).
+- Tests run: `./scripts/check.sh`; RU and EN snapshots at 1024 × 768 with
+  synthetic data.
+- Risks: not seen on the wall iPad (iPadOS 16). With stars and a message both,
+  the third chore needs a short scroll. A picked child's chores still take the
+  Countdown's place (as before); Everyone shows it.
+- Next action: the rest of #104.
+- Follow-ups: #118's wall-iPad checks cover this card.
+- Docs updated: `CONTEXT.md` (Home), `docs/chores.md`, this file.
+
 ## Lessons in the agenda, the next school day and the school week (#109)
 
 - Summary: Frame's Home and person page list a student's lessons among their

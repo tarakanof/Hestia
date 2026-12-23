@@ -177,7 +177,8 @@ struct ThemeSnapshotTests {
     private static func school(
         _ filter: FamilyMember? = nil, _ hour: Int = 8, _ minute: Int = 20, day offset: Int = 0, week: Bool = false,
         family: Family = FamilySample.school(), access: CalendarAccess = .granted, coverage: ScheduleCoverage = .confirmed,
-        countdowns: [(String, Int)] = [], messages: [PanelMessage] = [], chores: Bool = false
+        countdowns: [(String, Int)] = [], messages: [PanelMessage] = [], chores: Bool = false,
+        items: [HAToDoItem] = Array(FamilySample.items.prefix(3)), stars: ChoreStars? = nil
     ) -> AnyView {
         let calendar = Calendar.current
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
@@ -211,9 +212,7 @@ struct ThemeSnapshotTests {
                 Countdown(title: title, day: CountdownDay(year: 2026, month: 9, day: 11 + days), emoji: "🏖")
             },
             filter: member,
-            chores: chores ? PersonToDo(
-                items: Array(FamilySample.items.prefix(3)), status: nil, pending: [], canTick: true
-            ) : nil,
+            chores: chores ? PersonToDo(items: items, status: nil, pending: [], canTick: true, stars: stars) : nil,
             openWeather: {}, showsSchoolWeek: week, messages: messages
         ).environment(\.calendarScrolls, false))
     }
@@ -257,7 +256,8 @@ struct ThemeSnapshotTests {
         "rail-frame-school-two-students", "rail-frame-school-long", "rail-frame-school-week", "frame-school-week-wide",
         "rail-frame-school-week-next", "rail-frame-school-week-everyone", "rail-frame-school-week-long",
         "rail-frame-school-person-big", "rail-frame-school-person", "rail-frame-open-school-day",
-        "rail-frame-open-school-week",
+        "rail-frame-open-school-week", "rail-frame-chores-next-week", "rail-frame-chores-messages",
+        "rail-frame-chores-long", "rail-frame-open-school-chores",
     ]
 
     private static var schoolScreens: [(String, AnyView)] {
@@ -291,6 +291,15 @@ struct ThemeSnapshotTests {
             ("rail-frame-school-person", rail(.today, schoolPage(FamilySample.dad))),
             ("rail-frame-open-school-day", rail(
                 .today, school(countdowns: holiday), actions: [.schoolWeek(isOpen: false) {}]
+            )),
+            ("rail-frame-chores-next-week", rail(.today, school(mila, day: 3, chores: true))),
+            ("rail-frame-chores-messages", rail(.today, school(
+                mila, messages: messages, chores: true,
+                stars: ChoreStars(banked: 11, today: 1, goal: 20, reward: "Cinema")
+            ))),
+            ("rail-frame-chores-long", rail(.today, school(mila, chores: true, items: FamilySample.longList))),
+            ("rail-frame-open-school-chores", rail(
+                .today, school(mila, chores: true), actions: [.schoolWeek(isOpen: false) {}]
             )),
             ("rail-frame-open-school-week", rail(
                 .today, school(mila, week: true), actions: [.schoolWeek(isOpen: true) {}]
