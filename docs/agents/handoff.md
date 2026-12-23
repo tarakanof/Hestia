@@ -12,7 +12,7 @@
   Now ignored Reduce Motion; `aDayNotReadYetIsNotSaidToBeOver` failed in
   Russian.
 - Files changed: `Hestia/Screens/GlanceScreen.swift`, `ThemedScreens.swift`,
-  `HomeParts.swift`; tests `FakeHousehold`, `HouseholdTests` (new),
+  `HomeParts.swift`, `WeatherWindow.swift`, `MoonViews.swift`; tests `FakeHousehold`, `HouseholdTests` (new),
   `HomeScaleTests`; `docs/testing/regression-checklist.md`, `CONTEXT.md`.
 - Tests run: `./scripts/check.sh`; RU and EN pictures of the household at
   1024 × 768 and 1194 × 834, menu shut and open.
