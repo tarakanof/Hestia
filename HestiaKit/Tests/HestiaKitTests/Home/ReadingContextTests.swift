@@ -202,3 +202,43 @@ struct RelativeDayTests {
         #expect(RelativeDay(day, now: at(2027, 1, 1, 0, 5), calendar: gmt) == relative)
     }
 }
+
+/// The school week over Home's day (#109).
+struct SchoolWeekReadingTests {
+    private let friday = at(2026, 9, 11, 14, 35)
+
+    @Test func theArrowsMoveAWeekAndKeepTheWeekday() {
+        var reading = ReadingContext()
+        reading.showsSchoolWeek = true
+
+        reading.stepHome(1, now: friday, calendar: gmt)
+        #expect(reading.showsSchoolWeek)
+        #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 18))
+        reading.stepHome(-2, now: friday, calendar: gmt)
+        #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 4))
+
+        reading.showsSchoolWeek = false
+        reading.stepHome(1, now: friday, calendar: gmt)
+        #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 5))
+    }
+
+    @Test func aWeekdayTodayAndTheEndOfActiveCloseIt() {
+        var week = ReadingContext()
+        week.showsSchoolWeek = true
+
+        var reading = week
+        reading.open(CountdownDay(year: 2026, month: 9, day: 14), now: friday, calendar: gmt)
+        #expect(!reading.showsSchoolWeek)
+        #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 14))
+
+        reading = week
+        reading.returnToToday()
+        #expect(reading == ReadingContext())
+
+        reading = week
+        reading.displayChanged(to: .active)
+        #expect(reading.showsSchoolWeek)
+        reading.displayChanged(to: .glance)
+        #expect(reading == ReadingContext())
+    }
+}

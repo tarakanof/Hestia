@@ -7,6 +7,9 @@ import Foundation
 public struct ReadingContext: Equatable, Sendable {
     /// The person picked; nobody shows everyone.
     public var filter = FamilyFilter()
+    /// Home shows the school week that holds the day, in place of the day
+    /// (#109). Any one day closes it, and so does leaving Home.
+    public var showsSchoolWeek = false
     /// The day picked, at its start; nil follows today, midnight included.
     private var picked: Date?
     /// The day of the month to find again, while paging by month has left
@@ -48,7 +51,20 @@ public struct ReadingContext: Equatable, Sendable {
         monthDay = nil
     }
 
+    /// Home's arrows: a day, or a week over the school week.
+    public mutating func stepHome(_ count: Int, now: Date, calendar: Calendar) {
+        step(count, by: showsSchoolWeek ? .week : .day, now: now, calendar: calendar)
+    }
+
+    /// A day tapped on a school card or week.
+    public mutating func open(_ day: CountdownDay, now: Date, calendar: Calendar) {
+        guard let date = day.date(in: calendar) else { return }
+        show(date, now: now, calendar: calendar)
+        showsSchoolWeek = false
+    }
+
     public mutating func returnToToday() {
+        showsSchoolWeek = false
         picked = nil
         monthDay = nil
     }

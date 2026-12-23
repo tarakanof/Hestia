@@ -31,6 +31,9 @@ public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
     /// Shown faded: a shared calendar's event while a family member's
     /// filter is on (`Family.events(_:for:)`).
     public var isDimmed = false
+    /// Set on a row made from a school timetable (`Family.lessons`), which no
+    /// calendar has: it is only ever shown, never kept or sent.
+    public var school: SchoolMark?
 
     public init(
         id: String, title: String, start: Date, end: Date, isAllDay: Bool,

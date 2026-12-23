@@ -34,6 +34,9 @@ extension Theme {
     public var sharedInPersonalView: SharedInPersonalView {
         self == .frame ? .hidden : .dimmed
     }
+
+    /// Lessons (#109) show in Frame only, on Home and the person page.
+    public var showsSchool: Bool { self == .frame }
 }
 
 extension CalendarPage {
