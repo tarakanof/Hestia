@@ -54,6 +54,13 @@ public struct HomeForecastTrack: Equatable, Sendable {
         .filter { $0.end > today }
     }
 
+    /// Only the hours reaching into `interval`, for a part drawn on its own.
+    public func slice(_ interval: DateInterval) -> HomeForecastTrack {
+        var part = self
+        part.hours = hours.filter { $0.end > interval.start && $0.date < interval.end }
+        return part
+    }
+
     public func hour(at date: Date) -> Hour? {
         hours.last { $0.date <= date && date < $0.end }
     }

@@ -224,6 +224,25 @@ struct HomeScaleTests {
         }
     }
 
+    /// A day crossed moves the strip's days along and draws the one coming
+    /// in, not all of them again: on the wall's iPad that was the stall (#118).
+    @Test func aDayCrossedDrawsOnlyTheDayComingIn() async throws {
+        try await Self.show { page, scale, _ in
+            page.weather = SampleWeather.report(now: page.now, calendar: utc)
+            try await Task.sleep(nanoseconds: 500_000_000)
+            var drawn: [Date] = []
+            ScaleDayStrip.draws.seen = { drawn.append($0) }
+            defer { ScaleDayStrip.draws.seen = nil }
+            // From the 11th to the 12th: the days are then the 10th to the 14th.
+            scale.delegate?.scrollViewWillBeginDragging?(scale)
+            Self.drag(scale, hours: 24)
+            try await Self.settle { page.day == on(12, 0) && !drawn.isEmpty }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            #expect(page.day == on(12, 0))
+            #expect(Set(drawn) == [on(14, 0)], "\(drawn)")
+        }
+    }
+
     // MARK: What is known
 
     /// "Nothing later" is only for a day whose calendars are all known: the
