@@ -62,8 +62,10 @@ struct HomeScaleTests {
                     from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
                 ),
                 calendar: utc, weather: page.weather,
-                family: page.family, filter: page.reading.filter.member,
+                family: page.family, members: page.family.members.map { MemberTile(member: $0) },
+                filter: page.reading.filter.member,
                 openWeather: { page.weatherOpened += 1 },
+                tapMember: { page.reading.tap($0, in: page.family) },
                 step: { page.reading.step($0, now: page.now, calendar: utc) },
                 returnToToday: { page.reading.returnToToday() },
                 timeline: page.showsScale ? HomeTimeline(
@@ -286,6 +288,63 @@ struct HomeScaleTests {
             try await Self.settle { scale.bounds.height == everyone }
             #expect(scale.bounds.height == everyone && Self.isAt(scale, on(11, 16)))
         }
+    }
+
+    /// A day opened by an arrow stands at its first plan, which is another
+    /// for each person: the switch keeps the time instead.
+    @Test func aSwitchOnAnOpenedDayKeepsTheTime() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            page.family = Self.members(2)
+            page.reading.show(on(14), now: page.now, calendar: utc)
+            try await Self.settle { Self.isAt(scale, on(14, 10)) }
+            // The second person has nothing that day.
+            let name = try #require(AccessibilityTree.elements(in: view).first {
+                $0.accessibilityLabel?.contains("Person 2") == true && $0.accessibilityTraits.contains(.button)
+            })
+            #expect(name.accessibilityActivate())
+            try await Self.settle { page.reading.filter.member != nil && scale.bounds.height < 60 }
+            #expect(page.reading.filter.member == page.family.members[1].id)
+            #expect(Self.isAt(scale, on(14, 10)) && page.day == on(14))
+        }
+    }
+
+    /// The only lane under Everyone is still somebody's.
+    @Test func aSoleMembersLaneUnderEveryoneIsNamed() {
+        let family = Self.members(1)
+        let timeline = HomeTimeline(
+            [], family: family, member: nil, theme: .frame, around: on(11), calendar: utc
+        ) { owner, _ in owner == .household ? ScheduleCoverage(parts: []) : .confirmed }
+        #expect(timeline.lanes.count == 1)
+        let said = ScaleLaneText.spoken(
+            timeline.lanes, day: 2, at: on(11, 12), family: family, now: on(11, 14), calendar: utc
+        )
+        #expect(said?.hasPrefix("Person 1: ") == true)
+    }
+
+    /// An all-day plan is a recorded one, and a bell with no length is on for
+    /// its minute, as in the agenda.
+    @Test func aLaneSpeaksAllDayPlansAndOnesWithoutALength() throws {
+        let family = Self.members(2)
+        let trip = CalendarEvent(
+            id: "trip", title: "trip", start: on(11), end: on(12), isAllDay: true, calendarID: "none 1",
+            color: EventColor(red: 0, green: 0, blue: 0)
+        )
+        let timeline = HomeTimeline(
+            [trip, Self.event("bell", on(11, 12), on(11, 12))], family: family, member: nil, theme: .frame,
+            around: on(11), calendar: utc
+        ) { owner, _ in owner == .household ? ScheduleCoverage(parts: []) : .confirmed }
+        let locale = Locale(identifier: "en")
+        func said(_ day: Int, _ time: Date) -> String? {
+            ScaleLaneText.spoken(
+                timeline.lanes, day: day, at: time, family: family, now: on(11, 14), calendar: utc, locale: locale
+            )
+        }
+        let nothing = String(localized: "Nothing recorded", bundle: .app, locale: locale)
+        let allDay = String(localized: "all day", bundle: .app, locale: locale)
+        #expect(said(2, on(11, 12)) == "Person 1: bell; Person 2: trip (\(allDay))")
+        #expect(said(3, on(12, 12)) == "Person 1: \(nothing); Person 2: \(nothing)")
     }
 
     /// Colour and place alone don't say whose a lane is.

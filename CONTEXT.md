@@ -132,7 +132,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Lanes** (#113): under Everyone, with family members, the time scale has a
   lane for each of them and one for the **household**, all on the one axis, each
   named at its left end; a picked person, or a household without members, has
-  one unnamed lane. A member's lane holds the calendars that are theirs (one
+  one unnamed lane. On an opened day, another person keeps the time the scale
+  stands at. A member's lane holds the calendars that are theirs (one
   two members claim is in both) and their school; the household's holds the
   shared-only and unassigned calendars, once, and is left out when there is no
   such calendar. Nobody's attendance is guessed. School is a faint bar from
@@ -140,8 +141,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   lesson, never the whole day. Overlaps share the height of their own lane. To-do
   items never enter a lane. A lane whose own plans aren't confirmed for a day is
   dashed there, with the coverage line's mark beside its name; a blank stretch
-  is a gap in recorded plans, not a promise that anyone is free, and VoiceOver
-  says "Nothing recorded". Lanes get thinner as they grow (28 to 14 pt), so the
+  is a gap in recorded plans, not a promise that anyone is free; VoiceOver
+  reads each named lane, with its all-day plans, or "Nothing recorded". Lanes get thinner as they grow (28 to 14 pt), so the
   agenda stays on the page with eight members.
 - **Forecast on Home** (#116, `HomeForecastTrack` in HestiaKit): the source's
   hours on the time scale's axis, over the bars: every other hour (the odd

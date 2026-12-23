@@ -344,7 +344,7 @@ struct GlanceContent: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             if !members.isEmpty {
                 HomePeople(
-                    tiles: members, selected: filter, tap: tapMember, open: openMember,
+                    tiles: members, selected: filter, tap: switchReader, open: openMember,
                     // Clear of the date row and the padding above.
                     height: height - Self.dateRow / 2 - 12
                 )
@@ -357,6 +357,17 @@ struct GlanceContent: View {
         .frame(height: height, alignment: .top)
         .foregroundColor(scene.ink.text)
         .background(HeaderScenery(scene: scene, height: height).ignoresSafeArea())
+    }
+
+    /// Another person keeps the time the scale stands at. An opened day stands
+    /// at its first plan, which would be another for them, so that instant is
+    /// held first. Today goes on following the clock.
+    private func switchReader(to id: UUID?) {
+        if timeline != nil, !isToday, moment == nil, let center {
+            finger.stop()
+            scrub(center)
+        }
+        tapMember(id)
     }
 
     private func date(isWeek: Bool) -> some View {

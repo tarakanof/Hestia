@@ -79,6 +79,9 @@ public struct HomeTimeline: Equatable, Sendable {
         /// For each of `days`: only where confirmed is a gap one in recorded
         /// plans.
         public var coverage: [ScheduleCoverage]
+        /// For each of `days`: its all-day plans. They have no bar, and are
+        /// still recorded.
+        public var allDay: [[CalendarEvent]]
     }
 
     /// Days drawn on each side of the one read: more than the page shows, so
@@ -112,10 +115,15 @@ public struct HomeTimeline: Equatable, Sendable {
         }
         self.days = days
         let span = DateInterval(start: days.first!.start, end: days.last!.end)
-        let timed = family.events(events, for: member, shared: theme.sharedInPersonalView)
-            .filter { !$0.isAllDay && $0.overlaps(span) }
+        let shown = family.events(events, for: member, shared: theme.sharedInPersonalView)
+            .filter { $0.overlaps(span) }
+        let timed = shown.filter { !$0.isAllDay }
 
-        func lane(_ owner: LaneOwner, _ events: [CalendarEvent], school student: UUID?, ofAll: Bool = false) -> Lane {
+        func lane(
+            _ owner: LaneOwner, school student: UUID?, ofAll: Bool = false, holds: (CalendarEvent) -> Bool
+        ) -> Lane {
+            let events = timed.filter(holds)
+            let allDay = shown.filter { $0.isAllDay && holds($0) }
             var lessons: [CalendarEvent] = []
             var schooldays: [CalendarEvent] = []
             if theme.showsSchool, student != nil || ofAll {
@@ -126,22 +134,25 @@ public struct HomeTimeline: Equatable, Sendable {
             }
             return Lane(
                 owner: owner, bars: Self.bars(events + schooldays, lessons: lessons),
-                coverage: days.map { coverage(owner, DateInterval(start: $0.start, end: $0.end)) }
+                coverage: days.map { coverage(owner, DateInterval(start: $0.start, end: $0.end)) },
+                allDay: days.map { day in
+                    allDay.filter { $0.overlaps(DateInterval(start: day.start, end: day.end)) }
+                }
             )
         }
 
         let picked = family.member(member)
         guard picked == nil, !family.members.isEmpty else {
-            lanes = [lane(.all, timed, school: picked?.id, ofAll: picked == nil)]
+            lanes = [lane(.all, school: picked?.id, ofAll: picked == nil) { _ in true }]
             return
         }
         lanes = family.members.map { member in
             let own = Set(member.calendars)
-            return lane(.member(member.id), timed.filter { own.contains($0.calendarID) }, school: member.id)
+            return lane(.member(member.id), school: member.id) { own.contains($0.calendarID) }
         }
-        let household = lane(.household, timed.filter { family.owner(of: $0.calendarID) == nil }, school: nil)
+        let household = lane(.household, school: nil) { family.owner(of: $0.calendarID) == nil }
         // By its calendars, not the days' plans, so that a drag keeps the height.
-        if !household.bars.isEmpty || !household.coverage.allSatisfy(\.hasNoCalendars) {
+        if !household.bars.isEmpty || household.allDay.contains(where: { !$0.isEmpty }) || !household.coverage.allSatisfy(\.hasNoCalendars) {
             lanes.append(household)
         }
     }
@@ -252,8 +263,7 @@ public struct HomeFocus: Equatable, Sendable {
     /// a whole day's event; `selected`, chosen by a tap, comes before it.
     public init(at moment: Date, in day: AgendaDay, selected: String?) {
         let events = day.timed.map(\.event)
-        // One with no length lasts the minute it is on the scale.
-        let on = events.filter { $0.start <= moment && max($0.end, $0.start.addingTimeInterval(60)) > moment }
+        let on = events.filter { $0.isOn(at: moment) }
         let latest = on.map(\.start).max()
         if let lead = on.first(where: { $0.id == selected }) ?? on.first(where: { $0.start == latest }) {
             self.init(row: lead.id, place: .on, alongside: Set(on.map(\.id)).subtracting([lead.id]))

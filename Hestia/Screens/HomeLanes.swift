@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Who each of the scale's lanes is (#113): a name over its left end that stays
 /// while the hours slide under it, with a mark where the day read isn't known
-/// whole. One lane needs none: the agenda's heading says whose it is.
+/// whole. The one lane of a picked person, or of a household without members,
+/// needs none: the agenda's heading says whose it is.
 struct ScaleLaneLabels: View {
     let lanes: [HomeTimeline.Lane]
     /// The day read, among the timeline's.
@@ -12,7 +13,7 @@ struct ScaleLaneLabels: View {
     let layout: ScaleStrip.Layout
 
     var body: some View {
-        if lanes.count > 1 {
+        if ScaleLaneText.areNamed(lanes) {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(lanes.enumerated()), id: \.offset) { number, lane in
                     label(lane)
@@ -62,19 +63,25 @@ enum ScaleLaneText {
         return String(localized: "Household", bundle: .app, locale: locale)
     }
 
+    /// Whether the lanes are somebody's: all but the single one for all.
+    static func areNamed(_ lanes: [HomeTimeline.Lane]) -> Bool {
+        lanes.contains { $0.owner != .all }
+    }
+
     /// Each lane at the cursor, for VoiceOver: what is on, that nothing is
-    /// recorded, or why that can't be told. Nil with one lane, which the
-    /// scale's value already says.
+    /// recorded, or why that can't be told. Nil with the unnamed lane, whose
+    /// event the scale's value already says.
     static func spoken(
         _ lanes: [HomeTimeline.Lane], day: Int, at instant: Date, family: Family, now: Date, calendar: Calendar,
         locale: Locale = .app
     ) -> String? {
-        guard lanes.count > 1 else { return nil }
+        guard areNamed(lanes) else { return nil }
         return lanes.map { lane in
-            let on = lane.bars.filter { !$0.isSchoolDay && $0.start <= instant && $0.end > instant }
-            var said = on.map(\.event.title)
+            var said = lane.bars.filter { !$0.isSchoolDay && $0.event.isOn(at: instant) }.map(\.event.title)
+            let allDay = String(localized: "all day", bundle: .app, locale: locale)
+            said += lane.allDay[day].map { "\($0.title) (\(allDay))" }
             // Between two lessons.
-            if said.isEmpty, lane.bars.contains(where: { $0.isSchoolDay && $0.start <= instant && $0.end > instant }) {
+            if said.isEmpty, lane.bars.contains(where: { $0.isSchoolDay && $0.event.isOn(at: instant) }) {
                 said = [String(localized: "School", bundle: .app, locale: locale)]
             }
             if let line = CoverageText.line(lane.coverage[day], now: now, calendar: calendar, locale: locale) {
