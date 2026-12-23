@@ -25,7 +25,7 @@ fail, a seven-hour forecast).
 | Friday to Monday, next school day, school week | `HouseholdTests`, `SchoolHomeTests`, `HomeScaleTests` |
 | Lanes and household lane | `HomeLaneTests`, `HomeScaleTests` |
 | Chore tick, rollback, recurrence | `HouseholdTests`, `HomeChoresTests`, `ToDoModelTests` |
-| Weather and Moon windows | `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
+| Weather window, the night hours' Moon | `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | Every button named for VoiceOver | `HouseholdTests` |
@@ -64,5 +64,5 @@ The wall iPad, plugged into the Mac by USB:
 10. Tap a thin coloured bar. Its row lights up.
 11. Tap **↩ Today** (or **Now**). The red line shows the time now.
 12. From where you usually stand, read a lane's name, a forecast symbol and
-    the Moon under the temperature.
+    a small Moon at a night hour of the forecast.
 13. In the log, read the `first frame`, `loaded`, `stall` and `frames late` lines.

@@ -445,24 +445,14 @@ struct ScaleStrip: View, Equatable {
         )
     }
 
-    /// Each filled where every plan of its own is known, dashed where some
-    /// may be missing.
+    /// A track where every plan of its own is known. None where some may be
+    /// missing: a free day must not look like one then.
     private func drawLanes(of day: HomeTimeline.Day, at index: Int, in context: GraphicsContext) {
-        for (number, lane) in timeline.lanes.enumerated() {
+        for (number, lane) in timeline.lanes.enumerated() where lane.coverage[index].isConfirmed {
             let rect = CGRect(
                 x: x(day.start), y: layout.rowTop(number), width: x(day.end) - x(day.start), height: layout.rowHeight
             )
-            if lane.coverage[index].isConfirmed {
-                context.fill(Path(rect), with: .color(Frame.fill))
-            } else {
-                let edges = Path { path in
-                    for y in [rect.minY + 0.5, rect.maxY - 0.5] {
-                        path.move(to: CGPoint(x: rect.minX, y: y))
-                        path.addLine(to: CGPoint(x: rect.maxX, y: y))
-                    }
-                }
-                context.stroke(edges, with: .color(Frame.mute), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            }
+            context.fill(Path(rect), with: .color(Frame.fill))
         }
     }
 

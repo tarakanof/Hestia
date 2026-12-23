@@ -251,6 +251,42 @@ struct HomeScaleTests {
         }
     }
 
+    /// A lane whose plans may be missing has no track at all, and no line
+    /// either: only a known one looks like a free day.
+    @Test(arguments: [ScheduleCoverage.Standing.confirmed, .missing, .old(asOf: nil)])
+    func onlyAKnownLaneHasATrack(standing: ScheduleCoverage.Standing) throws {
+        let day = on(11, 0)
+        let coverage = standing == .confirmed
+            ? ScheduleCoverage.confirmed : ScheduleCoverage(parts: [.init(name: "", standing: standing)])
+        let timeline = HomeTimeline(
+            [], family: Family(), member: nil, theme: .frame, around: day, calendar: utc
+        ) { _, _ in coverage }
+        let strip = ScaleStrip(
+            timeline: timeline, day: day, axis: TimeAxis(origin: timeline.span.start, hourWidth: 20),
+            now: on(20, 12), calendar: utc, locale: .app
+        )
+        let renderer = ImageRenderer(content: strip.frame(width: strip.width, height: strip.layout.height))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        // Also the faint ones: any ink at all on the lane's edge or middle.
+        var alpha = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try #require(CGContext(
+            data: &alpha, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let top = Int(strip.layout.lane.top)
+        for y in [top, top + Int(strip.layout.rowHeight) / 2, top + Int(strip.layout.rowHeight) - 1] {
+            // Between two hours' ticks, away from any midnight.
+            let inked = (0..<30).filter { alpha[(y * image.width + 985 + $0) * 4 + 3] > 0 }
+            if standing == .confirmed {
+                #expect(inked.count == 30, "row \(y)")
+            } else {
+                #expect(inked.isEmpty, "row \(y)")
+            }
+        }
+    }
+
     // MARK: Lanes (#113)
 
     /// Made-up people; the first has the sample plans' calendar.
