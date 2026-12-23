@@ -347,6 +347,29 @@ struct HomeScaleTests {
         #expect(said(3, on(12, 12)) == "Person 1: \(nothing); Person 2: \(nothing)")
     }
 
+    /// In a break, with an all-day plan too, a student is still at school.
+    @Test func aBreakIsSchoolWhateverElseTheDayHolds() throws {
+        let family = FamilySample.school()
+        let mila = FamilySample.mila
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 11))!
+        let party = CalendarEvent(
+            id: "party", title: "party", start: day, end: day.addingTimeInterval(86_400), isAllDay: true,
+            calendarID: mila.calendars[0], color: EventColor(red: 0, green: 0, blue: 0)
+        )
+        let timeline = HomeTimeline(
+            [party], family: family, member: nil, theme: .frame, around: day, calendar: .current
+        ) { _, _ in .confirmed }
+        let lessons = family.lessons(on: day, for: mila.id, calendar: .current)
+        let locale = Locale(identifier: "en")
+        let said = try #require(ScaleLaneText.spoken(
+            timeline.lanes, day: 2, at: lessons[0].end.addingTimeInterval(60), family: family, now: day,
+            calendar: .current, locale: locale
+        ))
+        let school = String(localized: "School", bundle: .app, locale: locale)
+        let allDay = String(localized: "all day", bundle: .app, locale: locale)
+        #expect(said.contains("Mila: \(school), party (\(allDay))"))
+    }
+
     /// Colour and place alone don't say whose a lane is.
     @Test func eachLaneIsSpokenByName() async throws {
         let tree = try AccessibilityTree()

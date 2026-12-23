@@ -78,12 +78,12 @@ enum ScaleLaneText {
         guard areNamed(lanes) else { return nil }
         return lanes.map { lane in
             var said = lane.bars.filter { !$0.isSchoolDay && $0.event.isOn(at: instant) }.map(\.event.title)
-            let allDay = String(localized: "all day", bundle: .app, locale: locale)
-            said += lane.allDay[day].map { "\($0.title) (\(allDay))" }
             // Between two lessons.
             if said.isEmpty, lane.bars.contains(where: { $0.isSchoolDay && $0.event.isOn(at: instant) }) {
                 said = [String(localized: "School", bundle: .app, locale: locale)]
             }
+            let allDay = String(localized: "all day", bundle: .app, locale: locale)
+            said += lane.allDay[day].map { "\($0.title) (\(allDay))" }
             if let line = CoverageText.line(lane.coverage[day], now: now, calendar: calendar, locale: locale) {
                 said.append(line)
             } else if said.isEmpty {
