@@ -131,11 +131,13 @@ struct MoonButton: View {
 
 /// The phases window over Home, closed by its ✕ or a tap beside it.
 struct MoonWindow: View {
+    /// As `WeatherWindow.fixedNow`.
+    var fixedNow: Date?
     let close: () -> Void
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            MoonWindowContent(now: context.date, calendar: .autoupdatingCurrent, close: close)
+            MoonWindowContent(now: fixedNow ?? context.date, calendar: .autoupdatingCurrent, close: close)
         }
     }
 }

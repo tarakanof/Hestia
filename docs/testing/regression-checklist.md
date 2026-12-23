@@ -31,14 +31,42 @@ fail, a seven-hour forecast).
 | Every button named for VoiceOver | `HouseholdTests` |
 | Paper and Dial | `ThemeSnapshotTests`, `ThemedHomeTests` |
 
-By hand, after a change to Frame's layout or text:
+By hand, after a change to Frame's layout or text.
 
-- [ ] Russian and English pictures. Write them to a folder and look at them:
-      `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder> xcodebuild test … -testLanguage ru`.
-      Some older text tests compare English and fail under `ru`.
-- [ ] Under Reduce Motion a new animation fades or doesn't move.
-- [ ] On the wall iPad (`docs/testing/device-testing.md`): first touch from
-      Ambient, the edge swipe and the menu button, a long drag and a fling of
-      the time scale across midnight, a tap on a thin bar, the header's motion,
-      legibility from across the room, VoiceOver, Reduce Motion, and the log's
-      `first frame`, `loaded`, `stall` and `frames late` lines.
+Pictures, on the Mac:
+
+1. In Terminal, go to the repo's folder.
+2. Run `id=$(scripts/sim.sh up pictures)`.
+3. Run `mkdir -p .device/pictures`.
+4. Run `TEST_RUNNER_HESTIA_SNAPSHOT_DIR="$PWD/.device/pictures" xcodebuild test -project Hestia.xcodeproj -scheme Hestia -destination id=$id -testLanguage ru CODE_SIGNING_ALLOWED=NO`.
+   Some older text tests compare English and fail under `ru` (#132); the
+   pictures are still written.
+5. Run `open .device/pictures`. Look at the `frame-` and `household-` pictures:
+   no clipped or overlapping text.
+6. Run `scripts/sim.sh down pictures`.
+
+The wall iPad, plugged into the Mac by USB:
+
+1. In Terminal, in the repo's folder, run `scripts/device.sh run`; wait for
+   "Installed.".
+2. Keep the log: `.device/logs/wall.log` if the log agent runs, else run
+   `scripts/device.sh logs --out .device/logs/check.log` in a second window.
+3. On the iPad, tap the **Hestia** icon.
+4. Leave the panel until it shows the clock alone, then tap once. Home comes
+   up; nothing else opens.
+5. Tap the round menu button at the bottom right. The column of icons opens.
+6. Tap **›** at its foot. It closes.
+7. Swipe left starting at the right edge. It opens. Swipe right on it. It closes.
+8. Drag the hours strip under the date slowly left until the date says
+   **Tomorrow**. It follows the finger.
+9. Flick the strip right, then left. It glides and stops; the list matches the
+   date.
+10. Tap a thin coloured bar. Its row lights up.
+11. Tap **↩ Today** (or **Now**). The red line shows the time now.
+12. From where you usually stand, read a lane's name, a forecast symbol and
+    the Moon under the temperature.
+13. Open **Settings › Accessibility › Motion**, turn **Reduce Motion** on,
+    return to Hestia. The clouds in the header stand still. Turn it off again.
+14. Open **Settings › Accessibility**, turn **VoiceOver** on, return to Hestia,
+    touch a name, the date arrows and a plan. Each is read by name. Turn it off.
+15. In the log, read the `first frame`, `loaded`, `stall` and `frames late` lines.

@@ -79,8 +79,8 @@ struct HouseholdTests {
                         openWeather: { display.show(.weather) }, openMoon: { display.show(.moon) },
                         fixedNow: panel.now
                     )
-                    if display.screen == .weather { WeatherWindow(weather: panel.weather) { display.show(.today) } }
-                    if display.screen == .moon { MoonWindow { display.show(.today) } }
+                    if display.screen == .weather { WeatherWindow(weather: panel.weather, fixedNow: panel.now) { display.show(.today) } }
+                    if display.screen == .moon { MoonWindow(fixedNow: panel.now) { display.show(.today) } }
                 }
             }
             .onPreferenceChange(HomeRowFrames.self) { panel.rows = $0 }
@@ -154,6 +154,9 @@ struct HouseholdTests {
         }
     }
 
+    /// As the page writes it, in the simulator's 12- or 24-hour time.
+    private static var secondShiftStarts: String { SchoolText.time(TimeOfDay(hour: 13, minute: 30)) }
+
     private static func text(_ key: String.LocalizationValue) -> String {
         String(localized: key, bundle: .app, locale: .app)
     }
@@ -213,7 +216,7 @@ struct HouseholdTests {
             }
             // Friday's card holds Monday, the other shift.
             #expect(page.says("Astronomy") == false)
-            #expect(page.says("13:30"), "\(page.said)")
+            #expect(page.says(Self.secondShiftStarts), "\(page.said)")
 
             // One tap: her day. The shared calendar is Everyone's only.
             panel.display.reading.tap(House.mila.id, in: House.family)
@@ -233,7 +236,7 @@ struct HouseholdTests {
             panel.display.reading.step(3, now: panel.now, calendar: House.calendar)
             try await Self.settle { page.says("Football") }
             #expect(page.says("Football"))
-            #expect(page.says("13:30"))
+            #expect(page.says(Self.secondShiftStarts))
             #expect(!page.says("Dentist"))
 
             panel.display.reading.returnToToday()
@@ -280,6 +283,11 @@ struct HouseholdTests {
                 try await Self.settle { page.says(Self.text("Close")) }
                 #expect(page.says(Self.text("Close")), "\(screen)")
                 #expect(page.unnamedButtons.isEmpty, "\(screen)")
+                if screen == .weather {
+                    // The household's forecast, not the window with none.
+                    #expect(page.said.contains { $0.localizedCaseInsensitiveContains(Self.text("Next days")) }, "\(page.said)")
+                    #expect(!page.says(Self.text("No weather yet.")))
+                }
                 panel.display.show(.today)
                 try await Self.settle { !page.says(Self.text("Close")) }
                 #expect(!page.says(Self.text("Close")), "\(screen)")
@@ -287,6 +295,21 @@ struct HouseholdTests {
             panel.display.show(.moon)
             await panel.advance(minutes: 60)
             #expect(panel.display.screen == .today)
+        }
+    }
+
+    /// The forecast ends after seven hours: today's later columns say there is
+    /// none, and Monday's all do.
+    @Test func hoursPastTheForecastSayThereIsNone() async throws {
+        try await Self.show { panel, page in
+            /// The compact forecast, read as one line.
+            @MainActor func strip() -> String { page.said.first { $0.contains(ForecastText.unavailable) } ?? "" }
+            panel.display.toggleScale()
+            try await Self.settle { !strip().isEmpty }
+            #expect(strip().contains("°"), "\(page.said)")
+            panel.display.reading.step(3, now: panel.now, calendar: House.calendar)
+            try await Self.settle { !strip().isEmpty && !strip().contains("°") }
+            #expect(!strip().isEmpty && !strip().contains("°"), "\(page.said)")
         }
     }
 
@@ -309,11 +332,9 @@ struct HouseholdTests {
             }
             #expect(page.unnamedButtons.isEmpty, "\(page.unnamedButtons)")
             #expect(page.says(Self.text("Everyone")))
-            if railOpen {
-                #expect(page.says(Self.text("Time scale")))
-            } else {
-                #expect(page.says(Self.text("Menu")))
-            }
+            // Only the rail has Hide menu, only the shut page the button.
+            #expect(page.said.contains(Self.text("Hide menu")) == railOpen, "\(page.said)")
+            #expect(page.said.contains(Self.text("Menu")) == !railOpen)
         }
     }
 }
