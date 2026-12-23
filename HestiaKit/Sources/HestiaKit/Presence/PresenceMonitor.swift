@@ -42,6 +42,7 @@ public final class PresenceMonitor {
         didSet {
             // Here, not at the next round: it may lock again before that.
             if displayState.isUnlocked {
+                interruptions += 1
                 policy.suspend()
                 setLooking(false)
             }
@@ -52,7 +53,10 @@ public final class PresenceMonitor {
     /// Hestia is back in front.
     public var isPaused = false {
         didSet {
-            if isPaused { turnOff() }
+            if isPaused {
+                interruptions += 1
+                turnOff()
+            }
         }
     }
     public var settings: PresenceSettings {
@@ -70,6 +74,9 @@ public final class PresenceMonitor {
     private let sampled: (PresenceSample) -> Void
     private let looking: (Bool) -> Void
     private var isLooking = false
+    /// Unlocks and pauses so far: a frame asked for before the latest one
+    /// shows the room as it was, and counts for nothing.
+    private var interruptions = 0
 
     public init(
         camera: any PresenceCamera,
@@ -109,6 +116,7 @@ public final class PresenceMonitor {
         }
         setLooking(true)
         let started = now()
+        let before = interruptions
         let observation = await observe()
         let takenAt = now()
         // The display state or settings may have changed while the camera ran.
@@ -116,6 +124,8 @@ public final class PresenceMonitor {
             turnOff()
             return Self.idleCheck
         }
+        // Locked or in front again already: look afresh.
+        guard interruptions == before else { return Self.idleCheck }
         let decision = observation.map { policy.record($0, from: started, to: takenAt) } ?? .unchanged
         sampled(PresenceSample(
             observation: observation, decision: decision,
@@ -129,9 +139,13 @@ public final class PresenceMonitor {
     /// any other reason, nobody is seen until it runs again.
     private func turnOff() {
         setLooking(false)
-        if isPaused || !displayState.isUnlocked || !policy.settings.enabled {
-            apply(policy.stop())
-        }
+        guard displayState.isUnlocked else { return apply(policy.stop()) }
+        // Whatever else turns it off meanwhile, it stays suspended: the next
+        // lock hears of the room. A person it had said is taken back when
+        // the camera may not be used.
+        let said = policy.personSeen
+        policy.suspend()
+        if said, isPaused || !policy.settings.enabled { report(false) }
     }
 
     private func setLooking(_ on: Bool) {
