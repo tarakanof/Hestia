@@ -299,7 +299,9 @@ struct HomeDayList<Lead: View>: View {
                         .id(Self.top)
                         .padding(.bottom, 24)
                     }
-                    .onChange(of: restored) { _ in withAnimation { reader.scrollTo(Self.top, anchor: .top) } }
+                    .onChange(of: restored) { _ in
+                        withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.top, anchor: .top) }
+                    }
                     .onChange(of: target) { target in
                         guard let target else { return }
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { reader.scrollTo(target, anchor: Self.sight) }

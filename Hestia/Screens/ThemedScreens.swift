@@ -61,13 +61,15 @@ struct ThemedGlance: View {
     /// Home Assistant's messages, newest first, on Frame's Home (#90).
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
+    /// The instant drawn instead of the clock's, for tests with a fixed day.
+    var fixedNow: Date?
 
     var body: some View {
         GlanceScreen(
             theme: theme, calendar: calendar, weather: weather, family: family, people: people, toDo: toDo,
             countdowns: countdowns, reading: reading, showsScale: showsScale, scaleMoves: scaleMoves,
             openWeather: openWeather, openMoon: openMoon, openMember: openMember,
-            messages: messages, dismissMessage: dismissMessage
+            messages: messages, dismissMessage: dismissMessage, fixedNow: fixedNow
         )
         .liveAnimation(calendar.events)
     }

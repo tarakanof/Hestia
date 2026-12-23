@@ -55,7 +55,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   compact forecast of the day shown; then the agenda card, headed by whose
   plans they are (**reading context**): what is left of today, tomorrow and the days
   after with events. Another day shows alone and whole, what is over included.
-  Each row has the
+  At 1024 × 768 seven ordinary rows show whole, also
+  under the school line and a three-member family's lanes. Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and, where it fits, the place. The event on now or next
   today is lit and says how soon ("In 2 h", "Now, 20 min left"), others on now

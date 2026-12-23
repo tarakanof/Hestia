@@ -235,17 +235,19 @@ struct HomeScaleTests {
             @MainActor func said() -> [String] {
                 AccessibilityTree.elements(in: view).flatMap { [$0.accessibilityLabel, $0.accessibilityValue].compactMap { $0 } }
             }
+            let nothing = String(localized: "Nothing later this day", bundle: .app, locale: .app)
+            let unread = String(localized: "Not loaded yet", bundle: .app, locale: .app)
             page.reading.scrub(to: on(11, 21), calendar: utc)
-            try await Self.settle { said().contains { $0.contains("Nothing later this day") } }
+            try await Self.settle { said().contains { $0.contains(nothing) } }
             // The list's line, and the scale's value after the day and time.
-            #expect(said().contains("Nothing later this day"))
-            #expect(said().contains { $0.hasSuffix(", Nothing later this day") })
+            #expect(said().contains(nothing))
+            #expect(said().contains { $0.hasSuffix(", \(nothing)") })
 
             page.coverage = ScheduleCoverage(parts: [.init(name: "", standing: .checking)])
-            try await Self.settle { !said().contains { $0.contains("Nothing later this day") } }
-            #expect(!said().contains { $0.contains("Nothing later this day") })
-            #expect(said().contains("Not loaded yet"))
-            #expect(said().contains { $0.hasSuffix(", Not loaded yet") })
+            try await Self.settle { !said().contains { $0.contains(nothing) } }
+            #expect(!said().contains { $0.contains(nothing) })
+            #expect(said().contains(unread))
+            #expect(said().contains { $0.hasSuffix(", \(unread)") })
         }
     }
 

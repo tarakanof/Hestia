@@ -3,6 +3,25 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home end to end (#118)
+
+- Summary: a made-up household (`FakeHousehold`) drives Frame's Home and rail
+  over the real models on fixed dates (`HouseholdTests`); `GlanceScreen` takes
+  a `fixedNow` for it. Found and fixed: with the school line and four lanes the
+  seventh agenda row was 3 pt short at 1024 × 768; the agenda's scroll back on
+  Now ignored Reduce Motion; `aDayNotReadYetIsNotSaidToBeOver` failed in
+  Russian.
+- Files changed: `Hestia/Screens/GlanceScreen.swift`, `ThemedScreens.swift`,
+  `HomeParts.swift`; tests `FakeHousehold`, `HouseholdTests` (new),
+  `HomeScaleTests`; `docs/testing/regression-checklist.md`, `CONTEXT.md`.
+- Tests run: `./scripts/check.sh`; RU and EN pictures of the household at
+  1024 × 768 and 1194 × 834, menu shut and open.
+- Risks: the wall-iPad check (below) is still to do; `HouseholdTests` draws a
+  Friday in September 2026 in the simulator's time zone.
+- Next action: the wall-iPad check; its evidence goes in #118's PR.
+- Follow-ups: #132 (older text tests fail in Russian).
+- Docs updated: `CONTEXT.md` (Home), regression checklist, this file.
+
 ## Household lanes on the time scale (#113)
 
 - Summary: under Everyone, Frame Home's scale has a named lane per family

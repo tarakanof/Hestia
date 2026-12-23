@@ -30,34 +30,37 @@ struct GlanceScreen: View {
     var dismissMessage: (UUID) -> Void = { _ in }
     /// Whose request for another day's events it is (`CalendarModel.browse`).
     @State private var screenID = UUID()
+    /// The instant drawn instead of the clock's, for tests with a fixed day.
+    var fixedNow: Date?
 
     var body: some View {
         TimelineView(.everyMinute) { context in
+            let now = fixedNow ?? context.date
             let picked = theme == .frame ? reading.wrappedValue.filter.member : nil
             // Another day than today, or another hour, on its own.
-            let browsed = browsedDay(now: context.date)
+            let browsed = browsedDay(now: now)
             // The lessons join here, on the way to the screen: the calendar
             // model, and what it keeps, never has them.
             let days = HomeLayout.days(
                 calendar.events, family: family, member: picked, theme: theme, browsed: browsed,
-                count: CalendarModel.dayCount, now: context.date, calendar: calendar.calendar
+                count: CalendarModel.dayCount, now: now, calendar: calendar.calendar
             )
             let shownDays = theme == .frame ? days.count : 2
             let coverage = coverage(
-                of: Agenda.range(now: browsed ?? context.date, count: shownDays, calendar: calendar.calendar),
-                for: picked, now: context.date
+                of: Agenda.range(now: browsed ?? now, count: shownDays, calendar: calendar.calendar),
+                for: picked, now: now
             )
-            let report = weather.shown(at: context.date)
-            let age = weather.age(at: context.date)
+            let report = weather.shown(at: now)
+            let age = weather.age(at: now)
             let members = family.tiles(
-                people: people.rows(for: family, at: context.date),
+                people: people.rows(for: family, at: now),
                 chores: toDo.liveItems(in:)
             )
             Group {
                 switch theme {
                 case .frame:
                     GlanceContent(
-                        now: context.date, access: calendar.access, coverage: coverage, days: days,
+                        now: now, access: calendar.access, coverage: coverage, days: days,
                         calendar: calendar.calendar,
                         weather: report, weatherAge: age, family: family, members: members,
                         countdowns: countdowns, filter: picked, chores: chores(of: picked),
@@ -67,33 +70,33 @@ struct GlanceScreen: View {
                         },
                         openMember: openMember,
                         step: { count in
-                            change { $0.stepHome(count, now: context.date, calendar: calendar.calendar) }
+                            change { $0.stepHome(count, now: now, calendar: calendar.calendar) }
                         },
                         returnToToday: { change { $0.returnToToday() } },
                         showsSchoolWeek: reading.wrappedValue.showsSchoolWeek,
                         openDay: { day in
-                            change { $0.open(day, now: context.date, calendar: calendar.calendar) }
+                            change { $0.open(day, now: now, calendar: calendar.calendar) }
                         },
-                        timeline: timeline(around: browsed ?? context.date, for: picked, now: context.date),
+                        timeline: timeline(around: browsed ?? now, for: picked, now: now),
                         moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
                         scaleMoves: scaleMoves,
                         scrub: { instant in
-                            move(now: context.date) { $0.scrub(to: instant, calendar: calendar.calendar) }
+                            move(now: now) { $0.scrub(to: instant, calendar: calendar.calendar) }
                         },
                         choose: { event, instant in
-                            move(now: context.date) { $0.select(event, at: instant, calendar: calendar.calendar) }
+                            move(now: now) { $0.select(event, at: instant, calendar: calendar.calendar) }
                         },
                         messages: messages, dismissMessage: dismissMessage
                     )
                 case .paper:
                     PaperGlance(
-                        now: context.date, access: calendar.access, coverage: coverage, days: days,
+                        now: now, access: calendar.access, coverage: coverage, days: days,
                         calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
                         countdowns: countdowns, openWeather: openWeather, openMember: openMember
                     )
                 case .dial:
                     DialGlance(
-                        now: context.date, access: calendar.access, coverage: coverage, days: days,
+                        now: now, access: calendar.access, coverage: coverage, days: days,
                         calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
                         countdowns: countdowns, openWeather: openWeather, openMember: openMember
                     )
@@ -104,7 +107,7 @@ struct GlanceScreen: View {
             // each one dragged across would start its own read.
             .task(id: Browse(
                 weeks: browsed.map { HomeTimeline.loaded(around: $0, calendar: calendar.calendar) },
-                today: calendar.calendar.startOfDay(for: context.date)
+                today: calendar.calendar.startOfDay(for: now)
             )) {
                 await calendar.browse(
                     browsed.map { HomeTimeline.loaded(around: $0, calendar: calendar.calendar) }, by: screenID
@@ -420,8 +423,9 @@ struct GlanceContent: View {
     @ViewBuilder private func agendaLead(_ school: HomeSchool) -> some View {
         HomeWhose(member: family.member(filter), hasMembers: !members.isEmpty)
         if !school.today.isEmpty {
+            // Tight: seven rows fit under it and the household's lanes (#118).
             SchoolSummary(students: school.today, named: filter == nil)
-                .padding(.vertical, 5)
+                .padding(.vertical, 2)
         }
         // Lessons are there with the calendars off: a line says so over them.
         if access == .denied, HomeLayout.isFree(days) {
