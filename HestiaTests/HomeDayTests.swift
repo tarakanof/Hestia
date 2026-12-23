@@ -117,7 +117,7 @@ struct ReadingSessionTests {
         let clock = Clock(), model = model(clock)
         for screen in [PanelScreen.calendar, .dashboard] {
             model.show(.today)
-            model.reading.toggleSchoolWeek(in: FamilySample.school())
+            model.reading.openSchoolWeek(in: FamilySample.school())
             model.show(.weather)
             model.show(.today)
             #expect(model.reading.showsSchoolWeek)
@@ -125,6 +125,58 @@ struct ReadingSessionTests {
             model.show(screen)
             #expect(!model.reading.showsSchoolWeek)
         }
+    }
+
+    /// The rail's school week: Home's week from any screen, then the day again.
+    @Test func theRailOpensTheSchoolWeekFromAnywhereAndClosesIt() {
+        let family = FamilySample.school()
+        for from in PanelScreen.allCases {
+            let clock = Clock(), model = model(clock)
+            model.show(from)
+            model.reading.step(2, now: clock.now, calendar: utc)
+            let day = model.reading.day(now: clock.now, calendar: utc)
+
+            model.toggleSchoolWeek(in: family)
+            #expect(model.screen == .today && model.schoolWeekOnScreen, "\(from.rawValue)")
+            #expect(model.reading.day(now: clock.now, calendar: utc) == day)
+
+            model.toggleSchoolWeek(in: family)
+            #expect(!model.reading.showsSchoolWeek)
+            #expect(model.reading.day(now: clock.now, calendar: utc) == day)
+        }
+    }
+
+    /// Under a member's page or the Weather window the week isn't on screen:
+    /// the action brings it back instead of closing it.
+    @Test func theRailUncoversTheSchoolWeek() {
+        let family = FamilySample.school()
+        for cover in [{ (model: DisplayModel) in model.openMember(FamilySample.mila.id) }, { $0.show(.weather) }] {
+            let model = model(Clock())
+            model.toggleSchoolWeek(in: family)
+            cover(model)
+            #expect(!model.schoolWeekOnScreen)
+
+            model.toggleSchoolWeek(in: family)
+            #expect(model.schoolWeekOnScreen)
+        }
+    }
+
+    @Test func homeOnTheRailIsTheDayAgain() {
+        let clock = Clock(), model = model(clock)
+        model.toggleSchoolWeek(in: FamilySample.school())
+        model.showPlace(.today)
+        #expect(!model.reading.showsSchoolWeek && model.screen == .today)
+    }
+
+    /// The app was away while Active ran out: the old week isn't toggled shut.
+    @Test func theSchoolWeekLongAfterActiveRanOutOpensAfresh() {
+        let clock = Clock(), model = model(clock)
+        model.toggleSchoolWeek(in: FamilySample.school())
+        model.reading.stepHome(1, now: clock.now, calendar: utc)
+        clock.now += 3600
+        model.toggleSchoolWeek(in: FamilySample.school())
+        #expect(model.schoolWeekOnScreen)
+        #expect(model.reading.isToday(now: clock.now, calendar: utc))
     }
 
     @Test func aPersonPageClosesOnTheSameReading() {
@@ -157,6 +209,21 @@ struct GlanceTargetTests {
         #expect(target(210) == .day(-1))
         #expect(target(310) == .day(1))
         #expect(target(400) == nil)
+    }
+
+    /// The menu button floats over the last card.
+    @Test func aSchoolCardOpensItsDayExceptUnderTheMenuButton() {
+        let day = CountdownDay(year: 2026, month: 9, day: 14)
+        func target(_ x: CGFloat) -> GlanceTarget? {
+            GlanceTarget.at(
+                CGPoint(x: x, y: 700), messages: [:], members: [:], days: [:],
+                school: [member: SchoolDayFrame(day: day, frame: CGRect(x: 600, y: 650, width: 400, height: 100))],
+                menu: CGRect(x: 940, y: 690, width: 48, height: 48)
+            )
+        }
+        #expect(target(700) == .schoolDay(day))
+        #expect(target(950) == .menu)
+        #expect(target(500) == nil)
     }
 }
 

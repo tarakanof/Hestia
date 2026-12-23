@@ -39,6 +39,8 @@ struct RootView: View {
     @State private var messageDoneFrames: [UUID: CGRect] = [:]
     /// Where the day arrows are on Glance (#107).
     @State private var dayStepFrames: [Int: CGRect] = [:]
+    /// Where the next school day's cards are on Glance (#109).
+    @State private var schoolDayFrames: [UUID: SchoolDayFrame] = [:]
     /// Where Frame's menu button is on Glance (#106).
     @State private var menuButtonFrame = CGRect.zero
     /// The last touch landed on a screen that was already showing, so a swipe
@@ -123,6 +125,7 @@ struct RootView: View {
         .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
         .onPreferenceChange(MessageDoneFrames.self) { messageDoneFrames = $0 }
         .onPreferenceChange(DayStepFrames.self) { dayStepFrames = $0 }
+        .onPreferenceChange(SchoolDayFrames.self) { schoolDayFrames = $0 }
         .onPreferenceChange(MenuButtonFrame.self) { menuButtonFrame = $0 }
         .background(TouchObserver { point in
             swipeMayAct = model.state == .glance || model.state == .active
@@ -130,7 +133,7 @@ struct RootView: View {
             // under it: Active replaces Glance before a button there sees it.
             let target = model.state != .glance ? nil : GlanceTarget.at(
                 point, messages: messageDoneFrames, members: memberFrames, days: dayStepFrames,
-                menu: menuButtonFrame
+                school: schoolDayFrames, menu: menuButtonFrame
             )
             model.send(.touch)
             // Awake first: only Active keeps a person or a day.
@@ -309,9 +312,9 @@ struct RootView: View {
             .frameMenuButton(shown: panelSettings.settings.theme == .frame, open: model.openMenu)
         case .active:
             RailLayout(rail: PanelRail(
-                selected: model.screen, show: model.show, openSettings: openSettings,
+                selected: model.screen, show: model.showPlace, openSettings: openSettings,
                 theme: panelSettings.settings.theme, memberPageOpen: model.member != nil,
-                close: model.closeMenu
+                actions: railActions, close: model.closeMenu
             ), menuOpen: model.menuOpen, openMenu: model.openMenu) {
                 ZStack {
                     activeScreen
@@ -340,6 +343,14 @@ struct RootView: View {
             }
         case .night: ThemedNight(theme: panelSettings.settings.theme)
         }
+    }
+
+    /// The school week, while there is a timetable in what is being read.
+    private var railActions: [RailAction] {
+        let family = panelSettings.settings.family
+        guard panelSettings.settings.theme.showsSchool,
+              HomeSchool.isAvailable(in: family, for: model.reading.filter.member) else { return [] }
+        return [.schoolWeek(isOpen: model.schoolWeekOnScreen) { model.toggleSchoolWeek(in: family) }]
     }
 
     /// What the display state shows, with any banner over it.
@@ -423,7 +434,8 @@ struct RootView: View {
 
     /// What the touch that woke Glance landed on: a message's Done takes it
     /// away (#90), Frame's name picks them (#91) and its arrow turns the day
-    /// (#107), the other themes' button opens their page.
+    /// (#107), its school card opens that day (#109), the other themes' button
+    /// opens their page.
     private func take(_ target: GlanceTarget) {
         switch target {
         case .menu: model.openMenu()
@@ -438,6 +450,9 @@ struct RootView: View {
         case .day(let step):
             model.reading.step(step, now: Date(), calendar: calendar.calendar)
             Log.display.notice("home day stepped from glance")
+        case .schoolDay(let day):
+            model.reading.open(day, now: Date(), calendar: calendar.calendar)
+            Log.display.notice("home school day opened from glance")
         }
     }
 

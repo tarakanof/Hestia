@@ -52,6 +52,47 @@ struct SchoolHomeTests {
         #expect(opened == [CountdownDay(year: 2026, month: 9, day: 14)])
     }
 
+    /// Glance finds the card by its place, one a student.
+    @Test func aCardTellsGlanceWhereItIsAndItsDay() async throws {
+        let next = try #require(Self.school().next.first)
+        let found = Rows()
+        let cards = NextSchoolDays(students: [next], named: true) { _ in }
+            .onPreferenceChange(SchoolDayFrames.self) { found.cards = $0 }
+        try await Self.hosted(cards, CGSize(width: 380, height: 300)) { _ in }
+        #expect(found.cards.keys.elementsEqual([Self.mila]))
+        #expect(found.cards[Self.mila]?.day == next.day.day)
+        #expect(found.cards[Self.mila]?.frame.isEmpty == false)
+    }
+
+    /// The rail's school week is there only when it is passed, and marked in
+    /// place of HOME while the week is on screen.
+    @Test(arguments: [nil, false, true])
+    func theRailMarksTheSchoolWeek(isOpen: Bool?) async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        var taps = 0
+        let rail = PanelRail(
+            selected: .today, show: { _ in }, openSettings: {},
+            actions: isOpen.map { [.schoolWeek(isOpen: $0) { taps += 1 }] } ?? []
+        )
+        try await Self.hosted(rail, CGSize(width: 64, height: 768)) { view in
+            let elements = AccessibilityTree.elements(in: view)
+            func item(_ key: String.LocalizationValue) -> NSObject? {
+                let label = String(localized: key, bundle: .app, locale: .app)
+                return elements.first { $0.accessibilityLabel == label }
+            }
+            #expect(try #require(item("HOME")).accessibilityTraits.contains(.selected) == (isOpen != true))
+            guard let isOpen else {
+                #expect(item("School week") == nil)
+                return
+            }
+            let week = try #require(item("School week"))
+            #expect(week.accessibilityTraits.contains(.selected) == isOpen)
+            #expect(week.accessibilityActivate())
+            #expect(taps == 1)
+        }
+    }
+
     @Test func everyWeekdayReadsItsLessonsAndOpens() async throws {
         let tree = try AccessibilityTree()
         defer { tree.close() }
@@ -125,6 +166,7 @@ struct SchoolHomeTests {
 
 private final class Rows {
     var ids: Set<String> = []
+    var cards: [UUID: SchoolDayFrame] = [:]
 }
 
 private struct NoToDoLists: HAToDoLink {

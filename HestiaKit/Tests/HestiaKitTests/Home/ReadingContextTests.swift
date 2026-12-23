@@ -222,7 +222,7 @@ struct SchoolWeekReadingTests {
 
     @Test func theArrowsMoveAWeekAndKeepTheWeekday() {
         var reading = ReadingContext()
-        reading.toggleSchoolWeek(in: atSchool())
+        reading.openSchoolWeek(in: atSchool())
 
         reading.stepHome(1, now: friday, calendar: gmt)
         #expect(reading.showsSchoolWeek)
@@ -230,14 +230,14 @@ struct SchoolWeekReadingTests {
         reading.stepHome(-2, now: friday, calendar: gmt)
         #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 4))
 
-        reading.toggleSchoolWeek(in: atSchool())
+        reading.closeSchoolWeek()
         reading.stepHome(1, now: friday, calendar: gmt)
         #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 5))
     }
 
     @Test func aWeekdayTodayAndTheEndOfActiveCloseIt() {
         var week = ReadingContext()
-        week.toggleSchoolWeek(in: atSchool())
+        week.openSchoolWeek(in: atSchool())
 
         var reading = week
         reading.open(CountdownDay(year: 2026, month: 9, day: 14), now: friday, calendar: gmt)
@@ -258,7 +258,7 @@ struct SchoolWeekReadingTests {
     private func openWeek(of member: UUID? = nil) -> ReadingContext {
         var reading = ReadingContext()
         if member != nil { reading.tap(member, in: atSchool()) }
-        reading.toggleSchoolWeek(in: atSchool())
+        reading.openSchoolWeek(in: atSchool())
         return reading
     }
 
@@ -292,11 +292,11 @@ struct SchoolWeekReadingTests {
 
     @Test func itNeverOpensWithoutATimetable() {
         var reading = ReadingContext()
-        reading.toggleSchoolWeek(in: home)
+        reading.openSchoolWeek(in: home)
         #expect(reading == ReadingContext())
 
         reading.tap(ben.id, in: atSchool())
-        reading.toggleSchoolWeek(in: atSchool())
+        reading.openSchoolWeek(in: atSchool())
         #expect(!reading.showsSchoolWeek)
     }
 }

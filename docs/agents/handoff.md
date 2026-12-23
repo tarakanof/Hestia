@@ -13,12 +13,14 @@
   way to the screen, so no calendar, kept file or HA call has them.
   `Family.schoolCoverage` joins the calendars' coverage. `HomeSchool` holds the
   day's shift and times, each student's next school day (a card on the side; a
-  tap opens it) and the school week (a table in place of the day).
+  tap opens it, on Glance too) and the school week (a table in place of the
+  day), which the rail's action opens (`DisplayModel.toggleSchoolWeek`).
 - Files changed: `HestiaKit/…/Family/SchoolAgenda.swift` (new),
   `SchoolTimetable.swift`, `Family.swift`, `ReadingContext.swift`,
   `CalendarEvent.swift`, `Theme.swift`; `Hestia/Screens/SchoolHome.swift` (new),
   `GlanceScreen.swift`, `HomeParts.swift`, `HomeDay.swift`, `FamilyViews.swift`,
-  `SchoolSettings.swift` (`SchoolText` shared), `Localizable.xcstrings`; tests
+  `SchoolSettings.swift` (`SchoolText` shared), `PanelRail.swift`,
+  `RootView.swift`, `DisplayModel.swift`, `Localizable.xcstrings`; tests
   `SchoolAgendaTests`, `SchoolHomeTests`, `AccessibilityTree` (new),
   `ReadingContextTests`, `ThemeSnapshotTests` (`*-school-*`).
 - Tests run: `./scripts/check.sh`; RU and EN snapshots at 1024 × 768 and
@@ -51,10 +53,10 @@
   the page and Settings' PIN from the rail.
 - Risks: not seen on the wall iPad (iPadOS 16): the edge swipe, VoiceOver and
   Reduce Motion.
-- For #109 and the time scale: give `PanelRail(actions:)` a `RailAction` only
+- For the time scale: give `PanelRail(actions:)` a `RailAction` only
   while there is something to show. A card that can sit at the bottom right
   reads `\.cardFoot` (Home sets it on its last side card).
-- Next action: #109, then the rest of #104.
+- Next action: the rest of #104.
 - Follow-ups: #118's wall-iPad checks cover the rail.
 - Docs updated: `CONTEXT.md` (Rail, Screen), device testing, this file.
 

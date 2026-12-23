@@ -125,16 +125,18 @@ enum GlanceTarget: Equatable {
     case message(UUID)
     case member(UUID)
     case day(Int)
+    case schoolDay(CountdownDay)
     case menu
 
     static func at(
         _ point: CGPoint, messages: [UUID: CGRect], members: [UUID: CGRect], days: [Int: CGRect],
-        menu: CGRect = .zero
+        school: [UUID: SchoolDayFrame] = [:], menu: CGRect = .zero
     ) -> GlanceTarget? {
         // It floats over the page, so it comes first.
         if menu.contains(point) { return .menu }
         if let message = MessageDoneFrames.message(at: point, in: messages) { return .message(message) }
         if let member = MemberFrames.member(at: point, in: members) { return .member(member) }
-        return days.first { $0.value.contains(point) }.map { .day($0.key) }
+        if let step = days.first(where: { $0.value.contains(point) }) { return .day(step.key) }
+        return school.values.first { $0.frame.contains(point) }.map { .schoolDay($0.day) }
     }
 }

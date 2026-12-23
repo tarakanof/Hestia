@@ -40,6 +40,8 @@ struct SchoolSummary: View {
 /// The next school day to pack for: its date, shift, times and every subject
 /// in order. The whole card opens that day.
 struct NextSchoolDayCard: View {
+    /// The menu button may float over the card's lower corner (#106).
+    @Environment(\.menuButtonShown) private var menuButtonShown
     let student: StudentDay
     /// Everyone's view says whose it is.
     let named: Bool
@@ -64,16 +66,19 @@ struct NextSchoolDayCard: View {
                     .font(Frame.heading(20))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(verbatim: student.day.summary)
-                    .font(Frame.text(14, weight: .semibold))
-                    .foregroundColor(Frame.teal)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(verbatim: student.day.lessons.map(\.subject).joined(separator: " · "))
-                    .font(Frame.text(15, weight: .medium))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    Text(verbatim: student.day.summary)
+                        .font(Frame.text(14, weight: .semibold))
+                        .foregroundColor(Frame.teal)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(verbatim: student.day.lessons.map(\.subject).joined(separator: " · "))
+                        .font(Frame.text(15, weight: .medium))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.trailing, menuButtonShown ? FrameMenuButton.clearance - 14 : 0)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -82,6 +87,13 @@ struct NextSchoolDayCard: View {
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+        // On Glance `RootView` opens it for the touch that wakes the panel.
+        .background(GeometryReader { box in
+            Color.clear.preference(
+                key: SchoolDayFrames.self,
+                value: [student.id: SchoolDayFrame(day: student.day.day, frame: box.frame(in: .global))]
+            )
+        })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
         .accessibilityHint(Text("Shows this day."))
@@ -94,6 +106,31 @@ struct NextSchoolDayCard: View {
     private var spoken: String {
         ([named ? student.member.name : nil, title, SchoolText.heading(student.day.day), student.day.summary]
             .compactMap { $0 } + student.day.lessons.map(\.subject)).joined(separator: ", ")
+    }
+}
+
+/// A next school day's card, for a touch on Glance.
+struct SchoolDayFrame: Equatable {
+    let day: CountdownDay
+    let frame: CGRect
+}
+
+/// Where the cards are, by student.
+struct SchoolDayFrames: PreferenceKey {
+    static let defaultValue: [UUID: SchoolDayFrame] = [:]
+
+    static func reduce(value: inout [UUID: SchoolDayFrame], nextValue: () -> [UUID: SchoolDayFrame]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+extension RailAction {
+    /// The school week, marked while it is on screen.
+    static func schoolWeek(isOpen: Bool, toggle: @escaping () -> Void) -> RailAction {
+        RailAction(
+            id: "school-week", title: "School week", symbol: "book",
+            hint: isOpen ? "Shows Home" : "Shows the week's lessons", selected: isOpen, perform: toggle
+        )
     }
 }
 
@@ -126,6 +163,7 @@ struct NextSchoolDays: View {
 /// The school week in place of the day: a table a student, with the lessons'
 /// times on the left. A weekday, wherever it is touched, opens that day.
 struct SchoolWeekView: View {
+    @Environment(\.menuButtonShown) private var menuButtonShown
     let weeks: [StudentWeek]
     let named: Bool
     /// The day being read, lit.
@@ -138,6 +176,8 @@ struct SchoolWeekView: View {
                 ForEach(weeks) { table($0) }
             }
             .padding(.vertical, 12)
+            // The last rows scroll clear of the menu button.
+            .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance : 0)
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

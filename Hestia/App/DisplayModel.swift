@@ -25,7 +25,7 @@ final class DisplayModel: ObservableObject {
     @Published private(set) var screen: PanelScreen = .today {
         didSet {
             // The Weather window is over Home, which stays as it was.
-            if screen.railItem != .today, reading.showsSchoolWeek { reading.leaveHome() }
+            if screen.railItem != .today, reading.showsSchoolWeek { reading.closeSchoolWeek() }
         }
     }
     /// The family member whose page is open over Home (#78): opened by one
@@ -152,6 +152,26 @@ final class DisplayModel: ObservableObject {
             self.screen = screen
             Log.display.notice("screen \(screen.rawValue, privacy: .public)")
         }
+    }
+
+    /// A place on the rail: HOME is the day, so it ends the school week. The
+    /// Weather window's × goes through `show` and leaves it.
+    func showPlace(_ screen: PanelScreen) {
+        show(screen)
+        if screen == .today, reading.showsSchoolWeek { reading.closeSchoolWeek() }
+    }
+
+    /// The school week is what is on screen: no member's page or Weather over it.
+    var schoolWeekOnScreen: Bool { reading.showsSchoolWeek && screen == .today && member == nil }
+
+    /// The rail's school week: Home's week from any screen, or the day again
+    /// when the week is on screen.
+    func toggleSchoolWeek(in family: Family) {
+        send(.touch)
+        let closes = schoolWeekOnScreen
+        show(.today)
+        if closes { reading.closeSchoolWeek() } else { reading.openSchoolWeek(in: family) }
+        Log.display.notice("school week \(self.reading.showsSchoolWeek ? "opened" : "closed", privacy: .public)")
     }
 
     /// One tap on a member's button on Home: that is a touch, and opens their

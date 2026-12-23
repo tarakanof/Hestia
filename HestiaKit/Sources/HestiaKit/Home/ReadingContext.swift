@@ -60,14 +60,15 @@ public struct ReadingContext: Equatable, Sendable {
         settleSchoolWeek(in: family)
     }
 
-    /// The school week action: opens the week, or closes it.
-    public mutating func toggleSchoolWeek(in family: Family) {
-        showsSchoolWeek.toggle()
+    /// The rail's school week, holding the day being read.
+    public mutating func openSchoolWeek(in family: Family) {
+        showsSchoolWeek = true
         settleSchoolWeek(in: family)
     }
 
-    /// Calendar or the house in place of Home: it is a day again on return.
-    public mutating func leaveHome() {
+    /// Home shows the day again: the rail's action once more, HOME, or the
+    /// Calendar or the house in place of Home.
+    public mutating func closeSchoolWeek() {
         showsSchoolWeek = false
     }
 

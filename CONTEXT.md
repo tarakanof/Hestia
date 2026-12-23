@@ -110,8 +110,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Rail**: the navigation column of Active. **Frame**'s (#106) is icons only,
   about 6 % of the width, down the **right** edge and shut when Active starts:
   HOME (Today), CALENDAR, HOUSE (House), then SETUP (Settings) and Hide (›) at
-  the foot. Later items (`RailAction`: time scale, school week) show only when
-  there is something behind them. A round **menu button** at the bottom right
+  the foot. Later items (`RailAction`: the **school week**, the time scale) show
+  only when there is something behind them, and are marked in place of HOME
+  while what they open is on screen. A round **menu button** at the bottom right
   opens it, on Glance too (that touch wakes the panel and opens it), as does a
   swipe inward from the rightmost 16 pt (`RailSwipe`; a mostly vertical drag is
   a scroll). Hide or a swipe outward on the rail shuts it. It stays open across
@@ -288,13 +289,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   side column, one per student in view: the first day after the one shown with
   lessons, up to two weeks on (weekends and blank days are skipped, the shift
   may change), with its date, shift, times and every subject in order. A tap
-  opens that day.
+  opens that day; on Glance the waking touch does (`GlanceTarget`).
 - **School week** (#109): Monday to Friday in place of Home's day, a table a
-  student with the lessons' times. The date row's arrows move it by a week, so
-  the shift changes; a weekday opens that day. Today closes
-  it, and so do the Calendar, the house and a person or family without a
-  timetable: `ReadingContext.showsSchoolWeek`, which only its own methods set. None of the school parts show without a
-  timetable that is on and has a lesson.
+  student with the lessons' times. The rail's action opens it from any screen
+  and closes it again. The date row's arrows move it by a week, so the shift
+  changes; a weekday opens that day. Today and HOME close it, and so do the
+  Calendar, the house and a person or family without a timetable:
+  `ReadingContext.showsSchoolWeek`, which only its own methods set. None of
+  the school parts show without a timetable that is on and has a lesson.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. In Paper and Dial they stay on the Calendar,
   faded, while a member's chip is on; in Frame they show under Everyone only

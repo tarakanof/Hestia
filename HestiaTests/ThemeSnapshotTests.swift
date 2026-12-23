@@ -140,11 +140,12 @@ struct ThemeSnapshotTests {
 
     /// An Active screen as `RootView` lays it out.
     private static func rail(
-        _ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame, open: Bool = false
+        _ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame, open: Bool = false,
+        actions: [RailAction] = []
     ) -> AnyView {
         AnyView(RailLayout(
-            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme),
-            menuOpen: open
+            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme, actions: actions),
+            menuOpen: open || !actions.isEmpty
         ) { screen })
     }
 
@@ -255,7 +256,8 @@ struct ThemeSnapshotTests {
         "rail-frame-school-calendars-off", "rail-frame-school-offline", "rail-frame-school-full-side",
         "rail-frame-school-two-students", "rail-frame-school-long", "rail-frame-school-week", "frame-school-week-wide",
         "rail-frame-school-week-next", "rail-frame-school-week-everyone", "rail-frame-school-week-long",
-        "rail-frame-school-person-big", "rail-frame-school-person",
+        "rail-frame-school-person-big", "rail-frame-school-person", "rail-frame-open-school-day",
+        "rail-frame-open-school-week",
     ]
 
     private static var schoolScreens: [(String, AnyView)] {
@@ -287,6 +289,12 @@ struct ThemeSnapshotTests {
             ("rail-frame-school-week-long", rail(.today, school(week: true, family: longSchool))),
             ("rail-frame-school-person-big", rail(.today, schoolPage(mila))),
             ("rail-frame-school-person", rail(.today, schoolPage(FamilySample.dad))),
+            ("rail-frame-open-school-day", rail(
+                .today, school(countdowns: holiday), actions: [.schoolWeek(isOpen: false) {}]
+            )),
+            ("rail-frame-open-school-week", rail(
+                .today, school(mila, week: true), actions: [.schoolWeek(isOpen: true) {}]
+            )),
         ]
     }
 
