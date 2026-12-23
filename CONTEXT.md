@@ -63,7 +63,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Only later days show their date. Beside the agenda, about 60:40, a column
   with **Countdown** (the nearest countdown still to come, a tap shows the
   next), Home Assistant's messages (each until **Done**; those that don't fit
-  are counted) or a picked child's chores; with none of them the agenda takes
+  are counted) or a picked child's chores, and the **next school day** at the
+  foot; with none of them the agenda takes
   the whole width.
   In Paper's and Dial's Home, the **family strip** (#78) runs along the foot:
   one slim button (64 pt) per family member, linked to a Home Assistant person
@@ -109,8 +110,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Rail**: the navigation column of Active. **Frame**'s (#106) is icons only,
   about 6 % of the width, down the **right** edge and shut when Active starts:
   HOME (Today), CALENDAR, HOUSE (House), then SETUP (Settings) and Hide (›) at
-  the foot. Later items (`RailAction`: time scale, school week) show only when
-  there is something behind them. A round **menu button** at the bottom right
+  the foot. Later items (`RailAction`: the **school week**, the time scale) show
+  only when there is something behind them, and are marked in place of HOME
+  while what they open is on screen. A round **menu button** at the bottom right
   opens it, on Glance too (that touch wakes the panel and opens it), as does a
   swipe inward from the rightmost 16 pt (`RailSwipe`; a mostly vertical drag is
   a scroll). Hide or a swipe outward on the rail shuts it. It stays open across
@@ -215,7 +217,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   today" show only when every calendar the screen shows is confirmed; otherwise
   the screen names whose plans are missing or from when they are. A name filter
   and a person page count only the calendars they show. Plans known apart from
-  the calendars (the school timetable, #109) join as their own part.
+  the calendars (the school timetable) join as their own part and never vouch
+  for a calendar.
 - **To-do list**: a Home Assistant `todo` entity, followed live over the HA
   link. Anyone at the panel can tick an item done or open it again
   (`todo.update_item`): the tick shows at once and is rolled back if HA
@@ -237,7 +240,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Frame's, opens their
   **person page**: today and the next days from their calendars, and their
   to-do list, tickable. Big & simple shows two days, only their own events
-  and nothing already over, in larger type, under a first card with what is
+  and nothing already over (their lessons too, in Frame), in larger type, under a first card with what is
   on now or next in words a child reads ("in 2 hours", "tomorrow at 19:00";
   `ChildWhen` in HestiaKit).
   On big & simple the to-do list is **chores**: a progress bar (done ÷ all
@@ -267,7 +270,33 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   run backwards) is refused and the saved one stays. Turned off, it is kept
   but not used. Weekends have no lessons; school holidays aren't known.
   Lessons are never logged and never leave the iPad. `SchoolTimetable` in
-  HestiaKit; nothing outside Settings shows it yet (#109).
+  HestiaKit.
+- **Lesson** (#109): a timetable's row on a dated day, shown in Frame only, on
+  Home and the person page (the Calendar holds the calendars' events alone). It
+  joins the events on the way to the screen as a `CalendarEvent` with a
+  `SchoolMark`, so it is never in `CalendarModel`, the kept file, Home
+  Assistant or EventKit. Its ID is the student, the date and the row: both
+  halves of a double lesson are their own. A row has a book in the student's
+  disc and "Lesson 3" ("Mila · Lesson 3" under Everyone; the big & simple
+  person page shows the book alone and only speaks it); the number is its
+  place in the shift, so a day may start with lesson 2. Home's day has its
+  lessons one by one, among the appointments; the days listed after it have one
+  **School** row a student, first bell to last. Over them, a line says the
+  day's shift and times. Lessons need no calendar: with the calendars off or
+  unread they stay, under the coverage line, and a student without a calendar
+  has a day that can be called free.
+- **Next school day** (#109, `HomeSchool`): the card at the foot of Frame Home's
+  side column, one per student in view: the first day after the one shown with
+  lessons, up to two weeks on (weekends and blank days are skipped, the shift
+  may change), with its date, shift, times and every subject in order. A tap
+  opens that day; on Glance the waking touch does (`GlanceTarget`).
+- **School week** (#109): Monday to Friday in place of Home's day, a table a
+  student with the lessons' times. The rail's action opens it from any screen
+  and closes it again. The date row's arrows move it by a week, so the shift
+  changes; a weekday opens that day. Today and HOME close it, and so do the
+  Calendar, the house and a person or family without a timetable:
+  `ReadingContext.showsSchoolWeek`, which only its own methods set. None of
+  the school parts show without a timetable that is on and has a lesson.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. In Paper and Dial they stay on the Calendar,
   faded, while a member's chip is on; in Frame they show under Everyone only

@@ -28,18 +28,19 @@ struct GlanceScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let picked = theme == .frame ? reading.wrappedValue.filter.member : nil
-            let events = family.events(calendar.events, for: picked, shared: theme.sharedInPersonalView)
             // Another day than today, on its own.
             let browsed = browsedDay(now: context.date)
-            let days = Agenda.days(
-                events, from: browsed ?? context.date, count: browsed == nil ? CalendarModel.dayCount : 1,
-                now: context.date, calendar: calendar.calendar
+            // The lessons join here, on the way to the screen: the calendar
+            // model, and what it keeps, never has them.
+            let days = HomeLayout.days(
+                calendar.events, family: family, member: picked, theme: theme, browsed: browsed,
+                count: CalendarModel.dayCount, now: context.date, calendar: calendar.calendar
             )
             let shownDays = theme == .frame ? days.count : 2
             let coverage = calendar.coverage(
                 of: Agenda.range(now: browsed ?? context.date, count: shownDays, calendar: calendar.calendar),
                 only: family.calendars(for: picked, shared: theme.sharedInPersonalView), family: family, now: context.date
-            )
+            ).joined(with: family.schoolCoverage(for: picked, theme: theme))
             let report = weather.shown(at: context.date)
             let age = weather.age(at: context.date)
             let members = family.tiles(
@@ -56,13 +57,17 @@ struct GlanceScreen: View {
                         countdowns: countdowns, filter: picked, chores: chores(of: picked),
                         openWeather: openWeather,
                         tapMember: { id in
-                            change { if let id { $0.filter.tap(id) } else { $0.filter.clear() } }
+                            change { $0.tap(id, in: family) }
                         },
                         openMember: openMember,
                         step: { count in
-                            change { $0.step(count, now: context.date, calendar: calendar.calendar) }
+                            change { $0.stepHome(count, now: context.date, calendar: calendar.calendar) }
                         },
                         returnToToday: { change { $0.returnToToday() } },
+                        showsSchoolWeek: reading.wrappedValue.showsSchoolWeek,
+                        openDay: { day in
+                            change { $0.open(day, now: context.date, calendar: calendar.calendar) }
+                        },
                         messages: messages, dismissMessage: dismissMessage
                     )
                 case .paper:
@@ -124,7 +129,8 @@ struct GlanceScreen: View {
             Log.display.notice("home filter \(after.filter.member == nil ? "off" : "on", privacy: .public)")
         } else {
             let isToday = after.isToday(now: Date(), calendar: calendar.calendar)
-            Log.display.notice("home day \(isToday ? "today" : "browsed", privacy: .public)")
+            let page = after.showsSchoolWeek ? "week" : "day"
+            Log.display.notice("home \(page, privacy: .public) \(isToday ? "today" : "browsed", privacy: .public)")
         }
     }
 
@@ -138,8 +144,8 @@ struct GlanceScreen: View {
 /// Frame's Home for given data, so previews and tests can feed it directly: a
 /// newspaper page (#105). Across the top the clock, the weather and the people
 /// over a soft fade, the date on its lower edge, the forecast, then the agenda
-/// and beside it the countdown, Home Assistant's messages (#90) or a picked
-/// child's chores, when there are any.
+/// and beside it the countdown, Home Assistant's messages (#90), a picked
+/// child's chores and the next school day (#109), when there are any.
 struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The menu button floats over the page's bottom right corner (#106).
@@ -172,6 +178,10 @@ struct GlanceContent: View {
     /// So many days on, or back.
     var step: (Int) -> Void = { _ in }
     var returnToToday: () -> Void = {}
+    /// The school week in place of the day; a day when there are no students.
+    var showsSchoolWeek = false
+    /// The next school day's card, or a day of the school week.
+    var openDay: (CountdownDay) -> Void = { _ in }
     /// Home Assistant's messages, newest first, until Done.
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
@@ -188,6 +198,11 @@ struct GlanceContent: View {
     private var isToday: Bool { calendar.isDate(day, inSameDayAs: now) }
 
     var body: some View {
+        let school = HomeSchool(
+            family: family, member: family.member(filter)?.id, day: CountdownDay(day, calendar: calendar),
+            showsWeek: showsSchoolWeek
+        )
+        let hasSide = choresShown || countdownShown || !messages.isEmpty || !school.next.isEmpty
         GeometryReader { page in
             let headerHeight = HomeLayout.headerHeight(screen: page.size.height)
             let columns = HomeLayout.columnWidths(
@@ -195,21 +210,30 @@ struct GlanceContent: View {
             )
             VStack(alignment: .leading, spacing: 0) {
                 header(height: headerHeight)
-                date
+                date(isWeek: !school.weeks.isEmpty)
                     .frame(height: Self.dateRow)
                     .padding(.top, -Self.dateRow / 2)
                     .padding(.horizontal, Self.margin)
                 // The hours ahead are today's; another day's come with #116.
-                if isToday, let weather, !weather.hours(from: now, count: 1).isEmpty {
+                if isToday, school.weeks.isEmpty, let weather, !weather.hours(from: now, count: 1).isEmpty {
                     HomeForecast(report: weather, now: now)
                         .opensWeather(openWeather)
                         .padding(.horizontal, Self.margin)
                         .padding(.top, 2)
                 }
-                HStack(alignment: .top, spacing: Self.spacing) {
-                    agenda.frame(width: columns.agenda)
-                    if let side = columns.side {
-                        sideColumn.frame(width: side)
+                Group {
+                    if school.weeks.isEmpty {
+                        HStack(alignment: .top, spacing: Self.spacing) {
+                            agenda(school, hasSide: hasSide).frame(width: columns.agenda)
+                            if let side = columns.side {
+                                sideColumn(school).frame(width: side)
+                            }
+                        }
+                    } else {
+                        SchoolWeekView(
+                            weeks: school.weeks, named: filter == nil,
+                            day: CountdownDay(day, calendar: calendar), open: openDay
+                        )
                     }
                 }
                 .padding(.horizontal, Self.margin)
@@ -264,16 +288,18 @@ struct GlanceContent: View {
         .background(HeaderScenery(scene: scene, height: height).ignoresSafeArea())
     }
 
-    private var date: some View {
-        HomeDateRow(day: day, now: now, calendar: calendar, step: step) {
+    private func date(isWeek: Bool) -> some View {
+        HomeDateRow(day: day, now: now, calendar: calendar, showsWeek: isWeek, step: step) {
             restored += 1
             returnToToday()
         }
     }
 
-    private var agenda: some View {
-        HomeDayList(days: days, now: now, calendar: calendar, family: family, restored: restored) {
-            agendaLead
+    private func agenda(_ school: HomeSchool, hasSide: Bool) -> some View {
+        HomeDayList(
+            days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored
+        ) {
+            agendaLead(school)
         }
         .padding(.horizontal, 14)
         // With no side column this card is the one under the menu button: it
@@ -283,11 +309,16 @@ struct GlanceContent: View {
         .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    /// Whose plans these are; then calendars off, or a day with nothing left
-    /// or nothing at all (or whose plans may be missing).
-    @ViewBuilder private var agendaLead: some View {
+    /// Whose plans these are and the day's school; then calendars off, or a day
+    /// with nothing left or nothing at all (or whose plans may be missing).
+    @ViewBuilder private func agendaLead(_ school: HomeSchool) -> some View {
         HomeWhose(member: family.member(filter), hasMembers: !members.isEmpty)
-        if access == .denied {
+        if !school.today.isEmpty {
+            SchoolSummary(students: school.today, named: filter == nil)
+                .padding(.vertical, 5)
+        }
+        // Lessons are there with the calendars off: a line says so over them.
+        if access == .denied, HomeLayout.isFree(days) {
             AccessOffCard(sides: 0)
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -325,16 +356,21 @@ struct GlanceContent: View {
         !choresShown && !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
     }
 
-    private var hasSide: Bool { choresShown || countdownShown || !messages.isEmpty }
-
     /// The Countdown first, then Home Assistant's messages, or a picked child's
-    /// chores. The last card reaches the agenda's foot. One stack for every
-    /// mix, so the Countdown keeps the one picked and the cards glide.
-    private var sideColumn: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    /// chores, and the next school day at the foot. The last card before it
+    /// takes the room left. One stack for every mix, so the Countdown keeps the
+    /// one picked and the cards glide.
+    private func sideColumn(_ school: HomeSchool) -> some View {
+        // The menu button is over the last card: the school cards keep clear
+        // of it themselves.
+        let above = school.next.isEmpty ? foot : 0
+        return VStack(alignment: .leading, spacing: 12) {
             if countdownShown {
                 CountdownCard(countdowns: countdowns, now: now, calendar: calendar, fills: messages.isEmpty)
-                    .environment(\.cardFoot, messages.isEmpty ? foot : 0)
+                    // Its text can shrink, so it would ask for less room than
+                    // it takes and push the last card off the page.
+                    .fixedSize(horizontal: false, vertical: !messages.isEmpty)
+                    .environment(\.cardFoot, messages.isEmpty ? above : 0)
                     .transition(.opacity)
             }
             if !messages.isEmpty {
@@ -347,13 +383,22 @@ struct GlanceContent: View {
                     messageCard(shown: min(2, most))
                     messageCard(shown: 1)
                 }
-                .environment(\.cardFoot, choresShown ? 0 : foot)
+                .environment(\.cardFoot, choresShown ? 0 : above)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             if choresShown, let chores, let member = family.member(filter) {
                 PersonToDoList(toDo: chores, big: true, compact: true, tint: member.swatch, look: .of(.frame), fills: true)
-                    .environment(\.cardFoot, foot)
+                    .environment(\.cardFoot, above)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .trailing)))
+            }
+            if !school.next.isEmpty {
+                NextSchoolDays(
+                    students: school.next, named: filter == nil,
+                    fills: !choresShown && !countdownShown && messages.isEmpty, open: openDay
+                )
+                // The cards above can count or scroll what doesn't fit.
+                .layoutPriority(1)
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

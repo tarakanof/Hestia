@@ -140,11 +140,12 @@ struct ThemeSnapshotTests {
 
     /// An Active screen as `RootView` lays it out.
     private static func rail(
-        _ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame, open: Bool = false
+        _ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame, open: Bool = false,
+        actions: [RailAction] = []
     ) -> AnyView {
         AnyView(RailLayout(
-            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme),
-            menuOpen: open
+            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme, actions: actions),
+            menuOpen: open || !actions.isEmpty
         ) { screen })
     }
 
@@ -168,6 +169,133 @@ struct ThemeSnapshotTests {
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
             openWeather: {}, messages: messages
         ).environment(\.calendarScrolls, false))
+    }
+
+    /// Frame's Home for a student (#109) on Friday 11 September 2026, before
+    /// the shift changes: the lessons start at 9 and the dentist overlaps the
+    /// second one.
+    private static func school(
+        _ filter: FamilyMember? = nil, _ hour: Int = 8, _ minute: Int = 20, day offset: Int = 0, week: Bool = false,
+        family: Family = FamilySample.school(), access: CalendarAccess = .granted, coverage: ScheduleCoverage = .confirmed,
+        countdowns: [(String, Int)] = [], messages: [PanelMessage] = [], chores: Bool = false
+    ) -> AnyView {
+        let calendar = Calendar.current
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 9, day: day, hour: hour, minute: minute))!
+        }
+        func event(_ title: String, _ start: Date, _ who: SampleEvents.Person, allDay: Bool = false) -> CalendarEvent {
+            CalendarEvent(
+                id: title, title: title, start: start, end: start.addingTimeInterval(allDay ? 86_400 : 3000), isAllDay: allDay,
+                calendarID: who.entityID, calendarTitle: who.name, color: who.color, location: allDay ? nil : "Town hall"
+            )
+        }
+        let events = access == .denied ? [] : [
+            event("Bake sale", at(11, 0), SampleEvents.mila, allDay: true),
+            event("Dentist", at(11, 10), SampleEvents.mila), event("Yoga", at(11, 18), SampleEvents.mum),
+            event("Swimming", at(12, 11), SampleEvents.mila), event("Football", at(14, 17), SampleEvents.mila),
+            event("Team call", at(14, 10), SampleEvents.dad),
+        ]
+        let now = at(11, hour, minute)
+        let day = calendar.date(byAdding: .day, value: offset, to: now)!
+        let member = family.member(filter?.id)?.id
+        return AnyView(GlanceContent(
+            now: now, access: access,
+            coverage: coverage.joined(with: family.schoolCoverage(for: member, theme: .frame)),
+            days: HomeLayout.days(
+                events, family: family, member: member, theme: .frame, browsed: offset == 0 ? nil : day,
+                count: CalendarModel.dayCount, now: now, calendar: calendar
+            ),
+            calendar: calendar, weather: SampleWeather.report(now: now), family: family,
+            members: family.members.map { MemberTile(member: $0) },
+            countdowns: countdowns.map { title, days in
+                Countdown(title: title, day: CountdownDay(year: 2026, month: 9, day: 11 + days), emoji: "🏖")
+            },
+            filter: member,
+            chores: chores ? PersonToDo(
+                items: Array(FamilySample.items.prefix(3)), status: nil, pending: [], canTick: true
+            ) : nil,
+            openWeather: {}, showsSchoolWeek: week, messages: messages
+        ).environment(\.calendarScrolls, false))
+    }
+
+    /// Mila's page on the same Friday.
+    private static func schoolPage(_ member: FamilyMember) -> AnyView {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 11, hour: 8, minute: 20))!
+        return AnyView(
+            PersonPage(
+                shown: FamilySample.person(member, now: now, calendar: .current, family: FamilySample.school([FamilySample.dad])),
+                look: .of(.frame)
+            ).environment(\.calendarScrolls, false)
+        )
+    }
+
+    /// Long subjects, twelve lessons, and a student without a calendar.
+    private static var longSchool: Family {
+        var family = Family(members: [FamilySample.mum, FamilyMember(
+            id: FamilySample.mila.id, name: "Александра-Константина", color: 2, picture: .default
+        )])
+        let periods = (0..<12).map { index in
+            SchoolPeriod(
+                start: TimeOfDay(hour: 8 + index, minute: 0), end: TimeOfDay(hour: 8 + index, minute: 45),
+                subjects: Array(repeating: index.isMultiple(of: 3) ? "Introduction to astronomy and navigation" : "Pottery", count: 5)
+            )
+        }
+        family.setTimetable(
+            SchoolTimetable(first: periods, second: periods.map {
+                SchoolPeriod(start: $0.start, end: $0.end, subjects: $0.subjects)
+            }, referenceWeek: CountdownDay(year: 2026, month: 9, day: 7)),
+            for: FamilySample.mila.id
+        )
+        return family
+    }
+
+    nonisolated static let schoolNames = [
+        "rail-frame-school-everyone", "frame-school-everyone-now", "rail-frame-school-student",
+        "rail-frame-school-student-chores", "rail-frame-school-monday", "frame-school-monday-wide",
+        "rail-frame-school-yesterday", "rail-frame-school-saturday", "rail-frame-school-evening",
+        "rail-frame-school-calendars-off", "rail-frame-school-offline", "rail-frame-school-full-side",
+        "rail-frame-school-two-students", "rail-frame-school-long", "rail-frame-school-week", "frame-school-week-wide",
+        "rail-frame-school-week-next", "rail-frame-school-week-everyone", "rail-frame-school-week-long",
+        "rail-frame-school-person-big", "rail-frame-school-person", "rail-frame-open-school-day",
+        "rail-frame-open-school-week",
+    ]
+
+    private static var schoolScreens: [(String, AnyView)] {
+        let two = FamilySample.school([FamilySample.dad])
+        let holiday = [("Summer holiday", 17)]
+        let mila = FamilySample.mila
+        return [
+            ("rail-frame-school-everyone", rail(.today, school(countdowns: holiday))),
+            ("frame-school-everyone-now", school(nil, 10, 10)),
+            ("rail-frame-school-student", rail(.today, school(mila))),
+            ("rail-frame-school-student-chores", rail(.today, school(mila, chores: true))),
+            ("rail-frame-school-monday", rail(.today, school(mila, day: 3))),
+            ("frame-school-monday-wide", school(mila, day: 3)),
+            // Friday's lessons and the day before's, seen when they are over.
+            ("rail-frame-school-yesterday", rail(.today, school(mila, 20, day: -2))),
+            ("rail-frame-school-saturday", rail(.today, school(mila, day: 1))),
+            ("rail-frame-school-evening", rail(.today, school(nil, 20, countdowns: holiday))),
+            ("rail-frame-school-calendars-off", rail(.today, school(mila, access: .denied, coverage: .off))),
+            ("rail-frame-school-offline", rail(.today, school(
+                nil, coverage: ScheduleCoverage(parts: [.init(name: "Family", standing: .missing)]), countdowns: holiday
+            ))),
+            ("rail-frame-school-full-side", rail(.today, school(countdowns: holiday, messages: messages))),
+            ("rail-frame-school-two-students", rail(.today, school(family: two, countdowns: holiday, messages: messages))),
+            ("rail-frame-school-long", rail(.today, school(family: longSchool, countdowns: holiday, messages: messages))),
+            ("rail-frame-school-week", rail(.today, school(mila, week: true))),
+            ("frame-school-week-wide", school(mila, week: true)),
+            ("rail-frame-school-week-next", rail(.today, school(mila, day: 7, week: true))),
+            ("rail-frame-school-week-everyone", rail(.today, school(week: true, family: two))),
+            ("rail-frame-school-week-long", rail(.today, school(week: true, family: longSchool))),
+            ("rail-frame-school-person-big", rail(.today, schoolPage(mila))),
+            ("rail-frame-school-person", rail(.today, schoolPage(FamilySample.dad))),
+            ("rail-frame-open-school-day", rail(
+                .today, school(countdowns: holiday), actions: [.schoolWeek(isOpen: false) {}]
+            )),
+            ("rail-frame-open-school-week", rail(
+                .today, school(mila, week: true), actions: [.schoolWeek(isOpen: true) {}]
+            )),
+        ]
     }
 
     /// Frame's Home with `count` members along the foot (#78).
@@ -565,7 +693,7 @@ struct ThemeSnapshotTests {
                 ("rail-\(theme.rawValue)-home-\(state)", rail(.today, homeScreen(theme, state), theme: theme)),
             ]
         }
-    } + themedHouses + headers + [
+    } + themedHouses + headers + schoolScreens + [
         ("frame-glance", home(at: now)),
         ("frame-glance-now", home(at: duringSwimming)),
         ("frame-glance-tomorrow", home(at: lateEvening)),
@@ -782,7 +910,7 @@ struct ThemeSnapshotTests {
         ), theme: .dial)),
     ] }
 
-    @Test(arguments: names + headerNames)
+    @Test(arguments: names + headerNames + schoolNames)
     func drawsAtTheWallIPadsSize(name: String) throws {
         // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language
         // chosen in Settings (#85), the process staying as it was.

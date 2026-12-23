@@ -302,9 +302,10 @@ public enum PersonAgenda {
         Agenda.range(now: now, count: dayCount(for: layout), calendar: calendar)
     }
 
+    /// With `school`, their lessons are among them.
     public static func days(
         _ events: [CalendarEvent], member: FamilyMember, family: Family,
-        shared: SharedInPersonalView = .dimmed, now: Date, calendar: Calendar
+        shared: SharedInPersonalView = .dimmed, school: Bool = false, now: Date, calendar: Calendar
     ) -> [AgendaDay] {
         var shown = family.events(events, for: member.id, shared: shared)
         // A member no longer in the family still sees their own calendars.
@@ -312,6 +313,14 @@ public enum PersonAgenda {
             shown = events.filter { member.calendars.contains($0.calendarID) }
         }
         let count = dayCount(for: member.layout)
+        if school {
+            shown += (0..<count).flatMap { offset in
+                family.lessons(
+                    on: calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))!,
+                    for: member.id, calendar: calendar
+                )
+            }
+        }
         guard member.layout == .bigAndSimple else {
             return Agenda.days(shown, now: now, count: count, calendar: calendar)
         }
@@ -342,7 +351,9 @@ public enum EventOwner: Equatable, Sendable {
 extension Family {
     /// A member's calendar is theirs, even when it is also shared (as in
     /// `events(_:for:)`); a shared one is everyone's; any other goes by its name.
+    /// A lesson is its student's.
     public func whose(_ event: CalendarEvent) -> EventOwner {
+        if let student = member(event.school?.student) { return .named(student.name) }
         if let member = owner(of: event.calendarID) { return .named(member.name) }
         if sharedCalendars.contains(event.calendarID) { return .everyone }
         return .named(event.calendarTitle)

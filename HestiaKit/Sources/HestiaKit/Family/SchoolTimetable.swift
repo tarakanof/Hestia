@@ -34,6 +34,9 @@ public struct SchoolPeriod: Equatable, Identifiable, Sendable, Codable {
 public struct SchoolLesson: Equatable, Identifiable, Sendable {
     /// Its row's, so two halves of a double lesson are told apart.
     public var id: UUID
+    /// Its row's place in the shift, from 1: a day without a first lesson
+    /// starts with the second.
+    public var number: Int
     public var subject: String
     public var start: TimeOfDay
     public var end: TimeOfDay
@@ -97,7 +100,17 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
         }
     }
 
+    /// On but still blank, it has nothing to show.
+    public var hasLessons: Bool { (first + second).contains(where: \.hasSubject) }
+
     // MARK: Dates
+
+    /// The first day after `day` with lessons, past weekends, blank days and
+    /// into the other shift; nil when neither shift has any. Both shifts'
+    /// weeks come round within two weeks, so the search ends there.
+    public func nextSchoolDay(after day: CountdownDay) -> SchoolDay? {
+        (1...14).lazy.map { schoolDay(day.adding(days: $0)) }.first { !$0.lessons.isEmpty }
+    }
 
     /// The shift of the week `day` is in; a weekend's is the week's before it.
     public func shift(on day: CountdownDay) -> SchoolShift {
@@ -109,11 +122,13 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
         let shift = shift(on: day)
         let weekday = day.weekday
         guard weekday < Self.weekdays else { return SchoolDay(day: day, shift: shift, lessons: []) }
-        let lessons = self[shift].compactMap { period -> SchoolLesson? in
+        let lessons = self[shift].enumerated().compactMap { index, period -> SchoolLesson? in
             guard period.subjects.indices.contains(weekday) else { return nil }
             let subject = period.subjects[weekday].trimmingCharacters(in: .whitespacesAndNewlines)
             guard !subject.isEmpty else { return nil }
-            return SchoolLesson(id: period.id, subject: subject, start: period.start, end: period.end)
+            return SchoolLesson(
+                id: period.id, number: index + 1, subject: subject, start: period.start, end: period.end
+            )
         }
         return SchoolDay(day: day, shift: shift, lessons: lessons)
     }

@@ -320,7 +320,10 @@ private struct SchoolWeekPreview: View {
 }
 
 /// Dates and times of a timetable as text.
-private enum SchoolText {
+enum SchoolText {
+    /// Marks lessons apart from appointments.
+    static let symbol = "book.fill"
+
     /// Monday to Friday, with the year (two across New Year).
     static func dates(of monday: CountdownDay) -> String {
         let friday = monday.adding(days: SchoolTimetable.weekdays - 1)
@@ -335,6 +338,20 @@ private enum SchoolText {
         // Russian writes them small; these are titles.
         return name.prefix(1).uppercased() + name.dropFirst()
     }
+
+    /// "Monday, September 14": a day in full, for a card.
+    static func heading(_ day: CountdownDay) -> String {
+        let text = date(day).formatted(.appDateTime.weekday(.wide).day().month(.wide))
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// "Mon 14", over a column of the week.
+    static func column(_ day: CountdownDay) -> String {
+        let text = date(day).formatted(.appDateTime.weekday(.abbreviated).day())
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    static func range(_ lesson: SchoolLesson) -> String { "\(time(lesson.start))–\(time(lesson.end))" }
 
     static func time(_ time: TimeOfDay) -> String {
         ClockText.time(date(time), locale: .app, timeZone: Calendar.current.timeZone)

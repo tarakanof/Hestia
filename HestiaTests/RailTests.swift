@@ -44,7 +44,7 @@ struct MenuSessionTests {
     @Test func openingAndShuttingKeepWhatIsOnScreen() {
         let clock = Clock(), model = model(clock)
         model.send(.touch)
-        model.reading.filter.tap(member)
+        model.reading.tap(member, in: Family())
         model.reading.step(2, now: clock.now, calendar: utc)
         model.openMember(member)
         let reading = model.reading

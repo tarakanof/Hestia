@@ -6,7 +6,12 @@ import Foundation
 /// current weather never follow it.
 public struct ReadingContext: Equatable, Sendable {
     /// The person picked; nobody shows everyone.
-    public var filter = FamilyFilter()
+    public private(set) var filter = FamilyFilter()
+    /// Home shows the school week that holds the day, in place of the day
+    /// (#109). Never without a student to show: whatever changes the person or
+    /// the family settles it (`settleSchoolWeek`), so nobody can pick around
+    /// it. One day opened, Today or another screen closes it too.
+    public private(set) var showsSchoolWeek = false
     /// The day picked, at its start; nil follows today, midnight included.
     private var picked: Date?
     /// The day of the month to find again, while paging by month has left
@@ -48,14 +53,52 @@ public struct ReadingContext: Equatable, Sendable {
         monthDay = nil
     }
 
+    /// A tap on a name: that person, or everyone when they were picked already;
+    /// nil is Everyone's own button.
+    public mutating func tap(_ member: UUID?, in family: Family) {
+        if let member { filter.tap(member) } else { filter.clear() }
+        settleSchoolWeek(in: family)
+    }
+
+    /// The rail's school week, holding the day being read.
+    public mutating func openSchoolWeek(in family: Family) {
+        showsSchoolWeek = true
+        settleSchoolWeek(in: family)
+    }
+
+    /// Home shows the day again: the rail's action once more, HOME, or the
+    /// Calendar or the house in place of Home.
+    public mutating func closeSchoolWeek() {
+        showsSchoolWeek = false
+    }
+
+    private mutating func settleSchoolWeek(in family: Family) {
+        if !HomeSchool.isAvailable(in: family, for: filter.member) { showsSchoolWeek = false }
+    }
+
+    /// Home's arrows: a day, or a week over the school week.
+    public mutating func stepHome(_ count: Int, now: Date, calendar: Calendar) {
+        step(count, by: showsSchoolWeek ? .week : .day, now: now, calendar: calendar)
+    }
+
+    /// A day tapped on a school card or week.
+    public mutating func open(_ day: CountdownDay, now: Date, calendar: Calendar) {
+        guard let date = day.date(in: calendar) else { return }
+        show(date, now: now, calendar: calendar)
+        showsSchoolWeek = false
+    }
+
     public mutating func returnToToday() {
+        showsSchoolWeek = false
         picked = nil
         monthDay = nil
     }
 
-    /// Someone removed in Settings can't stay picked.
+    /// Someone removed in Settings can't stay picked, nor the school week stay
+    /// open without a timetable.
     public mutating func familyChanged(to family: Family) {
         if filter.member != nil, family.member(filter.member) == nil { filter.clear() }
+        settleSchoolWeek(in: family)
     }
 
     /// Nobody has touched the panel for a while: everyone and today again.

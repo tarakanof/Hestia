@@ -320,12 +320,22 @@ private struct PersonDay: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(width: big ? 110 : (shown.isBig ? 86 : 64), alignment: .leading)
-                    Circle().fill(row.event.color.color).frame(width: big ? 16 : 11, height: big ? 16 : 11)
+                    if row.event.school != nil {
+                        Image(systemName: SchoolText.symbol)
+                            .font(.system(size: big ? 18 : 12, weight: .semibold))
+                            .foregroundColor(row.event.color.color)
+                            .frame(width: big ? 16 : 11)
+                            // The big page shows the book alone.
+                            .accessibilityLabel(Text(verbatim: row.event.schoolCaption ?? ""))
+                            .accessibilityHidden(!shown.isBig)
+                    } else {
+                        Circle().fill(row.event.color.color).frame(width: big ? 16 : 11, height: big ? 16 : 11)
+                    }
                     Text(row.event.title)
                         .font(look.text(big ? 32 : (shown.isBig ? 24 : 19), big ? .semibold : .medium))
                         .lineLimit(big ? 2 : 1)
-                    if !shown.isBig && !row.event.calendarTitle.isEmpty {
-                        Text(row.event.calendarTitle)
+                    if !shown.isBig, let from = row.event.schoolCaption ?? (row.event.calendarTitle.isEmpty ? nil : row.event.calendarTitle) {
+                        Text(verbatim: from)
                             .font(look.text(14, .regular)).foregroundColor(look.mute).lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -624,13 +634,13 @@ struct PersonScreen: View {
                 member: member,
                 days: PersonAgenda.days(
                     calendar.events, member: member, family: family, shared: theme.sharedInPersonalView,
-                    now: context.date, calendar: calendar.calendar
+                    school: theme.showsSchool, now: context.date, calendar: calendar.calendar
                 ),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
                 coverage: calendar.coverage(
                     of: PersonAgenda.range(for: member.layout, now: context.date, calendar: calendar.calendar),
                     only: PersonAgenda.calendars(of: member, family: family, shared: theme.sharedInPersonalView), family: family, now: context.date
-                ),
+                ).joined(with: family.schoolCoverage(for: member.id, theme: theme)),
                 toDo: member.toDoList.map { toDo.personToDo($0, now: context.date) },
                 close: close
             ), look: .of(theme))
@@ -673,6 +683,41 @@ enum FamilySample {
     )
     static let family = Family(members: [mum, dad, mila], sharedCalendars: [SampleEvents.family.entityID])
 
+    /// A made-up school: two shifts whose orders differ, a double lesson, a
+    /// day without a first lesson and a free Thursday in the first shift. The
+    /// week of Monday 7 September 2026 has the first shift.
+    static let timetable: SchoolTimetable = {
+        func period(_ start: (Int, Int), _ end: (Int, Int), _ subjects: [String]) -> SchoolPeriod {
+            SchoolPeriod(
+                start: TimeOfDay(hour: start.0, minute: start.1), end: TimeOfDay(hour: end.0, minute: end.1),
+                subjects: subjects
+            )
+        }
+        return SchoolTimetable(
+            first: [
+                period((9, 0), (9, 40), ["Pottery", "", "Botany", "", "Drama"]),
+                period((9, 50), (10, 30), ["Pottery", "Chess", "Chess", "", "Botany"]),
+                period((10, 45), (11, 25), ["Botany", "Drama", "Music", "", "Pottery"]),
+                period((11, 35), (12, 15), ["Chess", "Music", "Astronomy", "", "Pottery"]),
+                period((12, 25), (13, 5), ["Music", "Botany", "", "", "Chess"]),
+            ],
+            second: [
+                period((13, 30), (14, 10), ["Music", "Botany", "Drama", "Chess", "Astronomy"]),
+                period((14, 20), (15, 0), ["Botany", "Botany", "Pottery", "Music", "Drama"]),
+                period((15, 15), (15, 55), ["Drama", "Chess", "Pottery", "Astronomy", "Botany"]),
+                period((16, 5), (16, 45), ["Pottery", "Music", "", "Drama", "Chess"]),
+            ],
+            referenceWeek: CountdownDay(year: 2026, month: 9, day: 7)
+        )
+    }()
+
+    /// The family with Mila, and `others`, at school.
+    static func school(_ others: [FamilyMember] = []) -> Family {
+        var family = family
+        for student in [mila] + others { family.setTimetable(timetable, for: student.id) }
+        return family
+    }
+
     static let items = [
         HAToDoItem(uid: "1", summary: "Feed the cat", status: .completed),
         HAToDoItem(uid: "2", summary: "Pack the swimming bag", status: .needsAction),
@@ -687,13 +732,13 @@ enum FamilySample {
 
     static func person(
         _ member: FamilyMember, now: Date = .now, calendar: Calendar = .autoupdatingCurrent,
-        items: [HAToDoItem] = FamilySample.items, stars: ChoreStars? = nil
+        items: [HAToDoItem] = FamilySample.items, stars: ChoreStars? = nil, family: Family = FamilySample.family
     ) -> PersonShown {
         let range = PersonAgenda.range(for: member.layout, now: now, calendar: calendar)
         let events = SampleEvents.events(in: range, now: now, calendar: calendar)
         return PersonShown(
             member: member,
-            days: PersonAgenda.days(events, member: member, family: family, now: now, calendar: calendar),
+            days: PersonAgenda.days(events, member: member, family: family, school: true, now: now, calendar: calendar),
             now: now, calendar: calendar, access: .granted,
             toDo: PersonToDo(items: items, status: nil, pending: [], canTick: true, stars: stars)
         )

@@ -8,6 +8,7 @@ struct RailAction: Identifiable {
     let title: LocalizedStringKey
     let symbol: String
     var hint: LocalizedStringKey?
+    /// What it opened is on screen: it is marked in place of the screen's item.
     var selected = false
     let perform: () -> Void
 }
@@ -78,7 +79,8 @@ struct PanelRail: View {
                 let place = Self.places[index]
                 RailItem(
                     title: place.title, symbol: place.symbol, hint: Self.hint(for: place.screen),
-                    selected: selected.railItem == place.screen, width: frameWidth
+                    selected: selected.railItem == place.screen && !actions.contains(where: \.selected),
+                    width: frameWidth
                 ) {
                     show(place.screen)
                 }

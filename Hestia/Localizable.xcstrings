@@ -2345,6 +2345,16 @@
         }
       }
     },
+    "Next school day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий учебный день"
+          }
+        }
+      }
+    },
     "Next week" : {
       "localizations" : {
         "ru" : {
@@ -3317,6 +3327,16 @@
         }
       }
     },
+    "School week" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Школьная неделя"
+          }
+        }
+      }
+    },
     "Search by name" : {
       "localizations" : {
         "ru" : {
@@ -3493,6 +3513,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывает следующий отсчёт."
+          }
+        }
+      }
+    },
+    "Shows the week's lessons" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает уроки недели"
+          }
+        }
+      }
+    },
+    "Shows this day." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает этот день."
           }
         }
       }

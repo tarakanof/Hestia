@@ -17,13 +17,28 @@ enum HomeDayText {
         case .other: return date.prefix(1).uppercased() + date.dropFirst()
         }
     }
+
+    /// The school week's: "September 14 – 18", Monday to Friday.
+    static func week(of day: Date, now: Date, calendar: Calendar, locale: Locale = .app) -> String {
+        let monday = CountdownDay(day, calendar: calendar).monday
+        let friday = monday.adding(days: SchoolTimetable.weekdays - 1)
+        guard let from = monday.date(in: calendar), let to = friday.date(in: calendar) else { return "" }
+        var style = Date.IntervalFormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .day().month(.wide)
+        // As with a day: another year says so.
+        if !calendar.isDate(from, equalTo: now, toGranularity: .year)
+            || !calendar.isDate(to, equalTo: now, toGranularity: .year) { style = style.year() }
+        return (from..<to).formatted(style)
+    }
 }
 
 /// Home's date row: a day back, the day, a day on, and the way back to now.
+/// Over the school week, the week and the ones beside it.
 struct HomeDateRow: View {
     let day: Date
     let now: Date
     let calendar: Calendar
+    var showsWeek = false
     let step: (Int) -> Void
     let returnToToday: () -> Void
 
@@ -31,16 +46,18 @@ struct HomeDateRow: View {
     static let height: CGFloat = 44
 
     var body: some View {
-        let heading = HomeDayText.heading(day, now: now, calendar: calendar)
+        let heading = showsWeek
+            ? HomeDayText.week(of: day, now: now, calendar: calendar)
+            : HomeDayText.heading(day, now: now, calendar: calendar)
         HStack(spacing: 10) {
-            arrow("chevron.left", label: "Previous day", step: -1, heading: heading)
+            arrow("chevron.left", label: showsWeek ? "Previous week" : "Previous day", step: -1, heading: heading)
             Text(verbatim: heading)
                 .font(Frame.heading(25))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            arrow("chevron.right", label: "Next day", step: 1, heading: heading)
+            arrow("chevron.right", label: showsWeek ? "Next week" : "Next day", step: 1, heading: heading)
             back
         }
         .frame(height: Self.height)
@@ -66,7 +83,8 @@ struct HomeDateRow: View {
     }
 
     private var back: some View {
-        let isToday = calendar.isDate(day, inSameDayAs: now)
+        // The week leads back to today even when it holds it.
+        let isToday = calendar.isDate(day, inSameDayAs: now) && !showsWeek
         return Button(action: returnToToday) {
             // Both words keep their room, so the arrow beside never moves
             // under a finger that taps it again.
@@ -107,16 +125,18 @@ enum GlanceTarget: Equatable {
     case message(UUID)
     case member(UUID)
     case day(Int)
+    case schoolDay(CountdownDay)
     case menu
 
     static func at(
         _ point: CGPoint, messages: [UUID: CGRect], members: [UUID: CGRect], days: [Int: CGRect],
-        menu: CGRect = .zero
+        school: [UUID: SchoolDayFrame] = [:], menu: CGRect = .zero
     ) -> GlanceTarget? {
         // It floats over the page, so it comes first.
         if menu.contains(point) { return .menu }
         if let message = MessageDoneFrames.message(at: point, in: messages) { return .message(message) }
         if let member = MemberFrames.member(at: point, in: members) { return .member(member) }
-        return days.first { $0.value.contains(point) }.map { .day($0.key) }
+        if let step = days.first(where: { $0.value.contains(point) }) { return .day(step.key) }
+        return school.values.first { $0.frame.contains(point) }.map { .schoolDay($0.day) }
     }
 }
