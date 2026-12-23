@@ -96,15 +96,17 @@ public struct HomeTimeline: Equatable, Sendable {
     /// Every lane's, so an event two members were given is there twice.
     public var bars: [Bar] { lanes.flatMap(\.bars) }
 
-    /// The days around the one `day` falls on, with the same events and
+    /// The days around the one `day` falls on, `margin` of them each side
+    /// (two unless said), with the same events and
     /// lessons as the agenda. `coverage` answers for one lane and one day's
     /// range.
     public init(
         _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, around day: Date,
-        calendar: Calendar, coverage: (LaneOwner, DateInterval) -> ScheduleCoverage
+        calendar: Calendar, margin: Int? = nil, coverage: (LaneOwner, DateInterval) -> ScheduleCoverage
     ) {
+        let margin = margin ?? Self.margin
         let first = calendar.startOfDay(for: day)
-        let days = (-Self.margin...Self.margin).map { offset in
+        let days = (-margin...margin).map { offset in
             let start = calendar.date(byAdding: .day, value: offset, to: first)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
             let hours = stride(from: 1, to: 24, by: 2).compactMap { hour -> Date? in

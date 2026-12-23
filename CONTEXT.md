@@ -119,7 +119,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   dark marker. Live it follows the clock. A drag moves the time read, through midnight
   either way. While the strip is dragged or flicked only it and the date heading
   move; the school day, the agenda and the cards change once, when it comes to
-  rest, so that the wall's iPad keeps up (#118). Days not loaded yet have no
+  rest, so that the wall's iPad keeps up (#118). While it rests, the strip draws a
+  week each side of the day read, one day at a time, so that a midnight crossed
+  draws nothing; a flick past them draws as it goes. Days not loaded yet have no
   track until then. An arrow or another person taken while it still moves
   starts from the day the date shows. Opening the menu ends the movement where
   it stands; a scale that leaves the page while it still moves drops the

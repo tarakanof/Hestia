@@ -55,9 +55,9 @@ struct HomeScale: View {
     var family = Family()
     let now: Date
     let calendar: Calendar
-    @ObservedObject var scrub: HomeScrub
-    /// The days around another one, for the strip while it moves; without it
-    /// the strip keeps the page's.
+    let scrub: HomeScrub
+    /// The days around another one, for the strip while it moves and the ones
+    /// drawn ahead; without it the strip keeps the page's.
     var around: ((Date) -> HomeTimeline?)?
     /// The scale has moved on to another day, and not yet come to rest.
     var crossed: (Date) -> Void = { _ in }
@@ -73,29 +73,25 @@ struct HomeScale: View {
     let read: (Date) -> Void
     let choose: (CalendarEvent) -> Void
 
-    /// The day the strip stands on: the one under the finger while it moves,
-    /// else the page's.
-    private var shownDay: Date { scrub.day ?? day.day }
+    /// The days drawn ahead (#118).
+    @State private var window = ScaleWindow()
     /// Where the page's day is among its timeline's.
     private var readDay: Int? { timeline.days.firstIndex { $0.start == day.day } }
 
     var body: some View {
-        let timeline = scrub.day.flatMap { around?($0) } ?? self.timeline
         let layout = ScaleStrip.Layout(hasForecast: forecast != nil, lanes: timeline.lanes.count)
-        // Where that day is among the timeline's.
-        let shown = timeline.days.firstIndex { $0.start == shownDay }
         return GeometryReader { page in
             let width = page.size.width
             let axis = TimeAxis(origin: timeline.span.start, hourWidth: TimeAxis.hourWidth(page: width))
             let strip = ScaleStrip(
-                timeline: timeline, forecast: forecast, day: shownDay, axis: axis, now: now, calendar: calendar, locale: .app
+                timeline: timeline, forecast: forecast, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app
             )
             ZStack(alignment: .top) {
                 if width <= 0 {
                     EmptyView()
                 } else if scrolls {
                     ScaleScroller(
-                        strip: strip, center: center, scrub: scrub, animates: !reduceMotion,
+                        strip: strip, window: window, around: around, center: center, scrub: scrub, animates: !reduceMotion,
                         moved: moved, ended: ended,
                         tapped: { tapped(at: $0, y: $1, hourWidth: axis.hourWidth, in: timeline) }
                     )
@@ -112,9 +108,9 @@ struct HomeScale: View {
                     Spacer()
                     fade(from: .trailing)
                 }
-                if let shown {
-                    ScaleLaneLabels(lanes: timeline.lanes, day: shown, family: family, layout: layout)
-                }
+                ScrubbedLaneLabels(
+                    scrub: scrub, window: window, timeline: timeline, day: day.day, family: family, layout: layout
+                )
                 ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
                     .padding(.top, layout.cursorTop)
             }
@@ -307,17 +303,21 @@ struct ScaleStrip: View, Equatable {
             ForEach(days, id: \.day.start) { day in
                 day.offset(x: CGFloat(axis.x(of: day.day.start)))
             }
-            marks
+            marks.offset(x: CGFloat(axis.x(of: marks.midnights[0])))
         }
         .frame(width: width, height: layout.height, alignment: .topLeading)
         .accessibilityHidden(true)
     }
 
     /// What lies over the days and moves from one to another.
-    var marks: ScaleMarks {
-        ScaleMarks(
-            midnights: timeline.days.map(\.start), day: day, axis: axis, now: now,
-            calendar: calendar, locale: locale, layout: layout
+    var marks: ScaleMarks { marks(on: day) }
+
+    /// A day and the ones beside it are all a page shows.
+    func marks(on day: Date) -> ScaleMarks {
+        let midnights = [-1, 0, 1].map { calendar.date(byAdding: .day, value: $0, to: day)! }
+        return ScaleMarks(
+            midnights: midnights, day: day, axis: TimeAxis(origin: midnights[0], hourWidth: axis.hourWidth),
+            now: now, calendar: calendar, locale: locale, layout: layout
         )
     }
 
@@ -325,24 +325,89 @@ struct ScaleStrip: View, Equatable {
     /// has changed is left as it was drawn.
     var days: [ScaleDayStrip] {
         let samples = forecast?.samples(calendar: calendar) ?? []
-        let temperatures = forecast?.temperatures
-        return timeline.days.enumerated().map { index, day in
-            // What reaches over a midnight is drawn on both its days.
-            let near = DateInterval(start: day.start.addingTimeInterval(-4 * 3600), end: day.end.addingTimeInterval(4 * 3600))
-            return ScaleDayStrip(
-                day: day,
-                lanes: timeline.lanes.map { lane in
-                    ScaleDayStrip.Lane(
-                        isKnown: lane.coverage[index].isConfirmed,
-                        bars: lane.bars.filter { $0.start < day.end && $0.end >= day.start }
-                    )
-                },
-                forecast: forecast?.slice(near),
-                samples: samples.filter { near.contains($0.date) },
-                temperatures: temperatures,
-                hourNames: forecast?.unsampled(day.hours, calendar: calendar) ?? day.hours,
-                hourWidth: axis.hourWidth, layout: layout, timeZone: calendar.timeZone, locale: locale
-            )
+        return timeline.days.indices.map { picture($0, of: timeline, samples: samples) }
+    }
+
+    /// The picture of `day`, from a timeline that has it: one drawn ahead.
+    func picture(of day: Date, in other: HomeTimeline) -> ScaleDayStrip? {
+        other.days.firstIndex { $0.start == day }.map {
+            picture($0, of: other, samples: forecast?.samples(calendar: calendar) ?? [])
+        }
+    }
+
+    private func picture(_ index: Int, of timeline: HomeTimeline, samples: [HomeForecastTrack.Hour]) -> ScaleDayStrip {
+        let day = timeline.days[index]
+        // What reaches over a midnight is drawn on both its days.
+        let near = DateInterval(start: day.start.addingTimeInterval(-4 * 3600), end: day.end.addingTimeInterval(4 * 3600))
+        return ScaleDayStrip(
+            day: day,
+            lanes: timeline.lanes.map { lane in
+                ScaleDayStrip.Lane(
+                    isKnown: lane.coverage[index].isConfirmed,
+                    bars: lane.bars.filter { $0.start < day.end && $0.end >= day.start }
+                )
+            },
+            forecast: forecast?.slice(near),
+            samples: samples.filter { near.contains($0.date) },
+            temperatures: forecast?.temperatures,
+            hourNames: forecast?.unsampled(day.hours, calendar: calendar) ?? day.hours,
+            hourWidth: axis.hourWidth, layout: layout, timeZone: calendar.timeZone, locale: locale
+        )
+    }
+}
+
+/// The timelines of the days drawn ahead of the finger (#118), so that
+/// crossing a midnight among them builds nothing.
+@MainActor
+final class ScaleWindow {
+    /// So many days each side of the one read: last week's and next week's
+    /// events are loaded anyway.
+    static let reach = 7
+
+    var build: ((Date) -> HomeTimeline?)?
+    private var kept: [Date: HomeTimeline] = [:]
+    /// Built before the page last changed.
+    private var old: Set<Date> = []
+
+    /// The page has changed: each is built again before it is next used to
+    /// draw.
+    func outdate() { old = Set(kept.keys) }
+
+    func isCurrent(_ day: Date) -> Bool { kept[day] != nil && !old.contains(day) }
+
+    /// The days around `day`, built now unless they are current.
+    func timeline(for day: Date) -> HomeTimeline? {
+        if isCurrent(day) { return kept[day] }
+        guard let built = build?(day) else { return kept[day] }
+        kept[day] = built
+        old.remove(day)
+        return built
+    }
+
+    /// What there is, however old: for words over the strip.
+    func last(for day: Date) -> HomeTimeline? { kept[day] }
+
+    func keep(_ days: Set<Date>) {
+        kept = kept.filter { days.contains($0.key) }
+        old.formIntersection(days)
+    }
+}
+
+/// The lanes' names, with the mark of the day under the finger while it moves.
+private struct ScrubbedLaneLabels: View {
+    @ObservedObject var scrub: HomeScrub
+    let window: ScaleWindow
+    let timeline: HomeTimeline
+    let day: Date
+    let family: Family
+    let layout: ScaleStrip.Layout
+
+    var body: some View {
+        let shown = scrub.day ?? day
+        let own = timeline.days.contains { $0.start == shown }
+        if let timeline = own ? timeline : window.last(for: shown),
+           let index = timeline.days.firstIndex(where: { $0.start == shown }) {
+            ScaleLaneLabels(lanes: timeline.lanes, day: index, family: family, layout: layout)
         }
     }
 }
@@ -658,6 +723,8 @@ enum ScaleText {
 /// The strip in a scroll view, for iPadOS's own drag, fling and slow-down.
 private struct ScaleScroller: UIViewRepresentable {
     let strip: ScaleStrip
+    let window: ScaleWindow
+    let around: ((Date) -> HomeTimeline?)?
     let center: Date
     let scrub: HomeScrub
     let animates: Bool
@@ -666,14 +733,14 @@ private struct ScaleScroller: UIViewRepresentable {
     let tapped: (Date, CGFloat) -> Void
 
     func makeUIView(context: Context) -> ScaleScrollView {
-        ScaleScrollView(strip: strip, center: center)
+        ScaleScrollView(strip: strip, window: window, center: center)
     }
 
     func updateUIView(_ view: ScaleScrollView, context: Context) {
         view.moved = moved
         view.ended = ended
         view.tapped = tapped
-        view.show(strip)
+        view.show(strip, around: around)
         // While a finger has it, the page follows the scale and not the
         // other way round; whatever takes the page elsewhere stops the scrub.
         if scrub.instant == nil { view.go(to: center, animated: animates) }
@@ -697,14 +764,21 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     /// above the lanes.
     var tapped: (Date, CGFloat) -> Void = { _, _ in }
 
-    /// A host to each day, by its midnight, and one over them.
+    /// A host to each day drawn, by its midnight, and one over them: the
+    /// page's days, and those prepared around them.
     private var dayHosts: [Date: UIHostingController<ScaleDayStrip>] = [:]
     private let marks: UIHostingController<ScaleMarks>
     private var strip: ScaleStrip
+    private let days: ScaleWindow
+    /// The day the marks are around.
+    private var marked: Date
+    private var isPreparing = false
     /// The instant in the middle of the content.
     private var anchor: Date
     /// The instant under the cursor, or on its way there.
     private(set) var current: Date
+    /// The days that have a picture.
+    var drawnDays: Set<Date> { Set(dayHosts.keys) }
     /// A finger moves the scale, or did and it still glides.
     private(set) var isDriven = false
     /// Its size changes, which is no drag.
@@ -713,8 +787,10 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     private var laid: (size: CGSize, hourWidth: Double) = (.zero, 0)
     private let tapGuard = ScaleTapGuard()
 
-    init(strip: ScaleStrip, center: Date) {
+    init(strip: ScaleStrip, window: ScaleWindow, center: Date) {
         self.strip = strip
+        days = window
+        marked = strip.day
         marks = UIHostingController(rootView: strip.marks)
         anchor = center
         current = center
@@ -764,7 +840,8 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         for (start, host) in dayHosts {
             move(host.view, from: start, to: host.rootView.day.end)
         }
-        move(marks.view, from: strip.timeline.span.start, to: strip.timeline.span.end)
+        let midnights = marks.rootView.midnights
+        move(marks.view, from: midnights[0], to: strip.calendar.date(byAdding: .day, value: 1, to: midnights[midnights.count - 1])!)
     }
 
     /// Edges on whole pixels, so two days meet without a seam and text stays
@@ -782,27 +859,103 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         scroll.addSubview(host.view)
     }
 
-    /// Leaves a day as it was drawn unless something on it has changed; one
-    /// that has left the strip gives its host to the one coming in.
+    /// The day under the cursor while a finger or a glide has the scale, else
+    /// the page's.
+    private var centre: Date { isDriven ? strip.calendar.startOfDay(for: current) : strip.day }
+
+    private func day(_ offset: Int, from day: Date) -> Date {
+        strip.calendar.date(byAdding: .day, value: offset, to: day)!
+    }
+
+    /// The page's days, and what is on screen around the cursor.
     private func showDays() {
-        let days = strip.days
-        let starts = Set(days.map(\.day.start))
-        var spare = dayHosts.filter { !starts.contains($0.key) }.map(\.value)
-        dayHosts = dayHosts.filter { starts.contains($0.key) }
-        for day in days {
-            if let host = dayHosts[day.day.start] {
-                if host.rootView != day { host.rootView = day }
-            } else if let host = spare.popLast() {
-                host.rootView = day
-                dayHosts[day.day.start] = host
-            } else {
-                let host = UIHostingController(rootView: day)
-                Self.place(host, in: self)
-                dayHosts[day.day.start] = host
-            }
+        let page = strip.days
+        page.forEach(put)
+        showCentre(beyond: Set(page.map(\.day.start)))
+    }
+
+    /// The day under the cursor and those beside it, at once: one not drawn
+    /// ahead (a flick past them) or out of date is drawn now.
+    private func showCentre(beyond page: Set<Date>) {
+        let centre = centre
+        for date in [-1, 0, 1].map({ day($0, from: centre) })
+        where !page.contains(date) && !(days.isCurrent(date) && dayHosts[date] != nil) {
+            draw(date)
         }
-        spare.forEach { $0.view.removeFromSuperview() }
+        if marked != centre || marks.rootView != strip.marks(on: centre) {
+            marked = centre
+            marks.rootView = strip.marks(on: centre)
+        }
+    }
+
+    private func draw(_ date: Date) {
+        guard let picture = days.timeline(for: date).flatMap({ strip.picture(of: date, in: $0) }) else { return }
+        put(picture)
+    }
+
+    /// Leaves a day as it was drawn unless something on it has changed. Past
+    /// the most that are kept, the farthest gives its host to the new one.
+    private func put(_ picture: ScaleDayStrip) {
+        let start = picture.day.start
+        if let host = dayHosts[start] {
+            if host.rootView != picture { host.rootView = picture }
+            return
+        }
+        let centre = centre
+        if dayHosts.count > 2 * ScaleWindow.reach,
+           let far = dayHosts.keys.max(by: { abs($0.timeIntervalSince(centre)) < abs($1.timeIntervalSince(centre)) }),
+           let host = dayHosts.removeValue(forKey: far) {
+            host.rootView = picture
+            dayHosts[start] = host
+        } else {
+            let host = UIHostingController(rootView: picture)
+            Self.place(host, in: self)
+            dayHosts[start] = host
+        }
         bringSubviewToFront(marks.view)
+        setNeedsLayout()
+    }
+
+    // MARK: Days drawn ahead
+
+    /// Draws them one to a turn, once the scale is left alone.
+    private func prepare() {
+        guard !isPreparing, days.build != nil else { return }
+        isPreparing = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self else { return }
+            self.isPreparing = false
+            // A movement that ends asks again.
+            guard !self.isDriven, !self.isTracking, self.prepareNext() else { return }
+            self.prepare()
+        }
+    }
+
+    /// The nearest day still to draw, or to draw again. Says whether there was
+    /// one.
+    private func prepareNext() -> Bool {
+        let page = Set(strip.timeline.days.map(\.start))
+        let wanted = (1...ScaleWindow.reach).flatMap { [day($0, from: strip.day), day(-$0, from: strip.day)] }
+        let kept = page.union(wanted).union([strip.day])
+        for (date, host) in dayHosts where !kept.contains(date) {
+            host.view.removeFromSuperview()
+            dayHosts[date] = nil
+        }
+        days.keep(kept)
+        guard let next = wanted.first(where: { !page.contains($0) && !(days.isCurrent($0) && dayHosts[$0] != nil) })
+        else { return false }
+        draw(next)
+        return days.isCurrent(next)
+    }
+
+    /// A movement nearing the last day drawn gets one more, well off screen.
+    private func extend(forward: Bool) {
+        let next = day(forward ? 3 : -3, from: centre)
+        guard dayHosts[next] == nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isDriven, self.dayHosts[next] == nil else { return }
+            self.draw(next)
+        }
     }
 
     /// Puts `current` under the cursor at once.
@@ -813,12 +966,19 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         isPlacing = false
     }
 
-    func show(_ strip: ScaleStrip) {
-        guard strip != self.strip else { return }
-        self.strip = strip
-        showDays()
-        marks.rootView = strip.marks
-        setNeedsLayout()
+    /// The page's days, and how to build the ones around them.
+    func show(_ strip: ScaleStrip, around: ((Date) -> HomeTimeline?)?) {
+        days.build = around
+        // Its plans may have changed for any of them.
+        days.outdate()
+        if strip != self.strip {
+            self.strip = strip
+            showDays()
+            setNeedsLayout()
+        } else if isDriven {
+            showCentre(beyond: Set(strip.timeline.days.map(\.start)))
+        }
+        prepare()
     }
 
     func go(to date: Date, animated: Bool) {
@@ -846,6 +1006,7 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     /// tells it nothing.
     func retire() {
         delegate = nil
+        days.build = nil
         letGo()
         moved = { _ in }
         ended = { _ in }
@@ -897,7 +1058,13 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard isDriven, !isPlacing else { return }
+        let before = strip.calendar.startOfDay(for: current)
         current = axis.date(at: contentOffset.x + bounds.width / 2)
+        let now = strip.calendar.startOfDay(for: current)
+        if now != before {
+            showCentre(beyond: Set(strip.timeline.days.map(\.start)))
+            extend(forward: now > before)
+        }
         moved(Self.minute(current))
     }
 
@@ -914,6 +1081,7 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         isDriven = false
         current = Self.minute(current)
         ended(current)
+        prepare()
     }
 }
 

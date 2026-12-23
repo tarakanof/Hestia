@@ -76,7 +76,7 @@ struct GlanceScreen: View {
                             change { $0.open(day, now: now, calendar: calendar.calendar) }
                         },
                         timeline: timeline(around: browsed ?? now, for: picked, now: now),
-                        around: { timeline(around: $0, for: picked, now: now) },
+                        around: { timeline(around: $0, for: picked, now: now, margin: 1) },
                         crossed: { log(day: $0, now: now) },
                         moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
                         scaleMoves: scaleMoves,
@@ -139,10 +139,11 @@ struct GlanceScreen: View {
 
     /// The scale's days, unless it is put away or the school week is in the
     /// day's place.
-    private func timeline(around day: Date, for member: UUID?, now: Date) -> HomeTimeline? {
+    private func timeline(around day: Date, for member: UUID?, now: Date, margin: Int? = nil) -> HomeTimeline? {
         guard theme == .frame, showsScale, !reading.wrappedValue.showsSchoolWeek else { return nil }
         return HomeTimeline(
-            calendar.events, family: family, member: member, theme: theme, around: day, calendar: calendar.calendar
+            calendar.events, family: family, member: member, theme: theme, around: day, calendar: calendar.calendar,
+            margin: margin
         ) { owner, range in
             switch owner {
             case .all: coverage(of: range, for: member, now: now)

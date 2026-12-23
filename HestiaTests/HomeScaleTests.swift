@@ -30,6 +30,10 @@ struct HomeScaleTests {
         @Published var weather: WeatherReport?
         @Published var family = Family()
         var weatherOpened = 0
+        /// Plans on top of the made-up ones.
+        @Published var added: [CalendarEvent] = []
+        /// The timelines built for the strip's days, by the day.
+        var built: [Date] = []
         /// Every instant the page was given to read.
         var read: [Date] = []
         var rows: [String: CGRect] = [:]
@@ -70,12 +74,13 @@ struct HomeScaleTests {
                 step: { page.reading.step($0, now: page.now, calendar: utc) },
                 returnToToday: { page.reading.returnToToday() },
                 timeline: page.showsScale ? HomeTimeline(
-                    HomeScaleTests.events, family: page.family, member: page.reading.filter.member, theme: .frame,
+                    HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
                     around: page.day, calendar: utc
                 ) { _, _ in .confirmed } : nil,
                 around: { day in
-                    HomeTimeline(
-                        HomeScaleTests.events, family: page.family, member: page.reading.filter.member, theme: .frame,
+                    page.built.append(day)
+                    return HomeTimeline(
+                        HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
                         around: day, calendar: utc
                     ) { _, _ in .confirmed }
                 },
@@ -233,20 +238,91 @@ struct HomeScaleTests {
 
     /// A day crossed moves the strip's days along and draws the one coming
     /// in, not all of them again: on the wall's iPad that was the stall (#118).
-    @Test func aDayCrossedDrawsOnlyTheDayComingIn() async throws {
+    // MARK: The days drawn ahead
+
+    /// The strip's days are drawn once the page has been still for a moment.
+    private static func prepared(_ scale: ScaleScrollView, to day: Date) async throws {
+        try await settle { scale.drawnDays.contains(day) }
+        try await Task.sleep(nanoseconds: 700_000_000)
+    }
+
+    /// The days drawn while `body` ran.
+    private static func draws(_ body: @MainActor () async throws -> Void) async throws -> [Date] {
+        var drawn: [Date] = []
+        ScaleDayStrip.draws.seen = { drawn.append($0) }
+        defer { ScaleDayStrip.draws.seen = nil }
+        try await body()
+        try await Task.sleep(nanoseconds: 400_000_000)
+        return drawn
+    }
+
+    @Test func aWeekEachSideIsDrawnWhileTheScaleRests() async throws {
+        try await Self.show { _, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            #expect(scale.drawnDays == Set((4...18).map { on($0) }), "\(scale.drawnDays.sorted())")
+        }
+    }
+
+    @Test func aDayCrossedInsideThemBuildsAndDrawsNothing() async throws {
         try await Self.show { page, scale, _ in
             page.weather = SampleWeather.report(now: page.now, calendar: utc)
-            try await Task.sleep(nanoseconds: 500_000_000)
-            var drawn: [Date] = []
-            ScaleDayStrip.draws.seen = { drawn.append($0) }
-            defer { ScaleDayStrip.draws.seen = nil }
-            // From the 11th to the 12th: the days are then the 10th to the 14th.
-            scale.delegate?.scrollViewWillBeginDragging?(scale)
-            Self.drag(scale, hours: 24)
-            try await Self.settle { !drawn.isEmpty }
-            try await Task.sleep(nanoseconds: 500_000_000)
+            try await Self.prepared(scale, to: on(18))
+            page.built = []
+            let drawn = try await Self.draws {
+                scale.scrollViewWillBeginDragging(scale)
+                Self.drag(scale, hours: 24)
+                try await Task.sleep(nanoseconds: 200_000_000)
+                Self.drag(scale, hours: 48)
+            }
+            #expect(drawn.isEmpty, "\(drawn)")
+            // Only past the far edge, a day at a time.
+            #expect(page.built.allSatisfy { $0 > on(18) || $0 < on(4) }, "\(page.built)")
             #expect(page.read.isEmpty)
-            #expect(Set(drawn) == [on(14, 0)], "\(drawn)")
+        }
+    }
+
+    @Test func aFlickPastTheDrawnDaysStillShowsItsDay() async throws {
+        try await Self.show { _, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 240, steps: 3)
+            #expect(Set([20, 21, 22].map { on($0) }).isSubset(of: scale.drawnDays), "\(scale.drawnDays.sorted())")
+            #expect(scale.drawnDays.count <= 15)
+        }
+    }
+
+    private static func late(_ day: Int) -> CalendarEvent {
+        event("late \(day)", on(day, 20), on(day, 21))
+    }
+
+    @Test func plansThatChangeAtRestRedrawTheirDrawnDay() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            let drawn = try await Self.draws {
+                page.added = [Self.late(17)]
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            #expect(Set(drawn) == [on(17)], "\(drawn)")
+        }
+    }
+
+    @Test func plansThatChangeUnderAFingerShowAtOnce() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 120)
+            let drawn = try await Self.draws { page.added = [Self.late(16)] }
+            // Its own, and past the far edge one more for the way ahead.
+            #expect(drawn.contains(on(16)) && drawn.allSatisfy { $0 == on(16) || $0 > on(18) }, "\(drawn)")
+        }
+    }
+
+    @Test func pastMidnightTheDrawnDaysGoOnWithToday() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            page.now = on(12, 0, 1)
+            try await Self.prepared(scale, to: on(19))
+            #expect(scale.drawnDays == Set((5...19).map { on($0) }), "\(scale.drawnDays.sorted())")
         }
     }
 
