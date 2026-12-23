@@ -132,7 +132,7 @@ struct DisplayModelTests {
         #expect(model.screen == .today)
     }
 
-    @Test(arguments: zip(PanelScreen.allCases, [PanelScreen.today, .calendar, .today, .today, .dashboard]))
+    @Test(arguments: zip(PanelScreen.allCases, [PanelScreen.today, .calendar, .today, .dashboard]))
     func theRailMarksWeatherAsPartOfHome(screen: PanelScreen, item: PanelScreen) {
         #expect(screen.railItem == item)
     }
