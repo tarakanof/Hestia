@@ -27,6 +27,8 @@ struct HomeScaleTests {
         @Published var width: CGFloat = 1024
         @Published var showsScale = true
         @Published var coverage = ScheduleCoverage.confirmed
+        @Published var weather: WeatherReport?
+        var weatherOpened = 0
         /// Every instant the page was given to read.
         var read: [Date] = []
         var rows: [String: CGRect] = [:]
@@ -57,7 +59,8 @@ struct HomeScaleTests {
                 days: Agenda.days(
                     HomeScaleTests.events, from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
                 ),
-                calendar: utc,
+                calendar: utc, weather: page.weather,
+                openWeather: { page.weatherOpened += 1 },
                 step: { page.reading.step($0, now: page.now, calendar: utc) },
                 returnToToday: { page.reading.returnToToday() },
                 timeline: page.showsScale ? HomeTimeline(
@@ -118,8 +121,10 @@ struct HomeScaleTests {
         for step in 1...steps { scale.contentOffset.x = from + points * CGFloat(step) / CGFloat(steps) }
     }
 
-    /// Whether each point of a picture has the plans' blue.
-    private static func blues(_ image: CGImage) throws -> (_ x: Int, _ y: Int) -> Bool {
+    /// Whether each point of a picture has a colour `matches` accepts.
+    private static func pixels(
+        _ image: CGImage, matches: @escaping (_ red: Int, _ green: Int, _ blue: Int) -> Bool
+    ) throws -> (_ x: Int, _ y: Int) -> Bool {
         let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         let context = try #require(CGContext(
@@ -129,8 +134,13 @@ struct HomeScaleTests {
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return { [pixels] x, y in
             let pixel = (y * width + x) * 4
-            return pixels[pixel + 3] > 200 && Int(pixels[pixel + 2]) > Int(pixels[pixel]) + 60
+            return pixels[pixel + 3] > 200 && matches(Int(pixels[pixel]), Int(pixels[pixel + 1]), Int(pixels[pixel + 2]))
         }
+    }
+
+    /// Whether each point of a picture has the plans' blue.
+    private static func blues(_ image: CGImage) throws -> (_ x: Int, _ y: Int) -> Bool {
+        try pixels(image) { red, _, blue in blue > red + 60 }
     }
 
     /// The share of the bars' lane that is drawn in an event's colour, on
@@ -143,7 +153,7 @@ struct HomeScaleTests {
         }
         let image = try #require(picture.cgImage)
         let isBlue = try blues(image)
-        let lane = Int(ScaleStrip.lane.top)..<min(Int(ScaleStrip.lane.top + ScaleStrip.lane.height), image.height)
+        let lane = Int(ScaleStrip.Layout(hasForecast: false).lane.top)..<min(Int(ScaleStrip.Layout(hasForecast: false).lane.top + ScaleStrip.Layout(hasForecast: false).lane.height), image.height)
         let blue = lane.reduce(0) { sum, y in sum + (0..<image.width).filter { isBlue($0, y) }.count }
         return Double(blue) / Double(lane.count * image.width)
     }
@@ -169,7 +179,7 @@ struct HomeScaleTests {
             let x = width / 2 + axis.x(of: bar.start.addingTimeInterval(bar.end.timeIntervalSince(bar.start) / 2))
             // Clear of the faded edges, and of the cursor's line.
             guard x > 40, x < width - 40, abs(x - width / 2) > 4 else { continue }
-            let y = ScaleStrip.lane.top + ScaleStrip.lane.height * (CGFloat(bar.row) + 0.5) / CGFloat(bar.rows)
+            let y = ScaleStrip.Layout(hasForecast: false).lane.top + ScaleStrip.Layout(hasForecast: false).lane.height * (CGFloat(bar.row) + 0.5) / CGFloat(bar.rows)
             #expect(isBlue(Int(x * 2), Int(y * 2)), "\(bar.event.id)")
             seen += 1
         }
@@ -380,6 +390,52 @@ struct HomeScaleTests {
             // Moving the scale for a tap is no drag of its own.
             try await Task.sleep(nanoseconds: 500_000_000)
             #expect(page.read == [on(11, 21, 10)])
+        }
+    }
+
+    /// Above the bars lies the forecast: a tap there opens the Weather window
+    /// and leaves the time alone. The bars keep their taps under it.
+    @Test func aTapOnTheForecastOpensTheWeather() async throws {
+        try await Self.show { page, scale, _ in
+            page.weather = SampleWeather.report(now: page.now, calendar: utc)
+            try await Self.settle { scale.bounds.height > 100 }
+            scale.tapped(on(11, 13, 30), -1)
+            #expect(page.weatherOpened == 1 && page.reading.moment == nil)
+            scale.tapped(on(11, 13, 30), 0.9)
+            #expect(page.weatherOpened == 1 && page.reading.selected == "call")
+        }
+    }
+
+    /// The symbols are views laid over the drawing, which `ImageRenderer`'s
+    /// pictures don't prove the scroll view shows.
+    @Test func theForecastsSymbolsAreDrawnInTheScrollView() async throws {
+        try await Self.show { page, scale, _ in
+            page.weather = SampleWeather.report(now: page.now, calendar: utc)
+            try await Self.settle { scale.bounds.height > 100 }
+            try await Task.sleep(nanoseconds: 400_000_000)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let picture = UIGraphicsImageRenderer(size: scale.bounds.size, format: format).image { _ in
+                scale.drawHierarchy(in: CGRect(origin: .zero, size: scale.bounds.size), afterScreenUpdates: false)
+            }
+            if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+                try picture.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("scale-scrollview.png"))
+            }
+            let image = try #require(picture.cgImage)
+            // The clouds' grey-blue, which nothing else on the strip has.
+            let isCloud = try Self.pixels(image) { red, green, blue in
+                abs(red - 130) < 14 && abs(green - 151) < 14 && abs(blue - 168) < 14
+            }
+            let row = Int(ScaleStrip.Layout.symbolY - 6)..<Int(ScaleStrip.Layout.symbolY + 6)
+            #expect(row.reduce(0) { sum, y in sum + (0..<image.width).filter { isCloud($0, y) }.count } > 100)
+        }
+    }
+
+    /// Without any weather the strip has no forecast to tap.
+    @Test func withoutWeatherATapAboveTheBarsIsTheBars() async throws {
+        try await Self.show { page, scale, _ in
+            scale.tapped(on(11, 13, 30), -1)
+            #expect(page.weatherOpened == 0 && page.reading.selected != nil)
         }
     }
 

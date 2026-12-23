@@ -65,6 +65,11 @@ struct HomeScale: View {
     let now: Date
     let calendar: Calendar
     let scrub: HomeScrub
+    /// The forecast over the same hours (#116); nil without any weather, and
+    /// the strip is then its hours and bars alone.
+    var forecast: HomeForecastTrack?
+    /// A tap on the forecast.
+    var openWeather: (() -> Void)?
     /// Glance's scale stands still: the first touch only wakes the panel.
     var moves = true
     /// A new instant to read: the first of a drag, one on another day, the
@@ -72,14 +77,14 @@ struct HomeScale: View {
     let read: (Date) -> Void
     let choose: (CalendarEvent) -> Void
 
-    static let height: CGFloat = 68
+    private var layout: ScaleStrip.Layout { ScaleStrip.Layout(hasForecast: forecast != nil) }
 
     var body: some View {
         GeometryReader { page in
             let width = page.size.width
             let axis = TimeAxis(origin: timeline.span.start, hourWidth: TimeAxis.hourWidth(page: width))
             let strip = ScaleStrip(
-                timeline: timeline, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app
+                timeline: timeline, forecast: forecast, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app
             )
             ZStack(alignment: .top) {
                 if width <= 0 {
@@ -93,7 +98,7 @@ struct HomeScale: View {
                 } else {
                     // Snapshots: `ImageRenderer` draws no UIKit view.
                     strip
-                        .frame(width: strip.width, height: Self.height)
+                        .frame(width: strip.width, height: layout.height)
                         .offset(x: width / 2 - axis.x(of: center))
                         .frame(width: width, alignment: .leading)
                         .clipped()
@@ -104,9 +109,10 @@ struct HomeScale: View {
                     fade(from: .trailing)
                 }
                 ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
+                    .padding(.top, layout.cursorTop)
             }
         }
-        .frame(height: Self.height)
+        .frame(height: layout.height)
         // Put away while it glides: the page is where it was last told.
         .onDisappear { scrub.stop() }
         .allowsHitTesting(moves)
@@ -118,6 +124,11 @@ struct HomeScale: View {
             case .increment: step(forward: true)
             case .decrement: step(forward: false)
             @unknown default: break
+            }
+        }
+        .accessibilityActions {
+            if forecast != nil, let openWeather {
+                Button("Weather", action: openWeather)
             }
         }
     }
@@ -138,6 +149,7 @@ struct HomeScale: View {
             HomeDayText.heading(day.day, now: now, calendar: calendar),
             ClockText.time(center, locale: .app, timeZone: calendar.timeZone),
             HomeFocusText.place(focus.place, coverage: coverage), event?.schoolTitle,
+            forecast.map { ForecastText.spoken($0.hour(at: center)) },
         ].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -157,7 +169,13 @@ struct HomeScale: View {
         scrub.stop()
     }
 
+    /// `height` is in bar lanes from their top: above them is the forecast.
     private func tapped(at instant: Date, height: Double, hourWidth: Double) {
+        if forecast != nil, height < -0.3, let openWeather {
+            openWeather()
+            return
+        }
+        let height = min(max(height, 0), 1)
         if let event = timeline.event(at: instant, height: height, hourWidth: hourWidth) {
             choose(event)
         } else {
@@ -212,10 +230,11 @@ private struct ScaleCursor: View {
     }
 }
 
-/// The part that slides: a few days' hours, midnights and bars, drawn once,
-/// so that sliding costs nothing but moving them.
+/// The part that slides: a few days' hours, forecast, midnights and bars,
+/// drawn once, so that sliding costs nothing but moving them.
 struct ScaleStrip: View, Equatable {
     let timeline: HomeTimeline
+    var forecast: HomeForecastTrack?
     /// The day being read: only the ones beside it are named.
     let day: Date
     let axis: TimeAxis
@@ -224,8 +243,32 @@ struct ScaleStrip: View, Equatable {
     /// For the words; another language draws it again.
     let locale: Locale
 
-    /// The bars' part of the height.
-    static let lane = (top: CGFloat(38), height: CGFloat(28))
+    /// Where the strip's rows lie: the hours, then with a forecast its
+    /// symbols and temperatures, then the bars.
+    struct Layout: Equatable {
+        let hasForecast: Bool
+
+        static let hourY: CGFloat = 10
+        static let symbolY: CGFloat = 27
+        static let temperatureY: CGFloat = 46
+        /// The temperature trace runs between these, behind the symbols.
+        static let trace = (top: CGFloat(20), bottom: CGFloat(38))
+        /// Where the trace's fill and the rain's shading end.
+        static let forecastBottom: CGFloat = 57
+
+        /// The bars' part of the height; more lanes go under it.
+        var lane: (top: CGFloat, height: CGFloat) { (hasForecast ? 78 : 38, 28) }
+        var height: CGFloat { lane.top + lane.height + 2 }
+        /// The names of the days beside a midnight.
+        var dayNameY: CGFloat { hasForecast ? 67 : 28 }
+        /// Clear of the cursor's time when the midnight is under it.
+        var dayNameGap: CGFloat { hasForecast ? 42 : 6 }
+        /// The cursor starts under the forecast, not across it.
+        var cursorTop: CGFloat { hasForecast ? 58 : 0 }
+        var midnightTop: CGFloat { hasForecast ? 0 : 20 }
+    }
+
+    var layout: Layout { Layout(hasForecast: forecast != nil) }
 
     /// The strip is drawn in pieces: a picture wider than a Metal texture
     /// (8192 pixels) stays blank. Whole points, so no seam shows.
@@ -246,10 +289,30 @@ struct ScaleStrip: View, Equatable {
             }
         }
         .frame(width: width, alignment: .leading)
+        .overlay(alignment: .topLeading) { symbols }
         .accessibilityHidden(true)
     }
 
+    /// One view to a named hour, over the drawing: what stands for an hour's
+    /// sky is chosen in `ForecastSymbol` (#117's moon among them).
+    @ViewBuilder private var symbols: some View {
+        if let forecast {
+            ZStack(alignment: .topLeading) {
+                ForEach(forecast.samples(calendar: calendar).filter { timeline.span.contains($0.date) }, id: \.date) { hour in
+                    ForecastSymbol(condition: hour.condition, isDaylight: hour.isDaylight, size: 16)
+                        .position(x: x(hour.date), y: Layout.symbolY)
+                }
+            }
+            .frame(width: width, height: layout.height, alignment: .topLeading)
+        }
+    }
+
     private func draw(in context: GraphicsContext) {
+        if let forecast {
+            drawForecast(forecast, in: context)
+            drawSamples(of: forecast, in: context)
+            drawGaps(of: forecast, in: context)
+        }
         for day in timeline.days {
             drawLane(of: day, in: context)
             drawHours(of: day, in: context)
@@ -261,9 +324,99 @@ struct ScaleStrip: View, Equatable {
 
     private func x(_ date: Date) -> CGFloat { CGFloat(axis.x(of: date)) }
 
+    /// Soft blue over the hours something falls in, one patch to a spell.
+    private func drawRain(of forecast: HomeForecastTrack, in context: GraphicsContext) {
+        var spells: [(start: Date, end: Date)] = []
+        for hour in forecast.hours where hour.wet != nil {
+            if let last = spells.last, hour.date <= last.end {
+                spells[spells.count - 1].end = hour.end
+            } else {
+                spells.append((hour.date, hour.end))
+            }
+        }
+        for spell in spells {
+            let rect = CGRect(x: x(spell.start), y: 16, width: x(spell.end) - x(spell.start), height: Layout.forecastBottom - 16)
+            context.fill(Path(rect), with: .linearGradient(
+                Gradient(colors: [Frame.rainFill.opacity(0.3), Frame.rainFill, Frame.rainFill.opacity(0.7)]),
+                startPoint: CGPoint(x: rect.minX, y: rect.minY), endPoint: CGPoint(x: rect.minX, y: rect.maxY)
+            ))
+        }
+    }
+
+    /// The warm fill, the rain over it so its blue stays blue, and the line on
+    /// top of both.
+    private func drawForecast(_ forecast: HomeForecastTrack, in context: GraphicsContext) {
+        let lines = traces(of: forecast)
+        for line in lines {
+            var fill = line.path
+            fill.addLine(to: CGPoint(x: line.end, y: Layout.forecastBottom))
+            fill.addLine(to: CGPoint(x: line.start, y: Layout.forecastBottom))
+            context.fill(fill, with: .linearGradient(
+                Gradient(colors: [Frame.warm.opacity(0.16), Frame.warm.opacity(0)]),
+                startPoint: CGPoint(x: 0, y: Layout.trace.top), endPoint: CGPoint(x: 0, y: Layout.forecastBottom)
+            ))
+        }
+        drawRain(of: forecast, in: context)
+        for line in lines {
+            context.stroke(line.path, with: .color(Frame.warm.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+        }
+    }
+
+    /// The thin warm line, level at each hour so it never overshoots, and only
+    /// within a run of known hours.
+    private func traces(of forecast: HomeForecastTrack) -> [(path: Path, start: CGFloat, end: CGFloat)] {
+        guard let range = forecast.temperatures else { return [] }
+        let band = Layout.trace
+        func point(_ hour: HomeForecastTrack.Hour) -> CGPoint {
+            let span = range.upperBound - range.lowerBound
+            let share = span > 0 ? (hour.temperature - range.lowerBound) / span : 0.5
+            return CGPoint(x: x(hour.date), y: band.bottom - (band.bottom - band.top) * CGFloat(share))
+        }
+        return forecast.runs.filter { $0.count > 1 }.map { run in
+            let points = run.map(point)
+            var line = Path()
+            line.move(to: points[0])
+            for (from, to) in zip(points, points.dropFirst()) {
+                let middle = (from.x + to.x) / 2
+                line.addCurve(to: to, control1: CGPoint(x: middle, y: from.y), control2: CGPoint(x: middle, y: to.y))
+            }
+            return (line, points[0].x, points[points.count - 1].x)
+        }
+    }
+
+    /// Each named hour's time over its symbol, its temperature under.
+    private func drawSamples(of forecast: HomeForecastTrack, in context: GraphicsContext) {
+        for hour in forecast.samples(calendar: calendar) {
+            drawName(of: hour.date, in: context)
+            context.draw(
+                Text(verbatim: degrees(hour.temperature)).font(Frame.number(17)).foregroundColor(Frame.ink),
+                at: CGPoint(x: x(hour.date), y: Layout.temperatureY)
+            )
+        }
+    }
+
+    /// A long enough stretch of a day without a forecast says so.
+    private func drawGaps(of forecast: HomeForecastTrack, in context: GraphicsContext) {
+        for day in timeline.days {
+            for gap in forecast.gaps(in: DateInterval(start: day.start, end: day.end)) where gap.duration >= 6 * 3600 {
+                context.draw(
+                    Text(verbatim: ForecastText.unavailable).font(Frame.text(13, weight: .medium)).foregroundColor(Frame.mute),
+                    at: CGPoint(x: x(gap.start.addingTimeInterval(gap.duration / 2)), y: Layout.symbolY + 8)
+                )
+            }
+        }
+    }
+
+    private func drawName(of hour: Date, in context: GraphicsContext) {
+        context.draw(
+            Text(verbatim: hourText(hour, timeZone: calendar.timeZone)).font(Frame.text(11.5, weight: .semibold)).foregroundColor(Frame.mute),
+            at: CGPoint(x: x(hour), y: Layout.hourY)
+        )
+    }
+
     /// Filled where every plan is known, dashed where some may be missing.
     private func drawLane(of day: HomeTimeline.Day, in context: GraphicsContext) {
-        let lane = CGRect(x: x(day.start), y: Self.lane.top, width: x(day.end) - x(day.start), height: Self.lane.height)
+        let lane = CGRect(x: x(day.start), y: layout.lane.top, width: x(day.end) - x(day.start), height: layout.lane.height)
         if day.isConfirmed {
             context.fill(Path(lane), with: .color(Frame.fill))
         } else {
@@ -278,12 +431,12 @@ struct ScaleStrip: View, Equatable {
     }
 
     private func drawHours(of day: HomeTimeline.Day, in context: GraphicsContext) {
+        // With a forecast its samples name the hours they cover.
+        for hour in forecast?.unsampled(day.hours, calendar: calendar) ?? day.hours {
+            drawName(of: hour, in: context)
+        }
         for hour in day.hours {
-            context.draw(
-                Text(verbatim: hourText(hour, timeZone: calendar.timeZone)).font(Frame.text(11.5, weight: .semibold)).foregroundColor(Frame.mute),
-                at: CGPoint(x: x(hour), y: 10)
-            )
-            let tick = CGRect(x: x(hour) - 0.5, y: Self.lane.top, width: 1, height: Self.lane.height)
+            let tick = CGRect(x: x(hour) - 0.5, y: layout.lane.top, width: 1, height: layout.lane.height)
             context.fill(Path(tick), with: .color(Frame.mute.opacity(0.22)))
         }
     }
@@ -291,9 +444,9 @@ struct ScaleStrip: View, Equatable {
     private func drawBars(in context: GraphicsContext) {
         for bar in timeline.bars {
             let start = max(x(bar.start), 0), end = min(x(bar.end), width)
-            let height = Self.lane.height / CGFloat(bar.rows)
+            let height = layout.lane.height / CGFloat(bar.rows)
             let rect = CGRect(
-                x: start + 0.5, y: Self.lane.top + height * CGFloat(bar.row) + 1,
+                x: start + 0.5, y: layout.lane.top + height * CGFloat(bar.row) + 1,
                 width: max(end - start - 1, 3), height: max(height - 2, 2)
             )
             context.fill(
@@ -308,14 +461,17 @@ struct ScaleStrip: View, Equatable {
     private func drawMidnights(in context: GraphicsContext) {
         for (index, start) in timeline.days.map(\.start).enumerated() where index > 0 {
             context.fill(
-                Path(CGRect(x: x(start) - 0.5, y: 20, width: 1, height: Self.lane.top + Self.lane.height - 20)),
+                Path(CGRect(
+                    x: x(start) - 0.5, y: layout.midnightTop,
+                    width: 1, height: layout.lane.top + layout.lane.height - layout.midnightTop
+                )),
                 with: .color(Frame.mute)
             )
             let before = timeline.days[index - 1].start
             if start == day {
-                name("‹ " + ScaleText.day(before, now: now, calendar: calendar), at: x(start) - 6, .trailing, in: context)
+                name("‹ " + ScaleText.day(before, now: now, calendar: calendar), at: x(start) - layout.dayNameGap, .trailing, in: context)
             } else if before == day {
-                name(ScaleText.day(start, now: now, calendar: calendar) + " ›", at: x(start) + 6, .leading, in: context)
+                name(ScaleText.day(start, now: now, calendar: calendar) + " ›", at: x(start) + layout.dayNameGap, .leading, in: context)
             }
         }
     }
@@ -323,15 +479,15 @@ struct ScaleStrip: View, Equatable {
     private func name(_ text: String, at x: CGFloat, _ anchor: UnitPoint, in context: GraphicsContext) {
         context.draw(
             Text(verbatim: text).font(Frame.text(12, weight: .semibold)).foregroundColor(Frame.teal),
-            at: CGPoint(x: x, y: 28), anchor: anchor
+            at: CGPoint(x: x, y: layout.dayNameY), anchor: anchor
         )
     }
 
     /// The real time, wherever the scale has gone.
     private func drawNow(in context: GraphicsContext) {
         guard timeline.span.contains(now) else { return }
-        let x = x(now), top = Self.lane.top
-        context.fill(Path(CGRect(x: x - 1, y: top - 3, width: 2, height: Self.lane.height + 3)), with: .color(Frame.ink))
+        let x = x(now), top = layout.lane.top
+        context.fill(Path(CGRect(x: x - 1, y: top - 3, width: 2, height: layout.lane.height + 3)), with: .color(Frame.ink))
         context.fill(Path(ellipseIn: CGRect(x: x - 3.5, y: top - 7, width: 7, height: 7)), with: .color(Frame.ink))
     }
 }
@@ -391,7 +547,8 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
 
     var moved: (Date) -> Void = { _ in }
     var ended: (Date) -> Void = { _ in }
-    /// The instant, and how far down the bars, from 0 to 1.
+    /// The instant, and how far down from the bars' top in lanes: under 0 is
+    /// above them.
     var tapped: (Date, Double) -> Void = { _, _ in }
 
     private let host: UIHostingController<ScaleStrip>
@@ -513,8 +670,8 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
 
     @objc private func tap(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: self)
-        let height = (point.y - ScaleStrip.lane.top) / ScaleStrip.lane.height
-        tapped(Self.minute(axis.date(at: point.x)), min(max(height, 0), 1))
+        let lane = strip.layout.lane
+        tapped(Self.minute(axis.date(at: point.x)), (point.y - lane.top) / lane.height)
     }
 
     private static func minute(_ date: Date) -> Date {

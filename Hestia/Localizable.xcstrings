@@ -2495,6 +2495,16 @@
         }
       }
     },
+    "No forecast" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет прогноза"
+          }
+        }
+      }
+    },
     "No jacket needed." : {
       "localizations" : {
         "ru" : {

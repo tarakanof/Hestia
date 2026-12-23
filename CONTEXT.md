@@ -51,12 +51,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   right, each on their own light pill (`HomePeople`). The date row, the only
   place that says which day it is, sits on the header's lower edge: ‹, "Today,
   Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it the
-  **time scale**, then, on
-  today, the next twelve hours across the page (rain columns tinted, a
-  temperature curve behind), then the agenda card, headed by whose plans they
-  are (**reading context**): what is left of today, tomorrow and the days
-  after with events. Another day shows alone and whole, what is over included,
-  without the hours (they are today's; #116). Each row has the
+  **time scale** with the **forecast** on it, or, with the scale put away, the
+  compact forecast of the day shown; then the agenda card, headed by whose
+  plans they are (**reading context**): what is left of today, tomorrow and the days
+  after with events. Another day shows alone and whole, what is over included.
+  Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and, where it fits, the place. The event on now or next
   today is lit and says how soon ("In 2 h", "Now, 20 min left"), others on now
@@ -129,6 +128,17 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   across, so a day of 23 or 25 hours is that long; whatever else is drawn over
   the hours uses the same axis. `HomeTimeline` is the days and bars on it,
   `HomeFocus` the row lit.
+- **Forecast on Home** (#116, `HomeForecastTrack` in HestiaKit): the source's
+  hours on the time scale's axis, over the bars: every other hour (the odd
+  ones, clear of midnight; every time of a source that skips hours) named over
+  its symbol with the temperature under it, a thin warm temperature line that
+  breaks where hours are missing, and soft blue over the hours rain or snow is
+  expected. A stretch without a forecast (past days, beyond the source's
+  hours) stays blank and says "No forecast"; the weather now never fills it. A
+  tap on it opens the **Weather window**. With the scale put away, today shows
+  its next twelve hours and another day its own twelve two-hour columns, an
+  uncovered one holding only its time. With no weather at all there is no
+  forecast. Live conditions in the header don't follow the day shown.
 - **Countdown**: a title, a calendar day (no time, no time zone) and an optional
   emoji, set in Settings › Countdowns and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and

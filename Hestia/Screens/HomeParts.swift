@@ -45,41 +45,61 @@ struct HomeWeather: View {
     }
 }
 
-/// The forecast across the page, under the date.
+/// The selected day's forecast across the page, while the time scale is put
+/// away: today the next twelve hours, another day every other of its own.
 struct HomeForecast: View {
     let report: WeatherReport
+    let day: Date
     let now: Date
+    let calendar: Calendar
 
     var body: some View {
-        HomeHourStrip(columns: HomeLayout.columns(report.hours(from: now, count: 12), step: 1, count: 12))
+        let slots = HomeForecastTrack(report, now: now, calendar: calendar).slots(on: day, now: now, calendar: calendar)
+        ZStack {
+            // Keeps its height on a day without one, so the agenda stays put.
+            HomeHourStrip(slots: slots, calendar: calendar)
+                .opacity(slots.contains { $0.hour != nil } ? 1 : 0)
+            if !slots.contains(where: { $0.hour != nil }) {
+                Text(verbatim: ForecastText.unavailable)
+                    .font(Frame.text(15, weight: .medium))
+                    .foregroundColor(Frame.mute)
+            }
+        }
     }
 }
 
 /// Each column: the hour, sky and temperature, rain columns tinted with
-/// their chance, and a thin temperature curve over a faint fill behind.
+/// their chance, and a thin temperature curve over a faint fill behind. A
+/// column without a forecast keeps only its hour.
 struct HomeHourStrip: View {
-    let columns: [HomeHourColumn]
+    let slots: [HomeForecastTrack.Slot]
+    let calendar: Calendar
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(columns, id: \.date) { column in
+            ForEach(slots, id: \.date) { slot in
+                let hour = slot.hour
+                let isWet = hour?.wet != nil
                 VStack(spacing: 1) {
-                    Text(hourText(column.date)).font(Frame.caps(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
-                    Image(systemName: column.condition.symbol(daylight: column.isDaylight))
-                        .font(.system(size: 14))
-                        .foregroundColor(column.isWet ? Frame.rain : Frame.ink)
+                    Text(hourText(slot.date, timeZone: calendar.timeZone))
+                        .font(Frame.caps(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
+                    ForecastSymbol(condition: hour?.condition ?? .unknown, isDaylight: hour?.isDaylight, size: 14)
                         .frame(height: 18)
-                    Text(degrees(column.temperature)).font(Frame.number(19)).lineLimit(1)
-                    Text(verbatim: column.isWet ? column.precipitationChance.map(percent) ?? " " : " ")
+                    Text(verbatim: hour.map { degrees($0.temperature) } ?? " ").font(Frame.number(19)).lineLimit(1)
+                    Text(verbatim: isWet ? hour?.precipitationChance.map(percent) ?? " " : " ")
                         .font(Frame.text(9.5, weight: .bold))
                         .foregroundColor(Frame.rain)
                 }
                 .padding(.vertical, 3)
                 .frame(maxWidth: .infinity)
-                .background(column.isWet ? Frame.rainFill.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(isWet ? Frame.rainFill.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: [
+                    hourText(slot.date, timeZone: calendar.timeZone), ForecastText.spoken(hour),
+                ].joined(separator: ", ")))
             }
         }
-        .background(TemperatureCurve(points: HomeLayout.curve(columns.map(\.temperature))))
+        .background(TemperatureCurve(temperatures: slots.map { $0.hour?.temperature }))
     }
 
     private func percent(_ chance: Double) -> String {
@@ -87,32 +107,48 @@ struct HomeHourStrip: View {
     }
 }
 
-/// The curve through each column's middle, flat out to the edges.
+/// The curve through each covered column's middle, flat out to the edges of
+/// its run of columns and never across an empty one.
 private struct TemperatureCurve: View {
-    let points: [Double]
+    let temperatures: [Double?]
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let step = size.width / CGFloat(max(points.count, 1))
+            let step = size.width / CGFloat(max(temperatures.count, 1))
             // The curve runs through the icons, under the times.
             let band = (top: size.height * 0.27, height: size.height * 0.3)
-            let line = Path { path in
-                guard let first = points.first, let last = points.last else { return }
-                func y(_ value: Double) -> CGFloat { band.top + (1 - value) * band.height }
-                path.move(to: CGPoint(x: 0, y: y(first)))
-                for (index, value) in points.enumerated() {
-                    path.addLine(to: CGPoint(x: step * (CGFloat(index) + 0.5), y: y(value)))
+            let heights = HomeLayout.curve(temperatures.compactMap { $0 })
+            var covered = heights.makeIterator()
+            let points = temperatures.map { $0 == nil ? nil : covered.next() }
+            let runs = points.enumerated().reduce(into: [[(index: Int, value: Double)]]()) { runs, point in
+                guard let value = point.element else { return }
+                if runs.last?.last?.index == point.offset - 1 {
+                    runs[runs.count - 1].append((point.offset, value))
+                } else {
+                    runs.append([(point.offset, value)])
                 }
-                path.addLine(to: CGPoint(x: size.width, y: y(last)))
             }
-            var fill = line
-            let _ = fill.addLines([CGPoint(x: size.width, y: size.height), CGPoint(x: 0, y: size.height)])
             ZStack {
-                fill.fill(LinearGradient(
-                    colors: [Frame.warm.opacity(0.14), Frame.warm.opacity(0)], startPoint: .top, endPoint: .bottom
-                ))
-                line.stroke(Frame.warm.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                ForEach(runs, id: \.first?.index) { run in
+                    let line = Path { path in
+                        func y(_ value: Double) -> CGFloat { band.top + (1 - value) * band.height }
+                        path.move(to: CGPoint(x: step * CGFloat(run[0].index), y: y(run[0].value)))
+                        for point in run {
+                            path.addLine(to: CGPoint(x: step * (CGFloat(point.index) + 0.5), y: y(point.value)))
+                        }
+                        path.addLine(to: CGPoint(x: step * CGFloat(run[run.count - 1].index + 1), y: y(run[run.count - 1].value)))
+                    }
+                    var fill = line
+                    let _ = fill.addLines([
+                        CGPoint(x: step * CGFloat(run[run.count - 1].index + 1), y: size.height),
+                        CGPoint(x: step * CGFloat(run[0].index), y: size.height),
+                    ])
+                    fill.fill(LinearGradient(
+                        colors: [Frame.warm.opacity(0.14), Frame.warm.opacity(0)], startPoint: .top, endPoint: .bottom
+                    ))
+                    line.stroke(Frame.warm.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                }
             }
         }
         .accessibilityHidden(true)

@@ -75,7 +75,7 @@ public struct HomeTimeline: Equatable, Sendable {
         days = (-Self.margin...Self.margin).map { offset in
             let start = calendar.date(byAdding: .day, value: offset, to: first)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
-            let hours = stride(from: 0, to: 24, by: 2).compactMap { hour -> Date? in
+            let hours = stride(from: 1, to: 24, by: 2).compactMap { hour -> Date? in
                 let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: start)
                 return date.flatMap { calendar.component(.hour, from: $0) == hour ? $0 : nil }
             }

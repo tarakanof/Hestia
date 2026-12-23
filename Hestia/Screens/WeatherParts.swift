@@ -51,6 +51,68 @@ extension WeatherCondition {
     }
 }
 
+/// An hour's sky on Home, in its own colours: gold rays, grey clouds, blue
+/// rain and pale snow. An unknown sky draws nothing.
+struct ForecastSymbol: View {
+    let condition: WeatherCondition
+    var isDaylight: Bool?
+    let size: CGFloat
+
+    private static let cloud = Color(red: 0.51, green: 0.59, blue: 0.66)  // #8297A8
+    private static let sun = Color(red: 0.90, green: 0.60, blue: 0.04)  // #E6990A
+    private static let night = Color(red: 0.26, green: 0.35, blue: 0.47)  // #435879
+    private static let snow = Color(red: 0.36, green: 0.66, blue: 0.85)  // #5CA8D9
+
+    var body: some View {
+        if condition == .unknown {
+            Color.clear.frame(width: size, height: size)
+        } else {
+            let colors = colors
+            Image(systemName: name)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(colors.0, colors.1, colors.2)
+                .font(.system(size: size))
+        }
+    }
+
+    private var name: String {
+        switch condition {
+        case .clear, .partlyCloudy, .cloudy, .fog, .lightning, .drizzle, .rain, .heavyRain, .thunderstorm,
+             .snow, .sleet, .hail:
+            condition.symbol(daylight: isDaylight) + ".fill"
+        case .windy, .unknown:
+            condition.symbol(daylight: isDaylight)
+        }
+    }
+
+    /// By the symbol's layers, in order.
+    private var colors: (Color, Color, Color) {
+        let isNight = isDaylight == false
+        let cloud = Self.cloud
+        return switch condition {
+        case .clear: isNight ? (Self.night, Self.sun, Self.night) : (Self.sun, Self.sun, Self.sun)
+        case .partlyCloudy: (cloud, isNight ? Self.night : Self.sun, cloud)
+        case .cloudy, .fog, .unknown: (cloud, cloud, cloud)
+        case .windy: (Frame.teal, Frame.teal, Frame.teal)
+        case .lightning: (cloud, Self.sun, Self.sun)
+        case .thunderstorm: (cloud, Self.sun, Frame.rain)
+        case .drizzle, .rain, .heavyRain: (cloud, Frame.rain, Frame.rain)
+        case .snow, .sleet, .hail: (cloud, Self.snow, Self.snow)
+        }
+    }
+}
+
+enum ForecastText {
+    static var unavailable: String { String(localized: "No forecast", bundle: .app, locale: .app) }
+
+    /// "Rain, 6°", or that there is none.
+    static func spoken(_ hour: HomeForecastTrack.Hour?) -> String {
+        guard let hour else { return unavailable }
+        return [hour.condition == .unknown ? nil : hour.condition.title, degrees(hour.temperature)]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
 /// Degrees in the region's unit.
 func degrees(_ celsius: Double) -> String {
     WeatherText.temperature(celsius, locale: .app)

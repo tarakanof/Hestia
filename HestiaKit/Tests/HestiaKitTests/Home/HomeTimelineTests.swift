@@ -56,7 +56,7 @@ struct HomeTimelineTests {
     }
 
     @Test func marksEveryOtherHour() {
-        #expect(timeline([], around: on(12, 22)).days[2].hours == stride(from: 0, to: 24, by: 2).map { on(12, 22, $0) })
+        #expect(timeline([], around: on(12, 22)).days[2].hours == stride(from: 1, to: 24, by: 2).map { on(12, 22, $0) })
     }
 
     /// A day the clocks change is an hour shorter or longer, and no hour is
@@ -64,12 +64,12 @@ struct HomeTimelineTests {
     @Test func clockChangesKeepEveryHourInItsPlace() {
         let spring = timeline([], around: on(3, 29, in: belgrade), calendar: belgrade).days[2]
         #expect(spring.end.timeIntervalSince(spring.start) == 23 * 3600)
-        #expect(spring.hours.map { belgrade.component(.hour, from: $0) } == [0, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22])
-        #expect(spring.hours[1].timeIntervalSince(spring.start) == 3 * 3600)
+        #expect(spring.hours.map { belgrade.component(.hour, from: $0) } == Array(stride(from: 1, to: 24, by: 2)))
+        #expect(spring.hours[1].timeIntervalSince(spring.start) == 2 * 3600)
 
         let autumn = timeline([], around: on(10, 25, in: belgrade), calendar: belgrade).days[2]
         #expect(autumn.end.timeIntervalSince(autumn.start) == 25 * 3600)
-        #expect(autumn.hours.map { belgrade.component(.hour, from: $0) } == Array(stride(from: 0, to: 24, by: 2)))
+        #expect(autumn.hours.map { belgrade.component(.hour, from: $0) } == Array(stride(from: 1, to: 24, by: 2)))
     }
 
     /// In the hour that comes twice, an event stays in its own half of it.
