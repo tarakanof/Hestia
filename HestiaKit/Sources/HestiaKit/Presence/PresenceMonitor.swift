@@ -141,11 +141,8 @@ public final class PresenceMonitor {
         setLooking(false)
         guard displayState.isUnlocked else { return apply(policy.stop()) }
         // Whatever else turns it off meanwhile, it stays suspended: the next
-        // lock hears of the room. A person it had said is taken back when
-        // the camera may not be used.
-        let said = policy.personSeen
+        // lock hears of the room.
         policy.suspend()
-        if said, isPaused || !policy.settings.enabled { report(false) }
     }
 
     private func setLooking(_ on: Bool) {
