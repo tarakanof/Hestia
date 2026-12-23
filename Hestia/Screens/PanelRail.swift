@@ -10,7 +10,20 @@ struct RailAction: Identifiable {
     var hint: LocalizedStringKey?
     /// What it opened is on screen: it is marked in place of the screen's item.
     var selected = false
+    /// A part of the screen it shows and hides is there: its icon is teal, and
+    /// the screen's item stays marked.
+    var isOn = false
     let perform: () -> Void
+}
+
+extension RailAction {
+    /// Home's time scale (#112).
+    static func timeScale(isOpen: Bool, toggle: @escaping () -> Void) -> RailAction {
+        RailAction(
+            id: "time-scale", title: isOpen ? "Hide time scale" : "Show time scale", symbol: "ruler",
+            isOn: isOpen, perform: toggle
+        )
+    }
 }
 
 /// The navigation rail while the panel is Active: one item per place, Settings
@@ -89,7 +102,7 @@ struct PanelRail: View {
             ForEach(actions) { action in
                 RailItem(
                     title: action.title, symbol: action.symbol, hint: action.hint,
-                    selected: action.selected, width: frameWidth, action: action.perform
+                    selected: action.selected, isOn: action.isOn, width: frameWidth, action: action.perform
                 )
             }
             Spacer(minLength: 0)
@@ -128,6 +141,7 @@ private struct RailItem: View {
     let symbol: String
     var hint: LocalizedStringKey?
     let selected: Bool
+    var isOn = false
     let width: CGFloat
     let action: () -> Void
 
@@ -136,7 +150,7 @@ private struct RailItem: View {
             Image(systemName: symbol)
                 .font(.system(size: 24, weight: .semibold))
                 .frame(width: width - 8, height: PanelRail.itemHeight - 8)
-                .foregroundColor(selected ? Frame.paper : Frame.ink)
+                .foregroundColor(selected ? Frame.paper : isOn ? Frame.teal : Frame.ink)
                 .background(selected ? Frame.teal : Color.clear, in: RoundedRectangle(cornerRadius: 12))
                 .frame(width: width, height: PanelRail.itemHeight)
                 .contentShape(Rectangle())

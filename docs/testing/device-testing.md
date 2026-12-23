@@ -65,7 +65,9 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   secrets, calendar contents, names, camera images or audio.
 - Frame's rail (#106) logs `menu opened` and `menu closed`, and `menu swipe`
   after one that a swipe did (not the button or Hide). Its school week (#109)
-  logs `school week opened` and `school week closed`.
+  logs `school week opened` and `school week closed`. Its time scale (#112)
+  logs `time scale shown` and `time scale hidden`, and `time scale on day N`
+  when it comes to another day (N days from today, no plans).
 - Messages today, as seen on the iPad:
 
   ```

@@ -16,6 +16,10 @@ struct GlanceScreen: View {
     var countdowns: [Countdown] = []
     /// Whose plans and which day Frame shows, shared with the Calendar screen.
     var reading: Binding<ReadingContext> = .constant(ReadingContext())
+    /// Frame's time scale is open (#112).
+    var showsScale = false
+    /// It can be dragged: on Glance the first touch only wakes the panel.
+    var scaleMoves = true
     var openWeather: (() -> Void)?
     /// One tap on a member's button (Paper, Dial), a long press on a chip (Frame).
     var openMember: (UUID) -> Void = { _ in }
@@ -28,7 +32,7 @@ struct GlanceScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let picked = theme == .frame ? reading.wrappedValue.filter.member : nil
-            // Another day than today, on its own.
+            // Another day than today, or another hour, on its own.
             let browsed = browsedDay(now: context.date)
             // The lessons join here, on the way to the screen: the calendar
             // model, and what it keeps, never has them.
@@ -37,10 +41,10 @@ struct GlanceScreen: View {
                 count: CalendarModel.dayCount, now: context.date, calendar: calendar.calendar
             )
             let shownDays = theme == .frame ? days.count : 2
-            let coverage = calendar.coverage(
+            let coverage = coverage(
                 of: Agenda.range(now: browsed ?? context.date, count: shownDays, calendar: calendar.calendar),
-                only: family.calendars(for: picked, shared: theme.sharedInPersonalView), family: family, now: context.date
-            ).joined(with: family.schoolCoverage(for: picked, theme: theme))
+                for: picked, now: context.date
+            )
             let report = weather.shown(at: context.date)
             let age = weather.age(at: context.date)
             let members = family.tiles(
@@ -68,6 +72,15 @@ struct GlanceScreen: View {
                         openDay: { day in
                             change { $0.open(day, now: context.date, calendar: calendar.calendar) }
                         },
+                        timeline: timeline(around: browsed ?? context.date, for: picked, now: context.date),
+                        moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
+                        scaleMoves: scaleMoves,
+                        scrub: { instant in
+                            move(now: context.date) { $0.scrub(to: instant, calendar: calendar.calendar) }
+                        },
+                        choose: { event, instant in
+                            move(now: context.date) { $0.select(event, at: instant, calendar: calendar.calendar) }
+                        },
                         messages: messages, dismissMessage: dismissMessage
                     )
                 case .paper:
@@ -85,9 +98,15 @@ struct GlanceScreen: View {
                 }
             }
             // Keyed on today too, so a page left open past midnight lets go
-            // of a day that has become today.
-            .task(id: Browse(day: browsedDay(now: context.date), today: calendar.calendar.startOfDay(for: context.date))) {
-                await browse(browsedDay(now: context.date))
+            // of a day that has become today; and not on the day itself, or
+            // each one dragged across would start its own read.
+            .task(id: Browse(
+                weeks: browsed.map { HomeTimeline.loaded(around: $0, calendar: calendar.calendar) },
+                today: calendar.calendar.startOfDay(for: context.date)
+            )) {
+                await calendar.browse(
+                    browsed.map { HomeTimeline.loaded(around: $0, calendar: calendar.calendar) }, by: screenID
+                )
             }
         }
         .onDisappear {
@@ -96,26 +115,40 @@ struct GlanceScreen: View {
     }
 
     private struct Browse: Equatable {
-        let day: Date?
+        let weeks: DateInterval?
         let today: Date
     }
 
-    /// The day picked in Frame; nil on today, and in the other themes.
+    /// The day read in Frame, today too once the time scale has left now; nil
+    /// while Home follows the clock, and in the other themes.
     private func browsedDay(now: Date) -> Date? {
-        guard theme == .frame, !reading.wrappedValue.isToday(now: now, calendar: calendar.calendar) else { return nil }
+        guard theme == .frame, !reading.wrappedValue.isLive(now: now, calendar: calendar.calendar) else { return nil }
         return reading.wrappedValue.day(now: now, calendar: calendar.calendar)
     }
 
-    /// Loads the day with the ones beside it, so the next tap waits for
-    /// nothing; back on today, gives up its hold on the days browsed.
-    private func browse(_ day: Date?) async {
-        let days = calendar.calendar
-        guard let day else { return await calendar.browse(nil, by: screenID) }
-        await calendar.browse(
-            Agenda.range(now: day, count: 1, calendar: days),
-            around: Agenda.range(now: days.date(byAdding: .day, value: -1, to: day)!, count: 3, calendar: days),
-            by: screenID
-        )
+    private func coverage(of range: DateInterval, for member: UUID?, now: Date) -> ScheduleCoverage {
+        calendar.coverage(
+            of: range, only: family.calendars(for: member, shared: theme.sharedInPersonalView), family: family, now: now
+        ).joined(with: family.schoolCoverage(for: member, theme: theme))
+    }
+
+    /// The scale's days, unless it is put away or the school week is in the
+    /// day's place.
+    private func timeline(around day: Date, for member: UUID?, now: Date) -> HomeTimeline? {
+        guard theme == .frame, showsScale, !reading.wrappedValue.showsSchoolWeek else { return nil }
+        return HomeTimeline(
+            calendar.events, family: family, member: member, theme: theme, around: day, calendar: calendar.calendar
+        ) { coverage(of: $0, for: member, now: now).isConfirmed }
+    }
+
+    /// The time scale moved the page. Only the day it is on is logged.
+    private func move(now: Date, _ apply: (inout ReadingContext) -> Void) {
+        let before = reading.wrappedValue.day(now: now, calendar: calendar.calendar)
+        apply(&reading.wrappedValue)
+        let day = reading.wrappedValue.day(now: now, calendar: calendar.calendar)
+        guard day != before else { return }
+        let offset = calendar.calendar.dateComponents([.day], from: calendar.calendar.startOfDay(for: now), to: day).day ?? 0
+        Log.display.notice("time scale on day \(offset, privacy: .public)")
     }
 
     /// Applies a tap and logs what it changed. The Glance page fading out sees
@@ -143,8 +176,8 @@ struct GlanceScreen: View {
 
 /// Frame's Home for given data, so previews and tests can feed it directly: a
 /// newspaper page (#105). Across the top the clock, the weather and the people
-/// over a soft fade, the date on its lower edge, the forecast, then the agenda
-/// and beside it the countdown, Home Assistant's messages (#90), a picked
+/// over a soft fade, the date on its lower edge, the time scale (#112), the
+/// forecast, then the agenda and beside it the countdown, Home Assistant's messages (#90), a picked
 /// child's chores and the next school day (#109), when there are any.
 struct GlanceContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -182,6 +215,17 @@ struct GlanceContent: View {
     var showsSchoolWeek = false
     /// The next school day's card, or a day of the school week.
     var openDay: (CountdownDay) -> Void = { _ in }
+    /// The time scale's days; nil while it is put away.
+    var timeline: HomeTimeline?
+    /// The instant the scale was moved to; nil on a day as it opens.
+    var moment: Date?
+    /// The event chosen at that instant.
+    var selected: String?
+    var scaleMoves = true
+    /// The scale stands at another instant, on any day.
+    var scrub: (Date) -> Void = { _ in }
+    /// An event chosen in the agenda or on the scale, and its instant.
+    var choose: (String, Date) -> Void = { _, _ in }
     /// Home Assistant's messages, newest first, until Done.
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
@@ -192,10 +236,20 @@ struct GlanceContent: View {
     private static let dateRow = HomeDateRow.height
     /// Counts taps on Now, each of which brings the agenda back to its top.
     @State private var restored = 0
+    /// Not observed here: only the cursor and the agenda follow the finger.
+    @State private var finger = HomeScrub()
 
     /// The day on the page, by the rows it shows.
     private var day: Date { days.first?.day ?? calendar.startOfDay(for: now) }
     private var isToday: Bool { calendar.isDate(day, inSameDayAs: now) }
+    /// Today as it goes by.
+    private var isLive: Bool { isToday && moment == nil }
+    /// Where the scale stands, and whose row the agenda lights once it has
+    /// left now. With the scale put away an opened day lights none.
+    private var center: Date? {
+        guard let day = days.first, timeline != nil || moment != nil else { return nil }
+        return HomeTimeline.center(of: day, moment: moment, now: now, calendar: calendar)
+    }
 
     var body: some View {
         let school = HomeSchool(
@@ -214,6 +268,16 @@ struct GlanceContent: View {
                     .frame(height: Self.dateRow)
                     .padding(.top, -Self.dateRow / 2)
                     .padding(.horizontal, Self.margin)
+                // Over the forecast, which comes and goes with today: the scale
+                // must not move while it is dragged from day to day.
+                if school.weeks.isEmpty, let timeline, let center, let shown = days.first {
+                    HomeScale(
+                        timeline: timeline, day: shown, coverage: coverage, center: center, selected: selected, now: now,
+                        calendar: calendar, scrub: finger, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
+                    )
+                    .padding(.horizontal, Self.margin)
+                    .padding(.top, 2)
+                }
                 // The hours ahead are today's; another day's come with #116.
                 if isToday, school.weeks.isEmpty, let weather, !weather.hours(from: now, count: 1).isEmpty {
                     HomeForecast(report: weather, now: now)
@@ -232,7 +296,7 @@ struct GlanceContent: View {
                     } else {
                         SchoolWeekView(
                             weeks: school.weeks, named: filter == nil,
-                            day: CountdownDay(day, calendar: calendar), open: openDay
+                            day: CountdownDay(day, calendar: calendar), open: open
                         )
                     }
                 }
@@ -289,15 +353,32 @@ struct GlanceContent: View {
     }
 
     private func date(isWeek: Bool) -> some View {
-        HomeDateRow(day: day, now: now, calendar: calendar, showsWeek: isWeek, step: step) {
+        HomeDateRow(day: day, now: now, calendar: calendar, showsWeek: isWeek, step: {
+            finger.stop()
+            step($0)
+        }, returnToToday: {
+            finger.stop()
             restored += 1
             returnToToday()
-        }
+        })
+    }
+
+    /// Whatever takes the page to another time stops a scale still gliding.
+    private func open(_ day: CountdownDay) {
+        finger.stop()
+        openDay(day)
+    }
+
+    private func choose(_ event: CalendarEvent, on day: Date) {
+        finger.stop()
+        choose(event.id, HomeTimeline.start(of: event, on: day, calendar: calendar))
     }
 
     private func agenda(_ school: HomeSchool, hasSide: Bool) -> some View {
         HomeDayList(
-            days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored
+            days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored,
+            isWhole: !isLive, coverage: coverage, moment: isLive ? nil : center, selected: selected, scrub: finger,
+            choose: timeline == nil || !scaleMoves ? nil : { choose($0, on: $1) }
         ) {
             agendaLead(school)
         }
@@ -341,8 +422,11 @@ struct GlanceContent: View {
     /// all-day event has its own row.
     private var empty: String? {
         guard days.first?.allDay.isEmpty ?? true else { return nil }
-        guard isToday else {
-            return days.first?.timed.isEmpty ?? true ? String(localized: "Nothing planned", bundle: .app, locale: .app) : nil
+        guard isLive else {
+            guard days.first?.timed.isEmpty ?? true else { return nil }
+            return isToday
+                ? String(localized: "Nothing planned today", bundle: .app, locale: .app)
+                : String(localized: "Nothing planned", bundle: .app, locale: .app)
         }
         guard HomeLayout.today(days) == nil else { return nil }
         return HomeLayout.free(days) == .done
@@ -408,7 +492,7 @@ struct GlanceContent: View {
             if !school.next.isEmpty {
                 NextSchoolDays(
                     students: school.next, named: filter == nil,
-                    fills: !choresShown && !countdownShown && messages.isEmpty, open: openDay
+                    fills: !choresShown && !countdownShown && messages.isEmpty, open: open
                 )
                 // The cards above can count or scroll what doesn't fit.
                 .layoutPriority(1)

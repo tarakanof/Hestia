@@ -56,8 +56,10 @@ func degrees(_ celsius: Double) -> String {
     WeatherText.temperature(celsius, locale: .app)
 }
 
-func hourText(_ date: Date) -> String {
-    date.formatted(.appDateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))
+func hourText(_ date: Date, timeZone: TimeZone = .autoupdatingCurrent) -> String {
+    var style = Date.FormatStyle.appDateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)
+    style.timeZone = timeZone
+    return date.formatted(style)
 }
 
 extension WeatherNote {

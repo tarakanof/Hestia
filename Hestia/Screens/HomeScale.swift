@@ -1,0 +1,559 @@
+import HestiaKit
+import SwiftUI
+import UIKit
+
+/// Where a finger has Home's time scale. The page itself reads the instant
+/// from the reading context, which changes once a day crossed and when the
+/// scale comes to rest; what follows the finger in between watches this, so a
+/// drag doesn't draw the whole page again at every point.
+@MainActor
+final class HomeScrub: ObservableObject {
+    /// The cursor's own time, by the minute.
+    @MainActor
+    final class Stamp: ObservableObject {
+        @Published fileprivate(set) var instant: Date?
+    }
+
+    let stamp = Stamp()
+    /// Nil while nothing moves the scale.
+    var instant: Date? { stamp.instant }
+    /// The day the page was last given to read: several points of a fast drag
+    /// come before it has drawn that one.
+    private var day: Date?
+
+    /// Whether the page should read `instant`: a drag begins, or it has come
+    /// to another day.
+    func isNews(_ instant: Date, calendar: Calendar) -> Bool {
+        let day = calendar.startOfDay(for: instant)
+        guard stamp.instant == nil || day != self.day else { return false }
+        self.day = day
+        return true
+    }
+
+    /// Tells the agenda only when another of `day`'s rows takes over.
+    func move(to instant: Date, in day: AgendaDay?) {
+        let last = stamp.instant
+        guard instant != last else { return }
+        stamp.instant = instant
+        if let day, let last,
+           HomeFocus(at: last, in: day, selected: nil) == HomeFocus(at: instant, in: day, selected: nil) { return }
+        objectWillChange.send()
+    }
+
+    func stop() {
+        guard stamp.instant != nil else { return }
+        stamp.instant = nil
+        objectWillChange.send()
+    }
+}
+
+/// Home's time scale (#112): the hours and the day's events on one axis that
+/// slides under a red cursor. A drag moves the time read, through midnight
+/// either way; a tap on a bar chooses its event.
+struct HomeScale: View {
+    @Environment(\.calendarScrolls) private var scrolls
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let timeline: HomeTimeline
+    /// The day the page reads.
+    let day: AgendaDay
+    /// Whether all of that day's plans are known.
+    var coverage = ScheduleCoverage.confirmed
+    /// The instant under the cursor when nothing moves it.
+    let center: Date
+    /// The event chosen by a tap.
+    var selected: String?
+    let now: Date
+    let calendar: Calendar
+    let scrub: HomeScrub
+    /// Glance's scale stands still: the first touch only wakes the panel.
+    var moves = true
+    /// A new instant to read: the first of a drag, one on another day, the
+    /// one it ends on, or a step.
+    let read: (Date) -> Void
+    let choose: (CalendarEvent) -> Void
+
+    static let height: CGFloat = 68
+
+    var body: some View {
+        GeometryReader { page in
+            let width = page.size.width
+            let axis = TimeAxis(origin: timeline.span.start, hourWidth: TimeAxis.hourWidth(page: width))
+            let strip = ScaleStrip(
+                timeline: timeline, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app
+            )
+            ZStack(alignment: .top) {
+                if width <= 0 {
+                    EmptyView()
+                } else if scrolls {
+                    ScaleScroller(
+                        strip: strip, center: center, scrub: scrub, animates: !reduceMotion,
+                        moved: moved, ended: ended,
+                        tapped: { tapped(at: $0, height: $1, hourWidth: axis.hourWidth) }
+                    )
+                } else {
+                    // Snapshots: `ImageRenderer` draws no UIKit view.
+                    strip
+                        .frame(width: strip.width, height: Self.height)
+                        .offset(x: width / 2 - axis.x(of: center))
+                        .frame(width: width, alignment: .leading)
+                        .clipped()
+                }
+                HStack {
+                    fade(from: .leading)
+                    Spacer()
+                    fade(from: .trailing)
+                }
+                ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
+            }
+        }
+        .frame(height: Self.height)
+        // Put away while it glides: the page is where it was last told.
+        .onDisappear { scrub.stop() }
+        .allowsHitTesting(moves)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Time scale"))
+        .accessibilityValue(Text(verbatim: spoken))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: step(forward: true)
+            case .decrement: step(forward: false)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func fade(from edge: UnitPoint) -> some View {
+        LinearGradient(
+            colors: [Frame.paper, Frame.paper.opacity(0)], startPoint: edge, endPoint: edge == .leading ? .trailing : .leading
+        )
+        .frame(width: 28)
+        .allowsHitTesting(false)
+    }
+
+    /// The day, the time, and what is on then or comes next.
+    private var spoken: String {
+        let focus = HomeFocus(at: center, in: day, selected: selected)
+        let event = day.timed.first { $0.event.id == focus.row }?.event
+        return [
+            HomeDayText.heading(day.day, now: now, calendar: calendar),
+            ClockText.time(center, locale: .app, timeZone: calendar.timeZone),
+            HomeFocusText.place(focus.place, coverage: coverage), event?.schoolTitle,
+        ].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private func step(forward: Bool) {
+        scrub.stop()
+        read(HomeTimeline.step(from: center, forward: forward, calendar: calendar))
+    }
+
+    private func moved(to instant: Date) {
+        let isNews = scrub.isNews(instant, calendar: calendar)
+        scrub.move(to: instant, in: day)
+        if isNews { read(instant) }
+    }
+
+    private func ended(at instant: Date) {
+        read(instant)
+        scrub.stop()
+    }
+
+    private func tapped(at instant: Date, height: Double, hourWidth: Double) {
+        if let event = timeline.event(at: instant, height: height, hourWidth: hourWidth) {
+            choose(event)
+        } else {
+            read(instant)
+        }
+    }
+}
+
+enum HomeFocusText {
+    /// What a lit row says beside its title, or the day after its last one:
+    /// that nothing more comes only when that is known.
+    static func place(_ place: HomeFocus.Place, coverage: ScheduleCoverage) -> String? {
+        switch place {
+        case .on: String(localized: "At this time", bundle: .app, locale: .app)
+        case .next: String(localized: "Up next", bundle: .app, locale: .app)
+        case .after:
+            CoverageText.empty(coverage, free: String(localized: "Nothing later this day", bundle: .app, locale: .app))
+        case .empty: nil
+        }
+    }
+}
+
+/// The red line that stays in the middle, under the time it stands at.
+private struct ScaleCursor: View {
+    @ObservedObject var stamp: HomeScrub.Stamp
+    let center: Date
+    let timeZone: TimeZone
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(verbatim: ClockText.time(stamp.instant ?? center, locale: .app, timeZone: timeZone))
+                .font(Frame.text(14, weight: .bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundColor(.white)
+                .padding(.horizontal, 9)
+                .frame(height: 20)
+                .background(Frame.alert, in: Capsule())
+                // An hour's name half under it isn't left as a stray digit.
+                .padding(.horizontal, 16)
+                .background(LinearGradient(
+                    stops: [
+                        .init(color: Frame.paper.opacity(0), location: 0), .init(color: Frame.paper, location: 0.14),
+                        .init(color: Frame.paper, location: 0.86), .init(color: Frame.paper.opacity(0), location: 1),
+                    ], startPoint: .leading, endPoint: .trailing
+                ))
+            Rectangle().fill(Frame.alert).frame(width: 2.5)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The part that slides: a few days' hours, midnights and bars, drawn once,
+/// so that sliding costs nothing but moving them.
+struct ScaleStrip: View, Equatable {
+    let timeline: HomeTimeline
+    /// The day being read: only the ones beside it are named.
+    let day: Date
+    let axis: TimeAxis
+    let now: Date
+    let calendar: Calendar
+    /// For the words; another language draws it again.
+    let locale: Locale
+
+    /// The bars' part of the height.
+    static let lane = (top: CGFloat(38), height: CGFloat(28))
+
+    /// The strip is drawn in pieces: a picture wider than a Metal texture
+    /// (8192 pixels) stays blank. Whole points, so no seam shows.
+    static let tile: CGFloat = 1024
+
+    var width: CGFloat { axis.length(of: timeline.span) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<Int((width / Self.tile).rounded(.up)), id: \.self) { index in
+                Canvas { context, size in
+                    // Or it could paint over the piece before it.
+                    context.clip(to: Path(CGRect(origin: .zero, size: size)))
+                    context.translateBy(x: -CGFloat(index) * Self.tile, y: 0)
+                    draw(in: context)
+                }
+                .frame(width: Self.tile)
+            }
+        }
+        .frame(width: width, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(in context: GraphicsContext) {
+        for day in timeline.days {
+            drawLane(of: day, in: context)
+            drawHours(of: day, in: context)
+        }
+        drawBars(in: context)
+        drawMidnights(in: context)
+        drawNow(in: context)
+    }
+
+    private func x(_ date: Date) -> CGFloat { CGFloat(axis.x(of: date)) }
+
+    /// Filled where every plan is known, dashed where some may be missing.
+    private func drawLane(of day: HomeTimeline.Day, in context: GraphicsContext) {
+        let lane = CGRect(x: x(day.start), y: Self.lane.top, width: x(day.end) - x(day.start), height: Self.lane.height)
+        if day.isConfirmed {
+            context.fill(Path(lane), with: .color(Frame.fill))
+        } else {
+            let edges = Path { path in
+                for y in [lane.minY + 0.5, lane.maxY - 0.5] {
+                    path.move(to: CGPoint(x: lane.minX, y: y))
+                    path.addLine(to: CGPoint(x: lane.maxX, y: y))
+                }
+            }
+            context.stroke(edges, with: .color(Frame.mute), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+        }
+    }
+
+    private func drawHours(of day: HomeTimeline.Day, in context: GraphicsContext) {
+        for hour in day.hours {
+            context.draw(
+                Text(verbatim: hourText(hour, timeZone: calendar.timeZone)).font(Frame.text(11.5, weight: .semibold)).foregroundColor(Frame.mute),
+                at: CGPoint(x: x(hour), y: 10)
+            )
+            let tick = CGRect(x: x(hour) - 0.5, y: Self.lane.top, width: 1, height: Self.lane.height)
+            context.fill(Path(tick), with: .color(Frame.mute.opacity(0.22)))
+        }
+    }
+
+    private func drawBars(in context: GraphicsContext) {
+        for bar in timeline.bars {
+            let start = max(x(bar.start), 0), end = min(x(bar.end), width)
+            let height = Self.lane.height / CGFloat(bar.rows)
+            let rect = CGRect(
+                x: start + 0.5, y: Self.lane.top + height * CGFloat(bar.row) + 1,
+                width: max(end - start - 1, 3), height: max(height - 2, 2)
+            )
+            context.fill(
+                Path(roundedRect: rect, cornerRadius: min(4, rect.height / 2)),
+                with: .color(bar.event.color.color.opacity(bar.event.shade))
+            )
+        }
+    }
+
+    /// A line at each midnight; the two around the day read name the day
+    /// across them.
+    private func drawMidnights(in context: GraphicsContext) {
+        for (index, start) in timeline.days.map(\.start).enumerated() where index > 0 {
+            context.fill(
+                Path(CGRect(x: x(start) - 0.5, y: 20, width: 1, height: Self.lane.top + Self.lane.height - 20)),
+                with: .color(Frame.mute)
+            )
+            let before = timeline.days[index - 1].start
+            if start == day {
+                name("‹ " + ScaleText.day(before, now: now, calendar: calendar), at: x(start) - 6, .trailing, in: context)
+            } else if before == day {
+                name(ScaleText.day(start, now: now, calendar: calendar) + " ›", at: x(start) + 6, .leading, in: context)
+            }
+        }
+    }
+
+    private func name(_ text: String, at x: CGFloat, _ anchor: UnitPoint, in context: GraphicsContext) {
+        context.draw(
+            Text(verbatim: text).font(Frame.text(12, weight: .semibold)).foregroundColor(Frame.teal),
+            at: CGPoint(x: x, y: 28), anchor: anchor
+        )
+    }
+
+    /// The real time, wherever the scale has gone.
+    private func drawNow(in context: GraphicsContext) {
+        guard timeline.span.contains(now) else { return }
+        let x = x(now), top = Self.lane.top
+        context.fill(Path(CGRect(x: x - 1, y: top - 3, width: 2, height: Self.lane.height + 3)), with: .color(Frame.ink))
+        context.fill(Path(ellipseIn: CGRect(x: x - 3.5, y: top - 7, width: 7, height: 7)), with: .color(Frame.ink))
+    }
+}
+
+enum ScaleText {
+    /// "Yesterday", "Tomorrow", or "Fri, Dec 25".
+    static func day(_ day: Date, now: Date, calendar: Calendar, locale: Locale = .app) -> String {
+        switch RelativeDay(day, now: now, calendar: calendar) {
+        case .yesterday: return String(localized: "Yesterday", bundle: .app, locale: locale)
+        case .today: return String(localized: "Today", bundle: .app, locale: locale)
+        case .tomorrow: return String(localized: "Tomorrow", bundle: .app, locale: locale)
+        case .other:
+            let date = day.formatted(
+                Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                    .weekday(.abbreviated).day().month(.abbreviated)
+            )
+            return date.prefix(1).uppercased() + date.dropFirst()
+        }
+    }
+}
+
+/// The strip in a scroll view, for iPadOS's own drag, fling and slow-down.
+private struct ScaleScroller: UIViewRepresentable {
+    let strip: ScaleStrip
+    let center: Date
+    let scrub: HomeScrub
+    let animates: Bool
+    let moved: (Date) -> Void
+    let ended: (Date) -> Void
+    let tapped: (Date, Double) -> Void
+
+    func makeUIView(context: Context) -> ScaleScrollView {
+        ScaleScrollView(strip: strip, center: center)
+    }
+
+    func updateUIView(_ view: ScaleScrollView, context: Context) {
+        view.moved = moved
+        view.ended = ended
+        view.tapped = tapped
+        view.show(strip)
+        // While a finger has it, the page follows the scale and not the
+        // other way round; whatever takes the page elsewhere stops the scrub.
+        if scrub.instant == nil { view.go(to: center, animated: animates) }
+    }
+
+    static func dismantleUIView(_ view: ScaleScrollView, coordinator: ()) {
+        view.retire()
+    }
+}
+
+/// Turns points into instants. The content is a long empty stretch of time
+/// with the strip laid where its days are.
+final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
+    /// How far the content reaches each side of `anchor`: farther than anyone
+    /// drags in one go.
+    private static let reach: TimeInterval = 200 * 86_400
+
+    var moved: (Date) -> Void = { _ in }
+    var ended: (Date) -> Void = { _ in }
+    /// The instant, and how far down the bars, from 0 to 1.
+    var tapped: (Date, Double) -> Void = { _, _ in }
+
+    private let host: UIHostingController<ScaleStrip>
+    private var strip: ScaleStrip
+    /// The instant in the middle of the content.
+    private var anchor: Date
+    /// The instant under the cursor, or on its way there.
+    private(set) var current: Date
+    /// A finger moves the scale, or did and it still glides.
+    private(set) var isDriven = false
+    /// Its size changes, which is no drag.
+    private var isPlacing = false
+    /// The width and scale the content was last laid out for.
+    private var laid: (width: CGFloat, hourWidth: Double) = (0, 0)
+    private let tapGuard = ScaleTapGuard()
+
+    init(strip: ScaleStrip, center: Date) {
+        self.strip = strip
+        host = UIHostingController(rootView: strip)
+        anchor = center
+        current = center
+        super.init(frame: .zero)
+        host.view.backgroundColor = .clear
+        host.view.isUserInteractionEnabled = false
+        addSubview(host.view)
+        backgroundColor = .clear
+        showsHorizontalScrollIndicator = false
+        showsVerticalScrollIndicator = false
+        alwaysBounceVertical = false
+        scrollsToTop = false
+        contentInsetAdjustmentBehavior = .never
+        delegate = self
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tap(_:)))
+        tapGuard.isStill = { [weak self] in self.map { !$0.isDecelerating && !$0.isDriven } ?? false }
+        tap.delegate = tapGuard
+        addGestureRecognizer(tap)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private var hourWidth: Double { strip.axis.hourWidth }
+    private var origin: Date { anchor.addingTimeInterval(-Self.reach) }
+    private var axis: TimeAxis { TimeAxis(origin: origin, hourWidth: hourWidth) }
+
+    private func offset(for date: Date) -> CGPoint {
+        CGPoint(x: axis.x(of: date) - bounds.width / 2, y: 0)
+    }
+
+    func instant(at x: CGFloat) -> Date { axis.date(at: x) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0 else { return }
+        // The rail opened, say: the same instant stays under the cursor.
+        if laid != (bounds.width, hourWidth) {
+            laid = (bounds.width, hourWidth)
+            place()
+        }
+        let frame = CGRect(x: axis.x(of: strip.axis.origin), y: 0, width: strip.width, height: bounds.height)
+        if host.view.frame != frame { host.view.frame = frame }
+    }
+
+    /// Puts `current` under the cursor at once.
+    private func place() {
+        isPlacing = true
+        contentSize = CGSize(width: 2 * Self.reach / 3600 * hourWidth, height: bounds.height)
+        setContentOffset(offset(for: current), animated: false)
+        isPlacing = false
+    }
+
+    func show(_ strip: ScaleStrip) {
+        guard strip != self.strip else { return }
+        self.strip = strip
+        host.rootView = strip
+        setNeedsLayout()
+    }
+
+    func go(to date: Date, animated: Bool) {
+        if isDriven { letGo() }
+        let distance = abs(date.timeIntervalSince(current))
+        guard distance >= 1 else { return }
+        current = date
+        guard laid.width > 0 else {
+            anchor = date
+            return
+        }
+        // A minute of the clock isn't worth a glide, and a far day has no
+        // strip to glide over.
+        let glides = animated && window != nil && distance > 120 && distance < TimeAxis.hoursShown * 3600
+        if glides {
+            setContentOffset(offset(for: date), animated: true)
+        } else {
+            if abs(date.timeIntervalSince(anchor)) > Self.reach / 2 { anchor = date }
+            place()
+            setNeedsLayout()
+        }
+    }
+
+    /// It has left the page, which may be another by now: a glide's late end
+    /// tells it nothing.
+    func retire() {
+        delegate = nil
+        letGo()
+        moved = { _ in }
+        ended = { _ in }
+        tapped = { _, _ in }
+    }
+
+    /// Takes the scale out of the finger's hold, or its glide.
+    private func letGo() {
+        isDriven = false
+        panGestureRecognizer.isEnabled = false
+        panGestureRecognizer.isEnabled = true
+        setContentOffset(contentOffset, animated: false)
+    }
+
+    @objc private func tap(_ tap: UITapGestureRecognizer) {
+        let point = tap.location(in: self)
+        let height = (point.y - ScaleStrip.lane.top) / ScaleStrip.lane.height
+        tapped(Self.minute(axis.date(at: point.x)), min(max(height, 0), 1))
+    }
+
+    private static func minute(_ date: Date) -> Date {
+        Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+    }
+
+    // MARK: UIScrollViewDelegate
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        isDriven = true
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard isDriven, !isPlacing else { return }
+        current = axis.date(at: contentOffset.x + bounds.width / 2)
+        moved(Self.minute(current))
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { finish() }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        finish()
+    }
+
+    private func finish() {
+        guard isDriven else { return }
+        isDriven = false
+        current = Self.minute(current)
+        ended(current)
+    }
+}
+
+/// A finger that stops a gliding scale doesn't tap it as well.
+private final class ScaleTapGuard: NSObject, UIGestureRecognizerDelegate {
+    var isStill: () -> Bool = { true }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        isStill()
+    }
+}

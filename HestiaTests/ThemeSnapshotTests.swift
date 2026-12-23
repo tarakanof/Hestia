@@ -157,7 +157,7 @@ struct ThemeSnapshotTests {
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
         coverage: ScheduleCoverage = .confirmed, countdowns: [Countdown] = [], members: [MemberTile] = [],
         sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil,
-        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil, day offset: Int = 0
+        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil, day offset: Int = 0, scale: Bool = true
     ) -> AnyView {
         let shown = FamilySample.family.events(events ? sample ?? GlanceSample.events : [], for: filter, shared: .hidden)
         let day = Calendar.current.date(byAdding: .day, value: offset, to: time)!
@@ -167,7 +167,11 @@ struct ThemeSnapshotTests {
             calendar: .current,
             weather: weather ? report ?? SampleWeather.report(now: time) : nil, weatherAge: weatherAge,
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
-            openWeather: {}, messages: messages
+            openWeather: {}, timeline: scale ? HomeTimeline(
+                events ? sample ?? GlanceSample.events : [], family: FamilySample.family, member: filter, theme: .frame,
+                around: day, calendar: .current
+            ) { _ in access == .granted && coverage.isConfirmed } : nil,
+            messages: messages
         ).environment(\.calendarScrolls, false))
     }
 
@@ -178,6 +182,7 @@ struct ThemeSnapshotTests {
         _ filter: FamilyMember? = nil, _ hour: Int = 8, _ minute: Int = 20, day offset: Int = 0, week: Bool = false,
         family: Family = FamilySample.school(), access: CalendarAccess = .granted, coverage: ScheduleCoverage = .confirmed,
         countdowns: [(String, Int)] = [], messages: [PanelMessage] = [], chores: Bool = false,
+        at cursor: (hour: Int, minute: Int)? = nil, selected: String? = nil, missing: Int? = nil, scale: Bool = true,
         items: [HAToDoItem] = Array(FamilySample.items.prefix(3)), stars: ChoreStars? = nil
     ) -> AnyView {
         let calendar = Calendar.current
@@ -195,15 +200,16 @@ struct ThemeSnapshotTests {
             event("Dentist", at(11, 10), SampleEvents.mila), event("Yoga", at(11, 18), SampleEvents.mum),
             event("Swimming", at(12, 11), SampleEvents.mila), event("Football", at(14, 17), SampleEvents.mila),
             event("Team call", at(14, 10), SampleEvents.dad),
-        ]
+        ] + (selected == nil ? [] : [event("Work", at(11, 10, 30), SampleEvents.dad)])
         let now = at(11, hour, minute)
         let day = calendar.date(byAdding: .day, value: offset, to: now)!
         let member = family.member(filter?.id)?.id
+        let moment = cursor.map { at(11 + offset, $0.hour, $0.minute) }
         return AnyView(GlanceContent(
             now: now, access: access,
             coverage: coverage.joined(with: family.schoolCoverage(for: member, theme: .frame)),
             days: HomeLayout.days(
-                events, family: family, member: member, theme: .frame, browsed: offset == 0 ? nil : day,
+                events, family: family, member: member, theme: .frame, browsed: offset == 0 && moment == nil ? nil : day,
                 count: CalendarModel.dayCount, now: now, calendar: calendar
             ),
             calendar: calendar, weather: SampleWeather.report(now: now), family: family,
@@ -213,7 +219,12 @@ struct ThemeSnapshotTests {
             },
             filter: member,
             chores: chores ? PersonToDo(items: items, status: nil, pending: [], canTick: true, stars: stars) : nil,
-            openWeather: {}, showsSchoolWeek: week, messages: messages
+            openWeather: {}, showsSchoolWeek: week,
+            // `missing`: a day whose plans aren't all known.
+            timeline: !scale || week ? nil : HomeTimeline(
+                events, family: family, member: member, theme: .frame, around: day, calendar: calendar
+            ) { access != .denied && (missing.map { at($0, 0) } != $0.start) },
+            moment: moment, selected: selected, messages: messages
         ).environment(\.calendarScrolls, false))
     }
 
@@ -258,6 +269,8 @@ struct ThemeSnapshotTests {
         "rail-frame-school-person-big", "rail-frame-school-person", "rail-frame-open-school-day",
         "rail-frame-open-school-week", "rail-frame-chores-next-week", "rail-frame-chores-messages",
         "rail-frame-chores-long", "rail-frame-open-school-chores",
+        "frame-scale-live", "frame-scale-gap-wide", "frame-scale-concurrent", "frame-scale-midnight",
+        "rail-frame-scale-after-last", "frame-scale-empty", "frame-scale-missing", "frame-scale-off", "rail-frame-open-scale",
     ]
 
     private static var schoolScreens: [(String, AnyView)] {
@@ -266,6 +279,20 @@ struct ThemeSnapshotTests {
         let mila = FamilySample.mila
         return [
             ("rail-frame-school-everyone", rail(.today, school(countdowns: holiday))),
+            // The time scale (#112): at now, in a gap, on two at once, over
+            // midnight from Sunday, after the last, on a free day, by a day
+            // not known whole, put away, and beside the open rail.
+            ("frame-scale-live", school(nil, 10, 10)),
+            ("frame-scale-gap-wide", school(mila, at: (9, 45))),
+            ("frame-scale-concurrent", school(at: (10, 40), selected: "Work")),
+            ("frame-scale-midnight", school(mila, day: 2, at: (23, 10))),
+            ("rail-frame-scale-after-last", rail(.today, school(mila, at: (21, 0)))),
+            ("frame-scale-empty", school(FamilySample.dad, day: 2)),
+            ("frame-scale-missing", school(mila, day: 1, missing: 13)),
+            ("frame-scale-off", school(mila, at: (12, 30), scale: false)),
+            ("rail-frame-open-scale", rail(.today, school(mila, at: (9, 20)), actions: [
+                .timeScale(isOpen: true) {}, .schoolWeek(isOpen: false) {},
+            ])),
             ("frame-school-everyone-now", school(nil, 10, 10)),
             ("rail-frame-school-student", rail(.today, school(mila))),
             ("rail-frame-school-student-chores", rail(.today, school(mila, chores: true))),

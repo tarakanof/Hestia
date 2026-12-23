@@ -497,6 +497,16 @@
         }
       }
     },
+    "At this time" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В это время"
+          }
+        }
+      }
+    },
     "Auto" : {
       "localizations" : {
         "ru" : {
@@ -1645,6 +1655,16 @@
         }
       }
     },
+    "Hide time scale" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть шкалу времени"
+          }
+        }
+      }
+    },
     "High %@" : {
       "localizations" : {
         "ru" : {
@@ -2616,6 +2636,16 @@
         }
       }
     },
+    "Nothing later this day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дальше ничего нет"
+          }
+        }
+      }
+    },
     "Nothing matches." : {
       "localizations" : {
         "ru" : {
@@ -3437,6 +3467,16 @@
         }
       }
     },
+    "Show time scale" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать шкалу времени"
+          }
+        }
+      }
+    },
     "Showing" : {
       "localizations" : {
         "ru" : {
@@ -3483,6 +3523,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывает главный экран"
+          }
+        }
+      }
+    },
+    "Shows it on the time scale" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает на шкале времени"
           }
         }
       }
@@ -4054,6 +4104,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Гроза"
+          }
+        }
+      }
+    },
+    "Time scale" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шкала времени"
           }
         }
       }
