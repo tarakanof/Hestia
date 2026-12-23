@@ -59,7 +59,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   without the hours (they are today's; #116). Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and, where it fits, the place. The event on now or next
-  today is lit and says how soon ("In 2 h", "Now, 20 min left"); with nothing
+  today is lit and says how soon ("In 2 h", "Now, 20 min left"), others on now
+  more faintly; with nothing
   left the card opens with "Nothing more today" or "Nothing planned today".
   Only later days show their date. Beside the agenda, about 60:40, a column
   with **Countdown** (the nearest countdown still to come, a tap shows the
@@ -119,7 +120,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   either way, and the heading, school day and agenda go with it; a tap on a bar
   chooses its event, and a tap on an agenda row centres its start. The agenda
   lights the event on at the cursor (others on at the same time more faintly),
-  else the next one, else says "Nothing later this day". Only the days beside
+  else the next one, else says "Nothing later this day" (when the **coverage**
+  is confirmed). Only the days beside
   the one read are named; ALL DAY plans stay in the agenda; a day whose
   calendars aren't all known has a dashed lane. Glance shows it standing still.
   The rail's ruler hides and shows it, kept on the iPad (`home.timeScale`).
@@ -238,8 +240,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   file was written), **partial** when it wasn't read for all the days or an
   event of its answer was malformed, and **missing** when nothing was read for
   them or HA doesn't list a calendar the family uses. A read cut short because
-  its screen was left counts for nothing. "Nothing planned" and "Nothing more
-  today" show only when every calendar the screen shows is confirmed; otherwise
+  its screen was left counts for nothing. "Nothing planned", "Nothing more
+  today" and "Nothing later this day" show only when every calendar the screen shows is confirmed; otherwise
   the screen names whose plans are missing or from when they are. A name filter
   and a person page count only the calendars they show. Plans known apart from
   the calendars (the school timetable) join as their own part and never vouch
