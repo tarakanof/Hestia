@@ -186,4 +186,12 @@ public struct HomeFocus: Equatable, Sendable {
             self.init(row: nil, place: events.isEmpty ? .empty : .after)
         }
     }
+
+    /// While Home follows the clock its lit row is `HomeLayout.today`'s; these
+    /// are the others on now.
+    public static func alongsideNow(_ days: [AgendaDay], now: Date) -> Set<String> {
+        guard let today = days.first, let lead = HomeLayout.today(days)?.id else { return [] }
+        let focus = HomeFocus(at: now, in: today, selected: lead)
+        return focus.row == lead ? focus.alongside : []
+    }
 }

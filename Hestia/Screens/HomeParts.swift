@@ -290,6 +290,7 @@ struct HomeDayList<Lead: View>: View {
             .filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
         // What is on now, or next today, is marked and says how soon.
         let featured = isWhole ? nil : HomeLayout.today(days)?.id
+        let alongside = focus?.alongside ?? (isWhole ? [] : HomeFocus.alongsideNow(days, now: now))
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
                 // The page's date row names the first day.
@@ -298,7 +299,8 @@ struct HomeDayList<Lead: View>: View {
                 }
                 events(
                     day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil,
-                    focus: day.day == days.first?.day ? focus : nil
+                    focus: day.day == days.first?.day ? focus : nil,
+                    alongside: day.day == days.first?.day ? alongside : []
                 )
             }
             if focus?.place == .after, let text = HomeFocusText.place(.after, coverage: coverage) {
@@ -332,7 +334,9 @@ struct HomeDayList<Lead: View>: View {
     }
 
     /// All-day events first, then the timed ones.
-    @ViewBuilder private func events(_ day: AgendaDay, featured: String?, focus: HomeFocus?) -> some View {
+    @ViewBuilder private func events(
+        _ day: AgendaDay, featured: String?, focus: HomeFocus?, alongside: Set<String>
+    ) -> some View {
         ForEach(day.allDay) { event in
             HomeDayRow(event: event, time: .allDay, family: family)
         }
@@ -343,7 +347,7 @@ struct HomeDayList<Lead: View>: View {
                 lead: entry.event.id == featured
                     ? HomeDayRow.lead(entry.event, now: now, calendar: calendar)
                     : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place, coverage: coverage) : nil },
-                isAlongside: focus?.alongside.contains(entry.event.id) == true,
+                isAlongside: alongside.contains(entry.event.id),
                 namesStudent: isEveryone,
                 choose: choose.map { choose in { choose(entry.event, day.day) } }
             )

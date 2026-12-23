@@ -227,6 +227,19 @@ struct HomeFocusTests {
         #expect(focus(9, selected: "gone").row == "dentist")
     }
 
+    /// Following the clock, the event that names how long is left leads, and
+    /// what else is on is alongside it.
+    @Test func liveTheOthersOnNowAreAlongside() {
+        func live(_ hour: Int, _ minute: Int = 0) -> Set<String> {
+            let now = on(12, 22, hour, minute)
+            return HomeFocus.alongsideNow(Agenda.days(plans, from: now, count: 2, now: now, calendar: gmt), now: now)
+        }
+        #expect(live(13, 30) == ["call"])
+        #expect(live(11, 30).isEmpty)
+        #expect(live(10, 30).isEmpty)
+        #expect(live(20).isEmpty)
+    }
+
     @Test func anEventWithNoLengthCanBeChosen() {
         let bell = event("bell", on(12, 22, 12), on(12, 22, 12))
         let focus = HomeFocus(at: bell.start, in: day([bell], on(12, 22)), selected: "bell")
