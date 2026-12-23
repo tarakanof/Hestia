@@ -367,9 +367,21 @@ struct ReadingMomentTests {
 
 /// Calendar data is from outside: one absurdly long event mustn't have months
 /// of school days laid out for every day drawn.
-@Test func theRowsReachOnlySoFarPastTheDaysDrawn() {
+@Test func theSchoolDaysReachOnlySoFarPastTheDaysDrawn() {
     let span = DateInterval(start: on(12, 14), end: on(12, 15))
     let endless = event("endless", on(1, 1), on(12, 31))
-    let reach = HomeTimeline.reach(of: span, over: [endless], calendar: gmt)
-    #expect(reach == DateInterval(start: on(11, 30), end: on(12, 29)))
+    let reach = HomeTimeline.reach(of: span, over: [endless])
+    #expect(HomeTimeline.schoolReach(reach, near: span, calendar: gmt) == DateInterval(start: on(11, 30), end: on(12, 29)))
+}
+
+/// Bounding the school days must not bound what shares the rows.
+@Test func aVeryLongEventHasTheSameRowsOnEveryDay() {
+    let events = [event("long", on(11, 1), on(12, 20)), event("short", on(11, 30, 10), on(11, 30, 11))]
+    func rows(around day: Date) -> [Int] {
+        HomeTimeline(
+            events, family: Family(), member: nil, theme: .frame, around: day, calendar: gmt, margin: 0
+        ) { _, _ in .confirmed }.bars.filter { $0.id == "long" }.map(\.rows)
+    }
+    #expect(rows(around: on(11, 10)) == [2])
+    #expect(rows(around: on(11, 25)) == [2])
 }

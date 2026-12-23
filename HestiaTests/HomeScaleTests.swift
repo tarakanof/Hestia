@@ -327,6 +327,50 @@ struct HomeScaleTests {
         }
     }
 
+    /// The minute's tick mid-drag: no timeline is built in the same turn.
+    @Test func aPageUpdateUnderAFingerBuildsNothingAtOnce() async throws {
+        try await Self.show { _, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 120)
+            let old = scale.strip
+            var built: [Date] = []
+            let around = { (day: Date) -> HomeTimeline? in
+                built.append(day)
+                return HomeTimeline(
+                    Self.events, family: Family(), member: nil, theme: .frame, around: day, calendar: utc, margin: 0
+                ) { _, _ in .confirmed }
+            }
+            scale.show(ScaleStrip(
+                timeline: old.timeline, day: old.day, axis: old.axis, now: old.now.addingTimeInterval(60),
+                calendar: old.calendar, locale: old.locale
+            ), around: around)
+            #expect(built.isEmpty, "\(built)")
+            try await Self.settle { built.count >= 3 }
+            #expect(built.count == 3, "\(built)")
+        }
+    }
+
+    /// Drawn ahead or with the page, a day that begins as an event ends is
+    /// the same picture, so it isn't drawn again.
+    @Test func aDayIsTheSamePictureFromEitherTimeline() throws {
+        let events = [Self.event("evening", on(11, 22), on(12, 0))]
+        func strip(margin: Int) -> ScaleStrip {
+            let timeline = HomeTimeline(
+                events, family: Family(), member: nil, theme: .frame, around: on(12, 0), calendar: utc, margin: margin
+            ) { _, _ in .confirmed }
+            return ScaleStrip(
+                timeline: timeline, day: on(12, 0), axis: TimeAxis(origin: timeline.span.start, hourWidth: 20),
+                now: on(20, 12), calendar: utc, locale: .app
+            )
+        }
+        let page = strip(margin: 2)
+        let single = strip(margin: 0)
+        let fromPage = try #require(page.picture(of: on(12, 0), in: page.timeline))
+        let alone = try #require(page.picture(of: on(12, 0), in: single.timeline))
+        #expect(fromPage == alone)
+    }
+
     @Test func pastMidnightTheDrawnDaysGoOnWithToday() async throws {
         try await Self.show { page, scale, _ in
             try await Self.prepared(scale, to: on(18))

@@ -345,7 +345,8 @@ struct ScaleStrip: View, Equatable {
             lanes: timeline.lanes.map { lane in
                 ScaleDayStrip.Lane(
                     isKnown: lane.coverage[index].isConfirmed,
-                    bars: lane.bars.filter { $0.start < day.end && $0.end >= day.start }
+                    // As `HomeTimeline` keeps them: not one that ends as the day begins.
+                    bars: lane.bars.filter { $0.start < day.end && ($0.end > day.start || $0.start >= day.start) }
                 )
             },
             forecast: forecast?.slice(near),
@@ -769,7 +770,7 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     /// page's days, and those prepared around them.
     private var dayHosts: [Date: UIHostingController<ScaleDayStrip>] = [:]
     private let marks: UIHostingController<ScaleMarks>
-    private var strip: ScaleStrip
+    private(set) var strip: ScaleStrip
     private let days: ScaleWindow
     /// The day the marks are around.
     private var marked: Date
@@ -871,18 +872,19 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     }
 
     /// The page's days, and what is on screen around the cursor.
-    private func showDays() {
+    private func showDays(keeping: Bool = false) {
         let page = strip.days
         page.forEach(put)
-        showCentre(beyond: Set(page.map(\.day.start)))
+        showCentre(beyond: Set(page.map(\.day.start)), keeping: keeping)
     }
 
     /// The day under the cursor and those beside it, at once: one not drawn
-    /// ahead (a flick past them) or out of date is drawn now.
-    private func showCentre(beyond page: Set<Date>) {
+    /// ahead (a flick past them) or out of date is drawn now. `keeping` leaves
+    /// one out of date as it is.
+    private func showCentre(beyond page: Set<Date>, keeping: Bool = false) {
         let centre = centre
         for date in [-1, 0, 1].map({ day($0, from: centre) })
-        where !page.contains(date) && !(days.isCurrent(date) && dayHosts[date] != nil) {
+        where !page.contains(date) && !((keeping || days.isCurrent(date)) && dayHosts[date] != nil) {
             draw(date)
         }
         if marked != centre || marks.rootView != strip.marks(on: centre) {
@@ -996,11 +998,10 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         days.outdate()
         if strip != self.strip {
             self.strip = strip
-            showDays()
+            showDays(keeping: isDriven)
             setNeedsLayout()
-        } else if isDriven {
-            refreshOnScreen()
         }
+        if isDriven { refreshOnScreen() }
         prepare()
     }
 

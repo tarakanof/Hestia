@@ -121,11 +121,12 @@ public struct HomeTimeline: Equatable, Sendable {
         let shown = theirs.filter { $0.overlaps(span) }
         // Rows are shared out among all that overlaps, however far it reaches
         // past these days: a bar over a midnight keeps its height on each.
-        let reach = Self.reach(of: span, over: theirs.filter { !$0.isAllDay }, calendar: calendar)
+        let reach = Self.reach(of: span, over: theirs.filter { !$0.isAllDay })
         let timed = theirs.filter { !$0.isAllDay && $0.overlaps(reach) }
-        let reached = sequence(first: calendar.startOfDay(for: reach.start)) {
+        let school = Self.schoolReach(reach, near: span, calendar: calendar)
+        let reached = sequence(first: calendar.startOfDay(for: school.start)) {
             calendar.date(byAdding: .day, value: 1, to: $0)
-        }.prefix { $0 < reach.end }
+        }.prefix { $0 < school.end }
 
         func lane(
             _ owner: LaneOwner, school student: UUID?, ofAll: Bool = false, holds: (CalendarEvent) -> Bool
@@ -167,23 +168,27 @@ public struct HomeTimeline: Equatable, Sendable {
         }
     }
 
-    /// `span`, grown until nothing that overlaps it reaches past it, two
-    /// weeks each way at most: an event's length is the calendar's word.
-    static func reach(of span: DateInterval, over events: [CalendarEvent], calendar: Calendar) -> DateInterval {
-        let most = DateInterval(
-            start: calendar.date(byAdding: .day, value: -14, to: span.start)!,
-            end: calendar.date(byAdding: .day, value: 14, to: span.end)!
-        )
+    /// `span`, grown until nothing that overlaps it reaches past it.
+    static func reach(of span: DateInterval, over events: [CalendarEvent]) -> DateInterval {
         var reach = span
         while true {
             let touching = events.filter { $0.overlaps(reach) }
             let grown = DateInterval(
-                start: max(min(reach.start, touching.map(\.start).min() ?? reach.start), most.start),
-                end: min(max(reach.end, touching.map(\.end).max() ?? reach.end), most.end)
+                start: min(reach.start, touching.map(\.start).min() ?? reach.start),
+                end: max(reach.end, touching.map(\.end).max() ?? reach.end)
             )
             if grown == reach { return reach }
             reach = grown
         }
+    }
+
+    /// The part of `reach` to lay school days out over, two weeks past `span`
+    /// each way at most: an event's length is the calendar's word.
+    static func schoolReach(_ reach: DateInterval, near span: DateInterval, calendar: Calendar) -> DateInterval {
+        DateInterval(
+            start: max(reach.start, calendar.date(byAdding: .day, value: -14, to: span.start)!),
+            end: min(reach.end, calendar.date(byAdding: .day, value: 14, to: span.end)!)
+        )
     }
 
     /// One lane's: what overlaps shares its height. A lesson is drawn on its
