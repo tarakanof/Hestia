@@ -59,7 +59,7 @@ struct CalendarScreen: View {
                     show(CalendarPage.current(shown.mode, now: now, calendar: calendar.calendar), from: shown)
                 },
                 tapMember: { id in
-                    reading.filter.tap(id)
+                    reading.tap(id, in: family)
                     Log.calendar.notice("family filter \(reading.filter.member == nil ? "off" : "on", privacy: .public)")
                 },
                 openMember: { id in

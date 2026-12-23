@@ -22,7 +22,12 @@ enum PanelScreen: String, CaseIterable, Identifiable {
 final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
     /// The screen shown while Active; back to Today whenever Active ends.
-    @Published private(set) var screen: PanelScreen = .today
+    @Published private(set) var screen: PanelScreen = .today {
+        didSet {
+            // The Weather window is over Home, which stays as it was.
+            if screen.railItem != .today, reading.showsSchoolWeek { reading.leaveHome() }
+        }
+    }
     /// The family member whose page is open over Home (#78): opened by one
     /// tap on their button, closed by its ✕, any rail tap, and when Active
     /// ends, so the panel never sits on a child's page.

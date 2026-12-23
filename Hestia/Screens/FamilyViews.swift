@@ -313,6 +313,9 @@ private struct PersonDay: View {
                             .font(.system(size: big ? 18 : 12, weight: .semibold))
                             .foregroundColor(row.event.color.color)
                             .frame(width: big ? 16 : 11)
+                            // The big page shows the book alone.
+                            .accessibilityLabel(Text(verbatim: row.event.schoolCaption ?? ""))
+                            .accessibilityHidden(!shown.isBig)
                     } else {
                         Circle().fill(row.event.color.color).frame(width: big ? 16 : 11, height: big ? 16 : 11)
                     }

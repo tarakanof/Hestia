@@ -66,7 +66,7 @@ struct ReadingSessionTests {
 
     private func browse(_ model: DisplayModel, _ clock: Clock) {
         model.send(.touch)
-        model.reading.filter.tap(member)
+        model.reading.tap(member, in: Family())
         model.reading.step(2, now: clock.now, calendar: utc)
     }
 
@@ -109,6 +109,22 @@ struct ReadingSessionTests {
         #expect(model.state == .active)
         #expect(model.reading == ReadingContext())
         #expect(model.screen == .today)
+    }
+
+    /// The school week is Home's: the Weather window over it keeps it, the
+    /// Calendar and the house don't.
+    @Test func anotherScreenClosesTheSchoolWeek() {
+        let clock = Clock(), model = model(clock)
+        for screen in [PanelScreen.calendar, .dashboard] {
+            model.show(.today)
+            model.reading.toggleSchoolWeek(in: FamilySample.school())
+            model.show(.weather)
+            model.show(.today)
+            #expect(model.reading.showsSchoolWeek)
+
+            model.show(screen)
+            #expect(!model.reading.showsSchoolWeek)
+        }
     }
 
     @Test func aPersonPageClosesOnTheSameReading() {
@@ -207,6 +223,7 @@ struct HomeBrowsingTests {
     private static let calendar = Calendar.autoupdatingCurrent
     private static let anna = FamilyMember(name: "Anna", color: 0, picture: .default, calendars: ["home"])
     private static let ben = FamilyMember(name: "Ben", color: 1, picture: .default, calendars: [])
+    private static let family = Family(members: [anna, ben], sharedCalendars: ["shared"])
 
     /// An event "day N" at noon, N days from today.
     private static func event(_ offset: Int) -> CalendarEvent {
@@ -232,7 +249,7 @@ struct HomeBrowsingTests {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
         window.rootViewController = UIHostingController(
-            rootView: Screen(panel: panel, calendar: model, family: Family(members: [anna, ben], sharedCalendars: ["shared"]))
+            rootView: Screen(panel: panel, calendar: model, family: family)
         )
         window.isHidden = false
         defer { window.isHidden = true }
@@ -304,16 +321,16 @@ struct HomeBrowsingTests {
     @Test func anotherPersonKeepsTheDayAndSeesOnlyTheirs() async throws {
         try await Self.show(SlowSource((0...3).map(Self.event))) { panel, _ in
             Self.step(panel, 2)
-            panel.reading.filter.tap(Self.anna.id)
+            panel.reading.tap(Self.anna.id, in: Self.family)
             try await Self.settle { Set(panel.rows.keys) == ["day 2"] }
             #expect(Set(panel.rows.keys) == ["day 2"])
 
             // Ben has no calendar of his own: nothing, not the family's.
-            panel.reading.filter.tap(Self.ben.id)
+            panel.reading.tap(Self.ben.id, in: Self.family)
             try await Self.settle { panel.rows.isEmpty }
             #expect(panel.rows.isEmpty)
 
-            panel.reading.filter.clear()
+            panel.reading.tap(nil, in: Self.family)
             try await Self.settle { Set(panel.rows.keys) == ["day 2"] }
             #expect(Set(panel.rows.keys) == ["day 2"])
         }

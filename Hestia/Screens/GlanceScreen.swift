@@ -57,11 +57,7 @@ struct GlanceScreen: View {
                         countdowns: countdowns, filter: picked, chores: chores(of: picked),
                         openWeather: openWeather,
                         tapMember: { id in
-                            change {
-                                if let id { $0.filter.tap(id) } else { $0.filter.clear() }
-                                // Not to come back by itself with the next student.
-                                if !HomeSchool.isAvailable(in: family, for: $0.filter.member) { $0.showsSchoolWeek = false }
-                            }
+                            change { $0.tap(id, in: family) }
                         },
                         openMember: openMember,
                         step: { count in

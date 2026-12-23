@@ -405,7 +405,7 @@ struct RootView: View {
         case .message(let message): control.dismissMessage(message)
         case .member(let member):
             if panelSettings.settings.theme == .frame {
-                model.reading.filter.tap(member)
+                model.reading.tap(member, in: panelSettings.settings.family)
                 Log.display.notice("home filter on from glance")
             } else {
                 openMember(member)

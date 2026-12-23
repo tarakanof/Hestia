@@ -16,6 +16,19 @@ private func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute
 
 private let anna = FamilyMember(name: "Anna", color: 0, picture: .default)
 private let ben = FamilyMember(name: "Ben", color: 1, picture: .default)
+private let home = Family(members: [anna, ben])
+
+/// Anna goes to school; Ben doesn't.
+private func atSchool(isOn: Bool = true) -> Family {
+    var timetable = SchoolTimetable(referenceWeek: CountdownDay(year: 2026, month: 9, day: 7))
+    timetable.isOn = isOn
+    timetable[.first] = [SchoolPeriod(
+        start: TimeOfDay(hour: 9, minute: 0), end: TimeOfDay(hour: 9, minute: 40), subjects: ["Chess", "", "", "", ""]
+    )]
+    var family = home
+    family.setTimetable(timetable, for: anna.id)
+    return family
+}
 
 struct ReadingContextTests {
     private let now = at(2026, 12, 22, 14, 35)
@@ -143,7 +156,7 @@ struct ReadingContextTests {
 
     @Test func returnsToTodayAndKeepsThePerson() {
         var reading = ReadingContext()
-        reading.filter.tap(anna.id)
+        reading.tap(anna.id, in: home)
         reading.step(3, now: now, calendar: gmt)
 
         reading.returnToToday()
@@ -155,13 +168,13 @@ struct ReadingContextTests {
     @Test func anotherPersonKeepsTheDay() {
         var reading = ReadingContext()
         reading.step(-1, now: now, calendar: gmt)
-        reading.filter.tap(anna.id)
-        reading.filter.tap(ben.id)
+        reading.tap(anna.id, in: home)
+        reading.tap(ben.id, in: home)
 
         #expect(reading.filter.member == ben.id)
         #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
 
-        reading.filter.clear()
+        reading.tap(nil, in: home)
         #expect(reading.filter.member == nil)
         #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
     }
@@ -169,7 +182,7 @@ struct ReadingContextTests {
     @Test(arguments: [DisplayState.glance, .ambient, .night])
     func leavingActiveReturnsToEveryoneAndToday(state: DisplayState) {
         var reading = ReadingContext()
-        reading.filter.tap(anna.id)
+        reading.tap(anna.id, in: home)
         reading.step(1, now: now, calendar: gmt)
 
         reading.displayChanged(to: .active)
@@ -181,7 +194,7 @@ struct ReadingContextTests {
 
     @Test func aMemberRemovedInSettingsIsNoLongerPicked() {
         var reading = ReadingContext()
-        reading.filter.tap(anna.id)
+        reading.tap(anna.id, in: home)
         reading.step(1, now: now, calendar: gmt)
 
         reading.familyChanged(to: Family(members: [ben, anna]))
@@ -209,7 +222,7 @@ struct SchoolWeekReadingTests {
 
     @Test func theArrowsMoveAWeekAndKeepTheWeekday() {
         var reading = ReadingContext()
-        reading.showsSchoolWeek = true
+        reading.toggleSchoolWeek(in: atSchool())
 
         reading.stepHome(1, now: friday, calendar: gmt)
         #expect(reading.showsSchoolWeek)
@@ -217,14 +230,14 @@ struct SchoolWeekReadingTests {
         reading.stepHome(-2, now: friday, calendar: gmt)
         #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 4))
 
-        reading.showsSchoolWeek = false
+        reading.toggleSchoolWeek(in: atSchool())
         reading.stepHome(1, now: friday, calendar: gmt)
         #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 5))
     }
 
     @Test func aWeekdayTodayAndTheEndOfActiveCloseIt() {
         var week = ReadingContext()
-        week.showsSchoolWeek = true
+        week.toggleSchoolWeek(in: atSchool())
 
         var reading = week
         reading.open(CountdownDay(year: 2026, month: 9, day: 14), now: friday, calendar: gmt)
@@ -240,5 +253,50 @@ struct SchoolWeekReadingTests {
         #expect(reading.showsSchoolWeek)
         reading.displayChanged(to: .glance)
         #expect(reading == ReadingContext())
+    }
+
+    private func openWeek(of member: UUID? = nil) -> ReadingContext {
+        var reading = ReadingContext()
+        if member != nil { reading.tap(member, in: atSchool()) }
+        reading.toggleSchoolWeek(in: atSchool())
+        return reading
+    }
+
+    /// Whoever is picked, on Home or on the Calendar.
+    @Test func someoneWithoutATimetableClosesItForGood() {
+        var reading = openWeek()
+        reading.tap(anna.id, in: atSchool())
+        #expect(reading.showsSchoolWeek)
+
+        reading.tap(ben.id, in: atSchool())
+        #expect(!reading.showsSchoolWeek)
+        reading.stepHome(1, now: friday, calendar: gmt)
+        #expect(reading.day(now: friday, calendar: gmt) == at(2026, 9, 12))
+
+        reading.tap(nil, in: atSchool())
+        #expect(!reading.showsSchoolWeek)
+    }
+
+    @Test func aTimetableTurnedOffOrRemovedClosesItForGood() {
+        for changed in [atSchool(isOn: false), home, Family(members: [ben])] {
+            var reading = openWeek(of: anna.id)
+            reading.familyChanged(to: atSchool())
+            #expect(reading.showsSchoolWeek)
+
+            reading.familyChanged(to: changed)
+            #expect(!reading.showsSchoolWeek)
+            reading.familyChanged(to: atSchool())
+            #expect(!reading.showsSchoolWeek)
+        }
+    }
+
+    @Test func itNeverOpensWithoutATimetable() {
+        var reading = ReadingContext()
+        reading.toggleSchoolWeek(in: home)
+        #expect(reading == ReadingContext())
+
+        reading.tap(ben.id, in: atSchool())
+        reading.toggleSchoolWeek(in: atSchool())
+        #expect(!reading.showsSchoolWeek)
     }
 }

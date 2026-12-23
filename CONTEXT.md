@@ -264,7 +264,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `SchoolMark`, so it is never in `CalendarModel`, the kept file, Home
   Assistant or EventKit. Its ID is the student, the date and the row: both
   halves of a double lesson are their own. A row has a book in the student's
-  disc and "Lesson 3" ("Mila · Lesson 3" under Everyone); the number is its
+  disc and "Lesson 3" ("Mila · Lesson 3" under Everyone; the big & simple
+  person page shows the book alone and only speaks it); the number is its
   place in the shift, so a day may start with lesson 2. Home's day has its
   lessons one by one, among the appointments; the days listed after it have one
   **School** row a student, first bell to last. Over them, a line says the
@@ -278,8 +279,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   opens that day.
 - **School week** (#109): Monday to Friday in place of Home's day, a table a
   student with the lessons' times. The date row's arrows move it by a week, so
-  the shift changes; a weekday opens that day; Today closes it.
-  `ReadingContext.showsSchoolWeek`. None of the school parts show without a
+  the shift changes; a weekday opens that day. Today closes
+  it, and so do the Calendar, the house and a person or family without a
+  timetable: `ReadingContext.showsSchoolWeek`, which only its own methods set. None of the school parts show without a
   timetable that is on and has a lesson.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   chosen in Settings › Family. In Paper and Dial they stay on the Calendar,
