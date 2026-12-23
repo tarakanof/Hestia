@@ -76,11 +76,10 @@ struct HouseholdTests {
                         theme: .frame, calendar: panel.calendar, weather: panel.weather, family: family,
                         people: panel.people, toDo: panel.toDo, reading: $display.reading,
                         showsScale: display.showsScale,
-                        openWeather: { display.show(.weather) }, openMoon: { display.show(.moon) },
+                        openWeather: { display.show(.weather) },
                         fixedNow: panel.now
                     )
                     if display.screen == .weather { WeatherWindow(weather: panel.weather, fixedNow: panel.now) { display.show(.today) } }
-                    if display.screen == .moon { MoonWindow(fixedNow: panel.now) { display.show(.today) } }
                 }
             }
             .onPreferenceChange(HomeRowFrames.self) { panel.rows = $0 }
@@ -276,23 +275,19 @@ struct HouseholdTests {
         }
     }
 
-    @Test func theWeatherAndTheMoonOpenOverHomeAndShutWithActive() async throws {
+    @Test func theWeatherOpensOverHomeAndShutsWithActive() async throws {
         try await Self.show { panel, page in
-            for screen in [PanelScreen.weather, .moon] {
-                panel.display.show(screen)
-                try await Self.settle { page.says(Self.text("Close")) }
-                #expect(page.says(Self.text("Close")), "\(screen)")
-                #expect(page.unnamedButtons.isEmpty, "\(screen)")
-                if screen == .weather {
-                    // The household's forecast, not the window with none.
-                    #expect(page.said.contains { $0.localizedCaseInsensitiveContains(Self.text("Next days")) }, "\(page.said)")
-                    #expect(!page.says(Self.text("No weather yet.")))
-                }
-                panel.display.show(.today)
-                try await Self.settle { !page.says(Self.text("Close")) }
-                #expect(!page.says(Self.text("Close")), "\(screen)")
-            }
-            panel.display.show(.moon)
+            panel.display.show(.weather)
+            try await Self.settle { page.says(Self.text("Close")) }
+            #expect(page.says(Self.text("Close")))
+            #expect(page.unnamedButtons.isEmpty)
+            // The household's forecast, not the window with none.
+            #expect(page.said.contains { $0.localizedCaseInsensitiveContains(Self.text("Next days")) }, "\(page.said)")
+            #expect(!page.says(Self.text("No weather yet.")))
+            panel.display.show(.today)
+            try await Self.settle { !page.says(Self.text("Close")) }
+            #expect(!page.says(Self.text("Close")))
+            panel.display.show(.weather)
             await panel.advance(minutes: 60)
             #expect(panel.display.screen == .today)
         }

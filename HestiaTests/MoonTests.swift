@@ -4,9 +4,8 @@ import Testing
 import UIKit
 @testable import Hestia
 
-/// The Moon on Frame (#117): the header's button, the forecast's night hours
-/// and the phases window. The times are US Naval Observatory phases of
-/// December 2026.
+/// The Moon on Frame (#117): the forecast's night hours. The times are US Naval
+/// Observatory phases of December 2026.
 @MainActor
 @Suite(.serialized)
 struct MoonTests {
@@ -74,79 +73,31 @@ struct MoonTests {
         #expect(day.gold > 200 && day.silverLeft + day.silverRight == 0)
     }
 
-    /// The window as it is read out: the phase now, the next four in order
-    /// with their local dates, and a way to close it.
-    @Test(arguments: ["UTC", "America/Sao_Paulo"])
-    func theWindowListsTheNextFourPhases(zone: String) async throws {
-        var calendar = Self.zone
-        calendar.timeZone = try #require(TimeZone(identifier: zone))
-        let now = Self.utc("2026-12-12T12:00")
-        let spoken = try await Self.spoken(MoonWindowContent(now: now, calendar: calendar, close: {}))
-        let next = MoonPhase.principals(4, after: now)
-        #expect(next.map(\.kind) == [.firstQuarter, .full, .lastQuarter, .new])
-        for phase in next {
-            #expect(spoken.contains {
-                $0.contains(MoonText.name(phase.kind)) && $0.contains(MoonText.day(phase.date, calendar: calendar))
-            }, "\(phase.kind): \(spoken)")
-        }
-        #expect(spoken.contains { $0.contains(MoonText.name(.waxingCrescent)) })
-        #expect(spoken.contains(String(localized: "Close", bundle: .app, locale: .app)))
-    }
-
-    /// The full moon of 24 December 01:28 UT is on the 23rd two hours west.
-    @Test func theDateIsTheLocalOne() throws {
-        var west = Self.zone
-        west.timeZone = try #require(TimeZone(secondsFromGMT: -2 * 3600))
-        let full = Self.utc("2026-12-24T01:28")
-        #expect(MoonText.day(full, calendar: west) != MoonText.day(full, calendar: Self.zone))
-        #expect(MoonText.day(full, calendar: west).contains("23"))
-    }
-
-    /// Belgrade's clocks go forward on 28 March 2027, between now and the
-    /// first quarter of 13 April 22:59 UT: it falls after midnight by the
-    /// summer time, a date later than by the winter one.
-    @Test func theDateFollowsTheClocksOfItsOwnDay() async throws {
-        var belgrade = Self.zone
-        belgrade.timeZone = try #require(TimeZone(identifier: "Europe/Belgrade"))
-        let now = Self.utc("2027-03-24T12:00")
-        let quarter = try #require(MoonPhase.principals(4, after: now).first { $0.kind == .firstQuarter })
-        let expected = MoonText.day(Self.utc("2027-04-14T12:00"), calendar: belgrade)
-        #expect(MoonText.day(quarter.date, calendar: belgrade) == expected)
-        let spoken = try await Self.spoken(MoonWindowContent(now: now, calendar: belgrade, close: {}))
-        #expect(spoken.contains { $0.contains(MoonText.name(quarter.kind)) && $0.contains(expected) }, "\(spoken)")
-    }
-
-    /// A day before the full moon almost all of it is lit, and it isn't full.
-    @Test func theShareLitNeverContradictsTheName() {
-        let before = MoonPhase(at: Self.utc("2026-12-23T12:00"))
-        #expect(before.name == .waxingGibbous)
-        #expect(!MoonText.lit(before).contains("100"))
-    }
-
-    /// Now's phase is on Home under an overcast sky and without any weather.
+    /// The Moon is in the forecast's night hours only: the header has no
+    /// control of its own for it, with or without weather.
     @Test(arguments: [true, false])
-    func theHeaderSaysThePhaseWhateverTheSky(hasWeather: Bool) async throws {
+    func theHeaderHasNoMoon(hasWeather: Bool) async throws {
         let now = Self.utc("2026-12-12T12:00")
-        var report = SampleWeather.report(now: now, calendar: Self.zone)
-        report.now.condition = .cloudy
-        report.now.cloudCover = 1
+        let report = SampleWeather.report(now: now, calendar: Self.zone)
         let home = GlanceContent(
             now: now, access: .granted, days: [], calendar: Self.zone, weather: hasWeather ? report : nil
         )
-        let spoken = try await Self.spoken(home)
-        #expect(spoken.contains(MoonText.spoken(MoonPhase(at: now))), "\(spoken)")
-    }
-
-    private static func spoken(_ view: some View) async throws -> [String] {
         let tree = try AccessibilityTree()
         defer { tree.close() }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        window.rootViewController = UIHostingController(rootView: view.frame(width: 1024, height: 768).ignoresSafeArea())
+        window.rootViewController = UIHostingController(rootView: home.frame(width: 1024, height: 768).ignoresSafeArea())
         window.isHidden = false
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 500_000_000)
-        return AccessibilityTree.elements(in: window).compactMap(\.accessibilityLabel)
+        let elements = AccessibilityTree.elements(in: window)
+        #expect(!elements.isEmpty)
+        // Nothing opens the weather here, so the header has no button at all.
+        let header = HomeLayout.headerHeight(screen: 768) - HomeDateRow.height / 2
+        let buttons = elements.filter {
+            $0.accessibilityTraits.contains(.button) && $0.accessibilityFrame.midY < header
+        }
+        #expect(buttons.isEmpty, "\(buttons.compactMap(\.accessibilityLabel))")
     }
 }

@@ -15,8 +15,7 @@ struct HomeWeather: View {
     /// By the sky behind it (#115).
     var ink = HeaderInk(isLight: false)
 
-    /// No fixed crescent beside the phase the moon under the temperature
-    /// shows (#117).
+    /// Never a fixed crescent: a moon on Home has its date's phase (#117).
     private var nightSymbol: String? {
         guard report.now.isDaylight == false else { return nil }
         return switch report.now.condition {

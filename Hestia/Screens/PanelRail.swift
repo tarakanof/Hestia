@@ -130,7 +130,7 @@ struct PanelRail: View {
         case .today: return "Shows Home"
         case .calendar: return "Shows the calendar"
         case .dashboard: return "Shows the house controls"
-        case .weather, .moon: return nil
+        case .weather: return nil
         }
     }
 }
@@ -294,7 +294,7 @@ struct RailLayout<Content: View>: View {
 
 extension PanelScreen {
     /// The screen whose rail item is marked: Weather is part of Home.
-    var railItem: PanelScreen { self == .weather || self == .moon ? .today : self }
+    var railItem: PanelScreen { self == .weather ? .today : self }
 }
 
 #Preview {
