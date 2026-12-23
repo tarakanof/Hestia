@@ -39,6 +39,11 @@ struct RootView: View {
     @State private var messageDoneFrames: [UUID: CGRect] = [:]
     /// Where the day arrows are on Glance (#107).
     @State private var dayStepFrames: [Int: CGRect] = [:]
+    /// Where Frame's menu button is on Glance (#106).
+    @State private var menuButtonFrame = CGRect.zero
+    /// The last touch landed on a screen that was already showing, so a swipe
+    /// of it may act: from Ambient or Night it only wakes.
+    @State private var swipeMayAct = false
     /// While Settings is open, its own activity decides when it closes.
     @State private var settingsIdle: SettingsIdle?
     @State private var screenBrightness = ScreenBrightness()
@@ -118,17 +123,33 @@ struct RootView: View {
         .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
         .onPreferenceChange(MessageDoneFrames.self) { messageDoneFrames = $0 }
         .onPreferenceChange(DayStepFrames.self) { dayStepFrames = $0 }
+        .onPreferenceChange(MenuButtonFrame.self) { menuButtonFrame = $0 }
         .background(TouchObserver { point in
+            swipeMayAct = model.state == .glance || model.state == .active
             // On Glance the touch that wakes the panel also does what is
             // under it: Active replaces Glance before a button there sees it.
             let target = model.state != .glance ? nil : GlanceTarget.at(
-                point, messages: messageDoneFrames, members: memberFrames, days: dayStepFrames
+                point, messages: messageDoneFrames, members: memberFrames, days: dayStepFrames,
+                menu: menuButtonFrame
             )
             model.send(.touch)
             // Awake first: only Active keeps a person or a day.
             if let target { take(target) }
             settingsIdle?.activity(at: Date())
         })
+        .background(RailSwipeObserver(
+            swipe: { point, width in
+                guard panelSettings.settings.theme == .frame, !showsSettings else { return nil }
+                return RailSwipe(
+                    start: RailPoint(x: point.x, y: point.y), screenWidth: width, isOpen: model.menuOpen
+                )
+            },
+            swiped: { verdict in
+                guard swipeMayAct else { return }
+                if verdict == .open { model.openMenu() } else { model.closeMenu() }
+                Log.display.notice("menu swipe")
+            }
+        ))
         .onChange(of: homeAssistant.status) { status in
             haDashboard.signInChanged(to: status)
             if status != .signingIn {
@@ -284,11 +305,14 @@ struct RootView: View {
                 openMember: openMember,
                 messages: control.messages.all, dismissMessage: control.dismissMessage
             )
+            // Glance's Home is the same page as Active's, menu button and all.
+            .frameMenuButton(shown: panelSettings.settings.theme == .frame, open: model.openMenu)
         case .active:
             RailLayout(rail: PanelRail(
                 selected: model.screen, show: model.show, openSettings: openSettings,
-                theme: panelSettings.settings.theme, memberPageOpen: model.member != nil
-            )) {
+                theme: panelSettings.settings.theme, memberPageOpen: model.member != nil,
+                close: model.closeMenu
+            ), menuOpen: model.menuOpen, openMenu: model.openMenu) {
                 ZStack {
                     activeScreen
                         .transition(.opacity)
@@ -402,6 +426,7 @@ struct RootView: View {
     /// (#107), the other themes' button opens their page.
     private func take(_ target: GlanceTarget) {
         switch target {
+        case .menu: model.openMenu()
         case .message(let message): control.dismissMessage(message)
         case .member(let member):
             if panelSettings.settings.theme == .frame {

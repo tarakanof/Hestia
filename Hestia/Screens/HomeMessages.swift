@@ -14,6 +14,7 @@ struct HomeMessages: View {
     /// The card takes the height it is offered, to end level with the agenda.
     var fills = false
     let dismiss: (UUID) -> Void
+    @Environment(\.cardFoot) private var cardFoot
 
     var body: some View {
         let rows = Array(messages.prefix(shown))
@@ -38,6 +39,7 @@ struct HomeMessages: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
+        .padding(.bottom, cardFoot)
         .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
     }

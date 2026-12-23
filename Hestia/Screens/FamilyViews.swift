@@ -152,6 +152,10 @@ struct CalendarBottomRow<Legend: View>: View {
     let shown: CalendarShown
     let theme: Theme
     @ViewBuilder let legend: Legend
+    @Environment(\.menuButtonShown) private var menuButtonShown
+
+    /// Past the screen's own margin, the row stops short of the menu button.
+    private static var menuRoom: CGFloat { 44 }
 
     var body: some View {
         HStack(spacing: 16) {
@@ -161,6 +165,9 @@ struct CalendarBottomRow<Legend: View>: View {
                 Color.clear.frame(height: 1)
             }
         }
+        .padding(.trailing, menuButtonShown ? Self.menuRoom : 0)
+        // As tall as the button reaches, so the grid above ends clear of it.
+        .frame(minHeight: menuButtonShown ? FrameMenuButton.clearance + 2 : 0)
     }
 }
 
@@ -209,6 +216,8 @@ struct PersonPage: View {
     let shown: PersonShown
     let look: FamilyLook
 
+    @Environment(\.menuButtonShown) private var menuButtonShown
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -241,10 +250,13 @@ struct PersonPage: View {
                 }
                 if let toDo = shown.toDo {
                     PersonToDoList(toDo: toDo, big: shown.isBig, tint: shown.member.swatch, look: look)
+                        .environment(\.cardFoot, menuButtonShown ? FrameMenuButton.clearance : 0)
                         .frame(width: shown.isBig ? 420 : 340)
                         .padding(.top, 18)
                 }
             }
+            // With no chores card there, the days stop short of the menu button.
+            .padding(.trailing, menuButtonShown && shown.toDo == nil ? 36 : 0)
         }
         .padding(.horizontal, 40)
         .padding(.top, 22)
@@ -347,6 +359,7 @@ struct PersonToDoList: View {
     /// Home's side column: the card takes the height it is offered.
     var fills = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cardFoot) private var cardFoot
     /// What is being celebrated, for a few seconds.
     @State private var celebrating: Celebration.Kind?
     @State private var celebration = ChoreCelebration()
@@ -373,6 +386,7 @@ struct PersonToDoList: View {
             }
         }
         .padding(big && !compact ? 24 : 18)
+        .padding(.bottom, cardFoot)
         .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background(look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
         .overlay { if let celebrating { Celebration(kind: celebrating, tint: tint, look: look, reduceMotion: reduceMotion) } }

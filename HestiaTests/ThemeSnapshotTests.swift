@@ -52,6 +52,7 @@ struct ThemeSnapshotTests {
         "rail-dial-week-overlaps", "frame-week-stack-card", "paper-week-stack-card",
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
         "rail-frame-today", "rail-frame-today-now", "rail-frame-today-no-events",
+        "rail-frame-open-today", "rail-frame-open-page-long", "rail-frame-open-week", "rail-frame-open-house",
         "rail-frame-weather", "rail-frame-weather-dry", "rail-frame-weather-negative",
         "rail-frame-weather-no-hours", "rail-frame-weather-off",
         "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
@@ -138,9 +139,12 @@ struct ThemeSnapshotTests {
     }
 
     /// An Active screen as `RootView` lays it out.
-    private static func rail(_ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame) -> AnyView {
+    private static func rail(
+        _ selected: PanelScreen, _ screen: AnyView, theme: Theme = .frame, open: Bool = false
+    ) -> AnyView {
         AnyView(RailLayout(
-            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme)
+            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme),
+            menuOpen: open
         ) { screen })
     }
 
@@ -722,6 +726,10 @@ struct ThemeSnapshotTests {
             title: "No buttons yet", detail: "Choose them in Settings › Home Assistant › Buttons."
         ))),
         ("rail-frame-today", rail(.today, today)),
+        ("rail-frame-open-today", rail(.today, today, open: true)),
+        ("rail-frame-open-page-long", rail(.today, longPage, open: true)),
+        ("rail-frame-open-week", rail(.calendar, family(.frame, .week), open: true)),
+        ("rail-frame-open-house", rail(.dashboard, house(houseEntities, houseAreas, theme: .frame), open: true)),
         ("rail-frame-today-now", rail(.today, home(at: duringSwimming))),
         ("rail-frame-today-no-events", rail(.today, home(at: now, events: false))),
         ("rail-frame-weather", weatherWindow(SampleWeather.report(now: now))),

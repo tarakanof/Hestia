@@ -34,6 +34,7 @@ struct HouseSections: View {
 
     private let columnSpacing: CGFloat = 20
     private let cardSpacing: CGFloat = 12
+    @Environment(\.menuButtonShown) private var menuButtonShown
 
     var body: some View {
         GeometryReader { space in
@@ -44,9 +45,11 @@ struct HouseSections: View {
                     section(area, across: span).layoutValue(key: ColumnSpan.self, value: span)
                 }
             }
+            // The last cards can be scrolled clear of the menu button.
+            let clear = areas.padding(.bottom, menuButtonShown ? FrameMenuButton.clearance : 0)
             ViewThatFits(in: .vertical) {
-                areas
-                ScrollView(showsIndicators: false) { areas }
+                clear
+                ScrollView(showsIndicators: false) { clear }
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)
         }

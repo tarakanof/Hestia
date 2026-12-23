@@ -10,7 +10,7 @@ import UIKit
 @Suite(.serialized)
 struct HomePageTests {
     private static let glance = CGSize(width: 1024, height: 768)
-    private static let active = CGSize(width: 1024 - PanelRail.width - PanelRail.ruleWidth, height: 768)
+    private static let active = CGSize(width: 1024 - RailMetrics.width(screen: 1024), height: 768)
 
     private static var now: Date {
         Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: .now)!
