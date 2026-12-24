@@ -264,7 +264,12 @@ struct RootView: View {
             model.apply(settings.display)
             applyBrightness(in: scenePhase)
         }
-        .onReceive(panelSettings.previewChanged) { applyBrightness(in: scenePhase) }
+        .onReceive(panelSettings.previewChanged) {
+            // Let go: the level just saved replaces Home Assistant's now, not
+            // at the next update, or the screen would flash back to it.
+            if panelSettings.preview == nil { control.displayChanged() }
+            applyBrightness(in: scenePhase)
+        }
         .onChange(of: panelSettings.settings.family) { [family = panelSettings.settings.family] new in
             model.reading.familyChanged(to: new)
             // A member's colour, or which calendars are theirs, changed: their
