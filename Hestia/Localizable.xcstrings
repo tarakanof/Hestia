@@ -447,16 +447,6 @@
     "Apple Weather" : {
       "shouldTranslate" : false
     },
-    "At night" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ночью"
-          }
-        }
-      }
-    },
     "At this time" : {
       "localizations" : {
         "ru" : {
@@ -1915,6 +1905,16 @@
         }
       }
     },
+    "In use at night" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В работе ночью"
+          }
+        }
+      }
+    },
     "Its Shift" : {
       "localizations" : {
         "ru" : {
@@ -3123,6 +3123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Заставка"
+          }
+        }
+      }
+    },
+    "Screensaver at night" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заставка ночью"
           }
         }
       }

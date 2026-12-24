@@ -297,6 +297,8 @@ struct RootView: View {
             // Nobody touched the panel for a while: close Settings, which locks it.
             if state != .active { showsSettings = false }
         }
+        // Night began or ended with the panel in use: no change of state.
+        .onChange(of: model.isNight) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: control.brightness) { _ in applyBrightness(in: scenePhase) }
         .onChange(of: scenePhase) { phase in
             Log.app.notice("scene \(String(describing: phase), privacy: .public)")
@@ -498,12 +500,13 @@ struct RootView: View {
     }
 
     private func applyBrightness(in phase: ScenePhase) {
+        let setting = panelSettings.brightness(for: model.state, isNight: model.isNight)
         // Hands the brightness back while Hestia isn't in front.
         // A slider being dragged in Settings wins; otherwise Home Assistant's
         // brightness holds until the state changes, then the setting's.
         let level: Double? = phase != .active ? nil
-            : panelSettings.preview != nil ? panelSettings.brightness(for: model.state)
-            : (control.brightness ?? panelSettings.brightness(for: model.state))
+            : panelSettings.preview != nil ? setting
+            : (control.brightness ?? setting)
         // A slider being dragged changes the level many times a second: log
         // only the levels the panel settles on.
         if screenBrightness.set(level), panelSettings.preview == nil {

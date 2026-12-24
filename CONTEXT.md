@@ -277,8 +277,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   0009. **Areas** on the left (Family, Calendar, Screen, Weather, Home
   Assistant, General), one area's page on the right, and at most one page over
   it. A row applies at once; a member, a timetable or a countdown is a draft
-  until Save. Brightness has three levels: in use (Glance and Active), the
-  screensaver, and night, previewed live while a slider is dragged. Language is
+  until Save. Brightness has four levels: in use (Glance and Active) by day
+  and, dimmer, at night (night hours, or HA's `night`), the screensaver, and the
+  Night screen, previewed live while a slider is dragged. Language is
   **System** (the iPad's), English or Russian; it applies to every string and
   format at once, and the region, so the 12-/24-hour clock, units and first
   weekday, stays the iPad's. Kept in **Panel settings** (`PanelSettings` in

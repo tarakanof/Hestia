@@ -3,6 +3,22 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## In use at night is dim (#140)
+
+- Summary: at night an unlocked panel has its own brightness (15% by default,
+  never above the day level when first added), with a slider in Settings ›
+  Screen. Before, a touch at night lit the screen at 80% for the lock timeout.
+- Files changed: `DisplayBrightness.swift` (`BrightnessLevel`),
+  `DisplayStateMachine.swift` and `DisplayModel.swift` (`isNight`),
+  `PanelSettingsModel.swift`, `RootView.swift`, `ScreenSettingsPage.swift`,
+  `Localizable.xcstrings`; tests; `CONTEXT.md`.
+- Tests run: `./scripts/check.sh`.
+- Risks: not seen on the wall iPad: whether 15% is right in a dark room.
+- Next action: the owner's steps in the PR.
+- Follow-ups: after an install Hestia stays closed, and the screen at iPadOS's
+  own brightness, until someone taps its icon.
+- Docs updated: `CONTEXT.md` (Settings), this file.
+
 ## Frame Home end to end (#118)
 
 - Summary: a made-up household (`FakeHousehold`) drives Frame's Home and rail

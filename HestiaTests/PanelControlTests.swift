@@ -53,6 +53,42 @@ struct PanelControlTests {
         #expect(display.state == .ambient)
     }
 
+    /// A touch wakes Night, but it is still night: the panel stays dim.
+    @Test func aTouchAtNightLeavesItNight() {
+        let (display, control, clock) = rig()
+        #expect(!display.isNight)
+        control.apply(.night, to: display)
+        display.send(.touch)
+        #expect(display.state == .active)
+        #expect(display.isNight)
+        control.apply(.day, to: display)
+        #expect(display.state == .active)
+        #expect(!display.isNight)
+        clock.now += 11 * 3600 // 23:00
+        display.send(.tick)
+        #expect(display.isNight)
+    }
+
+    @Test func aPanelInUseSeesNightHoursEnd() {
+        let (display, _, clock) = rig(at: time + 18 * 3600 + 3590) // 06:59:50
+        display.send(.touch)
+        #expect(display.isNight)
+        clock.now += 10
+        display.send(.tick)
+        #expect(display.state == .active)
+        #expect(!display.isNight)
+    }
+
+    @Test func changedNightHoursMakeAPanelInUseNight() {
+        let (display, _, _) = rig()
+        display.send(.touch)
+        var settings = PanelSettings.defaults
+        settings.nightHours = NightHours(start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        display.apply(settings.display)
+        #expect(display.state == .active)
+        #expect(display.isNight)
+    }
+
     @Test func brightnessHoldsUntilTheStateChanges() {
         let (display, control, _) = rig()
         control.apply(.brightness(0.4), to: display)
