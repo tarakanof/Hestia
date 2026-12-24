@@ -7,7 +7,7 @@ import SwiftUI
 // MARK: Weather
 
 /// The header's middle: the temperature, then the advice big with the
-/// condition, "High · Low", "Feels" and the source's credit under it.
+/// condition, "High · Low", "Feels" and the age once stale under it.
 struct HomeWeather: View {
     let report: WeatherReport
     let now: Date
