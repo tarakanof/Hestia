@@ -520,11 +520,26 @@ struct RootView: View {
 struct Held<Content: View>: View, Equatable {
     let isHeld: Bool
     @ViewBuilder let content: () -> Content
+    @State private var kept = Kept()
 
-    var body: some View { content() }
+    /// Just after it first appears, SwiftUI may draw it again without asking
+    /// `==`. A draw while held then gets the content it already had.
+    var body: some View { kept.content(isHeld: isHeld, content) }
 
     /// Unequal on the way in and out, so each end draws once.
     nonisolated static func == (old: Held, new: Held) -> Bool { old.isHeld && new.isHeld }
+
+    @MainActor private final class Kept {
+        private var last: Content?
+
+        func content(isHeld: Bool, _ make: () -> Content) -> Content {
+            if isHeld, let last { return last }
+            let new = make()
+            // Kept only while held, from the draw on the way in.
+            last = isHeld ? new : nil
+            return new
+        }
+    }
 }
 
 /// What the to-do feed follows: a new set of lists or a new sign-in starts
