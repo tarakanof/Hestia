@@ -112,7 +112,7 @@ TestFlight builds are not set up, so Hestia is installed from the Mac.
    walks up. Pictures are checked on the iPad and never stored or sent.
 6. Tap the screen. You see the rail down the left edge.
 7. Tap **SETUP**. You see **Choose a Settings PIN**.
-8. Type 4 to 8 digits, tap **Continue**, type them again and tap **Continue**.
+8. Tap 4 to 8 digits and **✓**, then the same digits and **✓** again.
    You see **Settings**. Keep the PIN: forgetting it means reinstalling Hestia.
 
 ## Part 5. Home Assistant (optional)
@@ -121,16 +121,28 @@ This is also where the family calendars come from. Do it before Part 6.
 
 1. In Home Assistant, create a user for the panel (**Settings › People › Users ›
    Add user**) without administrator rights. You see it in the list.
-2. In Hestia's **Settings**, tap **Sign in to …** under **Home Assistant on this
+2. In Hestia's **Settings**, tap **Home Assistant**, then **Sign in to …** under **Home Assistant on this
    network**, or type the address and tap **Sign In**. If the iPad asks to find
    devices on your local network, tap **OK**.
 3. Sign in as the panel user. You see **Connected to** with your address, and
    **Panel device** below it.
-4. Under **Calendars**, pick a colour per calendar if you like. You see the
-   colour next to the calendar's name.
+4. Tap **Calendar** on the left. For each calendar choose whose it is and, if it
+   is no one person's, a colour. You see the colour beside its name.
 5. Tap **Done**, then **Calendar**. You see the family's events.
 6. In Home Assistant, open **Settings › Devices & services › Mobile App**. You
    see a device named **Hestia**.
+
+### Messages from Home Assistant
+
+An automation can put a message on the panel:
+
+- Call `notify.mobile_app_hestia` with a `title` and a `message`. With more than
+  one Hestia in Home Assistant, use `notify.send_message` with that panel's
+  notify entity instead.
+- On the Frame theme it stays on Home until someone taps **Done**; on Paper and
+  Dial it shows for 30 seconds.
+- Add `data: { tag: … }` to replace the message later. Send
+  `clear_notification` as the message with the same tag to take it away.
 
 ## Part 6. Lock the iPad to Hestia
 

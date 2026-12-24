@@ -3,6 +3,30 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Settings redesigned (#134, ADR 0009)
+
+- Summary: Settings are two native columns: six areas, one page at a time, at
+  most one page over it. Only the chosen page is built, each page observes only
+  its own models, and the panel underneath is held while Settings cover it. A
+  keypad replaces the keyboard for the PIN. Calendars, their owners and colours
+  are one list. Gone: the to-do browser, the messages how-to (now in the setup
+  guide), symbol pictures, the separate Glance brightness.
+- Files changed: `Hestia/Screens/Settings/` (new folder, replaces the section
+  files), `Screens/SchoolText.swift`, `PresenceOverlay.swift`, `RootView.swift`
+  (`Held`, `SettingsContext`); `HestiaKit/…/Family.swift`
+  (`CalendarAssignment`), `DisplayBrightness.swift`, `Countdown.swift`
+  (`byDate`); `Localizable.xcstrings`; tests.
+- Tests run: `./scripts/check.sh`; EN and RU snapshots of every page.
+- Wall iPad, 2026-12-24: the owner used it and found it good. The stalls are
+  not gone: 9 of 0.26–0.47 s in 82 s, on unlocking, opening Screen, and
+  opening, using or leaving a member. Figures are on #134.
+- Risks: those stalls.
+- Next action: #134: find what holds the main thread on the member page and on
+  Screen.
+- Follow-ups: none. #70 (Paper and Dial Settings) is closed; ADR 0009 replaces
+  it.
+- Docs updated: ADR 0009, `CONTEXT.md`, setup guide, device testing, `AGENTS.md`.
+
 ## Camera only on the screensaver (#135)
 
 - Summary: the camera looks only in Ambient (and Night with Also at night).
@@ -16,10 +40,11 @@
   `PresenceModel.swift`, `PanelFeed.swift`, `PanelSettingsModel.swift`;
   `Screens/PanelSettingsSections.swift`; `Localizable.xcstrings`; tests; docs.
 - Tests run: `./scripts/check.sh`.
-- Risks: not seen on the wall iPad. Someone still there when the time runs out
-  sees the screensaver briefly (accepted on the issue).
-- Next action: the owner tries it (regression checklist, "Camera and lock"),
-  then merge.
+- Wall iPad, 2026-12-24: tried by the owner. The log shows the lock 30 s after
+  the last touch, the camera looking only then, and a person waking it.
+- Risks: someone still there when the time runs out sees the screensaver
+  briefly (accepted on the issue).
+- Next action: done; merged in PR #137.
 - Follow-ups: none.
 - Docs updated: `CONTEXT.md`, regression checklist, this file.
 

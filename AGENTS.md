@@ -54,6 +54,7 @@ server.
 - No new production dependency without justifying it in the PR; prefer Apple
   frameworks.
 - Prefer existing project patterns over new abstractions.
+- A new setting follows ADR 0009: first whether it needs one, then where.
 - Durable decisions go in repo files (`docs/adr/`, `CONTEXT.md`), not chat memory.
   On conflict, repo files win over stale chat context; ask only if the conflict
   blocks safe progress.

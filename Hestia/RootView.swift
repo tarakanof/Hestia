@@ -33,6 +33,8 @@ struct RootView: View {
     @StateObject private var panelSettings = PanelSettingsModel()
     @StateObject private var language = LanguageModel()
     @State private var showsSettings = false
+    /// What Settings works with; made each time it opens.
+    @State private var settingsContext: SettingsContext?
     /// Where Home's member buttons are, for a touch on Glance.
     @State private var memberFrames: [UUID: CGRect] = [:]
     /// Where the messages' Done buttons are on Glance (#90).
@@ -104,14 +106,19 @@ struct RootView: View {
         // Settings is a layer beside the panel, not a sheet: the screen under
         // it stays in the window, and with it the touch observer below.
         ZStack {
-            panel
+            // Still while Settings covers it: a setting changed there must not
+            // draw Home again underneath, on a page nobody sees.
+            Held(isHeld: showsSettings) { panel }
+                .equatable()
                 .appLanguage(language.language)
                 // A screen too tall for the room above Settings' keyboard must
                 // not size the stack: that pushes Settings off the top.
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .ignoresSafeArea(.keyboard)
-            if showsSettings {
-                settings
+            if showsSettings, let settingsContext {
+                SettingsScreen(context: settingsContext)
+                    // Light whatever the iPad's appearance, as Frame is.
+                    .environment(\.colorScheme, .light)
                     .appLanguage(language.language)
                     .transition(.opacity)
                     .zIndex(1)
@@ -257,7 +264,12 @@ struct RootView: View {
             model.apply(settings.display)
             applyBrightness(in: scenePhase)
         }
-        .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
+        .onReceive(panelSettings.previewChanged) {
+            // Let go: the level just saved replaces Home Assistant's now, not
+            // at the next update, or the screen would flash back to it.
+            if panelSettings.preview == nil { control.displayChanged() }
+            applyBrightness(in: scenePhase)
+        }
         .onChange(of: panelSettings.settings.family) { [family = panelSettings.settings.family] new in
             model.reading.familyChanged(to: new)
             // A member's colour, or which calendars are theirs, changed: their
@@ -403,21 +415,6 @@ struct RootView: View {
         }
     }
 
-    private var settings: some View {
-        SettingsSheet(
-            lock: settingsLock, language: language, homeAssistant: homeAssistant, presence: presence,
-            panel: panelSettings, haButtons: haButtons, toDo: toDo, people: people, haDashboard: haDashboard,
-            weather: weather,
-            onActivity: { settingsIdle?.activity(at: Date()) },
-            calendarSources: Self.calendarSources,
-            onCalendarColorChange: { Task { await calendar.reload() } },
-            close: { showsSettings = false }
-        )
-        // Frame is light whatever the iPad's appearance.
-        .environment(\.colorScheme, .light)
-        .accessibilityAddTraits(.isModal)
-    }
-
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
         case .today, .weather, .moon:
@@ -482,6 +479,14 @@ struct RootView: View {
         model.send(.touch)
         model.leaveForSettings()
         settingsIdle = SettingsIdle(openedAt: Date())
+        settingsContext = SettingsContext(
+            lock: settingsLock, language: language, panel: panelSettings, presence: presence,
+            homeAssistant: homeAssistant, buttons: haButtons, dashboard: haDashboard, toDo: toDo,
+            people: people, weather: weather, calendarSources: Self.calendarSources,
+            reloadCalendar: { Task { await calendar.reload() } },
+            onActivity: { settingsIdle?.activity(at: Date()) },
+            close: { showsSettings = false }
+        )
         showsSettings = true
         Log.app.notice("settings opened")
     }
@@ -489,6 +494,7 @@ struct RootView: View {
     private func closedSettings() {
         Log.app.notice("settings closed")
         settingsIdle = nil
+        settingsContext = nil
         settingsLock.relock()
     }
 
@@ -505,6 +511,33 @@ struct RootView: View {
             Log.brightness(level)
             // The camera must not take Hestia's own dimming for a person.
             presence.brightnessChanged()
+        }
+    }
+}
+
+/// Content that isn't drawn again while it is held; views inside that observe
+/// a model of their own still follow it.
+struct Held<Content: View>: View, Equatable {
+    let isHeld: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var kept = Kept()
+
+    /// Just after it first appears, SwiftUI may draw it again without asking
+    /// `==`. A draw while held then gets the content it already had.
+    var body: some View { kept.content(isHeld: isHeld, content) }
+
+    /// Unequal on the way in and out, so each end draws once.
+    nonisolated static func == (old: Held, new: Held) -> Bool { old.isHeld && new.isHeld }
+
+    @MainActor private final class Kept {
+        private var last: Content?
+
+        func content(isHeld: Bool, _ make: () -> Content) -> Content {
+            if isHeld, let last { return last }
+            let new = make()
+            // Kept only while held, from the draw on the way in.
+            last = isHeld ? new : nil
+            return new
         }
     }
 }

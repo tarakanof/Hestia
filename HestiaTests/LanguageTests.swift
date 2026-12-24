@@ -86,27 +86,21 @@ struct LanguageTests {
         }
     }
 
-    /// The page the choice is made on follows it too.
-    @Test func settingsChangesLanguageWithoutARestart() throws {
+    /// Settings follow it too, and stay on the area the choice was made in.
+    @Test func settingsChangesLanguageWithoutARestart() async throws {
         defer { AppText.use(.system) }
-        let model = LanguageModel(defaults: try Self.defaults())
-        let panel = PanelSettingsModel(store: PanelSettingsStore(defaults: try Self.defaults()))
-        let screen = try HostedScreen(model: model) {
-            SettingsPage(title: Text("Settings"), isRoot: true) {
-                LanguageSection(language: model)
-                PanelDisplaySections(panel: panel)
-            }
-        }
+        let context = try await SettingsSample.context()
+        context.area = .screen
+        let model = context.language
+        let screen = try HostedScreen(model: model) { SettingsBrowser(context: context) }
 
         model.choose(.russian)
-        let russian = try screen.text()
-        #expect(russian.contains("НАСТРОЙКИ") || russian.contains("Настройки"), "\(russian)")
-        #expect(russian.contains("ЯЗЫК"), "\(russian)")
-        #expect(russian.contains("ЯРКОСТЬ"), "\(russian)")
-        #expect(!russian.contains("BRIGHTNESS") && !russian.contains("Settings"), "\(russian)")
+        let russian = try screen.text().uppercased()
+        #expect(["НАСТРОЙКИ", "ЯРКОСТЬ", "ЭКРАН"].allSatisfy(russian.contains), "\(russian)")
+        #expect(!russian.contains("BRIGHTNESS") && !russian.contains("SETTINGS"), "\(russian)")
 
         model.choose(.english)
-        let english = try screen.text()
+        let english = try screen.text().uppercased()
         #expect(english.contains("BRIGHTNESS"), "\(english)")
         #expect(!english.contains("ЯРКОСТЬ"), "\(english)")
     }

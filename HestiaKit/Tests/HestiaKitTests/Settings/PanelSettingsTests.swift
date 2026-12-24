@@ -38,14 +38,14 @@ struct PanelSettingsTests {
 
     @Test func keepsValuesInRange() {
         var settings = PanelSettings.defaults
-        settings.brightness = DisplayBrightness(active: 1.4, glance: -0.2, ambient: .nan, night: 0.5)
+        settings.brightness = DisplayBrightness(active: 1.4, ambient: .nan, night: -0.2)
         settings.lockTimeout = 1
         settings.nightHours = NightHours(start: .init(hour: 25, minute: -3), end: .init(hour: 6, minute: 75))
 
         let valid = settings.validated()
 
         #expect(valid.brightness == DisplayBrightness(
-            active: 1, glance: 0, ambient: DisplayBrightness.defaults.ambient, night: 0.5
+            active: 1, ambient: DisplayBrightness.defaults.ambient, night: 0
         ))
         #expect(valid.lockTimeout == PanelSettings.timeouts.lowerBound)
         #expect(valid.nightHours == NightHours(start: .init(hour: 23, minute: 0), end: .init(hour: 6, minute: 59)))
@@ -61,7 +61,7 @@ struct PanelSettingsStoreTests {
     @Test func roundTripsEverySetting() {
         let scratch = ScratchDefaults()
         var settings = PanelSettings.defaults
-        settings.brightness = DisplayBrightness(active: 0.9, glance: 0.6, ambient: 0.3, night: 0.02)
+        settings.brightness = DisplayBrightness(active: 0.9, ambient: 0.3, night: 0.02)
         settings.nightHours = NightHours(start: .init(hour: 22, minute: 15), end: .init(hour: 6, minute: 45))
         settings.lockTimeout = 300
         settings.theme = .dial
@@ -81,13 +81,15 @@ struct PanelSettingsStoreTests {
     @Test func keepsTheDefaultForAnythingMissing() throws {
         // Settings saved before a field existed, or by another version.
         let scratch = ScratchDefaults()
-        let older = #"{"lockTimeout": 300, "brightness": {"active": 0.5}}"#
+        let older = #"{"lockTimeout": 300, "brightness": {"active": 0.5, "glance": 0.3}}"#
         scratch.defaults.set(Data(older.utf8), forKey: PanelSettingsStore.key)
 
         let settings = PanelSettingsStore(defaults: scratch.defaults).load()
 
         #expect(settings.lockTimeout == 300)
         #expect(settings.brightness.active == 0.5)
+        // Glance had its own level before it shared Active's.
+        #expect(settings.brightness[.glance] == 0.5)
         #expect(settings.brightness.night == DisplayBrightness.defaults.night)
         #expect(settings.theme == PanelSettings.defaults.theme)
         #expect(settings.nightHours == .default)

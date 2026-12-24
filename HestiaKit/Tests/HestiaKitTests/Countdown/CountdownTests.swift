@@ -114,6 +114,15 @@ struct CountdownTests {
         #expect(valid[1].emoji == nil)
     }
 
+    @Test func settingsListsThemByDateAndKeepsTheOrderOfTies() {
+        let list = [
+            Countdown(title: "late", day: CountdownDay(year: 2027, month: 1, day: 2)),
+            Countdown(title: "tie one", day: christmas), Countdown(title: "tie two", day: christmas),
+            Countdown(title: "early", day: CountdownDay(year: 2025, month: 1, day: 2)),
+        ]
+        #expect(Countdowns.byDate(list).map(\.title) == ["early", "tie one", "tie two", "late"])
+    }
+
     @Test func validationKeepsAtMostMaxCount() {
         let list = (0..<30).map { Countdown(title: "n\($0)", day: christmas) }
         #expect(Countdowns.validated(list).count == Countdown.maxCount)
