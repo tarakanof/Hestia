@@ -34,12 +34,17 @@
   after: typical day crossing 0.16 → 0.07 s; late time over a gesture 6.8–6.9 →
   1.34–1.35 s; longest frame 0.19–0.21 → 0.14 s; the one update at the stop
   0.07 → 0.14 s (longest 0.18 s).
-- Preparing the neighbouring days at rest was tried and left out: in the
-  simulator (Release) it took the stop update from 18–19 to 12–14 ms, but added
-  a 15–17 ms update right after, a stall of its own on the iPad.
-- Next action: the owner judges the list held until the stop (the strip steps,
-  and the menu mid-glide step of the regression checklist); evidence goes in
-  #118's PR.
+- The held list was still jerky (owner). Now a week each side is drawn while
+  the scale rests (`ScaleWindow`). Wall iPad, before → after: worst frame of a
+  crossing, median, 63–68 → 20–26 ms; crossing frames over 33 ms 16 → 3–6 of
+  32; memory 97–99 → 113–115 MB. Later changes to the window's edge are not
+  re-measured there. Camera and clouds made no difference.
+- Frame's Home lists only the day in the date row (owner, 2026-12-24). Today
+  tap in the simulator: 36 → 12 ms median.
+- Next action: the owner judges the build with #133 and #137 (steps in the
+  orchestrating thread); then record the evidence in #133 and merge. #137
+  conflicts with #133 in `DisplayWiringTests` (keep #133's removal of the Moon
+  test), this file and the regression checklist (keep both).
 - Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
   on the wall iPad).
 - Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
