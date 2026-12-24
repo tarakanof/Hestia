@@ -65,9 +65,8 @@ struct CountdownEditor: View {
         }
     }
 
-    /// The last character typed, so a new emoji replaces the old one.
     private var emoji: Binding<String> {
-        Binding { draft.emoji ?? "" } set: { draft.emoji = $0.last.map(String.init) }
+        Binding { draft.emoji ?? "" } set: { draft.emoji = FamilyMember.Picture.typedEmoji($0) }
     }
 
     /// A new countdown: a month from today.

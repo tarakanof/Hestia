@@ -86,6 +86,12 @@ enum SettingsCatalog {
         let id: String
         let name: String
     }
+
+    /// The names to show, with the ID where two are the same.
+    static func labels(_ items: [Item]) -> [(id: String, label: String)] {
+        let uses = Dictionary(items.map { ($0.name, 1) }, uniquingKeysWith: +)
+        return items.map { ($0.id, uses[$0.name] == 1 ? $0.name : "\($0.name) (\($0.id))") }
+    }
 }
 
 /// One of Home Assistant's entities, or none. One it no longer has stays
@@ -105,7 +111,7 @@ struct EntityPicker: View {
         case .loaded(let items):
             Picker(title, selection: $selection) {
                 Text(none).tag(String?.none)
-                ForEach(items) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                ForEach(SettingsCatalog.labels(items), id: \.id) { Text(verbatim: $0.label).tag(Optional($0.id)) }
                 if let selection, !items.contains(where: { $0.id == selection }) {
                     Text(verbatim: selection).tag(Optional(selection))
                 }
@@ -179,6 +185,29 @@ extension View {
     func tappableField() -> some View { modifier(TappableField()) }
 }
 
+extension View {
+    /// Reorder, at the top of a page whose rows can be moved. Holding a row and
+    /// dragging it works too, but nothing on the screen says so.
+    func reorderButton(shown: Bool) -> some View { modifier(ReorderButton(shown: shown)) }
+}
+
+private struct ReorderButton: ViewModifier {
+    let shown: Bool
+    @State private var editMode = EditMode.inactive
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.editMode, $editMode)
+            .toolbar {
+                if shown || editMode.isEditing {
+                    Button(editMode.isEditing ? "Done" : "Reorder") {
+                        withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                    }
+                }
+            }
+    }
+}
+
 private struct TappableField: ViewModifier {
     /// What a form keeps above and below a row's content.
     private static let rowPadding: CGFloat = 11
@@ -187,9 +216,12 @@ private struct TappableField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .focused($isFocused)
-            .padding(.vertical, Self.rowPadding)
-            .contentShape(Rectangle())
-            .onTapGesture { isFocused = true }
-            .padding(.vertical, -Self.rowPadding)
+            // Behind the field: a touch on the text itself stays UIKit's.
+            .background(
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { isFocused = true }
+                    .padding(.vertical, -Self.rowPadding)
+            )
     }
 }

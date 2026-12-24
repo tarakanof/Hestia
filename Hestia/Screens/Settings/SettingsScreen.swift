@@ -174,6 +174,9 @@ struct SettingsBrowser: View {
                 areas
             }
             .frame(width: 290)
+            // Its rows are taller than the room above the keyboard. They go
+            // under it instead of pushing Cancel and Save off the top.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             .disabled(isEditing)
             .opacity(isEditing ? 0.4 : 1)
             Divider().ignoresSafeArea()

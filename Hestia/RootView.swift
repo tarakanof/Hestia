@@ -264,7 +264,7 @@ struct RootView: View {
             model.apply(settings.display)
             applyBrightness(in: scenePhase)
         }
-        .onChange(of: panelSettings.preview) { _ in applyBrightness(in: scenePhase) }
+        .onReceive(panelSettings.previewChanged) { applyBrightness(in: scenePhase) }
         .onChange(of: panelSettings.settings.family) { [family = panelSettings.settings.family] new in
             model.reading.familyChanged(to: new)
             // A member's colour, or which calendars are theirs, changed: their

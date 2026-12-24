@@ -4,7 +4,6 @@ import SwiftUI
 /// Settings › Family: the members, in chip order, and their timetables.
 struct FamilySettingsPage: View {
     @ObservedObject private var panel: PanelSettingsModel
-    @State private var editMode = EditMode.inactive
 
     init(context: SettingsContext) {
         panel = context.panel
@@ -46,14 +45,7 @@ struct FamilySettingsPage: View {
                 }
             }
         }
-        .environment(\.editMode, $editMode)
-        .toolbar {
-            if members.count > 1 {
-                Button(editMode.isEditing ? "Done" : "Reorder") {
-                    withAnimation { editMode = editMode.isEditing ? .inactive : .active }
-                }
-            }
-        }
+        .reorderButton(shown: members.count > 1)
     }
 }
 
@@ -148,12 +140,19 @@ struct MemberEditor: View {
         }
     }
 
-    /// The last character typed, so a new emoji replaces the old one.
+    /// Emptied, it goes back to the symbol the member had, if any: Settings no
+    /// longer offers symbols.
     private var emoji: Binding<String> {
         Binding {
             if case .emoji(let text) = draft.picture { text } else { "" }
         } set: { text in
-            draft.picture = text.last.map { .emoji(String($0)) } ?? .default
+            if let emoji = FamilyMember.Picture.typedEmoji(text) {
+                draft.picture = .emoji(emoji)
+            } else if case .symbol = original.picture {
+                draft.picture = original.picture
+            } else {
+                draft.picture = .default
+            }
         }
     }
 

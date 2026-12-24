@@ -69,7 +69,8 @@ SettingsScreen            PIN pad, then
 | On or off | `Toggle` |
 | One of several | `Picker`, as the row's menu (the `Form` default) |
 | Switching what the rows below show | segmented `Picker` |
-| A level seen while dragged | `Slider`, dragged in local state, saved on release |
+| A level seen while dragged | `Slider`, dragged in local state, saved on release; its preview isn't `@Published` |
+| An order | `.onMove`, with `.reorderButton(…)` on the page |
 | A time or date | compact `DatePicker`; more than about four go behind a choice |
 | Text | `TextField` with `.tappableField()`, so a tap anywhere in the row's height starts it |
 | A fact | `LabeledContent` |
@@ -121,9 +122,9 @@ Development switches (#136) go at the end of General.
 | Brightness, four levels | three: Glance and Active are the same page, so **In use** is one |
 | Night hours, screensaver time, camera, camera at night | kept: Screen |
 | Theme with descriptions | kept as one row in Screen while Paper and Dial exist |
-| Family members, their order | kept; order by dragging |
+| Family members, their order | kept; order with **Reorder**, or by holding and dragging |
 | Member's picture: emoji or 16 symbols | emoji only; a symbol chosen earlier stays until replaced |
-| Member's calendars, shared calendars, colours (three places) | one list in Calendar: whose, and the colour if nobody's. A calendar has one owner, no longer several |
+| Member's calendars, shared calendars, colours (three places) | one list in Calendar: whose, and the colour if nobody's. A calendar has one owner; one that several people had says so until someone is chosen |
 | "Use Automatic Colours" | **Automatic** in each calendar's colour menu |
 | School timetable | kept, under Family; the two-week preview is two lines (Home shows the school week) |
 | Countdowns | kept: Calendar |

@@ -39,6 +39,21 @@ struct CalendarAssignmentTests {
         #expect(family.assignment(of: "calendar.home") == .nobody)
     }
 
+    /// Earlier versions let several members have one: it says so until someone
+    /// is chosen, who then has it alone.
+    @Test func aCalendarOfSeveralMembersSaysSoUntilOneIsChosen() {
+        var family = family
+        family.members[1].calendars = ["calendar.mum"]
+        #expect(family.assignment(of: "calendar.mum") == .several)
+
+        family.assign("calendar.mum", to: .several)
+        #expect(family.members.map(\.calendars) == [["calendar.mum"], ["calendar.mum"]])
+
+        family.assign("calendar.mum", to: .member(mum.id))
+        #expect(family.members.map(\.calendars) == [["calendar.mum"], []])
+        #expect(family.assignment(of: "calendar.mum") == .member(mum.id))
+    }
+
     @Test func choosingTheSameAgainChangesNothing() {
         var changed = family
         changed.assign("calendar.home", to: .everyone)

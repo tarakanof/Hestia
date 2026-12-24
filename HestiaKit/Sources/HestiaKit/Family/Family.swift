@@ -20,6 +20,12 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
             "paintpalette.fill", "gamecontroller.fill", "graduationcap.fill", "briefcase.fill",
         ]
 
+        /// What a field for one emoji holds after typing: the last character,
+        /// so a new emoji replaces the old one. Nil for blank text.
+        public static func typedEmoji(_ text: String) -> String? {
+            text.last { !$0.isWhitespace }.map(String.init)
+        }
+
         /// One character of an emoji, or a known symbol; otherwise the default.
         func validated() -> Picture {
             switch self {
@@ -251,25 +257,30 @@ public enum CalendarAssignment: Hashable, Sendable {
     case nobody
     case everyone
     case member(UUID)
+    /// More than one member has it, as earlier versions let them. Shown until
+    /// someone chooses; never a choice.
+    case several
 }
 
 extension Family {
     /// As in `whose(_:)`, a member's calendar is theirs even when it is also
     /// shared.
     public func assignment(of calendarID: String) -> CalendarAssignment {
-        if let owner = owner(of: calendarID) { return .member(owner.id) }
+        let owners = members.filter { $0.calendars.contains(calendarID) }
+        if owners.count > 1 { return .several }
+        if let owner = owners.first { return .member(owner.id) }
         return sharedCalendars.contains(calendarID) ? .everyone : .nobody
     }
 
     /// Gives a calendar to one member, everyone or nobody, and takes it from
     /// whoever had it. Someone not in the family changes nothing.
     public mutating func assign(_ calendarID: String, to assignment: CalendarAssignment) {
-        guard self.assignment(of: calendarID) != assignment else { return }
+        guard assignment != .several, self.assignment(of: calendarID) != assignment else { return }
         if case .member(let id) = assignment, member(id) == nil { return }
         for index in members.indices { members[index].calendars.removeAll { $0 == calendarID } }
         sharedCalendars.removeAll { $0 == calendarID }
         switch assignment {
-        case .nobody: break
+        case .nobody, .several: break
         case .everyone: sharedCalendars.append(calendarID)
         case .member(let id):
             if let index = members.firstIndex(where: { $0.id == id }) { members[index].calendars.append(calendarID) }

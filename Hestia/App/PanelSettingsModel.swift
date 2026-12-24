@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import HestiaKit
 
@@ -20,7 +21,12 @@ final class PanelSettingsModel: ObservableObject {
         }
     }
 
-    @Published private(set) var preview: BrightnessPreview?
+    /// Not published: a drag moves it many times a second, and Settings would
+    /// draw their page each time. The screen follows `previewChanged`.
+    private(set) var preview: BrightnessPreview? {
+        didSet { if preview != oldValue { previewChanged.send() } }
+    }
+    let previewChanged = PassthroughSubject<Void, Never>()
 
     private let store: PanelSettingsStore
 
@@ -42,8 +48,9 @@ final class PanelSettingsModel: ObservableObject {
     /// The slider was let go: keep the level it shows.
     func commitPreview() {
         guard let preview else { return }
-        self.preview = nil
+        // Saved first: the screen reads the setting once the preview ends.
         settings.brightness[preview.state] = preview.level
+        self.preview = nil
     }
 
     /// Keeps a member's school timetable, or removes it (nil). False, and the

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import HestiaKit
 import Testing
@@ -68,6 +69,27 @@ struct PanelSettingsModelTests {
         #expect(model.brightness(for: .active) == 0.8)
         #expect(model.settings.brightness.night == 0.1)
         #expect(PanelSettingsModel(store: store()).settings.brightness.night == 0.1)
+        cleanUp()
+    }
+
+    /// A drag moves the screen, not the Settings page: only letting go is a
+    /// change of settings, already saved when the screen looks.
+    @Test func draggingABrightnessSliderRedrawsNothing() {
+        let model = PanelSettingsModel(store: store())
+        var redraws = 0
+        var screen: [Double] = []
+        let watch = [
+            model.objectWillChange.sink { redraws += 1 },
+            model.previewChanged.sink { screen.append(model.brightness(for: .active)) },
+        ]
+        defer { watch.forEach { $0.cancel() } }
+
+        model.preview(.active, at: 0.5)
+        model.preview(.active, at: 0.6)
+        #expect(redraws == 0)
+        model.commitPreview()
+        #expect(redraws == 1)
+        #expect(screen == [0.5, 0.6, 0.6])
         cleanUp()
     }
 }

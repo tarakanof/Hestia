@@ -6,9 +6,11 @@ import SwiftUI
 struct HomeAssistantSettingsPage: View {
     private let context: SettingsContext
     @ObservedObject private var homeAssistant: HomeAssistantModel
+    @ObservedObject private var buttons: HAButtonsModel
 
     init(context: SettingsContext) {
         self.context = context
+        buttons = context.buttons
         homeAssistant = context.homeAssistant
     }
 
@@ -21,14 +23,15 @@ struct HomeAssistantSettingsPage: View {
                     if let problem = homeAssistant.problem { SettingsProblem(problem.message) }
                     Button("Sign Out", role: .destructive) { Task { await homeAssistant.signOut() } }
                 }
-                HouseButtonsSection(buttons: context.buttons)
+                HouseButtonsSection(buttons: buttons)
                 DashboardSection(dashboard: context.dashboard)
             }
             // For the buttons' names; the list of IDs is Hestia's own.
             .task {
-                if case .loaded = context.buttons.catalog { return }
-                await context.buttons.loadCatalog()
+                if case .loaded = buttons.catalog { return }
+                await buttons.loadCatalog()
             }
+            .reorderButton(shown: buttons.chosen.ids.count > 1)
         } else {
             SignInForm(homeAssistant: homeAssistant)
         }

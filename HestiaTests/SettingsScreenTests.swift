@@ -60,6 +60,24 @@ struct SettingsScreenTests {
         #expect(activity == 1)
     }
 
+    /// Above the wall iPad's keyboard there is less room than the areas need.
+    /// They must not make Settings taller than it: Cancel and Save would leave
+    /// the top of the screen.
+    @Test func settingsFitTheRoomAboveTheKeyboard() async throws {
+        let context = try await SettingsSample.context()
+        let host = UIHostingController(rootView: SettingsBrowser(context: context))
+        let room = CGSize(width: 1024, height: 340)
+        #expect(host.sizeThatFits(in: room).height <= room.height)
+    }
+
+    @Test func entitiesWithTheSameNameShowTheirIDs() {
+        let labels = SettingsCatalog.labels([
+            .init(id: "weather.home", name: "Home"), .init(id: "weather.home_2", name: "Home"),
+            .init(id: "weather.city", name: "City"),
+        ])
+        #expect(labels.map(\.label) == ["Home (weather.home)", "Home (weather.home_2)", "City"])
+    }
+
     private static func window(_ view: some View) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)

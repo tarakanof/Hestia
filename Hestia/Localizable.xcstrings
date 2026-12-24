@@ -3247,6 +3247,16 @@
         }
       }
     },
+    "Several people" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Несколько человек"
+          }
+        }
+      }
+    },
     "Shift" : {
       "localizations" : {
         "ru" : {

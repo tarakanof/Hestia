@@ -112,6 +112,7 @@ private struct CalendarRow: View {
                 Text("No one").tag(CalendarAssignment.nobody)
                 Text("Everyone").tag(CalendarAssignment.everyone)
                 ForEach(members) { Text(verbatim: $0.name).tag(CalendarAssignment.member($0.id)) }
+                if assignment == .several { Text("Several people").tag(CalendarAssignment.several) }
             }
         }
         .labelsHidden()
@@ -119,7 +120,9 @@ private struct CalendarRow: View {
     }
 
     private var isAMembers: Bool {
-        if case .member = assignment { return true }
-        return false
+        switch assignment {
+        case .member, .several: true
+        case .nobody, .everyone: false
+        }
     }
 }
