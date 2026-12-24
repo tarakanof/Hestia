@@ -2,7 +2,7 @@ import HestiaKit
 import SwiftUI
 
 /// Ambient's weather, bottom left: the temperature, then the condition and
-/// "High · Low · Feels", the age once stale, and the source's credit.
+/// "High · Low · Feels" and the age once stale.
 struct AmbientWeather: View {
     let report: WeatherReport
     let now: Date
@@ -19,7 +19,6 @@ struct AmbientWeather: View {
                     .font(Frame.text(19, weight: .regular))
                     .foregroundColor(Frame.mute)
                 WeatherAgeMark(age: age, size: 13)
-                WeatherAttributionView(report: report)
             }
             .padding(.top, 10)
         }
@@ -39,9 +38,9 @@ struct NextDaysCard: View {
         let days = Array(report.days(from: now, calendar: .autoupdatingCurrent).dropFirst().prefix(count))
         if let range = WeatherReport.temperatureRange(days), !days.isEmpty {
             if theme == .paper {
-                PaperNextDays(report: report, days: days)
+                PaperNextDays(days: days)
             } else {
-                DialNextDays(report: report, days: days, range: range)
+                DialNextDays(days: days, range: range)
             }
         }
     }

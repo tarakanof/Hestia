@@ -102,7 +102,6 @@ struct PaperGlance: View {
                             .font(Paper.serif(44, weight: .regular))
                             .lineLimit(1)
                         WeatherAgeMark(age: weatherAge, font: Paper.text(14), tint: Paper.mute)
-                        WeatherAttributionView(report: weather, tint: Paper.mute)
                     }
                     .opensWeather(openWeather)
                         .accessibilityIdentifier("paper-temperature")
@@ -278,17 +277,12 @@ struct PaperCountdown: View {
 
 /// Paper's next days: hairline rows of day, sky, low and high.
 struct PaperNextDays: View {
-    let report: WeatherReport
     let days: [DayForecast]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Next days").font(Paper.serif(19, weight: .regular).italic()).foregroundColor(Paper.mute)
-                Spacer()
-                WeatherAttributionView(report: report, tint: Paper.mute)
-            }
-            .padding(.bottom, 8)
+            Text("Next days").font(Paper.serif(19, weight: .regular).italic()).foregroundColor(Paper.mute)
+                .padding(.bottom, 8)
             ForEach(days, id: \.date) { day in
                 Rectangle().fill(Paper.hairline).frame(height: 1)
                 HStack(spacing: 10) {

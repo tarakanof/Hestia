@@ -163,7 +163,6 @@ struct DialGlance: View {
                             .font(DialPalette.font(44, weight: .regular))
                             .lineLimit(1)
                         WeatherAgeMark(age: weatherAge, font: DialPalette.font(14, weight: .regular), tint: DialPalette.day.dim)
-                        WeatherAttributionView(report: weather, tint: DialPalette.day.dim, onDark: true)
                     }
                     .opensWeather(openWeather)
                         .accessibilityIdentifier("dial-temperature")
@@ -386,18 +385,13 @@ struct DialCountdown: View {
 
 /// Dial's next days: a pill per day with its temperature range as a track.
 struct DialNextDays: View {
-    let report: WeatherReport
     let days: [DayForecast]
     let range: ClosedRange<Double>
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("NEXT DAYS").font(DialPalette.font(12, weight: .medium)).tracking(1.4)
-                    .foregroundColor(DialPalette.day.dim)
-                Spacer()
-                WeatherAttributionView(report: report, tint: DialPalette.day.dim, onDark: true)
-            }
+            Text("NEXT DAYS").font(DialPalette.font(12, weight: .medium)).tracking(1.4)
+                .foregroundColor(DialPalette.day.dim)
             ForEach(days, id: \.date) { day in
                 HStack(spacing: 8) {
                     Text(day.date.formatted(.appDateTime.weekday(.abbreviated)))
