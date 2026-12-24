@@ -36,13 +36,16 @@ struct SchoolTimetableEditor: View {
     }
 
     var body: some View {
-        // The week, then the two choices, then the lessons a few at a time.
-        SettingsForm(steps: 3 + draft[shift].count / rowsAStep, rebuilding: showsTimes, from: 2) { step in
+        // The switch, the week, the two choices, then the lessons a few at a
+        // time.
+        SettingsForm(steps: 4 + draft[shift].count / rowsAStep, rebuilding: showsTimes, from: 3) { step in
             Section {
                 Toggle("Use This Timetable", isOn: $draft.isOn)
-                DatePicker("Known Week", selection: knownDay, displayedComponents: .date)
-                Picker("Its Shift", selection: $draft.referenceShift) {
-                    ForEach(SchoolShift.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
+                if step > 1 {
+                    DatePicker("Known Week", selection: knownDay, displayedComponents: .date)
+                    Picker("Its Shift", selection: $draft.referenceShift) {
+                        ForEach(SchoolShift.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
+                    }
                 }
             } footer: {
                 // What the choice gives, so it can be checked: the weeks alternate.
@@ -53,8 +56,8 @@ struct SchoolTimetableEditor: View {
                     }
                 }
             }
-            if step > 1 { lessons(built: (step - 2) * rowsAStep) }
-            if step > 1, !isNew {
+            if step > 2 { lessons(built: (step - 3) * rowsAStep) }
+            if step > 2, !isNew {
                 SettingsRemoveButton(title: "Remove Timetable", question: Text("Remove this timetable?")) {
                     panel.setTimetable(nil, for: member)
                 }

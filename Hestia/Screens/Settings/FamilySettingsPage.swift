@@ -78,7 +78,7 @@ struct MemberEditor: View {
     private var name: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        SettingsForm(steps: 4) { step in
+        SettingsForm(steps: 5) { step in
             Section {
                 HStack(spacing: 14) {
                     MemberPicture(member: draft, size: 44)
@@ -92,12 +92,14 @@ struct MemberEditor: View {
                         .multilineTextAlignment(.trailing)
                         .tappableField()
                 }
-                ColorPickerRow(title: "Colour", selection: Binding { draft.color } set: { draft.color = $0 ?? 0 })
+                if step > 1 {
+                    ColorPickerRow(title: "Colour", selection: Binding { draft.color } set: { draft.color = $0 ?? 0 })
+                }
             } footer: {
                 Text("Their calendars take this colour.")
             }
-            if step > 1 { page(lists: step > 2, person: step > 3) }
-            if step > 3, !isNew {
+            if step > 2 { page(lists: step > 3, person: step > 4) }
+            if step > 4, !isNew {
                 SettingsRemoveButton(title: "Remove Member", question: Text("Remove \(original.name)?")) {
                     change { $0.members.removeAll { $0.id == original.id } }
                 }

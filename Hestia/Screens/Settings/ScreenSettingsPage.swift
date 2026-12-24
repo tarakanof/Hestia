@@ -14,7 +14,7 @@ struct ScreenSettingsPage: View {
     }
 
     var body: some View {
-        SettingsForm(steps: 4) { step in
+        SettingsForm(steps: 5) { step in
             Section("Brightness") {
                 BrightnessRow(title: "In use", state: .active, panel: panel)
                 BrightnessRow(title: "Screensaver", state: .ambient, panel: panel)
@@ -40,14 +40,16 @@ struct ScreenSettingsPage: View {
             if step > 2 {
                 Section {
                     DatePicker("Starts", selection: $panel.settings.nightHours.start.date, displayedComponents: .hourAndMinute)
-                    DatePicker("Ends", selection: $panel.settings.nightHours.end.date, displayedComponents: .hourAndMinute)
+                    if step > 3 {
+                        DatePicker("Ends", selection: $panel.settings.nightHours.end.date, displayedComponents: .hourAndMinute)
+                    }
                 } header: {
                     Text("Night hours")
                 } footer: {
                     Text("The same start and end time turns Night off.")
                 }
             }
-            if step > 3 {
+            if step > 4 {
                 Section {
                     Picker("Theme", selection: $panel.settings.theme) {
                         ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) }

@@ -21,13 +21,15 @@ struct CountdownEditor: View {
     private var title: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        SettingsForm(steps: 2) { step in
+        SettingsForm(steps: 3) { step in
             Section {
                 TextField("Title", text: $draft.title, prompt: Text("Holiday"))
                     .textInputAutocapitalization(.sentences)
                     .tappableField()
                 if step > 1 {
                     DatePicker("Date", selection: date, displayedComponents: .date)
+                }
+                if step > 2 {
                     LabeledContent("Emoji") {
                         TextField("Emoji", text: emoji, prompt: Text("Type an emoji"))
                             .multilineTextAlignment(.trailing)
@@ -35,7 +37,7 @@ struct CountdownEditor: View {
                     }
                 }
             }
-            if step > 1, !isNew {
+            if step > 2, !isNew {
                 SettingsRemoveButton(title: "Remove Countdown", question: Text("Remove \(original.title)?")) {
                     panel.settings.countdowns.removeAll { $0.id == original.id }
                 }
