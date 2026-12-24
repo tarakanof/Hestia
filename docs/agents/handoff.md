@@ -24,8 +24,7 @@
   `HestiaKit/…/Home/HomeForecastTrack.swift` (`slice`); tests; docs.
 - Tests run: `./scripts/check.sh`; RU and EN pictures of the household at
   1024 × 768 and 1194 × 834, menu shut and open.
-- Risks: the rest of the wall-iPad check is still to do; a crossing is still
-  well over a frame there. `HouseholdTests` draws a Friday in September 2026
+- Risks: `HouseholdTests` draws a Friday in September 2026
   in the simulator's time zone. The owner waived #118's VoiceOver and Reduce
   Motion checks (2026-12-23): not done, not passed.
 - Lag, step 14 (2026-12-23): the owner said better but still there, and chose
@@ -46,9 +45,13 @@
   (`HomeScaleTests`). Home's own models and minute tick still redraw it under
   Settings, and the days ahead are then built again, one to a turn (of
   interest to the #134 stalls).
-- Next action: the owner judges the one-day list, Tomorrow, the Today tap and
-  flicks over several days on the merged build; then record it in #133 and
-  merge. The camera and lock part is confirmed (#135).
+- Wall iPad, 2026-12-24 (build of `a5fd9ac`): the owner crossed several days,
+  Tomorrow included, and tapped Today: "everything is smooth". The log has no
+  stall or late-frames line in that check (the Today tap had stalled
+  0.38–0.50 s); first frame 0.39 s, calendar loads 0.9–1.9 s. Camera and lock
+  were confirmed with #135.
+- Next action: done; merged in PR #133. Epic #104's own criteria are the
+  orchestrating thread's.
 - Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
   on the wall iPad).
 - Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
