@@ -138,8 +138,9 @@ Development switches (#136) go at the end of General.
 - A new setting is a row; a new item is a route and an editor. No layout code.
 - Settings look like iPadOS, not like Hestia's Frame.
 - A member's calendars are given on another page than the member's own.
-- Settings alone can't show that the stalls are gone: the simulator is too
-  fast. #134 stays open until the wall iPad's log confirms it.
+- The stalls are not gone. On the wall iPad, 2026-12-24, the log had 9 of
+  0.26–0.47 s in 82 s, on unlocking, on Screen and on a member's page. #134
+  stays open.
 
 ## Sources
 
