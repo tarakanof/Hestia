@@ -18,26 +18,33 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
     **Home** page).
   - **Active**: someone touched the screen; navigable screens.
   - **Night**: during night hours; very dim clock, only a touch wakes it.
+
+  Glance and Active are **unlocked**; Ambient and Night are the
+  **screensaver**.
 - **Night hours**: the configured time range for Night (default 23:00–07:00).
   Their start forces Night from any state; a touch still wakes it to Active.
   Hours changed in Settings that include the time darken the panel at once,
-  except in Active, where Night waits for the touch timeout.
+  except in Active, where Night waits for the lock timeout.
 - **Panel commands**: what Home Assistant tells the panel through notifications
   to its mobile_app device: wake, sleep, night, day, brightness, reload. Any
   other notification text shows as a **banner** for 30 s. HA's `night` holds
   Night until night hours end; `day` ends Night until the next night hours.
-- **Timeouts** (default 2 min each): Active ends that long after the last touch.
-  Glance ends that long after the later of entering it and the person leaving,
-  so Glance is also seen on the way from Active back to Ambient.
+- **Lock timeout** (default 15 min): the unlocked panel goes straight to the
+  screensaver that long after it was unlocked or last touched. The camera, a
+  person leaving and a person staying don't change it. A touch on Glance makes
+  it Active. Someone still there sees the screensaver briefly, then the camera
+  unlocks it again.
 - **Presence**: whether a person is in front of the panel, from sampled
-  front-camera frames run through Vision person detection, on the device.
+  front-camera frames run through Vision person detection, on the device. The
+  camera looks only on the screensaver; the Home Assistant presence sensor is
+  on while the panel is unlocked.
   One frame every few seconds (start the camera, let exposure settle, keep one
   frame, stop); one frame with a person is "person seen", two in a row without
   is "nobody seen". Frames too dark to look at count as nobody; frames taken
   right after Hestia changes the brightness are ignored, so its own dimming
   never wakes it. Off (turned off in Settings, camera denied or missing):
-  touch only, and Active falls back straight to Ambient. At night the camera
-  is off unless Settings › Presence › **Also at night** is on; then a person
+  touch only, and the sensor stays off. At night the camera
+  is off unless Settings › Screen › **Also at night** is on; then a person
   seen wakes Night into Glance.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
   theme's **calendar views**), House. Picked from the **rail** (hidden in
@@ -168,7 +175,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   uncovered one holding only its time. With no weather at all there is no
   forecast. Live conditions in the header don't follow the day shown.
 - **Countdown**: a title, a calendar day (no time, no time zone) and an optional
-  emoji, set in Settings › Countdowns and kept in Panel settings. Days left
+  emoji, set in Settings › Calendar and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
   past ones hide. `Countdowns.upcoming` in HestiaKit.
 - **Rail**: the navigation column of Active. **Frame**'s (#106) is icons only,
@@ -214,9 +221,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   and teal actions; bundled Oswald figures, Bitter headings and Golos Text;
   cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
-  Settings › Theme and applied at once. Ambient, Glance (and Active's Today),
+  Settings › Screen and applied at once. Ambient, Glance (and Active's Today),
   Night and the Calendar screen have a view per theme;
-  the Weather window and Settings are Frame's in every theme.
+  the Weather window is Frame's in every theme, and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
 - **Calendar views**: each theme offers its own (`Theme.calendarModes`).
   Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,
@@ -263,18 +270,21 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   digits roll, the line for now glides, new events fade in. Reduce Motion turns
   slides into fades and switches the live details off.
 - **Dashboard**: the Home Assistant web frontend in a web view (optional).
-- **Settings**: a full page in Frame's look in every theme, opened from the
-  rail's SETUP, behind a PIN (4–8 digits, chosen on first open, Keychain only; five tries,
-  then a lock from 1 to 15 minutes). It closes and locks when the display
-  leaves Active. Sections: Language (**System**, the iPad's; English; or
-  Russian. It applies to every string and format at once; the region, so the
-  12-/24-hour clock, units and first weekday, stays the iPad's), Brightness (one level per display state, previewed
-  live while a slider is dragged), Night hours, Timeouts, Theme, Family, Presence, Home Assistant
-  and Settings PIN (change it). Kept in **Panel settings** (`PanelSettings` in
-  HestiaKit, UserDefaults); the PIN stays in the Keychain. Every change applies
-  at once. A forgotten PIN: delete Hestia and install it again, which clears
-  the PIN and the panel settings (only the supervising Mac can do that on a
-  locked-down iPad).
+- **Settings**: the system's own look in every theme, opened from the rail's
+  SETUP, behind a PIN (4–8 digits, chosen on first open, Keychain only; five
+  tries, then a lock from 1 to 15 minutes). It closes and locks when the
+  display leaves Active. How it is built, and where a new setting goes: ADR
+  0009. **Areas** on the left (Family, Calendar, Screen, Weather, Home
+  Assistant, General), one area's page on the right, and at most one page over
+  it. A row applies at once; a member, a timetable or a countdown is a draft
+  until Save. Brightness has three levels: in use (Glance and Active), the
+  screensaver, and night, previewed live while a slider is dragged. Language is
+  **System** (the iPad's), English or Russian; it applies to every string and
+  format at once, and the region, so the 12-/24-hour clock, units and first
+  weekday, stays the iPad's. Kept in **Panel settings** (`PanelSettings` in
+  HestiaKit, UserDefaults); the PIN stays in the Keychain. A forgotten PIN:
+  delete Hestia and install it again, which clears the PIN and the panel
+  settings (only the supervising Mac can do that on a locked-down iPad).
 - **Family calendars**: Home Assistant's `calendar.*` entities, read over the
   HA link (ADR 0008). Without HA, Hestia shows the iPad's own calendars
   (EventKit). No family member's account is added to the iPad. Home's
@@ -335,8 +345,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `input_text.<name>_star_reward` and `input_button.<name>_reward_given`, pressed
   when the reward is given: HA resets the counter, and today's stars count from
   the press.
-- **School timetable**: a student's lessons, set in Settings › Family › the
-  member › School and kept in the panel settings by member ID, so a new name,
+- **School timetable**: a student's lessons, set in Settings › Family ›
+  School Timetables and kept in the panel settings by member ID, so a new name,
   colour or order never moves it and removing the member removes it. One grid
   per **shift** (first, second): up to 12 lessons with their times, and a
   subject (or none) on each day, Monday to Friday. An owner picks a **known
@@ -375,7 +385,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `ReadingContext.showsSchoolWeek`, which only its own methods set. None of
   the school parts show without a timetable that is on and has a lesson.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
-  chosen in Settings › Family. In Paper and Dial they stay on the Calendar,
+  marked **Everyone** in Settings › Calendar, where each calendar has one owner:
+  a member, everyone or no one. In Paper and Dial they stay on the Calendar,
   faded, while a member's chip is on; in Frame they show under Everyone only
   (**reading context**). Calendars that are neither the member's nor shared
   are hidden.

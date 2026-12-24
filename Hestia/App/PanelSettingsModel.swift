@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import HestiaKit
 
@@ -20,7 +21,12 @@ final class PanelSettingsModel: ObservableObject {
         }
     }
 
-    @Published private(set) var preview: BrightnessPreview?
+    /// Not published: a drag moves it many times a second, and Settings would
+    /// draw their page each time. The screen follows `previewChanged`.
+    private(set) var preview: BrightnessPreview? {
+        didSet { if preview != oldValue { previewChanged.send() } }
+    }
+    let previewChanged = PassthroughSubject<Void, Never>()
 
     private let store: PanelSettingsStore
 
@@ -42,8 +48,9 @@ final class PanelSettingsModel: ObservableObject {
     /// The slider was let go: keep the level it shows.
     func commitPreview() {
         guard let preview else { return }
-        self.preview = nil
+        // Saved first: the screen reads the setting once the preview ends.
         settings.brightness[preview.state] = preview.level
+        self.preview = nil
     }
 
     /// Keeps a member's school timetable, or removes it (nil). False, and the
@@ -64,8 +71,8 @@ final class PanelSettingsModel: ObservableObject {
             let hours = new.nightHours
             Log.app.notice("setting night hours \(hours.start.hour, privacy: .public):\(hours.start.minute, privacy: .public)-\(hours.end.hour, privacy: .public):\(hours.end.minute, privacy: .public)")
         }
-        if old.activeTimeout != new.activeTimeout {
-            Log.app.notice("setting active timeout \(Int(new.activeTimeout), privacy: .public)s")
+        if old.lockTimeout != new.lockTimeout {
+            Log.app.notice("setting lock timeout \(Int(new.lockTimeout), privacy: .public)s")
         }
         if old.theme != new.theme {
             Log.app.notice("setting theme \(new.theme.rawValue, privacy: .public)")
@@ -77,9 +84,6 @@ final class PanelSettingsModel: ObservableObject {
         if old.countdowns != new.countdowns {
             // Count only: titles are personal.
             Log.app.notice("setting countdowns: \(new.countdowns.count, privacy: .public)")
-        }
-        if old.glanceTimeout != new.glanceTimeout {
-            Log.app.notice("setting glance timeout \(Int(new.glanceTimeout), privacy: .public)s")
         }
     }
 }

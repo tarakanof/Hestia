@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import HestiaKit
 import Testing
@@ -17,11 +18,11 @@ struct PanelSettingsModelTests {
 
     @Test func savesEachChangeForTheNextLaunch() {
         let model = PanelSettingsModel(store: store())
-        model.settings.activeTimeout = 300
+        model.settings.lockTimeout = 300
         model.settings.nightHours = NightHours(start: .init(hour: 22), end: .init(hour: 6, minute: 30))
 
         let relaunched = PanelSettingsModel(store: store())
-        #expect(relaunched.settings.activeTimeout == 300)
+        #expect(relaunched.settings.lockTimeout == 300)
         #expect(relaunched.settings.nightHours == model.settings.nightHours)
         cleanUp()
     }
@@ -70,6 +71,27 @@ struct PanelSettingsModelTests {
         #expect(PanelSettingsModel(store: store()).settings.brightness.night == 0.1)
         cleanUp()
     }
+
+    /// A drag moves the screen, not the Settings page: only letting go is a
+    /// change of settings, already saved when the screen looks.
+    @Test func draggingABrightnessSliderRedrawsNothing() {
+        let model = PanelSettingsModel(store: store())
+        var redraws = 0
+        var screen: [Double] = []
+        let watch = [
+            model.objectWillChange.sink { redraws += 1 },
+            model.previewChanged.sink { screen.append(model.brightness(for: .active)) },
+        ]
+        defer { watch.forEach { $0.cancel() } }
+
+        model.preview(.active, at: 0.5)
+        model.preview(.active, at: 0.6)
+        #expect(redraws == 0)
+        model.commitPreview()
+        #expect(redraws == 1)
+        #expect(screen == [0.5, 0.6, 0.6])
+        cleanUp()
+    }
 }
 
 @MainActor
@@ -82,12 +104,12 @@ struct DisplaySettingsWiringTests {
         model.send(.touch)
 
         var settings = PanelSettings.defaults
-        settings.activeTimeout = 30
+        settings.lockTimeout = 30
         model.apply(settings.display)
         time += 30
         model.send(.tick)
 
-        #expect(model.state == .glance)
+        #expect(model.state == .ambient)
     }
 
     @Test func nightHoursChangedInSettingsDoNotCloseIt() {
@@ -102,7 +124,7 @@ struct DisplaySettingsWiringTests {
         model.apply(settings.display)
         #expect(model.state == .active)
 
-        time += 120
+        time += 900
         model.send(.tick)
         #expect(model.state == .night)
     }
@@ -113,7 +135,7 @@ struct DisplaySettingsWiringTests {
         let model = DisplayModel()
         model.setPresence(.off)
         var settings = PanelSettings.defaults
-        settings.activeTimeout = 30
+        settings.lockTimeout = 30
         model.apply(settings.display)
         #expect(model.presence == .off)
     }

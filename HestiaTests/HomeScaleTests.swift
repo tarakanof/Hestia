@@ -30,6 +30,8 @@ struct HomeScaleTests {
         @Published var weather: WeatherReport?
         @Published var family = Family()
         var weatherOpened = 0
+        /// Settings covers the page.
+        @Published var isHeld = false
         /// Plans on top of the made-up ones.
         @Published var added: [CalendarEvent] = []
         /// The timelines built for the strip's days, by the day.
@@ -59,37 +61,41 @@ struct HomeScaleTests {
         @ObservedObject var page: Page
 
         var body: some View {
-            GlanceContent(
-                now: page.now, access: .granted, coverage: page.coverage,
-                days: Agenda.days(
-                    page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
-                    from: page.day, count: 1, now: page.now, calendar: utc
-                ),
-                calendar: utc, weather: page.weather,
-                family: page.family, members: page.family.members.map { MemberTile(member: $0) },
-                filter: page.reading.filter.member,
-                openWeather: { page.weatherOpened += 1 },
-                tapMember: { page.reading.tap($0, in: page.family) },
-                step: { page.reading.step($0, now: page.now, calendar: utc) },
-                returnToToday: { page.reading.returnToToday() },
-                timeline: page.showsScale ? HomeTimeline(
-                    HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
-                    around: page.day, calendar: utc
-                ) { _, _ in .confirmed } : nil,
-                around: { day in
-                    page.built.append(day)
-                    return HomeTimeline(
+            // As the panel under Settings is (#138).
+            Held(isHeld: page.isHeld) {
+                GlanceContent(
+                    now: page.now, access: .granted, coverage: page.coverage,
+                    days: Agenda.days(
+                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
+                        from: page.day, count: 1, now: page.now, calendar: utc
+                    ),
+                    calendar: utc, weather: page.weather,
+                    family: page.family, members: page.family.members.map { MemberTile(member: $0) },
+                    filter: page.reading.filter.member,
+                    openWeather: { page.weatherOpened += 1 },
+                    tapMember: { page.reading.tap($0, in: page.family) },
+                    step: { page.reading.step($0, now: page.now, calendar: utc) },
+                    returnToToday: { page.reading.returnToToday() },
+                    timeline: page.showsScale ? HomeTimeline(
                         HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
-                        around: day, calendar: utc, margin: 0
-                    ) { _, _ in .confirmed }
-                },
-                moment: page.reading.moment, selected: page.reading.selected,
-                scrub: {
-                    page.read.append($0)
-                    page.reading.scrub(to: $0, calendar: utc)
-                },
-                choose: { page.reading.select($0, at: $1, calendar: utc) }
-            )
+                        around: page.day, calendar: utc
+                    ) { _, _ in .confirmed } : nil,
+                    around: { day in
+                        page.built.append(day)
+                        return HomeTimeline(
+                            HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
+                            around: day, calendar: utc, margin: 0
+                        ) { _, _ in .confirmed }
+                    },
+                    moment: page.reading.moment, selected: page.reading.selected,
+                    scrub: {
+                        page.read.append($0)
+                        page.reading.scrub(to: $0, calendar: utc)
+                    },
+                    choose: { page.reading.select($0, at: $1, calendar: utc) }
+                )
+            }
+            .equatable()
             .frame(width: page.width, height: 768)
             .frame(width: 1024, height: 768, alignment: .leading)
             .onPreferenceChange(HomeRowFrames.self) { page.rows = $0 }
@@ -368,6 +374,27 @@ struct HomeScaleTests {
         let fromPage = try #require(page.picture(of: on(12, 0), in: page.timeline))
         let alone = try #require(page.picture(of: on(12, 0), in: single.timeline))
         #expect(fromPage == alone)
+    }
+
+    /// Held under Settings (#138), the days drawn ahead wait with the page,
+    /// and are drawn again when it is let go: none keeps its old content.
+    @Test func daysDrawnAheadFollowAChangeMadeWhileThePageWasHeld() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            let held = try await Self.draws {
+                page.isHeld = true
+                // The draw on the way in has the days drawn again, one to a turn.
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+                page.added = [Self.late(17)]
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            #expect(held.isEmpty, "\(held)")
+            let released = try await Self.draws {
+                page.isHeld = false
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            #expect(Set(released) == [on(17)], "\(released)")
+        }
     }
 
     @Test func pastMidnightTheDrawnDaysGoOnWithToday() async throws {

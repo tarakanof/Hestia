@@ -41,14 +41,61 @@
   re-measured there. Camera and clouds made no difference.
 - Frame's Home lists only the day in the date row (owner, 2026-12-24). Today
   tap in the simulator: 36 → 12 ms median.
-- Next action: the owner judges the build with #133 and #137 (steps in the
-  orchestrating thread); then record the evidence in #133 and merge. #137
-  conflicts with #133 in `DisplayWiringTests` (keep #133's removal of the Moon
-  test), this file and the regression checklist (keep both).
+- Merged with `main` (#137, #138). Under Settings the page is held (`Held`),
+  days drawn ahead included; they are drawn again when Settings close
+  (`HomeScaleTests`).
+- Next action: the owner judges the one-day list, Tomorrow, the Today tap and
+  flicks over several days on the merged build; then record it in #133 and
+  merge. The camera and lock part is confirmed (#135).
 - Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
   on the wall iPad).
 - Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
   file.
+
+## Settings redesigned (#134, ADR 0009)
+
+- Summary: Settings are two native columns: six areas, one page at a time, at
+  most one page over it. Only the chosen page is built, each page observes only
+  its own models, and the panel underneath is held while Settings cover it. A
+  keypad replaces the keyboard for the PIN. Calendars, their owners and colours
+  are one list. Gone: the to-do browser, the messages how-to (now in the setup
+  guide), symbol pictures, the separate Glance brightness.
+- Files changed: `Hestia/Screens/Settings/` (new folder, replaces the section
+  files), `Screens/SchoolText.swift`, `PresenceOverlay.swift`, `RootView.swift`
+  (`Held`, `SettingsContext`); `HestiaKit/…/Family.swift`
+  (`CalendarAssignment`), `DisplayBrightness.swift`, `Countdown.swift`
+  (`byDate`); `Localizable.xcstrings`; tests.
+- Tests run: `./scripts/check.sh`; EN and RU snapshots of every page.
+- Wall iPad, 2026-12-24: the owner used it and found it good. The stalls are
+  not gone: 9 of 0.26–0.47 s in 82 s, on unlocking, opening Screen, and
+  opening, using or leaving a member. Figures are on #134.
+- Risks: those stalls.
+- Next action: #134: find what holds the main thread on the member page and on
+  Screen.
+- Follow-ups: none. #70 (Paper and Dial Settings) is closed; ADR 0009 replaces
+  it.
+- Docs updated: ADR 0009, `CONTEXT.md`, setup guide, device testing, `AGENTS.md`.
+
+## Camera only on the screensaver (#135)
+
+- Summary: the camera looks only in Ambient (and Night with Also at night).
+  Unlocked (Glance, Active) ends a set time, 15 minutes by default, after
+  unlocking or the last touch, straight to the screensaver. One setting
+  replaces the Active and Glance timeouts; older panels get the default. The
+  HA presence sensor is on while unlocked, off with presence off. The sensor
+  feed no longer drops the second of two changes made at once.
+- Files changed: `HestiaKit/…/DisplayState`, `Presence`,
+  `Settings/PanelSettings.swift`; `App/DisplayModel.swift`,
+  `PresenceModel.swift`, `PanelFeed.swift`, `PanelSettingsModel.swift`;
+  `Screens/PanelSettingsSections.swift`; `Localizable.xcstrings`; tests; docs.
+- Tests run: `./scripts/check.sh`.
+- Wall iPad, 2026-12-24: tried by the owner. The log shows the lock 30 s after
+  the last touch, the camera looking only then, and a person waking it.
+- Risks: someone still there when the time runs out sees the screensaver
+  briefly (accepted on the issue).
+- Next action: done; merged in PR #137.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, regression checklist, this file.
 
 ## Household lanes on the time scale (#113)
 

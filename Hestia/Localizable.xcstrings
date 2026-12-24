@@ -41,16 +41,6 @@
         }
       }
     },
-    "%@'s colour" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Цвет: %@"
-          }
-        }
-      }
-    },
     "%lld chores left" : {
       "localizations" : {
         "en" : {
@@ -314,32 +304,12 @@
         }
       }
     },
-    "Active" : {
+    "A member's calendars show in their own view, in their colour. Everyone's are the whole family's." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Активный"
-          }
-        }
-      }
-    },
-    "Active lasts this long after the last touch. Glance lasts this long after nobody is seen." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Активный режим длится столько после последнего касания, обзор — столько после того, как перед панелью никого не стало."
-          }
-        }
-      }
-    },
-    "Add Buttons" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавить кнопки"
+            "value" : "Календари члена семьи показаны у него и в его цвете. «Все» — это общие календари семьи."
           }
         }
       }
@@ -477,22 +447,12 @@
     "Apple Weather" : {
       "shouldTranslate" : false
     },
-    "Asking Home Assistant…" : {
+    "At night" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Спрашиваем Home Assistant…"
-          }
-        }
-      }
-    },
-    "At night the clock is very dim and only a touch wakes the panel. The same start and end time turns Night off." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ночью часы светятся очень тускло, а панель просыпается только от касания. Одинаковое время начала и конца отключает ночной режим."
+            "value" : "Ночью"
           }
         }
       }
@@ -527,12 +487,12 @@
         }
       }
     },
-    "Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather. Apple Weather needs to know where the panel is: Home Assistant's home location, or a city typed here. Hestia never asks for the iPad's location." : {
+    "Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Автоматически» — погода из Home Assistant, если Hestia вошла в него, иначе Apple Weather. Apple Weather нужно знать, где панель: дом в Home Assistant или город, введённый здесь. Геопозицию iPad Hestia не запрашивает."
+            "value" : "«Автоматически» — погода из Home Assistant, если Hestia вошла в него, иначе Apple Weather."
           }
         }
       }
@@ -544,16 +504,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не дома"
-          }
-        }
-      }
-    },
-    "Back" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Назад"
           }
         }
       }
@@ -669,26 +619,6 @@
         }
       }
     },
-    "Calendars come from Home Assistant. Each gets a colour; tap another to change it." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Календари приходят из Home Assistant. У каждого свой цвет; нажмите другой, чтобы сменить."
-          }
-        }
-      }
-    },
-    "Calendars the whole family shares. They stay on the Calendar, faded, while a member's chip is on." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Календари всей семьи. Когда выбран кто-то из семьи, они остаются в календаре, но бледнее."
-          }
-        }
-      }
-    },
     "Calendars as of %@" : {
       "localizations" : {
         "ru" : {
@@ -705,16 +635,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календари могли устареть"
-          }
-        }
-      }
-    },
-    "Call this action from an automation or Developer tools, with a title and a message. On the Frame theme it stays on Home until someone taps Done; on Paper and Dial it shows for 30 seconds. Add data: tag to replace it later; send clear_notification with the same tag to take it away. With more than one Hestia in Home Assistant, use notify.send_message with this panel's notify entity instead." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вызовите это действие из автоматизации или в Инструментах разработчика, с заголовком и текстом. В теме Frame сообщение остаётся на главном экране, пока кто-нибудь не нажмёт «Готово»; в Paper и Dial оно показывается 30 секунд. Добавьте data: tag, чтобы потом заменить его; отправьте clear_notification с тем же tag, чтобы убрать его. Если в Home Assistant несколько Hestia, используйте notify.send_message с notify-объектом этой панели."
           }
         }
       }
@@ -759,12 +679,12 @@
         }
       }
     },
-    "Choose a week and its shift; the weeks before and after it alternate. If the school changes the order, correct it here." : {
+    "Choose Buttons" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выберите неделю и её смену: недели до и после неё чередуются. Если школа изменит порядок, поправьте его здесь."
+            "value" : "Выбрать кнопки"
           }
         }
       }
@@ -1002,16 +922,6 @@
         }
       }
     },
-    "Continue" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Продолжить"
-          }
-        }
-      }
-    },
     "Cool" : {
       "localizations" : {
         "ru" : {
@@ -1038,26 +948,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось получить список из Home Assistant."
-          }
-        }
-      }
-    },
-    "Couldn't get the lists from Home Assistant." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось получить списки из Home Assistant."
-          }
-        }
-      }
-    },
-    "Couldn't get the people from Home Assistant." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось получить людей из Home Assistant."
           }
         }
       }
@@ -1182,16 +1072,6 @@
         }
       }
     },
-    "Dark: the day as a 24-hour ring." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тёмная: день как кольцо на 24 часа."
-          }
-        }
-      }
-    },
     "Dashboard" : {
       "localizations" : {
         "ru" : {
@@ -1292,16 +1172,6 @@
         }
       }
     },
-    "Each shift has its own times, the same on every day. Leave a lesson empty on the days it doesn't take place." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "У каждой смены своё время уроков, одинаковое во все дни. Если в какой-то день урока нет, оставьте поле пустым."
-          }
-        }
-      }
-    },
     "Emoji" : {
       "localizations" : {
         "ru" : {
@@ -1375,16 +1245,6 @@
         }
       }
     },
-    "Every few seconds Hestia takes one picture with the front camera and checks it for a person, here on the iPad. Pictures are never kept or sent. At night only a touch wakes the panel, unless “Also at night” is on." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Каждые несколько секунд Hestia делает снимок фронтальной камерой и прямо на iPad проверяет, есть ли в кадре человек. Снимки не сохраняются и никуда не отправляются. Ночью панель будит только касание, если не включено «И ночью»."
-          }
-        }
-      }
-    },
     "Everyone" : {
       "localizations" : {
         "ru" : {
@@ -1401,16 +1261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Семья"
-          }
-        }
-      }
-    },
-    "Family members get a button on Home that opens their page, and a chip on the Calendar screen that shows only their calendars." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "У каждого в семье есть кнопка на главном экране, которая открывает его страницу, и кнопка на экране «Календарь», которая оставляет только его календари."
           }
         }
       }
@@ -1495,16 +1345,6 @@
         }
       }
     },
-    "For a school with two shifts that alternate week by week." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для школы, где первая и вторая смены чередуются по неделям."
-          }
-        }
-      }
-    },
     "Forecast out of date." : {
       "localizations" : {
         "ru" : {
@@ -1525,16 +1365,6 @@
         }
       }
     },
-    "Forgot the PIN? Delete Hestia and install it again from the Mac that set up this iPad. That clears the PIN and Hestia's settings." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Забыли PIN-код? Удалите Hestia и установите заново с Mac, на котором настраивали этот iPad. Это сбросит PIN-код и настройки Hestia."
-          }
-        }
-      }
-    },
     "Frame" : {
       "localizations" : {
         "ru" : {
@@ -1545,12 +1375,22 @@
         }
       }
     },
-    "Glance" : {
+    "General" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Обзор"
+            "value" : "Основные"
+          }
+        }
+      }
+    },
+    "Give each person their calendars in Calendar." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чей какой календарь, выбирается в разделе «Календарь»."
           }
         }
       }
@@ -1671,6 +1511,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Макс. %@"
+          }
+        }
+      }
+    },
+    "Hold a button and drag to move it. Swipe left to remove it." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживайте кнопку и перетащите, чтобы переместить. Смахните влево, чтобы удалить."
           }
         }
       }
@@ -1796,32 +1646,12 @@
         }
       }
     },
-    "Home Assistant has no calendars yet." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Home Assistant пока нет календарей."
-          }
-        }
-      }
-    },
     "Home Assistant has no such list, or the panel may not read it." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "В Home Assistant нет такого списка, или панели нельзя его читать."
-          }
-        }
-      }
-    },
-    "Home Assistant has no to-do lists." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Home Assistant нет списков дел."
           }
         }
       }
@@ -1906,22 +1736,12 @@
         }
       }
     },
-    "Home Assistant's to-do lists. Anyone at the panel can tick items done." : {
+    "Home shows the nearest one. A countdown hides by itself the day after its date." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Списки дел из Home Assistant. Отмечать дела может любой у панели."
-          }
-        }
-      }
-    },
-    "Home shows the nearest countdown still to come; a tap shows the next one." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На главной виден ближайший отсчёт; нажатие показывает следующий."
+            "value" : "На главном экране — ближайший. На следующий день после своей даты отсчёт скрывается сам."
           }
         }
       }
@@ -2085,6 +1905,26 @@
         }
       }
     },
+    "In use" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В работе"
+          }
+        }
+      }
+    },
+    "Its Shift" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Её смена"
+          }
+        }
+      }
+    },
     "jacket" : {
       "localizations" : {
         "ru" : {
@@ -2115,32 +1955,22 @@
         }
       }
     },
+    "Leave a lesson empty on the days it doesn't take place. Swipe left to remove it from every day." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В дни, когда урока нет, оставьте его пустым. Смахните влево, чтобы удалить урок из всех дней."
+          }
+        }
+      }
+    },
     "Lesson %lld" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Урок %lld"
-          }
-        }
-      }
-    },
-    "Lesson %lld ends" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Конец урока %lld"
-          }
-        }
-      }
-    },
-    "Lesson %lld starts" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Начало урока %lld"
           }
         }
       }
@@ -2161,16 +1991,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Молнии"
-          }
-        }
-      }
-    },
-    "List" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Список"
           }
         }
       }
@@ -2255,16 +2075,6 @@
         }
       }
     },
-    "Messages to Home" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сообщения на экран"
-          }
-        }
-      }
-    },
     "Month" : {
       "localizations" : {
         "ru" : {
@@ -2281,26 +2091,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ещё сообщений: %lld"
-          }
-        }
-      }
-    },
-    "Move down" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ниже"
-          }
-        }
-      }
-    },
-    "Move up" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выше"
           }
         }
       }
@@ -2445,16 +2235,6 @@
         }
       }
     },
-    "No buttons yet." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Кнопок пока нет."
-          }
-        }
-      }
-    },
     "No calendars to choose from." : {
       "localizations" : {
         "ru" : {
@@ -2471,16 +2251,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет календарей"
-          }
-        }
-      }
-    },
-    "No countdowns yet." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отсчётов пока нет."
           }
         }
       }
@@ -2545,12 +2315,12 @@
         }
       }
     },
-    "No lessons yet." : {
+    "No one" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Уроков пока нет."
+            "value" : "Ничей"
           }
         }
       }
@@ -2816,16 +2586,6 @@
         }
       }
     },
-    "On the Home Assistant screen" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На экране Home Assistant"
-          }
-        }
-      }
-    },
     "Open" : {
       "localizations" : {
         "ru" : {
@@ -2902,16 +2662,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Необязательно. Hestia входит через страницу входа самого Home Assistant и хранит вход в связке ключей этого iPad. Home Assistant даёт семейные календари, кнопки и дашборд."
-          }
-        }
-      }
-    },
-    "Optional. Shown before the title." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Необязательно. Показывается перед названием."
           }
         }
       }
@@ -3007,16 +2757,6 @@
         }
       }
     },
-    "People come from Home Assistant. Sign in to choose one." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Люди берутся из Home Assistant. Войдите, чтобы выбрать человека."
-          }
-        }
-      }
-    },
     "Person" : {
       "localizations" : {
         "ru" : {
@@ -3033,16 +2773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Картинка"
-          }
-        }
-      }
-    },
-    "PIN" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PIN-код"
           }
         }
       }
@@ -3087,26 +2817,6 @@
         }
       }
     },
-    "Presence" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Присутствие"
-          }
-        }
-      }
-    },
-    "Preview" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверка"
-          }
-        }
-      }
-    },
     "Previous" : {
       "localizations" : {
         "ru" : {
@@ -3133,16 +2843,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Предыдущая неделя"
-          }
-        }
-      }
-    },
-    "Quiet: a thin serif clock and hairlines." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Спокойная: тонкие часы с засечками и тонкие линии."
           }
         }
       }
@@ -3307,32 +3007,12 @@
         }
       }
     },
-    "Remove lesson %lld" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить урок %lld"
-          }
-        }
-      }
-    },
     "Remove Member" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить из семьи"
-          }
-        }
-      }
-    },
-    "Remove this lesson from every day of the shift?" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить этот урок из всех дней смены?"
           }
         }
       }
@@ -3357,6 +3037,16 @@
         }
       }
     },
+    "Reorder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить порядок"
+          }
+        }
+      }
+    },
     "Running" : {
       "localizations" : {
         "ru" : {
@@ -3373,16 +3063,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохранить"
-          }
-        }
-      }
-    },
-    "Save the member first, then open them again to add a timetable." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сначала сохраните члена семьи, потом откройте его снова и добавьте расписание."
           }
         }
       }
@@ -3407,12 +3087,42 @@
         }
       }
     },
+    "School Timetables" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расписания уроков"
+          }
+        }
+      }
+    },
     "School week" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Школьная неделя"
+          }
+        }
+      }
+    },
+    "Screen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экран"
+          }
+        }
+      }
+    },
+    "Screensaver" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заставка"
           }
         }
       }
@@ -3457,16 +3167,6 @@
         }
       }
     },
-    "Settings PIN" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PIN-код настроек"
-          }
-        }
-      }
-    },
     "SETUP" : {
       "localizations" : {
         "ru" : {
@@ -3477,22 +3177,22 @@
         }
       }
     },
-    "Shared Calendars" : {
+    "Several people" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Общие календари"
+            "value" : "Несколько человек"
           }
         }
       }
     },
-    "Show the agenda when someone is near" : {
+    "Shift" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показывать дела, когда кто-то рядом"
+            "value" : "Смена"
           }
         }
       }
@@ -3513,26 +3213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показано"
-          }
-        }
-      }
-    },
-    "Shown in the People column on Home: at home, away, or the zone they are in." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывается в колонке людей на главной: дома, не дома или в какой зоне."
-          }
-        }
-      }
-    },
-    "Shown on their page; anyone at the panel can tick items done. Use a Local To-do list, which reaches the panel at once." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывается на его странице; отметить пункт может любой у панели. Используйте список Local To-do: изменения в нём приходят на панель сразу."
           }
         }
       }
@@ -3867,6 +3547,16 @@
         }
       }
     },
+    "Subject" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предмет"
+          }
+        }
+      }
+    },
     "System" : {
       "localizations" : {
         "ru" : {
@@ -3927,16 +3617,6 @@
         }
       }
     },
-    "The buttons on the Home Assistant screen." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Кнопки на экране Home Assistant."
-          }
-        }
-      }
-    },
     "The calendars are clear for the next few days." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3978,6 +3658,16 @@
         }
       }
     },
+    "The front camera looks for a person every few seconds, here on the iPad. Pictures are never kept or sent." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раз в несколько секунд фронтальная камера проверяет, есть ли рядом человек, — прямо на iPad. Снимки не сохраняются и никуда не отправляются."
+          }
+        }
+      }
+    },
     "The path after the address, as in your browser. Empty opens Home Assistant's default dashboard. Anyone at the panel can use the dashboard, so sign Hestia in as a Home Assistant user without admin rights." : {
       "localizations" : {
         "ru" : {
@@ -3998,12 +3688,12 @@
         }
       }
     },
-    "The screen shows a level while you drag its slider." : {
+    "The same start and end time turns Night off." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пока вы двигаете ползунок, экран показывает выбранную яркость."
+            "value" : "Одинаковое время начала и конца выключает ночной режим."
           }
         }
       }
@@ -4024,16 +3714,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Служба погоды ответила неожиданно."
-          }
-        }
-      }
-    },
-    "Their Calendars" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Календари"
           }
         }
       }
@@ -4118,16 +3798,6 @@
         }
       }
     },
-    "This Week" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Эта неделя"
-          }
-        }
-      }
-    },
     "Thunderstorm" : {
       "localizations" : {
         "ru" : {
@@ -4148,12 +3818,22 @@
         }
       }
     },
-    "Timeouts" : {
+    "Screensaver after" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тайм-ауты"
+            "value" : "Заставка через"
+          }
+        }
+      }
+    },
+    "Times" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время"
           }
         }
       }
@@ -4184,26 +3864,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Список дел"
-          }
-        }
-      }
-    },
-    "To-do Lists" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Списки дел"
-          }
-        }
-      }
-    },
-    "To-do lists come from Home Assistant. Sign in to choose one." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Списки дел берутся из Home Assistant. Войдите, чтобы выбрать список."
           }
         }
       }
@@ -4382,16 +4042,6 @@
         }
       }
     },
-    "Turned off, the timetable is kept but not used." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выключенное расписание хранится, но не используется."
-          }
-        }
-      }
-    },
     "Type a city below, or sign in to Home Assistant, so Apple Weather knows where the panel is." : {
       "localizations" : {
         "ru" : {
@@ -4489,36 +4139,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ДАЛЕЕ"
-          }
-        }
-      }
-    },
-    "Up to %lld members. The arrows change the order of the chips." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "До %lld человек. Стрелки меняют порядок кнопок."
-          }
-        }
-      }
-    },
-    "Up to %lld. A countdown hides by itself the day after its date." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не больше %lld. Отсчёт скрывается сам на следующий день после даты."
-          }
-        }
-      }
-    },
-    "Up to %lld. Lights, switches, fans and toggles switch on and off; scenes and scripts run; covers open and close. Other entities show their state." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не больше %lld. Свет, розетки, вентиляторы и переключатели включаются и выключаются, сцены и скрипты запускаются, шторы открываются и закрываются. Остальные объекты показывают состояние."
           }
         }
       }
@@ -4681,16 +4301,6 @@
         }
       }
     },
-    "Use Automatic Colours" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Автоматические цвета"
-          }
-        }
-      }
-    },
     "Use Home Assistant's Location" : {
       "localizations" : {
         "ru" : {
@@ -4741,22 +4351,22 @@
         }
       }
     },
+    "Wake when someone is near" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включать, когда кто-то рядом"
+          }
+        }
+      }
+    },
     "warm coat" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "тёплое пальто"
-          }
-        }
-      }
-    },
-    "Warm paper, bold numbers and cards." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тёплая бумага, крупные цифры и карточки."
           }
         }
       }
@@ -4847,12 +4457,22 @@
         }
       }
     },
-    "Weekends have no lessons. School holidays aren't taken into account." : {
+    "Where Apple Weather looks: Home Assistant's home location, or a city typed here. Hestia never asks for the iPad's location." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "По выходным уроков нет. Каникулы не учитываются."
+            "value" : "Для какого места Apple Weather даёт прогноз: дом из Home Assistant или город, введённый здесь. Hestia никогда не запрашивает геопозицию iPad."
+          }
+        }
+      }
+    },
+    "Whose" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чей"
           }
         }
       }

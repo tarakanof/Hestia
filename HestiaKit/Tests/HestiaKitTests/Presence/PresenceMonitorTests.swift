@@ -10,10 +10,17 @@ private actor FakeCamera: PresenceCamera {
     private(set) var framesTaken = 0
     private(set) var detections = 0
 
+    /// What happens while the next frame is being taken.
+    private var meanwhile: (@Sendable () async -> Void)?
+
     init(_ shots: [Shot]) { self.shots = shots }
+
+    func whileTaking(_ action: @escaping @Sendable () async -> Void) { meanwhile = action }
 
     func takeFrame() async throws -> any PresenceFrame {
         framesTaken += 1
+        await meanwhile?()
+        meanwhile = nil
         let shot = shots.isEmpty ? .nobody : shots.removeFirst()
         switch shot {
         case .failure: throw CameraFailure()
@@ -124,6 +131,28 @@ struct PresenceMonitorTests {
         #expect(h.reports == [true, false])
     }
 
+    @Test(arguments: [true, false])
+    func aFrameTakenAcrossAnInterruptionCountsForNothing(unlocks: Bool) async {
+        let h = Harness([.person, .nobody, .nobody])
+        await h.camera.whileTaking {
+            await MainActor.run {
+                if unlocks {
+                    h.monitor.displayState = .active
+                    h.monitor.displayState = .ambient
+                } else {
+                    h.monitor.isPaused = true
+                    h.monitor.isPaused = false
+                }
+            }
+        }
+        await h.step()
+        #expect(h.reports.isEmpty)
+        #expect(h.samples.isEmpty)
+        await h.step()
+        await h.step()
+        #expect(h.reports == (unlocks ? [false] : []))
+    }
+
     @Test func takesNoFrameWhilePaused() async {
         let h = Harness([.person])
         h.monitor.isPaused = true
@@ -149,10 +178,58 @@ struct PresenceMonitorTests {
         #expect(h.samples.map(\.observation) == [.person, nil, nil])
     }
 
-    @Test func samplesLessOftenWhileActive() async {
-        let h = Harness([.nobody])
+    @Test func takesNoFrameWhileUnlockedAndSaysNothingOfTheRoom() async {
+        let h = Harness([.person, .person])
+        await h.step()
+        h.monitor.displayState = .glance
+        #expect(await h.step() == 1)
         h.monitor.displayState = .active
-        #expect(await h.step() == 10)
+        await h.step()
+        #expect(await h.camera.framesTaken == 1)
+        #expect(h.reports == [true])
+        // Locked again, what it sees then is news.
+        h.monitor.displayState = .ambient
+        await h.step()
+        #expect(h.reports == [true, true])
+    }
+
+    /// Paused or turned off while unlocked, the next lock still hears of an
+    /// empty room.
+    @Test(arguments: [true, false])
+    func anEmptyRoomIsStillSaidAfterAnInterruptionWhileUnlocked(pauses: Bool) async {
+        let h = Harness([.nobody, .nobody])
+        h.monitor.displayState = .active
+        if pauses { h.monitor.isPaused = true } else { h.monitor.settings.enabled = false }
+        await h.step()
+        // Said now, the panel would not hear it: it is unlocked.
+        #expect(h.reports.isEmpty)
+        h.monitor.isPaused = false
+        h.monitor.settings.enabled = true
+        h.monitor.displayState = .ambient
+        await h.step()
+        await h.step()
+        #expect(h.reports == [false])
+    }
+
+    @Test func lockingIntoANightWithoutTheCameraSaysNobody() async {
+        let h = Harness([])
+        h.monitor.displayState = .active
+        h.monitor.isPaused = true
+        h.monitor.isPaused = false
+        #expect(h.reports.isEmpty)
+        h.monitor.displayState = .night
+        await h.step()
+        await h.step()
+        #expect(h.reports == [false])
+    }
+
+    @Test func anUnlockAndLockBetweenTwoRoundsStillForgets() async {
+        let h = Harness([.person, .person])
+        await h.step()
+        h.monitor.displayState = .active
+        h.monitor.displayState = .ambient
+        await h.step()
+        #expect(h.reports == [true, true])
     }
 
     @Test func checksAgainSoonWhileTheCameraIsOff() async {

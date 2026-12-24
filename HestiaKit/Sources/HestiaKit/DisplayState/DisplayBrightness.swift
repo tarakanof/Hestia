@@ -1,24 +1,21 @@
-/// Screen brightness (0...1) for each display state, set in Settings.
+/// Screen brightness (0...1), set in Settings: in use (Glance and Active are
+/// the same page, so they share a level), on the screensaver and at night.
 public struct DisplayBrightness: Equatable, Sendable, Codable {
     public var active: Double
-    public var glance: Double
     public var ambient: Double
     public var night: Double
 
     public static let defaults = DisplayBrightness(active: 0.8, ambient: 0.25, night: 0.01)
 
-    /// Glance is as bright as Active unless it has its own level.
-    public init(active: Double, glance: Double? = nil, ambient: Double, night: Double) {
+    public init(active: Double, ambient: Double, night: Double) {
         self.active = active
-        self.glance = glance ?? active
         self.ambient = ambient
         self.night = night
     }
 
     public func level(for state: DisplayState) -> Double {
         switch state {
-        case .active: active
-        case .glance: glance
+        case .active, .glance: active
         case .ambient: ambient
         case .night: night
         }
@@ -28,8 +25,7 @@ public struct DisplayBrightness: Equatable, Sendable, Codable {
         get { level(for: state) }
         set {
             switch state {
-            case .active: active = newValue
-            case .glance: glance = newValue
+            case .active, .glance: active = newValue
             case .ambient: ambient = newValue
             case .night: night = newValue
             }
@@ -46,14 +42,14 @@ public struct DisplayBrightness: Equatable, Sendable, Codable {
         return valid
     }
 
-    // Decoding keeps the default for any level that is missing.
-    private enum CodingKeys: String, CodingKey { case active, glance, ambient, night }
+    // Decoding keeps the default for any level that is missing, and leaves
+    // behind the Glance level of earlier versions.
+    private enum CodingKeys: String, CodingKey { case active, ambient, night }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = Self.defaults
         active = try values.decodeIfPresent(Double.self, forKey: .active) ?? defaults.active
-        glance = try values.decodeIfPresent(Double.self, forKey: .glance) ?? defaults.glance
         ambient = try values.decodeIfPresent(Double.self, forKey: .ambient) ?? defaults.ambient
         night = try values.decodeIfPresent(Double.self, forKey: .night) ?? defaults.night
     }

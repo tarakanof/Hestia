@@ -24,11 +24,8 @@ public struct PresenceSettings: Equatable, Sendable {
     public var enabled: Bool
     /// Keep looking during Night, so a person seen wakes the panel.
     public var atNight: Bool
-    /// Seconds between frames while Ambient or Glance (and Night, when allowed).
+    /// Seconds between frames while Ambient (and Night, when allowed).
     public var watchingInterval: TimeInterval
-    /// Seconds between frames while Active: touches keep Active, and presence
-    /// matters only for the Glance that follows it.
-    public var activeInterval: TimeInterval
     /// Seconds between frames after a frame that was too dark.
     public var darkInterval: TimeInterval
     /// Mean brightness (0...1) below which a frame is too dark to look at.
@@ -43,7 +40,6 @@ public struct PresenceSettings: Equatable, Sendable {
         enabled: Bool = true,
         atNight: Bool = false,
         watchingInterval: TimeInterval = 3,
-        activeInterval: TimeInterval = 10,
         darkInterval: TimeInterval = 10,
         darknessThreshold: Double = 0.06,
         missesBeforeNobody: Int = 2,
@@ -52,7 +48,6 @@ public struct PresenceSettings: Equatable, Sendable {
         self.enabled = enabled
         self.atNight = atNight
         self.watchingInterval = watchingInterval
-        self.activeInterval = activeInterval
         self.darkInterval = darkInterval
         self.darknessThreshold = darknessThreshold
         self.missesBeforeNobody = missesBeforeNobody
@@ -64,14 +59,19 @@ public struct PresenceSettings: Equatable, Sendable {
 /// person seen / nobody seen result. It never reads a clock or a camera, so it
 /// is tested without either.
 ///
+/// - The camera looks only on the screensaver (Ambient, and Night when
+///   allowed), never while the panel is unlocked.
 /// - A single frame with a person is enough: walking up shows Glance quickly.
 /// - "Nobody" needs `missesBeforeNobody` frames in a row, so one missed
-///   detection doesn't restart the Glance countdown.
+///   detection doesn't empty the room.
 /// - Frames right after a brightness change are ignored. Hestia's own dimming
 ///   must never wake it (the self-wake loop of HA iOS issue #5981).
 public struct PresencePolicy: Equatable, Sendable {
     public var settings: PresenceSettings
-    public private(set) var personSeen = false
+    /// The result last given; nil after the camera was off with the panel
+    /// unlocked, so that the next one is given whatever it is.
+    private var result: Bool? = false
+    public var personSeen: Bool { result ?? false }
     private var misses = 0
     private var lastWasDark = false
     private var lastBrightnessChange: Date?
@@ -83,10 +83,9 @@ public struct PresencePolicy: Equatable, Sendable {
     /// Seconds until the next frame in this display state; `nil` keeps the
     /// camera off.
     public func interval(in state: DisplayState) -> TimeInterval? {
-        guard settings.enabled else { return nil }
+        guard settings.enabled, !state.isUnlocked else { return nil }
         if state == .night, !settings.atNight { return nil }
-        if lastWasDark { return settings.darkInterval }
-        return state == .active ? settings.activeInterval : settings.watchingInterval
+        return lastWasDark ? settings.darkInterval : settings.watchingInterval
     }
 
     /// Whether a frame of this mean brightness (0...1) skips person detection.
@@ -128,9 +127,17 @@ public struct PresencePolicy: Equatable, Sendable {
         return set(personSeen: false)
     }
 
+    /// The panel is unlocked and the camera off: that says nothing about the
+    /// room, so nothing is reported.
+    public mutating func suspend() {
+        misses = 0
+        lastWasDark = false
+        result = nil
+    }
+
     private mutating func set(personSeen seen: Bool) -> PresenceDecision {
-        guard seen != personSeen else { return .unchanged }
-        personSeen = seen
+        guard seen != result else { return .unchanged }
+        result = seen
         return .changed(personSeen: seen)
     }
 }
