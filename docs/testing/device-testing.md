@@ -95,6 +95,10 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 
   Read a day of it with `grep -E "stall|frames late|first frame| in [0-9.]+ s" .device/logs/wall.log`.
 
+- Settings (ADR 0009) log `settings area family` and `settings page member` (the
+  kind of page, never whose) as they open, so a `stall … on settings` says which
+  page it was. `grep -E "settings|stall" .device/logs/wall.log`.
+
 - Header scene (#115): what Frame's header shows (the light, clouds from 0 to 4,
   what falls, fog, wind) and whether it moves, on every change; and each time
   it draws new pictures, how long that took, off the main thread. It should say

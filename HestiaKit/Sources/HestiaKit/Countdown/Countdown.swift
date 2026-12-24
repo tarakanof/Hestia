@@ -44,7 +44,7 @@ public struct CountdownDay: Equatable, Hashable, Sendable, Codable, Comparable {
     }
 }
 
-/// One thing the household counts down to (Settings › Countdowns): a title,
+/// One thing the household counts down to (Settings › Calendar): a title,
 /// a day and an optional emoji. Shown on Frame's Home until the day is past.
 public struct Countdown: Equatable, Identifiable, Sendable, Codable {
     public static let maxTitleLength = 40
@@ -93,6 +93,13 @@ public enum Countdowns {
             }
             .sorted { ($0.1.daysLeft, $0.0) < ($1.1.daysLeft, $1.0) }
             .map(\.1)
+    }
+
+    /// All of them by date, as Settings lists them (ties keep their order).
+    public static func byDate(_ countdowns: [Countdown]) -> [Countdown] {
+        countdowns.enumerated()
+            .sorted { ($0.element.day, $0.offset) < ($1.element.day, $1.offset) }
+            .map(\.element)
     }
 
     /// Titles trimmed and cut, an emoji cut to one character, untitled and

@@ -14,9 +14,9 @@ Dates and times are not in the catalogs: they come from `Date.FormatStyle`,
 
 ## The language chosen in Settings
 
-Settings › Language (System, English, Русский) applies without a restart
-(`Hestia/App/AppLanguage.swift`). Only SwiftUI's `Text` and friends follow it
-by themselves, through the environment. Everything else defaults to the
+Settings › General › Language (System, English, Русский) applies without a
+restart (`Hestia/App/AppLanguage.swift`). Only SwiftUI's `Text` and friends
+follow it by themselves, through the environment. Everything else defaults to the
 process's language, so in the app target:
 
 - `String(localized: "…", bundle: .app, locale: .app)`, on one line;

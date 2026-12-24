@@ -3,6 +3,26 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Settings redesigned (#134, ADR 0009)
+
+- Summary: Settings are two native columns: six areas, one page at a time, at
+  most one page over it. Only the chosen page is built, each page observes only
+  its own models, and the panel underneath is held while Settings cover it. A
+  keypad replaces the keyboard for the PIN. Calendars, their owners and colours
+  are one list. Gone: the to-do browser, the messages how-to (now in the setup
+  guide), symbol pictures, the separate Glance brightness.
+- Files changed: `Hestia/Screens/Settings/` (new folder, replaces the section
+  files), `Screens/SchoolText.swift`, `PresenceOverlay.swift`, `RootView.swift`
+  (`Held`, `SettingsContext`); `HestiaKit/…/Family.swift`
+  (`CalendarAssignment`), `DisplayBrightness.swift`, `Countdown.swift`
+  (`byDate`); `Localizable.xcstrings`; tests.
+- Tests run: `./scripts/check.sh`; EN and RU snapshots of every page.
+- Risks: not seen on the wall iPad (iPadOS 16, A9): the stalls, and how the
+  native controls look on 16. The simulator only has iPadOS 27.
+- Next action: the owner's wall-iPad steps in the PR, then close #134.
+- Follow-ups: decide on #70 (Paper and Dial Settings), which ADR 0009 replaces.
+- Docs updated: ADR 0009, `CONTEXT.md`, setup guide, device testing, `AGENTS.md`.
+
 ## Camera only on the screensaver (#135)
 
 - Summary: the camera looks only in Ambient (and Night with Also at night).

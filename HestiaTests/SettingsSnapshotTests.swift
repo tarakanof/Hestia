@@ -11,23 +11,23 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct SettingsSnapshotTests {
-    nonisolated static let names = [
-        "settings-pin", "settings-main", "settings-main-full", "settings-family",
-        "settings-member", "settings-member-person-full", "settings-member-standard-list-full", "settings-countdowns", "settings-countdown",
-        "settings-school", "settings-school-full", "settings-school-new-full",
+    nonisolated static let names = SettingsArea.allCases.map { "settings-\($0.rawValue)" } + [
+        "settings-pin", "settings-pin-wrong", "settings-pin-change", "settings-member", "settings-member-new",
+        "settings-school", "settings-school-times", "settings-school-new", "settings-countdown", "settings-buttons",
+        "settings-calendar-full", "settings-homeAssistant-full", "settings-screen-full",
     ]
 
     @Test(arguments: names)
     func drawsTheSettingsPage(name: String) async throws {
-        // The whole main page at once, to check the sections below the fold.
-        let height: CGFloat = name.hasSuffix("-full") ? 3000 : 768
+        // The whole page at once, to check what is below the fold.
+        let height: CGFloat = name.hasSuffix("-full") ? 1500 : 768
         let size = CGSize(width: 1024, height: height)
         // As in `ThemeSnapshotTests`: the language chosen in Settings.
         let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
         // Kept: every snapshot of such a run has the same language, and
         // resetting would change it under one that is still waiting.
         if chosen != .system { AppText.use(chosen) }
-        let view = try await Self.page(name)
+        let view = try await Self.screen(name)
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -74,113 +74,100 @@ struct SettingsSnapshotTests {
         )
     }()
 
-    private static func page(_ name: String) async throws -> AnyView {
+    private static func screen(_ name: String) async throws -> AnyView {
+        let context = try await SettingsSample.context(timetable: name == "settings-school-new" ? nil : timetable)
+        let family = context.panel.settings.family
+        let mila = FamilySample.mila.id
+        switch name {
+        case "settings-pin": return AnyView(SettingsScreen(context: context))
+        case "settings-pin-wrong":
+            SettingsSample.unlock(context.lock)
+            context.lock.relock()
+            context.lock.submit("9999")
+            return AnyView(SettingsScreen(context: context))
+        case "settings-pin-change": return browser(context, .general, .pin)
+        case "settings-member": return browser(context, .family, .member(mila))
+        case "settings-member-new": return browser(context, .family, .member(nil))
+        case "settings-school", "settings-school-new": return browser(context, .family, .timetable(mila))
+        case "settings-school-times":
+            return AnyView(NavigationStack {
+                SchoolTimetableEditor(panel: context.panel, member: mila, shown: .times)
+            })
+        case "settings-countdown": return browser(context, .calendar, .countdown(context.panel.settings.countdowns[0].id))
+        case "settings-buttons": return browser(context, .homeAssistant, .buttons)
+        default:
+            let area = try #require(SettingsArea(rawValue: name.split(separator: "-")[1].description))
+            try #require(!family.members.isEmpty)
+            return browser(context, area)
+        }
+    }
+
+    private static func browser(_ context: SettingsContext, _ area: SettingsArea, _ route: SettingsRoute? = nil) -> AnyView {
+        context.area = area
+        return AnyView(
+            SettingsBrowser(context: context, path: route.map { [$0] } ?? [])
+                .background(Color(.systemGroupedBackground))
+        )
+    }
+}
+
+/// Settings with a made-up household, signed in to the pretend Home Assistant
+/// (signed out, it would search the real network).
+@MainActor
+enum SettingsSample {
+    static func context(timetable: SchoolTimetable? = nil) async throws -> SettingsContext {
         let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
         defaults.removePersistentDomain(forName: "settings-snapshots")
-        // The sheet's model reads the run's language; an empty store would reset it.
+        // The language model reads the run's language; an empty store would reset it.
         defaults.set(AppText.language.rawValue, forKey: AppText.key)
         let panel = PanelSettingsModel(store: PanelSettingsStore(defaults: defaults))
         panel.settings.family = FamilySample.family
-        let toDo = ToDoModel(link: NoToDo(), onSignedOut: {})
-        let calendarSources = CalendarSources(session: SampleHomeAssistant.session())
-        let people = PeopleModel(link: SamplePeopleLink())
-
-        let holiday = Countdown(
-            title: "Summer holiday", day: CountdownDay(year: 2027, month: 7, day: 3), emoji: "🏖"
-        )
+        if let timetable { panel.setTimetable(timetable, for: FamilySample.mila.id) }
         panel.settings.countdowns = [
+            Countdown(title: "Summer holiday", day: CountdownDay(year: 2027, month: 7, day: 3), emoji: "🏖"),
             Countdown(title: "Mila's birthday", day: CountdownDay(year: 2027, month: 3, day: 14), emoji: "🎂"),
-            holiday,
         ]
-
-        switch name {
-        case "settings-countdowns":
-            return AnyView(NavigationStack { CountdownsSettings(panel: panel) })
-        case "settings-countdown":
-            return AnyView(NavigationStack {
-                CountdownEditor(countdown: holiday, isNew: false, onActivity: {}, save: { _ in }, remove: {})
-            })
-        case "settings-school", "settings-school-full", "settings-school-new-full":
-            let isNew = name.contains("new")
-            return AnyView(NavigationStack {
-                SchoolTimetableEditor(
-                    timetable: isNew ? nil : Self.timetable, today: CountdownDay(year: 2026, month: 12, day: 23),
-                    save: { _ in true }, remove: isNew ? nil : {}
-                )
-            })
-        case "settings-family":
-            return AnyView(NavigationStack {
-                FamilySettings(
-                    panel: panel, calendarSources: calendarSources, toDo: toDo, people: people, signedIn: true
-                )
-            })
-        case "settings-member":
-            let calendars = await calendarSources.choices()
-            return AnyView(NavigationStack {
-                MemberEditor(
-                    member: FamilySample.mila, isNew: false,
-                    calendars: calendars, toDo: toDo, people: people, signedIn: false,
-                    panel: panel, onActivity: {}, save: { _ in }, remove: {}
-                )
-            })
-        case "settings-member-standard-list-full":
-            // A list on the standard page: the note says chores need Big & simple (#78).
-            let calendars = await calendarSources.choices()
-            return AnyView(NavigationStack {
-                MemberEditor(
-                    member: FamilySample.dad, isNew: false,
-                    calendars: calendars, toDo: toDo, people: people, signedIn: false,
-                    panel: panel, onActivity: {}, save: { _ in }, remove: {}
-                )
-            })
-        case "settings-member-person-full":
-            // Signed in, with HA's people listed and Mila linked to hers.
-            let calendars = await calendarSources.choices()
-            var mila = FamilySample.mila
-            mila.person = "person.mila"
-            return AnyView(NavigationStack {
-                MemberEditor(
-                    member: mila, isNew: false,
-                    calendars: calendars, toDo: toDo, people: people, signedIn: true,
-                    panel: panel, onActivity: {}, save: { _ in }, remove: {}
-                )
-            })
-        default:
-            let lock = SettingsLock(store: PinVault(), attempts: NoAttempts())
-            if name != "settings-pin" {
-                lock.submit("1234")
-                lock.submit("1234")
-                try #require(lock.stage == .unlocked)
-            }
-            // Signed in: signed out, Settings searches the real network.
-            let session = SampleHomeAssistant.session()
-            let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
-            await homeAssistant.load()
-            return AnyView(SettingsSheet(
-                lock: lock, language: LanguageModel(defaults: defaults), homeAssistant: homeAssistant,
-                presence: PresenceModel(camera: FakeCamera(fallback: "nobody"), permission: FakeCameraPermission(), defaults: defaults),
-                panel: panel,
-                haButtons: HAButtonsModel(link: NoEntities(), store: DefaultsButtonStore()),
-                toDo: toDo,
-                people: people,
-                haDashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
-                weather: WeatherModel.live(session: session),
-                calendarSources: CalendarSources(session: session)
-            ))
-        }
+        let session = SampleHomeAssistant.session()
+        let homeAssistant = HomeAssistantModel(session: session, web: SystemWebSignIn())
+        await homeAssistant.load()
+        let sources = CalendarSources(defaults: defaults, session: session)
+        _ = sources.select(for: homeAssistant.status, in: sources.makeModel())
+        return SettingsContext(
+            lock: SettingsLock(store: PinVault(), attempts: NoAttempts()),
+            language: LanguageModel(defaults: defaults), panel: panel,
+            presence: PresenceModel(camera: FakeCamera(fallback: "nobody"), permission: FakeCameraPermission(), defaults: defaults),
+            homeAssistant: homeAssistant,
+            buttons: HAButtonsModel(link: SampleEntities(), store: SampleButtons()),
+            dashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
+            toDo: ToDoModel(link: NoToDo(), onSignedOut: {}), people: PeopleModel(link: SamplePeopleLink()),
+            weather: WeatherModel.live(session: session), calendarSources: sources
+        )
     }
+
+    static func unlock(_ lock: SettingsLock) {
+        lock.submit("1234")
+        lock.submit("1234")
+    }
+}
+
+private struct SampleButtons: HAButtonStore {
+    func load() -> [String] { ["light.kitchen", "switch.fan", "scene.evening"] }
+    func save(_ ids: [String]) {}
+}
+
+private struct SampleEntities: HAEntityLink {
+    func states() async throws -> [HAEntityState] {
+        [("light.kitchen", "Kitchen light"), ("switch.fan", "Bathroom fan"), ("light.hall", "Hall light")]
+            .map { HAEntityState(entityID: $0, state: "on", attributes: ["friendly_name": .string($1)]) }
+    }
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
+    func callService(_ call: HAServiceCall) async throws {}
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }
 
 private final class NoAttempts: PinAttemptStore {
     func load() -> PinGuard? { nil }
     func save(_ guardian: PinGuard) {}
-}
-
-private struct NoEntities: HAEntityLink {
-    func states() async throws -> [HAEntityState] { [] }
-    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
-    func callService(_ call: HAServiceCall) async throws {}
-    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }
 
 private struct NoToDo: HAToDoLink {

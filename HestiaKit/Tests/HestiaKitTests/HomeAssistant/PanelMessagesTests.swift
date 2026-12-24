@@ -72,7 +72,7 @@ struct PanelMessagesTests {
     }
 }
 
-/// Settings › Home Assistant names the action that sends the panel a message.
+/// The setup guide names the action that sends the panel a message.
 struct NotifyActionTests {
     @Test(arguments: [
         ("Hestia", "notify.mobile_app_hestia"),

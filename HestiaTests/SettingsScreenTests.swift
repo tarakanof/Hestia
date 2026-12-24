@@ -1,0 +1,114 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+/// The rules of ADR 0009 that code can hold to.
+@MainActor
+struct SettingsScreenTests {
+    /// A draft must not be lost to a tap on another area or on Done.
+    @Test func pagesWithADraftHoldTheListOfAreas() {
+        #expect(SettingsRoute.member(nil).isEditor)
+        #expect(SettingsRoute.timetable(UUID()).isEditor)
+        #expect(SettingsRoute.countdown(UUID()).isEditor)
+        #expect(!SettingsRoute.buttons.isEditor)
+        #expect(!SettingsRoute.pin.isEditor)
+    }
+
+    /// The log says which page, never whose.
+    @Test func theLogNamesNoOne() {
+        let id = UUID()
+        for route in [SettingsRoute.member(id), .timetable(id), .countdown(id)] {
+            #expect(!route.logName.contains(id.uuidString))
+        }
+    }
+
+    /// Held, the panel under Settings doesn't get a setting's change; let go,
+    /// it shows the latest. Draws aren't counted: the system may ask for one of
+    /// its own.
+    @Test func thePanelUnderSettingsIsHeld() throws {
+        let probe = Probe()
+        let window = try Self.window(HeldProbe(probe: probe))
+        defer { window.isHidden = true }
+        try Self.change(probe, in: window) { probe.value = 1 }
+        #expect(probe.shown == [0, 1])
+
+        try Self.change(probe, in: window) { probe.isHeld = true }
+        try Self.change(probe, in: window) { probe.value = 2 }
+        try Self.change(probe, in: window) { probe.value = 3 }
+        #expect(probe.shown == [0, 1])
+
+        try Self.change(probe, in: window) { probe.isHeld = false }
+        #expect(probe.shown == [0, 1, 3])
+    }
+
+    /// The keyboard is another window, whose taps Hestia never sees.
+    @Test func typingCountsAsUsingSettings() async throws {
+        var activity = 0
+        let sample = try await SettingsSample.context()
+        let context = SettingsContext(
+            lock: sample.lock, language: sample.language, panel: sample.panel, presence: sample.presence,
+            homeAssistant: sample.homeAssistant, buttons: sample.buttons, dashboard: sample.dashboard,
+            toDo: sample.toDo, people: sample.people, weather: sample.weather,
+            calendarSources: sample.calendarSources, onActivity: { activity += 1 }
+        )
+        let window = try Self.window(SettingsScreen(context: context))
+        defer { window.isHidden = true }
+        NotificationCenter.default.post(name: UITextField.textDidChangeNotification, object: UITextField())
+        Self.draw(window)
+        #expect(activity == 1)
+    }
+
+    private static func window(_ view: some View) throws -> UIWindow {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        draw(window)
+        return window
+    }
+
+    /// Changes the probe and waits until the view around `Held` has been
+    /// redrawn for it: a busy Mac takes longer than any fixed pause.
+    private static func change(_ probe: Probe, in window: UIWindow, _ change: () -> Void) throws {
+        let before = probe.redrawn
+        change()
+        let deadline = Date().addingTimeInterval(10)
+        while probe.redrawn == before, Date() < deadline { draw(window) }
+        try #require(probe.redrawn > before)
+        draw(window)
+    }
+
+    private static func draw(_ window: UIWindow) {
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+}
+
+@MainActor
+private final class Probe: ObservableObject {
+    @Published var isHeld = false
+    @Published var value = 0
+    /// The values the content inside `Held` has shown, without repeats.
+    var shown: [Int] = []
+    /// Times the view around `Held` was drawn.
+    var redrawn = 0
+}
+
+private struct HeldProbe: View {
+    @ObservedObject var probe: Probe
+
+    var body: some View {
+        probe.redrawn += 1
+        // Read here, not in the content: a draw while held shows the old one.
+        let value = probe.value
+        return Held(isHeld: probe.isHeld) { content(value) }.equatable()
+    }
+
+    private func content(_ value: Int) -> some View {
+        if probe.shown.last != value { probe.shown.append(value) }
+        return Text(verbatim: "\(value)")
+    }
+}

@@ -207,7 +207,7 @@ struct GlanceContent: View {
     var family = Family()
     /// A chip per member on the top right. None without members.
     var members: [MemberTile] = []
-    /// Settings › Countdowns: the Countdown card shows the nearest to come.
+    /// Settings › Calendar: the Countdown card shows the nearest to come.
     var countdowns: [Countdown] = []
     /// The member picked; nil for everyone.
     var filter: UUID?
