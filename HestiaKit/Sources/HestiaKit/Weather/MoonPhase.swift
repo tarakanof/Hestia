@@ -7,8 +7,7 @@ import Foundation
 /// the largest terms of the low-precision series in J. Meeus, *Astronomical
 /// Algorithms*, chapters 25 and 47. Against the US Naval Observatory's
 /// principal phases (and Meeus's examples of 1977 and 2044) the times are
-/// within 15 minutes (6 at worst in those), so a phase that close to midnight
-/// may show the neighbouring date.
+/// within 15 minutes (6 at worst in those).
 public struct MoonPhase: Equatable, Sendable {
     /// The Moon east of the Sun, in degrees from 0 to 360: 0 new, 90 first
     /// quarter, 180 full, 270 last quarter.

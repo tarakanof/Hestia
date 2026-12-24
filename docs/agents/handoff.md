@@ -3,6 +3,60 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Frame Home end to end (#118)
+
+- Summary: a made-up household (`FakeHousehold`) drives Frame's Home and rail
+  over the real models on fixed dates (`HouseholdTests`); `GlanceScreen` takes
+  a `fixedNow` for it. After the first wall-iPad results: the header's Moon and
+  its window are gone (the phase stays on the forecast's night hours); the
+  scale's lanes have no dashed lines (a lane not known whole has no track); a
+  day crossed draws only the day coming in (each day is its own hosted view),
+  and the agenda keeps its scroll view across days.
+- Wall-iPad figures (same scripted gesture, 8 days out and back at a day each
+  half second, two runs each): a typical day crossing 0.31–0.32 s before the
+  day-by-day strip and 0.17–0.18 s after; longest 0.34–0.35 s and 0.19–0.20 s.
+  The agenda change came later and is measured only in the simulator (a
+  crossing 28–36 ms before, 19–27 ms after).
+- Files changed: `Hestia/Screens/HomeScale.swift`, `HomeParts.swift`,
+  `GlanceScreen.swift`, `MoonViews.swift`, `ThemedScreens.swift`,
+  `WeatherWindow.swift`, `HomeDay.swift`, `PanelRail.swift`, `RootView.swift`,
+  `App/DisplayModel.swift`, `Localizable.xcstrings`;
+  `HestiaKit/…/Home/HomeForecastTrack.swift` (`slice`); tests; docs.
+- Tests run: `./scripts/check.sh`; RU and EN pictures of the household at
+  1024 × 768 and 1194 × 834, menu shut and open.
+- Risks: `HouseholdTests` draws a Friday in September 2026
+  in the simulator's time zone. The owner waived #118's VoiceOver and Reduce
+  Motion checks (2026-12-23): not done, not passed.
+- Lag, step 14 (2026-12-23): the owner said better but still there, and chose
+  to hold the list and cards until the scale stops (#133, `a149902`; fixes
+  after review follow it). Measured on the wall iPad, two runs each, before →
+  after: typical day crossing 0.16 → 0.07 s; late time over a gesture 6.8–6.9 →
+  1.34–1.35 s; longest frame 0.19–0.21 → 0.14 s; the one update at the stop
+  0.07 → 0.14 s (longest 0.18 s).
+- The held list was still jerky (owner). Now a week each side is drawn while
+  the scale rests (`ScaleWindow`). Wall iPad, before → after: worst frame of a
+  crossing, median, 63–68 → 20–26 ms; crossing frames over 33 ms 16 → 3–6 of
+  32; memory 97–99 → 113–115 MB. Later changes to the window's edge are not
+  re-measured there. Camera and clouds made no difference.
+- Frame's Home lists only the day in the date row (owner, 2026-12-24). Today
+  tap in the simulator: 36 → 12 ms median.
+- Merged with `main` (#137, #138). `Held` keeps what `RootView` changes from
+  Home under Settings, and Home draws it when Settings close
+  (`HomeScaleTests`). Home's own models and minute tick still redraw it under
+  Settings, and the days ahead are then built again, one to a turn (of
+  interest to the #134 stalls).
+- Wall iPad, 2026-12-24 (build of `a5fd9ac`): the owner crossed several days,
+  Tomorrow included, and tapped Today: "everything is smooth". The log has no
+  stall or late-frames line in that check (the Today tap had stalled
+  0.38–0.50 s); first frame 0.39 s, calendar loads 0.9–1.9 s. Camera and lock
+  were confirmed with #135.
+- Next action: done; merged in PR #133. Epic #104's own criteria are the
+  orchestrating thread's.
+- Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
+  on the wall iPad).
+- Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
+  file.
+
 ## Settings redesigned (#134, ADR 0009)
 
 - Summary: Settings are two native columns: six areas, one page at a time, at
@@ -65,7 +119,7 @@
 - Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up people.
 - Risks: not seen on the wall iPad (iPadOS 16, A9): whether 14 pt lanes and
   their names read from across the room, hitting a thin bar, how the taller
-  strip drags, and VoiceOver. A lane has no mark for an all-day plan; it stays
+  strip drags. A lane has no mark for an all-day plan; it stays
   in the agenda.
 - Next action: #118 (the wall-iPad check; what to check is in the PRs).
 - Follow-ups: none.
@@ -139,8 +193,8 @@
   simulator with made-up plans: drags and flings through midnight both ways, a
   touch that stops a glide, taps on a bar and a row, the edge swipe over the
   strip, the ruler, Today, and the first touch on Glance.
-- Risks: not seen on the wall iPad (iPadOS 16, A9): how smoothly it drags,
-  VoiceOver, Reduce Motion. Snapshots draw the strip without its scroll view
+- Risks: not seen on the wall iPad (iPadOS 16, A9): how smoothly it drags.
+  Snapshots draw the strip without its scroll view
   (`ImageRenderer` draws no UIKit), so look at the running app after changing
   `ScaleScrollView`: one picture wider than 8192 pixels stayed blank there
   only, hence `ScaleStrip.tile`.
@@ -225,8 +279,7 @@
   and open; in the iPadOS 27 simulator, the edge swipe, the outward swipe (one
   starting on SETUP opens nothing), a vertical drag at the edge, a pan inside
   the page and Settings' PIN from the rail.
-- Risks: not seen on the wall iPad (iPadOS 16): the edge swipe, VoiceOver and
-  Reduce Motion.
+- Risks: not seen on the wall iPad (iPadOS 16): the edge swipe.
 - For the time scale: give `PanelRail(actions:)` a `RailAction` only
   while there is something to show. A card that can sit at the bottom right
   reads `\.cardFoot` (Home sets it on its last side card).

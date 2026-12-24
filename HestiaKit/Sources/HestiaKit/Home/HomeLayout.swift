@@ -78,9 +78,8 @@ public enum HomeLayout {
         day.timed.filter { !$0.isOver }
     }
 
-    /// What Home's list shows, as in the prototype: what is left of today
-    /// (its all-day events and the timed ones not over), then the days after,
-    /// tomorrow included.
+    /// What Home's list shows of today: its all-day events and the timed ones
+    /// not over.
     public static func ahead(_ days: [AgendaDay]) -> [AgendaDay] {
         var ahead = days
         if !ahead.isEmpty { ahead[0].timed = unfinished(ahead[0]) }
@@ -95,7 +94,7 @@ public enum HomeLayout {
     }
 
     /// What the Today card names (#91): the event on now, or the next one
-    /// today; nil once today has nothing left (tomorrow is the list's).
+    /// today; nil once today has nothing left.
     /// With a name picked, their own event comes before a shared one, which
     /// the list shows dimmed (#92 review).
     public static func today(_ days: [AgendaDay]) -> CalendarEvent? {

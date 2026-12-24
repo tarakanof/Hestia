@@ -142,8 +142,7 @@ struct HomeOverlapTests {
     }
 }
 
-/// Home's one list (prototype layout): what is left of today, then the days
-/// after, tomorrow included; finished events leave it.
+/// Home's one list: what is left of today; finished events leave it.
 struct HomeAheadTests {
     private let school = event("School", at(8), at(9))
     private let swim = event("Swimming", at(16), at(17))
@@ -161,10 +160,6 @@ struct HomeAheadTests {
         #expect(today.allDay.map(\.id) == ["Bins"])
     }
 
-    @Test func tomorrowAndTheDaysAfterStay() {
-        #expect(ahead(now: at(14)).map(\.day) == [at(0), at(0, day: 1), at(0, day: 2)])
-        #expect(ahead(now: at(14))[1].timed.map(\.id) == ["Piano"])
-    }
 
     @Test func theFreeCardSaysWhetherTodayIsDoneOrWasEmpty() {
         #expect(HomeLayout.free(Agenda.days([school, swim], now: at(21), count: 1, calendar: utc)) == .done)

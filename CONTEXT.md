@@ -60,15 +60,17 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it the
   **time scale** with the **forecast** on it, or, with the scale put away, the
   compact forecast of the day shown; then the agenda card, headed by whose
-  plans they are (**reading context**): what is left of today, tomorrow and the days
-  after with events. Another day shows alone and whole, what is over included.
-  Each row has the
+  plans they are (**reading context**): what is left of the day
+  in the date row, and no other day's. Another day than today shows whole, what
+  is over included.
+  At 1024 × 768 seven ordinary rows show whole, also
+  under the school line and a three-member family's lanes. Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and, where it fits, the place. The event on now or next
   today is lit and says how soon ("In 2 h", "Now, 20 min left"), others on now
   more faintly; with nothing
   left the card opens with "Nothing more today" or "Nothing planned today".
-  Only later days show their date. Beside the agenda, about 60:40, a column
+  Beside the agenda, about 60:40, a column
   with **Countdown** (the nearest countdown still to come, a tap shows the
   next), Home Assistant's messages (each until **Done**; those that don't fit
   are counted) or a picked child's chores, and the **next school day** at the
@@ -123,13 +125,21 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   midnight and the plans with a time, in proportion, on one axis that slides
   under a red **cursor** fixed in the middle; the real time has its own small
   dark marker. Live it follows the clock. A drag moves the time read, through midnight
-  either way, and the heading, school day and agenda go with it; a tap on a bar
+  either way. While the strip is dragged or flicked only it and the date heading
+  move; the school day, the agenda and the cards change once, when it comes to
+  rest, so that the wall's iPad keeps up (#118). While it rests, the strip draws a
+  week each side of the day read, one day at a time, so that a midnight crossed
+  draws nothing; a flick past them draws as it goes. Days not loaded yet have no
+  track until then. An arrow or another person taken while it still moves
+  starts from the day the date shows. Opening the menu ends the movement where
+  it stands; a scale that leaves the page while it still moves drops the
+  movement, and the page stays where it was. A tap on a bar
   chooses its event, and a tap on an agenda row centres its start. The agenda
   lights the event on at the cursor (others on at the same time more faintly),
   else the next one, else says "Nothing later this day" (when the **coverage**
   is confirmed). Only the days beside
   the one read are named; ALL DAY plans stay in the agenda; a day whose
-  calendars aren't all known has a dashed lane. Glance shows it standing still.
+  calendars aren't all known has no track under its lane. Glance shows it standing still.
   Its bars lie in **lanes**.
   The rail's ruler hides and shows it, kept on the iPad (`home.timeScale`).
   `TimeAxis` in HestiaKit turns instants into points by elapsed time, 30 hours
@@ -146,8 +156,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   such calendar. Nobody's attendance is guessed. School is a faint bar from
   first bell to last, breaks included, with the lessons on it; a tap chooses a
   lesson, never the whole day. Overlaps share the height of their own lane. To-do
-  items never enter a lane. A lane whose own plans aren't confirmed for a day is
-  dashed there, with the coverage line's mark beside its name; a blank stretch
+  items never enter a lane. A lane whose own plans aren't confirmed for a day
+  has no track there (only its hours and what bars it has, no line of its own),
+  with the coverage line's mark beside its name; the one unnamed lane has the
+  missing track and the agenda's coverage line. A blank stretch
   is a gap in recorded plans, not a promise that anyone is free; VoiceOver
   reads each named lane, with its all-day plans, or "Nothing recorded". Lanes get thinner as they grow (28 to 14 pt), so the
   agenda stays on the page with eight members.
@@ -238,17 +250,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   and dark otherwise.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
-  Principal phases are within 15 minutes of the US Naval Observatory's, so one
-  that close to midnight may show the neighbouring date. A silver lit part on a
+  Its principal phases are within 15 minutes of the US Naval Observatory's,
+  which the tests check; no screen shows a phase's date or name. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
-  from north of the equator, not tilted by latitude or hour). Frame only. Under
-  the header's temperature, in every light and weather, is now's phase, never
-  the browsed time's; a tap (from Glance too) opens the **Moon window**: the
-  phase now, the share lit and the next four principal phases with their dates
-  in the iPad's time zone, closed by ×, a tap beside it, a rail item, and
-  whenever Active ends. The sky draws no moon: the phase alone doesn't say it
-  is above the horizon. Each night hour of the forecast has the phase of its
-  own date behind its clouds or rain; day hours have none, and nor does an
+  from north of the equator, not tilted by latitude or hour). Frame only, and
+  only in the forecast: there is no Moon in the header and no window of its own.
+  The sky draws no moon: the phase alone doesn't say it is above the horizon.
+  Each night hour of the forecast, above the time scale's lanes and in the
+  compact strip, has the phase of its own date behind its clouds or rain; day hours have none, and nor does an
   unknown sky, which draws nothing. An hour whose source
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown

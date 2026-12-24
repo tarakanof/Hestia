@@ -147,23 +147,20 @@ extension SchoolWeek {
 }
 
 extension HomeLayout {
-    /// Home's days: `count` from today, or the one day browsed. The first has
-    /// its lessons among the events; the days after it, there to plan by, have
-    /// school as one row, or a week's lessons would bury the appointments.
+    /// Home's days: in Frame the one day in the date row, today or the one
+    /// browsed, with its lessons among the events (#118). The other themes,
+    /// which have no school, list `count` days from today.
     public static func days(
         _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, browsed: Date?, count: Int,
         now: Date, calendar: Calendar
     ) -> [AgendaDay] {
         let first = calendar.startOfDay(for: browsed ?? now)
-        let count = browsed == nil ? count : 1
         var shown = family.events(events, for: member, shared: theme.sharedInPersonalView)
         if theme.showsSchool {
             shown += family.lessons(on: first, for: member, calendar: calendar)
-            for offset in 1..<max(count, 1) {
-                let day = calendar.date(byAdding: .day, value: offset, to: first)!
-                shown += family.schoolDays(on: day, for: member, calendar: calendar)
-            }
         }
-        return Agenda.days(shown, from: first, count: count, now: now, calendar: calendar)
+        return Agenda.days(
+            shown, from: first, count: browsed != nil || theme == .frame ? 1 : count, now: now, calendar: calendar
+        )
     }
 }

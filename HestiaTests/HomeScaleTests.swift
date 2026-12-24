@@ -30,6 +30,12 @@ struct HomeScaleTests {
         @Published var weather: WeatherReport?
         @Published var family = Family()
         var weatherOpened = 0
+        /// Settings covers the page.
+        @Published var isHeld = false
+        /// Plans on top of the made-up ones.
+        @Published var added: [CalendarEvent] = []
+        /// The timelines built for the strip's days, by the day.
+        var built: [Date] = []
         /// Every instant the page was given to read.
         var read: [Date] = []
         var rows: [String: CGRect] = [:]
@@ -49,36 +55,47 @@ struct HomeScaleTests {
         event("call", on(11, 13), on(11, 14)), event("swim", on(11, 18), on(11, 19)),
         event("train", on(12, 22), on(13, 6, 30)), event("market", on(14, 10), on(14, 11)),
     ] + (0..<14).map { event("busy \($0)", on(15, 8 + $0), on(15, 8 + $0, 40)) }
+        + (0..<14).map { event("full \($0)", on(16, 8 + $0), on(16, 8 + $0, 40)) }
 
     private struct Screen: View {
         @ObservedObject var page: Page
 
         var body: some View {
-            let live = page.reading.isLive(now: page.now, calendar: utc)
-            GlanceContent(
-                now: page.now, access: .granted, coverage: page.coverage,
-                days: Agenda.days(
-                    page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
-                    from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
-                ),
-                calendar: utc, weather: page.weather,
-                family: page.family, members: page.family.members.map { MemberTile(member: $0) },
-                filter: page.reading.filter.member,
-                openWeather: { page.weatherOpened += 1 },
-                tapMember: { page.reading.tap($0, in: page.family) },
-                step: { page.reading.step($0, now: page.now, calendar: utc) },
-                returnToToday: { page.reading.returnToToday() },
-                timeline: page.showsScale ? HomeTimeline(
-                    HomeScaleTests.events, family: page.family, member: page.reading.filter.member, theme: .frame,
-                    around: page.day, calendar: utc
-                ) { _, _ in .confirmed } : nil,
-                moment: page.reading.moment, selected: page.reading.selected,
-                scrub: {
-                    page.read.append($0)
-                    page.reading.scrub(to: $0, calendar: utc)
-                },
-                choose: { page.reading.select($0, at: $1, calendar: utc) }
-            )
+            // As the panel under Settings is (#138).
+            Held(isHeld: page.isHeld) {
+                GlanceContent(
+                    now: page.now, access: .granted, coverage: page.coverage,
+                    days: Agenda.days(
+                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
+                        from: page.day, count: 1, now: page.now, calendar: utc
+                    ),
+                    calendar: utc, weather: page.weather,
+                    family: page.family, members: page.family.members.map { MemberTile(member: $0) },
+                    filter: page.reading.filter.member,
+                    openWeather: { page.weatherOpened += 1 },
+                    tapMember: { page.reading.tap($0, in: page.family) },
+                    step: { page.reading.step($0, now: page.now, calendar: utc) },
+                    returnToToday: { page.reading.returnToToday() },
+                    timeline: page.showsScale ? HomeTimeline(
+                        HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
+                        around: page.day, calendar: utc
+                    ) { _, _ in .confirmed } : nil,
+                    around: { day in
+                        page.built.append(day)
+                        return HomeTimeline(
+                            HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
+                            around: day, calendar: utc, margin: 0
+                        ) { _, _ in .confirmed }
+                    },
+                    moment: page.reading.moment, selected: page.reading.selected,
+                    scrub: {
+                        page.read.append($0)
+                        page.reading.scrub(to: $0, calendar: utc)
+                    },
+                    choose: { page.reading.select($0, at: $1, calendar: utc) }
+                )
+            }
+            .equatable()
             .frame(width: page.width, height: 768)
             .frame(width: 1024, height: 768, alignment: .leading)
             .onPreferenceChange(HomeRowFrames.self) { page.rows = $0 }
@@ -224,6 +241,171 @@ struct HomeScaleTests {
         }
     }
 
+    // MARK: The days drawn ahead
+
+    /// The strip's days are drawn once the page has been still for a moment.
+    private static func prepared(_ scale: ScaleScrollView, to day: Date) async throws {
+        try await settle { scale.drawnDays.contains(day) }
+        try await Task.sleep(nanoseconds: 700_000_000)
+    }
+
+    /// The days drawn while `body` ran.
+    private static func draws(_ body: @MainActor () async throws -> Void) async throws -> [Date] {
+        var drawn: [Date] = []
+        ScaleDayStrip.draws.seen = { drawn.append($0) }
+        defer { ScaleDayStrip.draws.seen = nil }
+        try await body()
+        try await Task.sleep(nanoseconds: 400_000_000)
+        return drawn
+    }
+
+    @Test func aWeekEachSideIsDrawnWhileTheScaleRests() async throws {
+        try await Self.show { _, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            #expect(scale.drawnDays == Set((4...18).map { on($0) }), "\(scale.drawnDays.sorted())")
+        }
+    }
+
+    @Test func aDayCrossedInsideThemBuildsAndDrawsNothing() async throws {
+        try await Self.show { page, scale, _ in
+            page.weather = SampleWeather.report(now: page.now, calendar: utc)
+            try await Self.prepared(scale, to: on(18))
+            page.built = []
+            let drawn = try await Self.draws {
+                scale.scrollViewWillBeginDragging(scale)
+                Self.drag(scale, hours: 24)
+                try await Task.sleep(nanoseconds: 200_000_000)
+                Self.drag(scale, hours: 48)
+            }
+            #expect(drawn.isEmpty, "\(drawn)")
+            // Only past the far edge, a day at a time.
+            #expect(page.built.allSatisfy { $0 > on(18) || $0 < on(4) }, "\(page.built)")
+            #expect(page.read.isEmpty)
+        }
+    }
+
+    @Test func aFlickPastTheDrawnDaysStillShowsItsDay() async throws {
+        try await Self.show { _, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 240, steps: 3)
+            #expect(Set([20, 21, 22].map { on($0) }).isSubset(of: scale.drawnDays), "\(scale.drawnDays.sorted())")
+            #expect(scale.drawnDays.count <= 15)
+        }
+    }
+
+    /// A tap on Now or a row, after flings that went far off.
+    @Test func comingBackFromFarOffFindsThePageDrawn() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 600, steps: 50)
+            scale.go(to: on(11, 14, 35), animated: false)
+            #expect(Set((9...13).map { on($0) }).isSubset(of: scale.drawnDays), "\(scale.drawnDays.sorted())")
+            #expect(scale.markedDays == [on(10), on(11), on(12)], "\(scale.markedDays)")
+        }
+    }
+
+    private static func late(_ day: Int) -> CalendarEvent {
+        event("late \(day)", on(day, 20), on(day, 21))
+    }
+
+    @Test func plansThatChangeAtRestRedrawTheirDrawnDay() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            let drawn = try await Self.draws {
+                page.added = [Self.late(17)]
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            #expect(Set(drawn) == [on(17)], "\(drawn)")
+        }
+    }
+
+    @Test func plansThatChangeUnderAFingerShowAtOnce() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 120)
+            let drawn = try await Self.draws { page.added = [Self.late(16)] }
+            // Its own, and past the far edge one more for the way ahead.
+            #expect(drawn.contains(on(16)) && drawn.allSatisfy { $0 == on(16) || $0 > on(18) }, "\(drawn)")
+        }
+    }
+
+    /// The minute's tick mid-drag: no timeline is built in the same turn.
+    @Test func aPageUpdateUnderAFingerBuildsNothingAtOnce() async throws {
+        try await Self.show { _, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 120)
+            let old = scale.strip
+            var built: [Date] = []
+            let around = { (day: Date) -> HomeTimeline? in
+                built.append(day)
+                return HomeTimeline(
+                    Self.events, family: Family(), member: nil, theme: .frame, around: day, calendar: utc, margin: 0
+                ) { _, _ in .confirmed }
+            }
+            scale.show(ScaleStrip(
+                timeline: old.timeline, day: old.day, axis: old.axis, now: old.now.addingTimeInterval(60),
+                calendar: old.calendar, locale: old.locale
+            ), around: around)
+            #expect(built.isEmpty, "\(built)")
+            try await Self.settle { built.count >= 3 }
+            #expect(built.count == 3, "\(built)")
+        }
+    }
+
+    /// Drawn ahead or with the page, a day that begins as an event ends is
+    /// the same picture, so it isn't drawn again.
+    @Test func aDayIsTheSamePictureFromEitherTimeline() throws {
+        let events = [Self.event("evening", on(11, 22), on(12, 0))]
+        func strip(margin: Int) -> ScaleStrip {
+            let timeline = HomeTimeline(
+                events, family: Family(), member: nil, theme: .frame, around: on(12, 0), calendar: utc, margin: margin
+            ) { _, _ in .confirmed }
+            return ScaleStrip(
+                timeline: timeline, day: on(12, 0), axis: TimeAxis(origin: timeline.span.start, hourWidth: 20),
+                now: on(20, 12), calendar: utc, locale: .app
+            )
+        }
+        let page = strip(margin: 2)
+        let single = strip(margin: 0)
+        let fromPage = try #require(page.picture(of: on(12, 0), in: page.timeline))
+        let alone = try #require(page.picture(of: on(12, 0), in: single.timeline))
+        #expect(fromPage == alone)
+    }
+
+    /// A change `Held` keeps from the page under Settings (#138) reaches the
+    /// days drawn ahead when it is let go: none keeps its old content.
+    @Test func daysDrawnAheadFollowAChangeMadeWhileThePageWasHeld() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            let held = try await Self.draws {
+                page.isHeld = true
+                // The draw on the way in has the days drawn again, one to a turn.
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+                page.added = [Self.late(17)]
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            #expect(held.isEmpty, "\(held)")
+            let released = try await Self.draws {
+                page.isHeld = false
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+            #expect(Set(released) == [on(17)], "\(released)")
+        }
+    }
+
+    @Test func pastMidnightTheDrawnDaysGoOnWithToday() async throws {
+        try await Self.show { page, scale, _ in
+            try await Self.prepared(scale, to: on(18))
+            page.now = on(12, 0, 1)
+            try await Self.prepared(scale, to: on(19))
+            #expect(scale.drawnDays == Set((5...19).map { on($0) }), "\(scale.drawnDays.sorted())")
+        }
+    }
+
     // MARK: What is known
 
     /// "Nothing later" is only for a day whose calendars are all known: the
@@ -235,17 +417,55 @@ struct HomeScaleTests {
             @MainActor func said() -> [String] {
                 AccessibilityTree.elements(in: view).flatMap { [$0.accessibilityLabel, $0.accessibilityValue].compactMap { $0 } }
             }
+            let nothing = String(localized: "Nothing later this day", bundle: .app, locale: .app)
+            let unread = String(localized: "Not loaded yet", bundle: .app, locale: .app)
             page.reading.scrub(to: on(11, 21), calendar: utc)
-            try await Self.settle { said().contains { $0.contains("Nothing later this day") } }
+            try await Self.settle { said().contains { $0.contains(nothing) } }
             // The list's line, and the scale's value after the day and time.
-            #expect(said().contains("Nothing later this day"))
-            #expect(said().contains { $0.hasSuffix(", Nothing later this day") })
+            #expect(said().contains(nothing))
+            #expect(said().contains { $0.hasSuffix(", \(nothing)") })
 
             page.coverage = ScheduleCoverage(parts: [.init(name: "", standing: .checking)])
-            try await Self.settle { !said().contains { $0.contains("Nothing later this day") } }
-            #expect(!said().contains { $0.contains("Nothing later this day") })
-            #expect(said().contains("Not loaded yet"))
-            #expect(said().contains { $0.hasSuffix(", Not loaded yet") })
+            try await Self.settle { !said().contains { $0.contains(nothing) } }
+            #expect(!said().contains { $0.contains(nothing) })
+            #expect(said().contains(unread))
+            #expect(said().contains { $0.hasSuffix(", \(unread)") })
+        }
+    }
+
+    /// A lane whose plans may be missing has no track at all, and no line
+    /// either: only a known one looks like a free day.
+    @Test(arguments: [ScheduleCoverage.Standing.confirmed, .missing, .old(asOf: nil)])
+    func onlyAKnownLaneHasATrack(standing: ScheduleCoverage.Standing) throws {
+        let day = on(11, 0)
+        let coverage = standing == .confirmed
+            ? ScheduleCoverage.confirmed : ScheduleCoverage(parts: [.init(name: "", standing: standing)])
+        let timeline = HomeTimeline(
+            [], family: Family(), member: nil, theme: .frame, around: day, calendar: utc
+        ) { _, _ in coverage }
+        let strip = ScaleStrip(
+            timeline: timeline, day: day, axis: TimeAxis(origin: timeline.span.start, hourWidth: 20),
+            now: on(20, 12), calendar: utc, locale: .app
+        )
+        let renderer = ImageRenderer(content: strip.frame(width: strip.width, height: strip.layout.height))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        // Also the faint ones: any ink at all on the lane's edge or middle.
+        var alpha = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try #require(CGContext(
+            data: &alpha, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let top = Int(strip.layout.lane.top)
+        for y in [top, top + Int(strip.layout.rowHeight) / 2, top + Int(strip.layout.rowHeight) - 1] {
+            // Between two hours' ticks, away from any midnight.
+            let inked = (0..<30).filter { alpha[(y * image.width + 985 + $0) * 4 + 3] > 0 }
+            if standing == .confirmed {
+                #expect(inked.count == 30, "row \(y)")
+            } else {
+                #expect(inked.isEmpty, "row \(y)")
+            }
         }
     }
 
@@ -459,7 +679,8 @@ struct HomeScaleTests {
             page.showsScale = true
             try await Self.settle { Self.scale(in: view)?.bounds.width ?? 0 > 0 }
             let back = try #require(Self.scale(in: view))
-            #expect(Self.isAt(back, try #require(page.reading.moment)))
+            #expect(page.reading == ReadingContext())
+            #expect(Self.isAt(back, page.now))
             page.reading.scrub(to: on(12, 9), calendar: utc)
             try await Self.settle { Self.isAt(back, on(12, 9)) }
             #expect(Self.isAt(back, on(12, 9)))
@@ -468,63 +689,249 @@ struct HomeScaleTests {
 
     // MARK: Dragging
 
-    /// Friday to Monday and back past where it began: the page is given one
-    /// instant a day crossed, and never one for each point.
-    @Test func aDragReadsOnceADayAndWhereItEnds() async throws {
+    /// Friday to Monday and back past where it began: the page is given
+    /// nothing while the scale moves, and one instant where it ends.
+    @Test func aDragReadsOnlyWhereItEnds() async throws {
         try await Self.show { page, scale, _ in
             scale.scrollViewWillBeginDragging(scale)
             for _ in 0..<36 {
                 Self.drag(scale, hours: 2, steps: 12)
                 try await Task.sleep(nanoseconds: 4_000_000)
             }
-            #expect(page.reading.day(now: page.now, calendar: utc) == on(14))
-            #expect(page.read.count <= 5, "\(page.read)")
-            let days = page.read.map { utc.startOfDay(for: $0) }
-            #expect(days == days.sorted() && Set(days) == [on(11), on(12), on(13), on(14)])
-
             // Straight back, faster than the page can follow.
             Self.drag(scale, hours: -96, steps: 60)
             scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            #expect(page.read.isEmpty)
             scale.scrollViewDidEndDecelerating(scale)
-            try await Task.sleep(nanoseconds: 200_000_000)
+            #expect(page.read.count == 1)
             #expect(page.reading.day(now: page.now, calendar: utc) == on(10))
-            #expect(page.reading.moment == page.read.last)
-            #expect(Self.isAt(scale, try #require(page.reading.moment)))
         }
     }
 
     @Test func todayIsReadWholeOnceTheScaleLeavesNow() async throws {
         try await Self.show { page, scale, _ in
-            #expect(page.rows["dentist"] == nil && page.rows["market"] != nil)
+            #expect(page.rows["dentist"] == nil && page.rows["work"] != nil)
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: -5)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: false)
             try await Self.settle { page.rows["dentist"] != nil }
             #expect(Set(page.rows.keys) == ["dentist", "work", "call", "swim"])
         }
     }
 
-    /// Now, an arrow, a row: each wins over a scale still gliding.
-    @Test func whateverTakesThePageElsewhereStopsAGlide() async throws {
+    // MARK: The list waits (#118)
+
+    private static func labels(_ view: UIView) -> [String] {
+        AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
+    }
+
+    private static func heading(_ day: Date, _ page: Page) -> String {
+        HomeDayText.heading(day, now: page.now, calendar: utc, locale: .app)
+    }
+
+    private static func button(_ label: String, in view: UIView) throws -> NSObject {
+        try #require(AccessibilityTree.elements(in: view).first {
+            $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button)
+        })
+    }
+
+    private static func pause() async throws {
+        try await Task.sleep(nanoseconds: 400_000_000)
+    }
+
+    /// The date follows the finger across a midnight; the rows wait, and come
+    /// to the date once the scale is at rest.
+    @Test func aDragAcrossAMidnightMovesTheDateAndHoldsTheList() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
         try await Self.show { page, scale, view in
-            let tree = try AccessibilityTree()
-            defer { tree.close() }
+            try await Self.pause()
+            let rows = Set(page.rows.keys)
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            try await Self.settle { Self.labels(view).contains(Self.heading(on(12), page)) }
+            try await Self.pause()
+            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+            #expect(Set(page.rows.keys) == rows && page.read.isEmpty)
+            #expect(page.reading == ReadingContext())
+
+            scale.scrollViewDidEndDragging(scale, willDecelerate: false)
+            try await Self.settle { Set(page.rows.keys) == ["train"] }
+            #expect(Set(page.rows.keys) == ["train"])
+            #expect(page.day == on(12) && page.read.count == 1)
+            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+        }
+    }
+
+    @Test func aFlickAcrossTwoMidnightsReadsOnceWhereItStops() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 72)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            try await Self.pause()
+            #expect(page.read.isEmpty)
+            #expect(Self.labels(view).contains(Self.heading(on(14), page)))
+
+            scale.scrollViewDidEndDecelerating(scale)
+            try await Self.settle { Set(page.rows.keys) == ["market"] }
+            #expect(Set(page.rows.keys) == ["market"])
+            #expect(page.day == on(14) && page.read.count == 1)
+        }
+    }
+
+    /// The system can take away the touch that stopped a glide.
+    @Test func aCancelledTouchThatStoppedTheGlideEndsTheMovement() async throws {
+        try await Self.show { page, scale, _ in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+
+            scale.touchesCancelled([], with: nil)
+            try await Self.settle { page.day == on(12) && !scale.isDriven }
+            #expect(page.day == on(12) && page.read.count == 1 && !scale.isDriven)
+        }
+    }
+
+    /// A finger back on a gliding scale takes it on; one that only stops it
+    /// ends the movement too, and the list comes then.
+    @Test(arguments: [true, false])
+    func aTouchBeforeTheScaleHasSettled(dragsOn: Bool) async throws {
+        try await Self.show { page, scale, _ in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            if dragsOn {
+                scale.scrollViewWillBeginDragging(scale)
+                Self.drag(scale, hours: 48)
+                #expect(page.read.isEmpty)
+                scale.scrollViewDidEndDragging(scale, willDecelerate: false)
+            } else {
+                scale.touchesEnded([], with: nil)
+            }
+            let day = dragsOn ? on(14) : on(12)
+            try await Self.settle { page.day == day && !scale.isDriven }
+            try await Self.pause()
+            #expect(page.day == day && page.read.count == 1 && !scale.isDriven)
+            #expect(Set(page.rows.keys) == [dragsOn ? "market" : "train"])
+        }
+    }
+
+    /// The menu opening narrows the page, which stops a gliding scale without
+    /// a word from UIKit: the list comes all the same.
+    @Test func aPageNarrowedMidGlideEndsTheMovement() async throws {
+        try await Self.show { page, scale, _ in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            try await Self.pause()
+            #expect(page.read.isEmpty)
+
+            page.width = 1024 - RailMetrics.width(screen: 1024)
+            try await Self.settle { page.day == on(12) && !scale.isDriven }
+            try await Self.pause()
+            #expect(page.day == on(12) && page.read.count == 1 && !scale.isDriven)
+            #expect(Set(page.rows.keys) == ["train"])
+        }
+    }
+
+    /// An arrow steps from the day the date shows, not the one the list holds.
+    @Test func anArrowMidGlideStepsFromTheDayShown() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 48)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            try await Self.pause()
+            let next = String(localized: "Next day", bundle: .app, locale: .app)
+            #expect(try Self.button(next, in: view).accessibilityActivate())
+            try await Self.settle { Set(page.rows.keys) == ["market"] }
+            #expect(page.day == on(14) && !scale.isDriven)
+            #expect(Self.labels(view).contains(Self.heading(on(14), page)))
+            #expect(Set(page.rows.keys) == ["market"])
+        }
+    }
+
+    /// A row of the held list, chosen mid-glide, takes the date back with it.
+    @Test func aChoiceMidGlideWinsOverTheGlide() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 48)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            try await Self.pause()
+            scale.tapped(on(11, 11), 10)
+            try await Self.settle { Self.isAt(scale, on(11, 11)) }
+            try await Self.pause()
+            #expect(page.day == on(11) && page.reading.moment == on(11, 11))
+            #expect(Self.isAt(scale, on(11, 11)) && !scale.isDriven)
+            #expect(Self.labels(view).contains(Self.heading(on(11), page)))
+            #expect(page.rows["work"] != nil)
+        }
+    }
+
+    @Test func aPersonPickedMidGlideStaysOnTheDayShown() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            page.family = Self.members(2)
+            try await Self.pause()
+            let scale = try #require(Self.scale(in: view))
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            scale.scrollViewDidEndDragging(scale, willDecelerate: true)
+            try await Self.pause()
+            let name = try #require(AccessibilityTree.elements(in: view).first {
+                $0.accessibilityLabel?.hasPrefix("Person 1") == true && $0.accessibilityTraits.contains(.button)
+            })
+            #expect(name.accessibilityActivate())
+            try await Self.settle { page.reading.filter.member != nil && Set(page.rows.keys) == ["train"] }
+            #expect(page.reading.filter.member != nil && page.day == on(12))
+            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+            #expect(Set(page.rows.keys) == ["train"])
+        }
+    }
+
+    /// Midnight passes while the scale is held: at rest the date and the list
+    /// are on the day under the cursor.
+    @Test func theDayRollingOverMidGlideKeepsTheListWithTheDate() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
+            scale.scrollViewWillBeginDragging(scale)
+            Self.drag(scale, hours: 24)
+            page.now = on(12, 0, 1)
+            try await Self.pause()
+            scale.scrollViewDidEndDragging(scale, willDecelerate: false)
+            try await Self.settle { Set(page.rows.keys) == ["train"] }
+            #expect(page.day == on(12) && Set(page.rows.keys) == ["train"])
+            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+        }
+    }
+
+    /// Today, pressed on a scale still gliding, wins over it.
+    @Test func whateverTakesThePageElsewhereStopsAGlide() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        try await Self.show { page, scale, view in
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: 30)
             scale.scrollViewDidEndDragging(scale, willDecelerate: true)
-            try await Task.sleep(nanoseconds: 100_000_000)
-            #expect(!page.reading.isToday(now: page.now, calendar: utc))
+            try await Self.pause()
 
             let back = String(localized: "Today", bundle: .app, locale: .app)
-            let button = try #require(AccessibilityTree.elements(in: view).first {
-                $0.accessibilityLabel == back && $0.accessibilityTraits.contains(.button)
-            })
-            #expect(button.accessibilityActivate())
+            #expect(try Self.button(back, in: view).accessibilityActivate())
             try await Self.settle { Self.isAt(scale, page.now) }
             #expect(Self.isAt(scale, page.now) && !scale.isDriven)
 
             // The glide's end, late, changes nothing.
             scale.scrollViewDidEndDecelerating(scale)
+            try await Self.pause()
             #expect(page.reading == ReadingContext())
+            #expect(Self.labels(view).contains(Self.heading(page.now, page)))
         }
     }
 
@@ -692,6 +1099,30 @@ struct HomeScaleTests {
             let far = utc.date(byAdding: .day, value: 400, to: on(17, 12))!
             try await Self.settle { Self.isAt(scale, far) }
             #expect(Self.isAt(scale, far))
+        }
+    }
+
+    /// The agenda keeps its one scroll view across days: making a new one at
+    /// each day crossed held the wall's iPad up (#118).
+    @Test func anotherDayStartsAtTheTopOfTheSameAgenda() async throws {
+        try await Self.show { page, _, view in
+            func agenda(_ view: UIView) -> UIScrollView? {
+                if let scroll = view as? UIScrollView, !(scroll is ScaleScrollView) { return scroll }
+                return view.subviews.lazy.compactMap(agenda).first
+            }
+            page.showsScale = false
+            page.reading.open(CountdownDay(on(15, 0), calendar: utc), now: page.now, calendar: utc)
+            try await Self.settle { page.rows["busy 0"] != nil }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            let first = try #require(agenda(view))
+            first.setContentOffset(CGPoint(x: 0, y: 250), animated: false)
+            try await Task.sleep(nanoseconds: 200_000_000)
+            #expect(first.contentOffset.y == 250)
+
+            page.reading.step(1, now: page.now, calendar: utc)
+            try await Self.settle { page.rows["full 0"] != nil && agenda(view)?.contentOffset.y == 0 }
+            #expect(agenda(view) === first)
+            #expect(agenda(view)?.contentOffset.y == 0)
         }
     }
 

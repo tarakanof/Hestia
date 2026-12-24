@@ -135,25 +135,6 @@ struct DisplayModelTests {
         #expect(model.screen == .today)
     }
 
-    /// The Moon's phases (#117) are a window like the Weather one: they close
-    /// when Active ends, and Settings closes them.
-    @Test func theMoonWindowClosesWithActiveAndForSettings() {
-        var time = Date(timeIntervalSince1970: 1_796_731_200)
-        let model = DisplayModel(now: { time })
-        model.send(.presence(personSeen: true))
-        model.show(.moon)
-        #expect(model.state == .active && model.screen == .moon)
-
-        model.leaveForSettings()
-        #expect(model.screen == .today)
-
-        model.show(.moon)
-        model.send(.presence(personSeen: false))
-        time += 900
-        model.send(.tick)
-        #expect(model.state != .active && model.screen == .today)
-    }
-
     /// SETUP is a rail item too: a member's page doesn't wait under Settings (#78).
     @Test func openingSettingsClosesAMembersPage() {
         let model = DisplayModel()
@@ -163,7 +144,7 @@ struct DisplayModelTests {
         #expect(model.screen == .today)
     }
 
-    @Test(arguments: zip(PanelScreen.allCases, [PanelScreen.today, .calendar, .today, .today, .dashboard]))
+    @Test(arguments: zip(PanelScreen.allCases, [PanelScreen.today, .calendar, .today, .dashboard]))
     func theRailMarksWeatherAsPartOfHome(screen: PanelScreen, item: PanelScreen) {
         #expect(screen.railItem == item)
     }

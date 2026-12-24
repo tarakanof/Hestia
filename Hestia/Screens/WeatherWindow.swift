@@ -5,14 +5,17 @@ import SwiftUI
 /// screen by screen", 6), in Frame's look in every theme.
 struct WeatherWindow: View {
     @ObservedObject var weather: WeatherModel
+    /// The instant drawn instead of the clock's, for tests with a fixed day.
+    var fixedNow: Date?
     let close: () -> Void
 
     var body: some View {
         TimelineView(.everyMinute) { context in
+            let now = fixedNow ?? context.date
             WeatherWindowContent(
-                now: context.date,
-                report: weather.shown(at: context.date),
-                age: weather.age(at: context.date),
+                now: now,
+                report: weather.shown(at: now),
+                age: weather.age(at: now),
                 isLoading: weather.isLoading,
                 problems: weather.problemLines,
                 calendar: .autoupdatingCurrent,

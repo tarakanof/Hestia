@@ -96,15 +96,17 @@ public struct HomeTimeline: Equatable, Sendable {
     /// Every lane's, so an event two members were given is there twice.
     public var bars: [Bar] { lanes.flatMap(\.bars) }
 
-    /// The days around the one `day` falls on, with the same events and
+    /// The days around the one `day` falls on, `margin` of them each side
+    /// (two unless said), with the same events and
     /// lessons as the agenda. `coverage` answers for one lane and one day's
     /// range.
     public init(
         _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, around day: Date,
-        calendar: Calendar, coverage: (LaneOwner, DateInterval) -> ScheduleCoverage
+        calendar: Calendar, margin: Int? = nil, coverage: (LaneOwner, DateInterval) -> ScheduleCoverage
     ) {
+        let margin = margin ?? Self.margin
         let first = calendar.startOfDay(for: day)
-        let days = (-Self.margin...Self.margin).map { offset in
+        let days = (-margin...margin).map { offset in
             let start = calendar.date(byAdding: .day, value: offset, to: first)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
             let hours = stride(from: 1, to: 24, by: 2).compactMap { hour -> Date? in
@@ -115,9 +117,16 @@ public struct HomeTimeline: Equatable, Sendable {
         }
         self.days = days
         let span = DateInterval(start: days.first!.start, end: days.last!.end)
-        let shown = family.events(events, for: member, shared: theme.sharedInPersonalView)
-            .filter { $0.overlaps(span) }
-        let timed = shown.filter { !$0.isAllDay }
+        let theirs = family.events(events, for: member, shared: theme.sharedInPersonalView)
+        let shown = theirs.filter { $0.overlaps(span) }
+        // Rows are shared out among all that overlaps, however far it reaches
+        // past these days: a bar over a midnight keeps its height on each.
+        let reach = Self.reach(of: span, over: theirs.filter { !$0.isAllDay })
+        let timed = theirs.filter { !$0.isAllDay && $0.overlaps(reach) }
+        let school = Self.schoolReach(reach, near: span, calendar: calendar)
+        let reached = sequence(first: calendar.startOfDay(for: school.start)) {
+            calendar.date(byAdding: .day, value: 1, to: $0)
+        }.prefix { $0 < school.end }
 
         func lane(
             _ owner: LaneOwner, school student: UUID?, ofAll: Bool = false, holds: (CalendarEvent) -> Bool
@@ -127,13 +136,15 @@ public struct HomeTimeline: Equatable, Sendable {
             var lessons: [CalendarEvent] = []
             var schooldays: [CalendarEvent] = []
             if theme.showsSchool, student != nil || ofAll {
-                for day in days {
-                    lessons += family.lessons(on: day.start, for: student, calendar: calendar)
-                    schooldays += family.schoolDays(on: day.start, for: student, calendar: calendar)
+                for day in reached {
+                    lessons += family.lessons(on: day, for: student, calendar: calendar)
+                    schooldays += family.schoolDays(on: day, for: student, calendar: calendar)
                 }
             }
             return Lane(
-                owner: owner, bars: Self.bars(events + schooldays, lessons: lessons),
+                owner: owner,
+                bars: Self.bars(events + schooldays, lessons: lessons)
+                    .filter { $0.start < span.end && ($0.end > span.start || $0.start >= span.start) },
                 coverage: days.map { coverage(owner, DateInterval(start: $0.start, end: $0.end)) },
                 allDay: days.map { day in
                     allDay.filter { $0.overlaps(DateInterval(start: day.start, end: day.end)) }
@@ -155,6 +166,29 @@ public struct HomeTimeline: Equatable, Sendable {
         if !household.bars.isEmpty || household.allDay.contains(where: { !$0.isEmpty }) || !household.coverage.allSatisfy(\.hasNoCalendars) {
             lanes.append(household)
         }
+    }
+
+    /// `span`, grown until nothing that overlaps it reaches past it.
+    static func reach(of span: DateInterval, over events: [CalendarEvent]) -> DateInterval {
+        var reach = span
+        while true {
+            let touching = events.filter { $0.overlaps(reach) }
+            let grown = DateInterval(
+                start: min(reach.start, touching.map(\.start).min() ?? reach.start),
+                end: max(reach.end, touching.map(\.end).max() ?? reach.end)
+            )
+            if grown == reach { return reach }
+            reach = grown
+        }
+    }
+
+    /// The part of `reach` to lay school days out over, two weeks past `span`
+    /// each way at most: an event's length is the calendar's word.
+    static func schoolReach(_ reach: DateInterval, near span: DateInterval, calendar: Calendar) -> DateInterval {
+        DateInterval(
+            start: max(reach.start, calendar.date(byAdding: .day, value: -14, to: span.start)!),
+            end: min(reach.end, calendar.date(byAdding: .day, value: 14, to: span.end)!)
+        )
     }
 
     /// One lane's: what overlaps shares its height. A lesson is drawn on its

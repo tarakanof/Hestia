@@ -45,7 +45,6 @@ struct RootView: View {
     @State private var schoolDayFrames: [UUID: SchoolDayFrame] = [:]
     /// Where Frame's menu button is on Glance (#106).
     @State private var menuButtonFrame = CGRect.zero
-    @State private var moonButtonFrame = CGRect.zero
     /// The last touch landed on a screen that was already showing, so a swipe
     /// of it may act: from Ambient or Night it only wakes.
     @State private var swipeMayAct = false
@@ -135,14 +134,13 @@ struct RootView: View {
         .onPreferenceChange(DayStepFrames.self) { dayStepFrames = $0 }
         .onPreferenceChange(SchoolDayFrames.self) { schoolDayFrames = $0 }
         .onPreferenceChange(MenuButtonFrame.self) { menuButtonFrame = $0 }
-        .onPreferenceChange(MoonButtonFrame.self) { moonButtonFrame = $0 }
         .background(TouchObserver { point in
             swipeMayAct = model.state == .glance || model.state == .active
             // On Glance the touch that wakes the panel also does what is
             // under it: Active replaces Glance before a button there sees it.
             let target = model.state != .glance ? nil : GlanceTarget.at(
                 point, messages: messageDoneFrames, members: memberFrames, days: dayStepFrames,
-                school: schoolDayFrames, moon: moonButtonFrame, menu: menuButtonFrame
+                school: schoolDayFrames, menu: menuButtonFrame
             )
             model.send(.touch)
             // Awake first: only Active keeps a person or a day.
@@ -341,12 +339,6 @@ struct RootView: View {
                             .transition(.opacity)
                             .zIndex(1)
                     }
-                    // The Moon's phases, opened from the header's moon (#117).
-                    if model.screen == .moon {
-                        MoonWindow { model.show(.today) }
-                            .transition(.opacity)
-                            .zIndex(1)
-                    }
                     // A member's page over Home, opened by one tap on their button.
                     if model.screen == .today, let member = panelSettings.settings.family.member(model.member) {
                         PersonScreen(
@@ -417,14 +409,13 @@ struct RootView: View {
 
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
-        case .today, .weather, .moon:
+        case .today, .weather:
             ThemedGlance(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
                 reading: $model.reading, showsScale: model.showsScale,
                 openWeather: { model.show(.weather) },
-                openMoon: { model.show(.moon) },
                 openMember: openMember,
                 messages: control.messages.all, dismissMessage: control.dismissMessage
             )
@@ -448,7 +439,6 @@ struct RootView: View {
     private func take(_ target: GlanceTarget) {
         switch target {
         case .menu: model.openMenu()
-        case .moon: model.show(.moon)
         case .message(let message): control.dismissMessage(message)
         case .member(let member):
             if panelSettings.settings.theme == .frame {
