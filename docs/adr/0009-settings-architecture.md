@@ -44,7 +44,7 @@ ms, median of 3 or 4; made-up pages, except where it says a real one):
 | All of Screen's controls in a `Form` / a `VStack` | 239 / 176 |
 | The same, a section a frame | 133 |
 | The same, already built and only shown | 35 |
-| Real: Screen / a member / a timetable | 257 / 267 / 327 |
+| Real, before #134's fix: Screen / a member / a timetable | 257 / 267 / 327 |
 
 Nearly all of it is the system laying out its own controls, so the only lever is
 how many are built in one frame.
@@ -162,9 +162,29 @@ Development switches (#136) go at the end of General.
 - A new setting is a row; a new item is a route and an editor. No layout code.
 - Settings look like iPadOS, not like Hestia's Frame.
 - A member's calendars are given on another page than the member's own.
-- The stalls are not gone. On the wall iPad, 2026-12-24, the log had 9 of
-  0.26–0.47 s in 82 s, on unlocking, on Screen and on a member's page. #134
-  stays open.
+- A page arrives over several frames, so its lower rows show a moment after the
+  first ones. On the wall iPad that takes about half a second.
+- #134's stalls are gone from the scripted run on the wall iPad (every page,
+  each opened four times, then typing and saving; Release, 2026-12-24): no frame
+  0.25 s or more late. Longest late frame in ms, median / worst:
+
+  | Action | Before | After |
+  |---|---|---|
+  | Unlock | 178 / 245 | 91 / 150 |
+  | Close Settings | 242 / 250 | 83 / 90 |
+  | Open Family | 128 / 129 | 104 / 105 |
+  | Open Calendar | 205 / 208 | 131 / 132 |
+  | Open Screen | 257 / 280 | 129 / 138 |
+  | Open Weather | 123 / 138 | 84 / 89 |
+  | Open Home Assistant | 110 / 120 | 73 / 94 |
+  | Open a member | 267 / 298 | 161 / 166 |
+  | Open a new member | 244 / 262 | 147 / 168 |
+  | Open a timetable | 327 / 357 | 182 / 188 |
+  | Open a countdown | not measured | 239 / 244 |
+  | Choose Buttons | not measured; 297 / 327 half-way | 173 / 178 |
+  | Go back from a page | 100–112 / 114 | 99–127 / 130 |
+
+  A countdown's page is the one still close to a stall.
 
 ## Sources
 
