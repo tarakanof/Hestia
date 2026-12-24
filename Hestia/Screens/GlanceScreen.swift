@@ -210,7 +210,7 @@ struct GlanceContent: View {
     /// Whether every plan for the days is here: only then is an empty agenda
     /// a free one.
     var coverage = ScheduleCoverage.confirmed
-    /// Today first, then the coming days; or the one other day being read.
+    /// The day in the date row: today, or the one other day being read.
     /// Already filtered. The first is the day the page is headed with.
     let days: [AgendaDay]
     let calendar: Calendar
@@ -640,6 +640,6 @@ enum GlanceSample {
         SampleEvents.events(in: Agenda.range(now: .now, count: CalendarModel.dayCount, calendar: calendar))
     }
     static var days: [AgendaDay] {
-        Agenda.days(events, now: .now, count: CalendarModel.dayCount, calendar: calendar)
+        Agenda.days(events, now: .now, count: 1, calendar: calendar)
     }
 }

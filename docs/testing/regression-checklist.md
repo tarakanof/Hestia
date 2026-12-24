@@ -61,7 +61,8 @@ The wall iPad, plugged into the Mac by USB:
    **Tomorrow**, without lifting the finger. The strip and the date move; the
    list stays. Lift it: the list changes to the date's day.
 9. Flick the strip right, then left. It glides without stutter; when it stops,
-   the list matches the date. Flick again and, while it still glides, tap the
+   the list matches the date. On every day, today too, the list has that day's
+   events only. Flick again and, while it still glides, tap the
    round menu button: the strip stops, and the list matches the date.
 10. Tap a thin coloured bar. Its row lights up.
 11. Tap **↩ Today** (or **Now**). The red line shows the time now.

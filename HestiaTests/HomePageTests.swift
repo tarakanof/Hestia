@@ -65,7 +65,7 @@ struct HomePageTests {
         let home = GlanceContent(
             now: now, access: .granted,
             days: Agenda.days(
-                seven, from: Self.now, count: browsed ? 1 : CalendarModel.dayCount, now: now, calendar: .current
+                seven, from: Self.now, count: 1, now: now, calendar: .current
             ),
             calendar: .current, weather: SampleWeather.report(now: now),
             members: MemberSample.tiles(4),

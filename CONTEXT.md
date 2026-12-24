@@ -53,8 +53,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it the
   **time scale** with the **forecast** on it, or, with the scale put away, the
   compact forecast of the day shown; then the agenda card, headed by whose
-  plans they are (**reading context**): what is left of today, tomorrow and the days
-  after with events. Another day shows alone and whole, what is over included.
+  plans they are (**reading context**): what is left of the day
+  in the date row, and no other day's. Another day than today shows whole, what
+  is over included.
   At 1024 × 768 seven ordinary rows show whole, also
   under the school line and a three-member family's lanes. Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
@@ -62,7 +63,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   today is lit and says how soon ("In 2 h", "Now, 20 min left"), others on now
   more faintly; with nothing
   left the card opens with "Nothing more today" or "Nothing planned today".
-  Only later days show their date. Beside the agenda, about 60:40, a column
+  Beside the agenda, about 60:40, a column
   with **Countdown** (the nearest countdown still to come, a tap shows the
   next), Home Assistant's messages (each until **Done**; those that don't fit
   are counted) or a picked child's chores, and the **next school day** at the

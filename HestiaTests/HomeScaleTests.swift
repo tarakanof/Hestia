@@ -59,12 +59,11 @@ struct HomeScaleTests {
         @ObservedObject var page: Page
 
         var body: some View {
-            let live = page.reading.isLive(now: page.now, calendar: utc)
             GlanceContent(
                 now: page.now, access: .granted, coverage: page.coverage,
                 days: Agenda.days(
                     page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
-                    from: page.day, count: live ? CalendarModel.dayCount : 1, now: page.now, calendar: utc
+                    from: page.day, count: 1, now: page.now, calendar: utc
                 ),
                 calendar: utc, weather: page.weather,
                 family: page.family, members: page.family.members.map { MemberTile(member: $0) },
@@ -684,7 +683,7 @@ struct HomeScaleTests {
 
     @Test func todayIsReadWholeOnceTheScaleLeavesNow() async throws {
         try await Self.show { page, scale, _ in
-            #expect(page.rows["dentist"] == nil && page.rows["market"] != nil)
+            #expect(page.rows["dentist"] == nil && page.rows["market"] == nil)
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: -5)
             scale.scrollViewDidEndDragging(scale, willDecelerate: false)

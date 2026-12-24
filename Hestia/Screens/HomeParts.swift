@@ -240,15 +240,15 @@ struct HomeWhose: View {
 }
 
 /// The agenda's one scroll (#91): whose plans they are and what the day says
-/// when it has none, then what is left of today, and tomorrow and the days
-/// after with events, each under its heading and a rule. Another day (#107)
-/// shows alone and whole, what is over included, and so does today once the
-/// time scale leaves now (#112): then the row on at the cursor, or the next
-/// one, is lit and kept in view. Fills its card and scrolls when it runs over.
+/// when it has none, then what is left of today, and no other day's (#118).
+/// Another day (#107) shows whole, what is over included, and so does today
+/// once the time scale leaves now (#112): then the row on at the cursor, or
+/// the next one, is lit and kept in view. Fills its card and scrolls when it
+/// runs over.
 struct HomeDayList<Lead: View>: View {
     @Environment(\.calendarScrolls) private var scrolls
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Today first; or the one other day.
+    /// The one day listed: today, or the one being read.
     let days: [AgendaDay]
     let now: Date
     let calendar: Calendar
@@ -257,7 +257,7 @@ struct HomeDayList<Lead: View>: View {
     var isEveryone = false
     /// A new value scrolls back to the top.
     var restored = 0
-    /// Every row of the first day, not only what is left of it.
+    /// Every row of the day, not only what is left of it.
     var isWhole = false
     /// Whether all plans of the days are known.
     var coverage = ScheduleCoverage.confirmed
@@ -351,22 +351,16 @@ struct HomeDayList<Lead: View>: View {
     private static var sight: UnitPoint { UnitPoint(x: 0.5, y: 0.32) }
 
     private func rows(_ focus: HomeFocus?) -> some View {
-        // A day with nothing (the first included: the lead says so) is left out.
-        let shown = (isWhole ? days : HomeLayout.listed(days, now: now, calendar: calendar))
-            .filter { !($0.allDay.isEmpty && $0.timed.isEmpty) }
+        // A day with nothing has no rows: the lead says so.
+        let day = (isWhole ? days : HomeLayout.listed(days, now: now, calendar: calendar)).first
         // What is on now, or next today, is marked and says how soon.
         let featured = isWhole ? nil : HomeLayout.today(days)?.id
         let alongside = focus?.alongside ?? (isWhole ? [] : HomeFocus.alongsideNow(days, now: now))
         return VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(shown.enumerated()), id: \.element.day) { index, day in
-                // The page's date row names the first day.
-                if day.day != days.first?.day {
-                    header(day).padding(.top, index == 0 ? 8 : 16)
-                }
+            if let day {
                 events(
                     day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil,
-                    focus: day.day == days.first?.day ? focus : nil,
-                    alongside: day.day == days.first?.day ? alongside : []
+                    focus: focus, alongside: alongside
                 )
             }
             if focus?.place == .after, let text = HomeFocusText.place(.after, coverage: coverage) {
@@ -379,24 +373,6 @@ struct HomeDayList<Lead: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Tomorrow, then the weekday, with the date beside it.
-    private func header(_ day: AgendaDay) -> some View {
-        let label: String
-        if RelativeDay(day.day, now: now, calendar: calendar) == .tomorrow {
-            label = String(localized: "Tomorrow", bundle: .app, locale: .app)
-        } else {
-            label = day.day.formatted(.appDateTime.weekday(.wide)).capitalizedFirst
-        }
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(label).font(Frame.heading(21))
-                Text(day.day.formatted(.appDateTime.day().month(.wide)))
-                    .font(Frame.text(15, weight: .medium)).foregroundColor(Frame.mute)
-            }
-            Rectangle().fill(Frame.ink).frame(height: 1.5)
-        }
     }
 
     /// All-day events first, then the timed ones.

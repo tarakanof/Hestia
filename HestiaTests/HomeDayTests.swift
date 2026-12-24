@@ -367,7 +367,9 @@ struct HomeBrowsingTests {
             panel.reading.returnToToday()
             try await Self.settle { !model.events.contains { $0.id == "day 70" } }
             #expect(!model.events.contains { $0.id == "day 70" })
-            #expect(panel.rows["day 1"] != nil)
+            // Today's alone, gone from the list once over: not tomorrow's.
+            try await Self.settle { Set(panel.rows.keys).isSubset(of: ["day 0"]) }
+            #expect(Set(panel.rows.keys).isSubset(of: ["day 0"]))
         }
     }
 

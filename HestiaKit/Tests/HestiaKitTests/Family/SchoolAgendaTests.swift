@@ -135,16 +135,12 @@ struct SchoolAgendaTests {
             == ["09:00 Pottery", "09:50 Pottery", "11:00 Botany"])
     }
 
-    /// The days after the first are for planning: school is one row there.
-    @Test func laterDaysHaveSchoolAsOneRow() throws {
-        let days = home([event("Dentist", moment(8, 10, 15), moment(8, 11))], now: moment(7, 7))
-        #expect(days.map(\.timed.count) == [3, 2, 1, 0, 1, 0, 0])
-        let school = days[1].timed[0].event
-        #expect(school.school == SchoolMark(student: mila.id, part: .day(.first)))
-        #expect(school.start == moment(8, 9, 50) && school.end == moment(8, 11, 40))
-        #expect(days[1].timed[1].event.title == "Dentist")
-        // Opened itself, the same day has its lessons.
-        #expect(home(browsed: moment(8), now: moment(7, 7))[0].timed.count == 2)
+    /// Frame lists the day in the date row and no other (#118).
+    @Test func framesListIsTodayAloneWhateverComesAfter() {
+        let tomorrow = event("Dentist", moment(8, 10, 15), moment(8, 11))
+        let days = home([tomorrow], now: moment(7, 7))
+        #expect(days.map(\.day) == [moment(7)])
+        #expect(!days[0].timed.contains { $0.event.title == "Dentist" })
     }
 
     @Test func otherThemesAndTurnedOffTimetablesHaveNoLessons() {

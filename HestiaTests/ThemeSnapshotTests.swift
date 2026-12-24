@@ -163,7 +163,7 @@ struct ThemeSnapshotTests {
         let day = Calendar.current.date(byAdding: .day, value: offset, to: time)!
         return AnyView(GlanceContent(
             now: time, access: access, coverage: coverage,
-            days: Agenda.days(shown, from: day, count: offset == 0 ? CalendarModel.dayCount : 1, now: time, calendar: .current),
+            days: Agenda.days(shown, from: day, count: 1, now: time, calendar: .current),
             calendar: .current,
             weather: weather ? report ?? SampleWeather.report(now: time) : nil, weatherAge: weatherAge,
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
