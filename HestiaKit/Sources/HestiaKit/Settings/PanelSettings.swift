@@ -8,10 +8,9 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     /// Screen brightness for each display state.
     public var brightness: DisplayBrightness
     public var nightHours: NightHours
-    /// How long Active stays after the last touch.
-    public var activeTimeout: TimeInterval
-    /// How long Glance stays after nobody is seen.
-    public var glanceTimeout: TimeInterval
+    /// How long the panel stays unlocked after it was unlocked or last
+    /// touched.
+    public var lockTimeout: TimeInterval
     /// The look of every screen.
     public var theme: Theme
     /// The household's members and shared calendars (Settings › Family).
@@ -20,7 +19,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public var countdowns: [Countdown]
 
     public static let defaults = PanelSettings(
-        brightness: .defaults, nightHours: .default, activeTimeout: 120, glanceTimeout: 120, theme: .frame
+        brightness: .defaults, nightHours: .default, lockTimeout: 900, theme: .frame
     )
 
     /// The shortest and longest timeout Settings offers.
@@ -29,16 +28,14 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public init(
         brightness: DisplayBrightness,
         nightHours: NightHours,
-        activeTimeout: TimeInterval,
-        glanceTimeout: TimeInterval,
+        lockTimeout: TimeInterval,
         theme: Theme = .frame,
         family: Family = Family(),
         countdowns: [Countdown] = []
     ) {
         self.brightness = brightness
         self.nightHours = nightHours
-        self.activeTimeout = activeTimeout
-        self.glanceTimeout = glanceTimeout
+        self.lockTimeout = lockTimeout
         self.theme = theme
         self.family = family
         self.countdowns = countdowns
@@ -46,7 +43,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
 
     /// What the display state machine needs.
     public var display: DisplaySettings {
-        DisplaySettings(nightHours: nightHours, personTimeout: glanceTimeout, touchTimeout: activeTimeout)
+        DisplaySettings(nightHours: nightHours, unlockTimeout: lockTimeout)
     }
 
     /// Every value within what Settings offers, so a damaged or hand-edited
@@ -55,8 +52,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         var valid = self
         valid.brightness = brightness.validated()
         valid.nightHours = NightHours(start: nightHours.start.validated(), end: nightHours.end.validated())
-        valid.activeTimeout = Self.timeout(activeTimeout, else: Self.defaults.activeTimeout)
-        valid.glanceTimeout = Self.timeout(glanceTimeout, else: Self.defaults.glanceTimeout)
+        valid.lockTimeout = Self.timeout(lockTimeout, else: Self.defaults.lockTimeout)
         valid.family = family.validated()
         valid.countdowns = Countdowns.validated(countdowns)
         return valid
@@ -67,7 +63,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case brightness, nightHours, activeTimeout, glanceTimeout, theme, family, countdowns
+        case brightness, nightHours, lockTimeout, theme, family, countdowns
     }
 
     public init(from decoder: Decoder) throws {
@@ -75,8 +71,9 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         let defaults = Self.defaults
         brightness = try values.decodeIfPresent(DisplayBrightness.self, forKey: .brightness) ?? defaults.brightness
         nightHours = try values.decodeIfPresent(NightHours.self, forKey: .nightHours) ?? defaults.nightHours
-        activeTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .activeTimeout) ?? defaults.activeTimeout
-        glanceTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .glanceTimeout) ?? defaults.glanceTimeout
+        // The separate Active and Glance times of earlier versions are left
+        // behind: a panel that had them gets the default.
+        lockTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .lockTimeout) ?? defaults.lockTimeout
         // A theme this version doesn't know (from a later one) gives the default.
         theme = (try? values.decodeIfPresent(Theme.self, forKey: .theme)) ?? defaults.theme
         // A damaged family loses only the family, not the other settings.

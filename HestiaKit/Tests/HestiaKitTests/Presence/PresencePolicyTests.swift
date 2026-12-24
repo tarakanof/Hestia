@@ -3,15 +3,14 @@ import Testing
 @testable import HestiaKit
 
 struct PresenceIntervalTests {
-    @Test func samplesEveryFewSecondsWhileAmbientOrGlance() {
-        let policy = PresencePolicy()
-        #expect(policy.interval(in: .ambient) == 3)
-        #expect(policy.interval(in: .glance) == 3)
+    @Test func samplesEveryFewSecondsOnTheScreensaver() {
+        #expect(PresencePolicy().interval(in: .ambient) == 3)
     }
 
-    @Test func samplesLessOftenWhileActive() {
-        // A touch keeps Active; presence only matters for the Glance that follows.
-        #expect(PresencePolicy().interval(in: .active) == 10)
+    @Test func cameraIsOffWhileThePanelIsUnlocked() {
+        let policy = PresencePolicy(settings: .init(atNight: true))
+        #expect(policy.interval(in: .glance) == nil)
+        #expect(policy.interval(in: .active) == nil)
     }
 
     @Test func cameraIsOffAtNightByDefault() {
@@ -153,5 +152,29 @@ struct PresenceStopTests {
     @Test func stoppingWithNobodySeenChangesNothing() {
         var policy = PresencePolicy()
         #expect(policy.stop() == .unchanged)
+    }
+}
+
+/// Off because the panel is unlocked says nothing about the room (#135).
+struct PresenceSuspendTests {
+    @Test func theFirstResultAfterwardsIsGivenEvenIfItIsTheSame() {
+        var policy = PresencePolicy()
+        _ = policy.record(.person, at: at(12))
+        policy.suspend()
+        #expect(policy.record(.person, at: at(12, 20)) == .changed(personSeen: true))
+    }
+
+    @Test func anEmptyRoomAfterwardsStillNeedsTwoMisses() {
+        var policy = PresencePolicy()
+        _ = policy.record(.person, at: at(12))
+        policy.suspend()
+        #expect(policy.record(.nobody, at: at(12, 20)) == .unchanged)
+        #expect(policy.record(.nobody, at: at(12, 20, 5)) == .changed(personSeen: false))
+    }
+
+    @Test func stoppingAfterwardsSaysNobody() {
+        var policy = PresencePolicy()
+        policy.suspend()
+        #expect(policy.stop() == .changed(personSeen: false))
     }
 }

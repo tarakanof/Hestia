@@ -50,7 +50,8 @@ final class PresenceModel: ObservableObject {
             camera: camera,
             settings: PresenceSettings(enabled: false, atNight: atNight),
             report: { [weak self] in self?.report(personSeen: $0) },
-            sampled: { [weak self] in self?.sampled($0) }
+            sampled: { [weak self] in self?.sampled($0) },
+            looking: { Log.presence.notice("camera \($0 ? "looking" : "stopped", privacy: .public)") }
         )
     }
 

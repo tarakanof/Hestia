@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings › Brightness, Night hours and Timeouts (#8). Every change applies
+/// Settings › Brightness, Night hours and Timeouts (#8, #135). Every change applies
 /// at once; a brightness slider lights the screen at its level while dragged.
 struct PanelDisplaySections: View {
     @ObservedObject var panel: PanelSettingsModel
@@ -25,10 +25,9 @@ struct PanelDisplaySections: View {
 
         SettingsSection(
             title: "Timeouts",
-            footer: Text("Active lasts this long after the last touch. Glance lasts this long after nobody is seen.")
+            footer: Text("The panel goes back to the screensaver this long after it was unlocked or last touched. The camera looks for people only on the screensaver.")
         ) {
-            TimeoutPicker(title: "Active", value: $panel.settings.activeTimeout)
-            TimeoutPicker(title: "Glance", value: $panel.settings.glanceTimeout)
+            TimeoutPicker(title: "Screensaver after", value: $panel.settings.lockTimeout)
         }
     }
 
@@ -98,7 +97,7 @@ private struct TimeoutPicker: View {
 
     /// The offered durations, plus the saved one if it is not among them.
     private var choices: [TimeInterval] {
-        let offered: [TimeInterval] = [30, 60, 120, 300, 600, 1800]
+        let offered: [TimeInterval] = [30, 60, 120, 300, 600, 900, 1800]
         return offered.contains(value) ? offered : (offered + [value]).sorted()
     }
 

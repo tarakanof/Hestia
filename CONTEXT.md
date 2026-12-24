@@ -18,25 +18,32 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
     **Home** page).
   - **Active**: someone touched the screen; navigable screens.
   - **Night**: during night hours; very dim clock, only a touch wakes it.
+
+  Glance and Active are **unlocked**; Ambient and Night are the
+  **screensaver**.
 - **Night hours**: the configured time range for Night (default 23:00–07:00).
   Their start forces Night from any state; a touch still wakes it to Active.
   Hours changed in Settings that include the time darken the panel at once,
-  except in Active, where Night waits for the touch timeout.
+  except in Active, where Night waits for the lock timeout.
 - **Panel commands**: what Home Assistant tells the panel through notifications
   to its mobile_app device: wake, sleep, night, day, brightness, reload. Any
   other notification text shows as a **banner** for 30 s. HA's `night` holds
   Night until night hours end; `day` ends Night until the next night hours.
-- **Timeouts** (default 2 min each): Active ends that long after the last touch.
-  Glance ends that long after the later of entering it and the person leaving,
-  so Glance is also seen on the way from Active back to Ambient.
+- **Lock timeout** (default 15 min): the unlocked panel goes straight to the
+  screensaver that long after it was unlocked or last touched. The camera, a
+  person leaving and a person staying don't change it. A touch on Glance makes
+  it Active. Someone still there sees the screensaver briefly, then the camera
+  unlocks it again.
 - **Presence**: whether a person is in front of the panel, from sampled
-  front-camera frames run through Vision person detection, on the device.
+  front-camera frames run through Vision person detection, on the device. The
+  camera looks only on the screensaver; the Home Assistant presence sensor is
+  on while the panel is unlocked.
   One frame every few seconds (start the camera, let exposure settle, keep one
   frame, stop); one frame with a person is "person seen", two in a row without
   is "nobody seen". Frames too dark to look at count as nobody; frames taken
   right after Hestia changes the brightness are ignored, so its own dimming
   never wakes it. Off (turned off in Settings, camera denied or missing):
-  touch only, and Active falls back straight to Ambient. At night the camera
+  touch only, and the sensor stays off. At night the camera
   is off unless Settings › Presence › **Also at night** is on; then a person
   seen wakes Night into Glance.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the

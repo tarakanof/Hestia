@@ -64,8 +64,8 @@ final class PanelSettingsModel: ObservableObject {
             let hours = new.nightHours
             Log.app.notice("setting night hours \(hours.start.hour, privacy: .public):\(hours.start.minute, privacy: .public)-\(hours.end.hour, privacy: .public):\(hours.end.minute, privacy: .public)")
         }
-        if old.activeTimeout != new.activeTimeout {
-            Log.app.notice("setting active timeout \(Int(new.activeTimeout), privacy: .public)s")
+        if old.lockTimeout != new.lockTimeout {
+            Log.app.notice("setting lock timeout \(Int(new.lockTimeout), privacy: .public)s")
         }
         if old.theme != new.theme {
             Log.app.notice("setting theme \(new.theme.rawValue, privacy: .public)")
@@ -77,9 +77,6 @@ final class PanelSettingsModel: ObservableObject {
         if old.countdowns != new.countdowns {
             // Count only: titles are personal.
             Log.app.notice("setting countdowns: \(new.countdowns.count, privacy: .public)")
-        }
-        if old.glanceTimeout != new.glanceTimeout {
-            Log.app.notice("setting glance timeout \(Int(new.glanceTimeout), privacy: .public)s")
         }
     }
 }

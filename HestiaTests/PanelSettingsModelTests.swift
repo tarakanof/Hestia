@@ -17,11 +17,11 @@ struct PanelSettingsModelTests {
 
     @Test func savesEachChangeForTheNextLaunch() {
         let model = PanelSettingsModel(store: store())
-        model.settings.activeTimeout = 300
+        model.settings.lockTimeout = 300
         model.settings.nightHours = NightHours(start: .init(hour: 22), end: .init(hour: 6, minute: 30))
 
         let relaunched = PanelSettingsModel(store: store())
-        #expect(relaunched.settings.activeTimeout == 300)
+        #expect(relaunched.settings.lockTimeout == 300)
         #expect(relaunched.settings.nightHours == model.settings.nightHours)
         cleanUp()
     }
@@ -82,12 +82,12 @@ struct DisplaySettingsWiringTests {
         model.send(.touch)
 
         var settings = PanelSettings.defaults
-        settings.activeTimeout = 30
+        settings.lockTimeout = 30
         model.apply(settings.display)
         time += 30
         model.send(.tick)
 
-        #expect(model.state == .glance)
+        #expect(model.state == .ambient)
     }
 
     @Test func nightHoursChangedInSettingsDoNotCloseIt() {
@@ -102,7 +102,7 @@ struct DisplaySettingsWiringTests {
         model.apply(settings.display)
         #expect(model.state == .active)
 
-        time += 120
+        time += 900
         model.send(.tick)
         #expect(model.state == .night)
     }
@@ -113,7 +113,7 @@ struct DisplaySettingsWiringTests {
         let model = DisplayModel()
         model.setPresence(.off)
         var settings = PanelSettings.defaults
-        settings.activeTimeout = 30
+        settings.lockTimeout = 30
         model.apply(settings.display)
         #expect(model.presence == .off)
     }

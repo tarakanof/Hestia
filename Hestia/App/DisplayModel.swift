@@ -43,8 +43,10 @@ final class DisplayModel: ObservableObject {
     @Published private(set) var showsScale: Bool {
         didSet { defaults?.set(showsScale, forKey: Self.scaleKey) }
     }
-    /// The latest presence result, for the HA presence sensor.
+    /// For the HA presence sensor: unlocked, or the camera's latest result on
+    /// the screensaver. Never with presence off.
     @Published private(set) var personSeen = false
+    private var cameraSees = false
 
     private var machine: DisplayStateMachine
     private let now: () -> Date
@@ -75,8 +77,9 @@ final class DisplayModel: ObservableObject {
             machine.handle(.tick, at: now())
             publish(cause: .tick)
         }
+        // A look still running when the panel unlocked changes nothing.
+        if case .presence(let seen) = input, !machine.state.isUnlocked { cameraSees = seen }
         machine.handle(input, at: now())
-        if case .presence(let seen) = input, seen != personSeen { personSeen = seen }
         publish(cause: input)
     }
 
@@ -107,6 +110,11 @@ final class DisplayModel: ObservableObject {
             }
             onChange(change)
         }
+        // Unlocked, someone has it; once it locks that stands until the
+        // camera looks and says otherwise.
+        if state.isUnlocked { cameraSees = true }
+        let seen = presence != .off && cameraSees
+        if seen != personSeen { personSeen = seen }
     }
 
     /// What presence may change: off (touch only), by day, or also at night.

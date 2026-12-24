@@ -334,16 +334,6 @@
         }
       }
     },
-    "Active lasts this long after the last touch. Glance lasts this long after nobody is seen." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Активный режим длится столько после последнего касания, обзор — столько после того, как перед панелью никого не стало."
-          }
-        }
-      }
-    },
     "Add Buttons" : {
       "localizations" : {
         "ru" : {
@@ -4224,6 +4214,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Шкала времени"
+          }
+        }
+      }
+    },
+    "The panel goes back to the screensaver this long after it was unlocked or last touched. The camera looks for people only on the screensaver." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панель возвращается к заставке через это время после разблокировки или последнего касания. Камера ищет людей только на заставке."
+          }
+        }
+      }
+    },
+    "Screensaver after" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заставка через"
           }
         }
       }

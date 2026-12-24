@@ -74,7 +74,7 @@ struct ReadingSessionTests {
         let clock = Clock(), model = model(clock)
         browse(model, clock)
 
-        clock.now += 119
+        clock.now += 899
         model.send(.tick)
         #expect(model.reading.filter.member == member)
         #expect(!model.reading.isToday(now: clock.now, calendar: utc))

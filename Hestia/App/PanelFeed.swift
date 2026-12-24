@@ -27,6 +27,9 @@ final class PanelFeed: ObservableObject {
             // cooperative thread, where a main-actor closure traps.
             .map(Self.readings)
             .removeDuplicates()
+            // Two can change at once (a touch unlocks and is someone there):
+            // the latest waits its turn and isn't dropped.
+            .buffer(size: 1, prefetch: .keepFull, whenFull: .dropOldest)
             .values
         for await reading in readings {
             await device.report(reading)

@@ -12,15 +12,15 @@ struct DisplayCommandTests {
         var m = machine(at: at(12))
         m.handle(.wake, at: at(12))
         #expect(m.state == .active)
-        m.handle(.tick, at: at(12, 2))
-        #expect(m.state == .glance)
+        m.handle(.tick, at: at(12, 15))
+        #expect(m.state == .ambient)
     }
 
     @Test func wakeLightsNightToo() {
         var m = machine(at: at(2))
         m.handle(.wake, at: at(2))
         #expect(m.state == .active)
-        m.handle(.tick, at: at(2, 2))
+        m.handle(.tick, at: at(2, 15))
         #expect(m.state == .night)
     }
 
@@ -31,11 +31,13 @@ struct DisplayCommandTests {
         #expect(m.state == .ambient)
     }
 
-    @Test func sleepWithSomeoneThereShowsGlance() {
+    @Test func sleepLocksUntilTheCameraSeesSomeoneAgain() {
         var m = machine(at: at(12))
         m.handle(.presence(personSeen: true), at: at(12))
         m.handle(.touch, at: at(12))
         m.handle(.sleep, at: at(12, 0, 30))
+        #expect(m.state == .ambient)
+        m.handle(.presence(personSeen: true), at: at(12, 0, 32))
         #expect(m.state == .glance)
     }
 
@@ -54,7 +56,7 @@ struct DisplayCommandTests {
         #expect(m.state == .night)
         // A touch wakes it; when Active ends it goes back to Night.
         m.handle(.touch, at: at(22))
-        m.handle(.tick, at: at(22, 2))
+        m.handle(.tick, at: at(22, 15))
         #expect(m.state == .night)
         // The panel ticks every second; these ticks stand for the night.
         m.handle(.tick, at: at(23, 30))
@@ -97,8 +99,8 @@ struct DisplayCommandTests {
         m.handle(.endNight, at: at(23, 30))
         #expect(m.state == .ambient)
         m.handle(.touch, at: at(23, 31))
-        m.handle(.tick, at: at(23, 33))
-        #expect(m.state == .glance)
+        m.handle(.tick, at: at(23, 46))
+        #expect(m.state == .ambient)
         m.handle(.tick, at: at(6, day: 1))
         #expect(m.state == .ambient)
         m.handle(.tick, at: at(7, day: 1))
