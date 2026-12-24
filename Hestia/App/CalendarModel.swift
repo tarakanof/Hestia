@@ -24,8 +24,9 @@ final class CalendarModel: ObservableObject {
     /// the iPad's calendars.
     var onSignedOut: (() -> Void)?
 
-    /// Days the agenda shows, from today: Home lists today and the six
-    /// days after it.
+    /// Days of events kept loaded from today, for the screens that look ahead
+    /// (Ambient's next event, the time scale) and for a cold start. Frame's
+    /// Home list shows one of them (#118).
     static let dayCount = 7
     /// After a failed read, try again this soon.
     static let retryAfter: TimeInterval = 60
