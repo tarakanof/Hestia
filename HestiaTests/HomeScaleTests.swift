@@ -376,8 +376,8 @@ struct HomeScaleTests {
         #expect(fromPage == alone)
     }
 
-    /// Held under Settings (#138), the days drawn ahead wait with the page,
-    /// and are drawn again when it is let go: none keeps its old content.
+    /// A change `Held` keeps from the page under Settings (#138) reaches the
+    /// days drawn ahead when it is let go: none keeps its old content.
     @Test func daysDrawnAheadFollowAChangeMadeWhileThePageWasHeld() async throws {
         try await Self.show { page, scale, _ in
             try await Self.prepared(scale, to: on(18))

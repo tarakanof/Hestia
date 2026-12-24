@@ -41,9 +41,11 @@
   re-measured there. Camera and clouds made no difference.
 - Frame's Home lists only the day in the date row (owner, 2026-12-24). Today
   tap in the simulator: 36 → 12 ms median.
-- Merged with `main` (#137, #138). Under Settings the page is held (`Held`),
-  days drawn ahead included; they are drawn again when Settings close
-  (`HomeScaleTests`).
+- Merged with `main` (#137, #138). `Held` keeps what `RootView` changes from
+  Home under Settings, and Home draws it when Settings close
+  (`HomeScaleTests`). Home's own models and minute tick still redraw it under
+  Settings, and the days ahead are then built again, one to a turn (of
+  interest to the #134 stalls).
 - Next action: the owner judges the one-day list, Tomorrow, the Today tap and
   flicks over several days on the merged build; then record it in #133 and
   merge. The camera and lock part is confirmed (#135).
