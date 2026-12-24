@@ -78,6 +78,60 @@ struct SettingsScreenTests {
         #expect(probe.steps == [2, 3, 4, 5])
     }
 
+    /// Another shift or weekday puts other controls in every lesson's row.
+    @Test(arguments: [(control: 0, segment: 1, prefix: "Late"), (control: 1, segment: 1, prefix: "Tue")])
+    func otherLessonsAreBuiltAPartAtATime(_ choice: (control: Int, segment: Int, prefix: String)) async throws {
+        func lessons(_ shift: String) -> [SchoolPeriod] {
+            (0..<6).map { n in
+                SchoolPeriod(
+                    start: TimeOfDay(hour: 8 + n, minute: 0), end: TimeOfDay(hour: 8 + n, minute: 45),
+                    subjects: ["\(shift) \(n)", "Tue \(n)", "", "", ""]
+                )
+            }
+        }
+        let timetable = SchoolTimetable(
+            first: lessons("Early"), second: lessons("Late"), referenceWeek: CountdownDay(year: 2026, month: 9, day: 7)
+        )
+        let context = try await SettingsSample.context(timetable: timetable)
+        let window = try Self.window(NavigationStack {
+            SchoolTimetableEditor(panel: context.panel, member: FamilySample.mila.id)
+        })
+        defer { window.isHidden = true }
+        func fields(_ prefix: String) -> Int {
+            Self.views(UITextField.self, in: window).filter { $0.text?.hasPrefix(prefix) == true }.count
+        }
+        await Self.wait(until: { fields("Early") >= 5 })
+        #expect(fields("Early") >= 5)
+
+        let control = Self.views(UISegmentedControl.self, in: window)[choice.control]
+        control.selectedSegmentIndex = choice.segment
+        control.sendActions(for: .valueChanged)
+        // Doesn't suspend, so the steps wait: this is the first frame.
+        Self.draw(window)
+        #expect(fields(choice.prefix) == 0)
+        await Self.wait(until: { fields(choice.prefix) >= 5 })
+        #expect(fields(choice.prefix) >= 5)
+    }
+
+    /// Choose Buttons may wait for Home Assistant longer than its steps take.
+    @Test func aLateListIsBuiltAPartAtATime() async throws {
+        let link = LateEntities()
+        let buttons = HAButtonsModel(link: link, store: NoButtons())
+        let window = try Self.window(NavigationStack { HAButtonPicker(buttons: buttons) })
+        defer { window.isHidden = true }
+        func rows() -> Int { Self.views(UICollectionView.self, in: window).map(\.visibleCells.count).max() ?? 0 }
+        await Self.wait(until: { if case .failed = buttons.catalog { return true } else { return false } })
+        // Its steps have run out over the message.
+        try await Task.sleep(nanoseconds: 500_000_000)
+
+        await link.answer()
+        await buttons.loadCatalog()
+        Self.draw(window)
+        #expect(rows() < 5)
+        await Self.wait(until: { rows() > 6 })
+        #expect(rows() > 6)
+    }
+
     /// The keyboard is another window, whose taps Hestia never sees.
     @Test func typingCountsAsUsingSettings() async throws {
         var activity = 0
@@ -141,6 +195,10 @@ struct SettingsScreenTests {
         try? await Task.sleep(nanoseconds: 100_000_000)
     }
 
+    private static func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
+        ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { views(type, in: $0) }
+    }
+
     private static func draw(_ window: UIWindow) {
         window.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
@@ -172,6 +230,25 @@ private struct HeldProbe: View {
         if probe.shown.last != value { probe.shown.append(value) }
         return Text(verbatim: "\(value)")
     }
+}
+
+private struct NoButtons: HAButtonStore {
+    func load() -> [String] { [] }
+    func save(_ ids: [String]) {}
+}
+
+/// Fails until told to answer.
+private actor LateEntities: HAEntityLink {
+    private var answers = false
+
+    func answer() { answers = true }
+    func states() async throws -> [HAEntityState] {
+        guard answers else { throw CancellationError() }
+        return (0..<30).map { HAEntityState(entityID: "light.n\($0)", state: "on") }
+    }
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
+    func callService(_ call: HAServiceCall) async throws {}
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }
 
 @MainActor

@@ -11,8 +11,9 @@ struct HAButtonPicker: View {
 
     var body: some View {
         // A screenful a few rows at a time; the rest the list makes as they
-        // are scrolled to.
-        SettingsForm(steps: Self.screenful / Self.rowsAStep + 2) { step in
+        // are scrolled to. Counted from when the list is there: Home Assistant
+        // may take longer than the steps.
+        SettingsForm(steps: Self.screenful / Self.rowsAStep + 2, rebuilding: hasList) { step in
             Section {
                 TextField("Search by name", text: $query).autocorrectionDisabled().tappableField()
             }
@@ -36,6 +37,10 @@ struct HAButtonPicker: View {
         .navigationTitle(Text("Choose Buttons"))
         // Fresh each time, so entities added in HA since can be picked.
         .task { await buttons.loadCatalog() }
+    }
+
+    private var hasList: Bool {
+        if case .loaded = buttons.catalog { return true } else { return false }
     }
 
     private func row(_ entity: HAEntityState) -> some View {

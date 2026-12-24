@@ -12,6 +12,12 @@ struct SchoolTimetableEditor: View {
         case times
     }
 
+    /// Each choice puts other controls in every lesson's row.
+    private struct Rows: Hashable {
+        let shift: SchoolShift
+        let shown: Shown
+    }
+
     private let panel: PanelSettingsModel
     private let member: UUID
     private let original: SchoolTimetable
@@ -38,7 +44,7 @@ struct SchoolTimetableEditor: View {
     var body: some View {
         // The switch, the week, the two choices, then the lessons a few at a
         // time.
-        SettingsForm(steps: 4 + draft[shift].count / rowsAStep, rebuilding: showsTimes, from: 3) { step in
+        SettingsForm(steps: 4 + draft[shift].count / rowsAStep, rebuilding: Rows(shift: shift, shown: shown), from: 3) { step in
             Section {
                 Toggle("Use This Timetable", isOn: $draft.isOn)
                 if step > 1 {

@@ -113,7 +113,8 @@ label isn't enough, two lines at most; how-tos go in `docs/`.
    `SettingsForm(steps:)` instead of `Form` for anything over three rows or with
    a `DatePicker`. The first section comes at once, then a section, or a few
    rows of a list, at each step. Rows whose controls are swapped keep their
-   place and get the new controls step by step.
+   place and get the new controls step by step: `rebuilding:` takes everything
+   that swaps them, and whether a list that comes late is there.
 2. The shell observes only the lock. `SettingsContext` is a plain class made
    when Settings opens; a page observes just the models it shows.
 3. The panel under Settings is **held** (`Held` in `RootView`): a changed
