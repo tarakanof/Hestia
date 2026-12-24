@@ -348,7 +348,14 @@ struct HomeBrowsingTests {
     /// Far from today nothing is read yet: the page is empty, not the last
     /// day's, until the day's own events come.
     @Test func aDayStillBeingReadShowsNoRowsOfTheLastOne() async throws {
-        let source = SlowSource([0, 1, 70].map(Self.event))
+        // All day, so today has a row at whatever hour this runs.
+        let start = Self.calendar.startOfDay(for: .now)
+        let today = CalendarEvent(
+            id: "today", title: "today", start: start,
+            end: Self.calendar.date(byAdding: .day, value: 1, to: start)!,
+            isAllDay: true, calendarID: "home", color: EventColor(red: 0.2, green: 0.5, blue: 0.8)
+        )
+        let source = SlowSource([1, 70].map(Self.event) + [today])
         try await Self.show(source) { panel, model in
             source.hold()
             Self.step(panel, 70)
@@ -367,9 +374,9 @@ struct HomeBrowsingTests {
             panel.reading.returnToToday()
             try await Self.settle { !model.events.contains { $0.id == "day 70" } }
             #expect(!model.events.contains { $0.id == "day 70" })
-            // Today's alone, gone from the list once over: not tomorrow's.
-            try await Self.settle { Set(panel.rows.keys).isSubset(of: ["day 0"]) }
-            #expect(Set(panel.rows.keys).isSubset(of: ["day 0"]))
+            // Today's alone: not tomorrow's.
+            try await Self.settle { Set(panel.rows.keys) == ["today"] }
+            #expect(Set(panel.rows.keys) == ["today"])
         }
     }
 

@@ -683,7 +683,7 @@ struct HomeScaleTests {
 
     @Test func todayIsReadWholeOnceTheScaleLeavesNow() async throws {
         try await Self.show { page, scale, _ in
-            #expect(page.rows["dentist"] == nil && page.rows["market"] == nil)
+            #expect(page.rows["dentist"] == nil && page.rows["work"] != nil)
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: -5)
             scale.scrollViewDidEndDragging(scale, willDecelerate: false)
