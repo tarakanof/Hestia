@@ -93,6 +93,9 @@ struct LanguageTests {
         context.area = .screen
         let model = context.language
         let screen = try HostedScreen(model: model) { SettingsBrowser(context: context) }
+        // Still the system's language, so this may suspend: the page comes a
+        // moment after the areas.
+        try await Task.sleep(nanoseconds: 500_000_000)
 
         model.choose(.russian)
         let russian = try screen.text().uppercased()

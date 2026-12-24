@@ -17,18 +17,20 @@ struct CalendarSettingsPage: View {
     }
 
     private var family: Family { panel.settings.family }
+    /// Each has two menus.
+    private static let rowsAStep = 2
 
     var body: some View {
-        Form {
+        let listed = calendars?.adding(family.usedCalendars) ?? []
+        SettingsForm(steps: 2 + listed.count / Self.rowsAStep) { step in
             Section {
                 if let calendars {
-                    let listed = calendars.adding(family.usedCalendars)
                     if listed.isEmpty { Text("No calendars to choose from.").foregroundColor(.secondary) }
                     // The iPad's own calendars bring their colours.
                     let assigned = context.calendarSources.kind == .homeAssistant
                         ? CalendarPalette.assign(calendars.map(\.id), chosen: family.calendarColors(over: colors.chosen))
                         : [:]
-                    ForEach(listed) { calendar in
+                    ForEach(listed.prefix(step * Self.rowsAStep)) { calendar in
                         CalendarRow(
                             name: calendar.name, color: assigned[calendar.id], members: family.members,
                             assignment: assignment(of: calendar.id), chosenColor: color(of: calendar.id)
@@ -44,23 +46,25 @@ struct CalendarSettingsPage: View {
             } footer: {
                 Text("A member's calendars show in their own view, in their colour. Everyone's are the whole family's.")
             }
-            Section {
-                ForEach(Countdowns.byDate(panel.settings.countdowns)) { countdown in
-                    NavigationLink(value: SettingsRoute.countdown(countdown.id)) {
-                        LabeledContent {
-                            Text(countdown.day.date(in: .autoupdatingCurrent) ?? .now, format: .appDateTime.day().month().year())
-                        } label: {
-                            Text(verbatim: [countdown.emoji, countdown.title].compactMap { $0 }.joined(separator: " "))
+            if step > 1 {
+                Section {
+                    ForEach(Countdowns.byDate(panel.settings.countdowns)) { countdown in
+                        NavigationLink(value: SettingsRoute.countdown(countdown.id)) {
+                            LabeledContent {
+                                Text(countdown.day.date(in: .autoupdatingCurrent) ?? .now, format: .appDateTime.day().month().year())
+                            } label: {
+                                Text(verbatim: [countdown.emoji, countdown.title].compactMap { $0 }.joined(separator: " "))
+                            }
                         }
                     }
+                    if panel.settings.countdowns.count < Countdown.maxCount {
+                        NavigationLink("Add Countdown", value: SettingsRoute.countdown(nil))
+                    }
+                } header: {
+                    Text("Countdowns")
+                } footer: {
+                    Text("Home shows the nearest one. A countdown hides by itself the day after its date.")
                 }
-                if panel.settings.countdowns.count < Countdown.maxCount {
-                    NavigationLink("Add Countdown", value: SettingsRoute.countdown(nil))
-                }
-            } header: {
-                Text("Countdowns")
-            } footer: {
-                Text("Home shows the nearest one. A countdown hides by itself the day after its date.")
             }
         }
         .task {

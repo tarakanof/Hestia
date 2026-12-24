@@ -36,7 +36,8 @@ struct SchoolTimetableEditor: View {
     }
 
     var body: some View {
-        Form {
+        // The week, then the two choices, then the lessons a few at a time.
+        SettingsForm(steps: 3 + draft[shift].count / rowsAStep, rebuilding: showsTimes, from: 2) { step in
             Section {
                 Toggle("Use This Timetable", isOn: $draft.isOn)
                 DatePicker("Known Week", selection: knownDay, displayedComponents: .date)
@@ -52,8 +53,8 @@ struct SchoolTimetableEditor: View {
                     }
                 }
             }
-            lessons
-            if !isNew {
+            if step > 1 { lessons(built: (step - 2) * rowsAStep) }
+            if step > 1, !isNew {
                 SettingsRemoveButton(title: "Remove Timetable", question: Text("Remove this timetable?")) {
                     panel.setTimetable(nil, for: member)
                 }
@@ -91,7 +92,13 @@ struct SchoolTimetableEditor: View {
 
     // MARK: The lessons
 
-    private var lessons: some View {
+    private var showsTimes: Bool { shown == .times }
+    /// A lesson's times are two date pickers, its subject one text field.
+    private var rowsAStep: Int { showsTimes ? 1 : 3 }
+
+    /// Every lesson has its row at once, so the page keeps its height; the
+    /// controls come in the first `built` of them.
+    private func lessons(built: Int) -> some View {
         Section {
             Picker("Shift", selection: $shift) {
                 ForEach(SchoolShift.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
@@ -107,9 +114,11 @@ struct SchoolTimetableEditor: View {
             ForEach(Array(draft[shift].enumerated()), id: \.element.id) { index, period in
                 HStack(spacing: 14) {
                     Text(verbatim: "\(index + 1)").monospacedDigit().foregroundColor(.secondary)
-                    switch shown {
-                    case .times: times(of: period)
-                    case .weekday(let day): subject(of: period, on: day)
+                    if index < built {
+                        switch shown {
+                        case .times: times(of: period)
+                        case .weekday(let day): subject(of: period, on: day)
+                        }
                     }
                 }
             }
