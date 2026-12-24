@@ -12,6 +12,12 @@ struct SchoolTimetableEditor: View {
         case times
     }
 
+    /// Each choice puts other controls in every lesson's row.
+    private struct Rows: Hashable {
+        let shift: SchoolShift
+        let shown: Shown
+    }
+
     private let panel: PanelSettingsModel
     private let member: UUID
     private let original: SchoolTimetable
@@ -36,12 +42,16 @@ struct SchoolTimetableEditor: View {
     }
 
     var body: some View {
-        Form {
+        // The switch, the week, the two choices, then the lessons a few at a
+        // time.
+        SettingsForm(steps: 4 + draft[shift].count / rowsAStep, rebuilding: Rows(shift: shift, shown: shown), from: 3) { step in
             Section {
                 Toggle("Use This Timetable", isOn: $draft.isOn)
-                DatePicker("Known Week", selection: knownDay, displayedComponents: .date)
-                Picker("Its Shift", selection: $draft.referenceShift) {
-                    ForEach(SchoolShift.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
+                if step > 1 {
+                    DatePicker("Known Week", selection: knownDay, displayedComponents: .date)
+                    Picker("Its Shift", selection: $draft.referenceShift) {
+                        ForEach(SchoolShift.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
+                    }
                 }
             } footer: {
                 // What the choice gives, so it can be checked: the weeks alternate.
@@ -52,8 +62,8 @@ struct SchoolTimetableEditor: View {
                     }
                 }
             }
-            lessons
-            if !isNew {
+            if step > 2 { lessons(built: (step - 3) * rowsAStep) }
+            if step > 2, !isNew {
                 SettingsRemoveButton(title: "Remove Timetable", question: Text("Remove this timetable?")) {
                     panel.setTimetable(nil, for: member)
                 }
@@ -91,7 +101,13 @@ struct SchoolTimetableEditor: View {
 
     // MARK: The lessons
 
-    private var lessons: some View {
+    private var showsTimes: Bool { shown == .times }
+    /// A lesson's times are two date pickers, its subject one text field.
+    private var rowsAStep: Int { showsTimes ? 1 : 3 }
+
+    /// Every lesson has its row at once, so the page keeps its height; the
+    /// controls come in the first `built` of them.
+    private func lessons(built: Int) -> some View {
         Section {
             Picker("Shift", selection: $shift) {
                 ForEach(SchoolShift.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
@@ -107,9 +123,11 @@ struct SchoolTimetableEditor: View {
             ForEach(Array(draft[shift].enumerated()), id: \.element.id) { index, period in
                 HStack(spacing: 14) {
                     Text(verbatim: "\(index + 1)").monospacedDigit().foregroundColor(.secondary)
-                    switch shown {
-                    case .times: times(of: period)
-                    case .weekday(let day): subject(of: period, on: day)
+                    if index < built {
+                        switch shown {
+                        case .times: times(of: period)
+                        case .weekday(let day): subject(of: period, on: day)
+                        }
                     }
                 }
             }

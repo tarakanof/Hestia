@@ -6,9 +6,14 @@ import SwiftUI
 struct HAButtonPicker: View {
     @ObservedObject var buttons: HAButtonsModel
     @State private var query = ""
+    private static let rowsAStep = 3
+    private static let screenful = 12
 
     var body: some View {
-        List {
+        // A screenful a few rows at a time; the rest the list makes as they
+        // are scrolled to. Counted from when the list is there: Home Assistant
+        // may take longer than the steps.
+        SettingsForm(steps: Self.screenful / Self.rowsAStep + 2, rebuilding: hasList) { step in
             Section {
                 TextField("Search by name", text: $query).autocorrectionDisabled().tappableField()
             }
@@ -22,7 +27,8 @@ struct HAButtonPicker: View {
                 let found = HAButtonList.search(all, for: query)
                 Section {
                     if found.isEmpty { Text("Nothing matches.").foregroundColor(.secondary) }
-                    ForEach(found) { row($0) }
+                    let built = (step - 1) * Self.rowsAStep
+                    ForEach(built > Self.screenful ? found[...] : found.prefix(built)) { row($0) }
                 } header: {
                     Text("\(buttons.chosen.ids.count) of \(HAButtonList.limit) chosen.")
                 }
@@ -31,6 +37,10 @@ struct HAButtonPicker: View {
         .navigationTitle(Text("Choose Buttons"))
         // Fresh each time, so entities added in HA since can be picked.
         .task { await buttons.loadCatalog() }
+    }
+
+    private var hasList: Bool {
+        if case .loaded = buttons.catalog { return true } else { return false }
     }
 
     private func row(_ entity: HAEntityState) -> some View {

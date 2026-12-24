@@ -86,6 +86,9 @@ final class SettingsContext {
     let close: () -> Void
     /// Kept here because a new language builds the shell again.
     var area = SettingsArea.family
+    /// The first page has come (`SettingsBrowser.showsPage`); here for the same
+    /// reason.
+    var hasShownPage = false
 
     init(
         lock: SettingsLock, language: LanguageModel, panel: PanelSettingsModel, presence: PresenceModel,
@@ -152,11 +155,15 @@ struct SettingsBrowser: View {
     let context: SettingsContext
     @State private var area: SettingsArea
     @State private var path: [SettingsRoute]
+    /// The page comes a frame after the areas, so unlocking isn't one long
+    /// frame (`SettingsForm`).
+    @State private var showsPage: Bool
 
     init(context: SettingsContext, path: [SettingsRoute] = []) {
         self.context = context
         _area = State(initialValue: context.area)
         _path = State(initialValue: path)
+        _showsPage = State(initialValue: context.hasShownPage)
     }
 
     private var isEditing: Bool { path.contains(where: \.isEditor) }
@@ -180,12 +187,21 @@ struct SettingsBrowser: View {
             .disabled(isEditing)
             .opacity(isEditing ? 0.4 : 1)
             Divider().ignoresSafeArea()
-            NavigationStack(path: $path) {
-                page
-                    .navigationTitle(Text(area.title))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .navigationDestination(for: SettingsRoute.self, destination: destination)
+            if showsPage {
+                NavigationStack(path: $path) {
+                    page
+                        .navigationTitle(Text(area.title))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationDestination(for: SettingsRoute.self, destination: destination)
+                }
+            } else {
+                Color.clear
             }
+        }
+        .task {
+            if showsPage { return }
+            await SettingsStep.next()
+            (showsPage, context.hasShownPage) = (true, true)
         }
         // Beside a stall in the log: which page it was.
         .onAppear { Log.app.notice("settings area \(area.rawValue, privacy: .public)") }

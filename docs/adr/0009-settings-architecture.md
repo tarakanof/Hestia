@@ -30,6 +30,25 @@ drawn window, median of 12, two rounds; compare them only with each other):
 | Two columns: `NavigationSplitView` | 168 / 186 |
 | Two columns: `HStack` | 140 / 151 |
 
+On the wall iPad itself (#134, 2026-12-24, iPadOS 16.7, longest late frame in
+ms, median of 3 or 4; made-up pages, except where it says a real one):
+
+| Page | ms |
+|---|---|
+| Nothing but the switch | 54 |
+| One row of text / nine | 62 / 98 |
+| 3 sliders | 82 |
+| 4 toggles | 112 |
+| 3 menu `Picker`s | 117 |
+| 2 compact `DatePicker`s | 145 |
+| All of Screen's controls in a `Form` / a `VStack` | 239 / 176 |
+| The same, a section a frame | 133 |
+| The same, already built and only shown | 35 |
+| Real, before #134's fix: Screen / a member / a timetable | 257 / 267 / 327 |
+
+Nearly all of it is the system laying out its own controls, so the only lever is
+how many are built in one frame.
+
 So **native controls are not faster by themselves**. What costs is how much is
 built at once and how much is drawn again on a change. We use native controls
 because they are familiar, need no drawing code and follow iPadOS.
@@ -90,11 +109,17 @@ label isn't enough, two lines at most; how-tos go in `docs/`.
 
 ### Speed
 
-1. Only the chosen area's page exists.
+1. Only the chosen area's page exists, and it is **built a part a frame**: use
+   `SettingsForm(steps:)` instead of `Form` for anything over three rows or with
+   a `DatePicker`. The first section comes at once, then a section, or a few
+   rows of a list, at each step. Rows whose controls are swapped keep their
+   place and get the new controls step by step: `rebuilding:` takes everything
+   that swaps them, and whether a list that comes late is there.
 2. The shell observes only the lock. `SettingsContext` is a plain class made
    when Settings opens; a page observes just the models it shows.
 3. The panel under Settings is **held** (`Held` in `RootView`): a changed
-   setting doesn't draw Home again under a page that covers it.
+   setting doesn't draw Home again under a page that covers it. It is drawn once
+   after Settings opened and once after they closed, never in the same frame.
 4. Rows are small, one per `ForEach` element, with no `AnyView`.
 5. Lists from Home Assistant load in the page's `.task`, never before it shows.
    `.task`, `.onAppear` and `.onDisappear` go on the `Form`: on a `Section`
@@ -138,9 +163,29 @@ Development switches (#136) go at the end of General.
 - A new setting is a row; a new item is a route and an editor. No layout code.
 - Settings look like iPadOS, not like Hestia's Frame.
 - A member's calendars are given on another page than the member's own.
-- The stalls are not gone. On the wall iPad, 2026-12-24, the log had 9 of
-  0.26–0.47 s in 82 s, on unlocking, on Screen and on a member's page. #134
-  stays open.
+- A page arrives over several frames, so its lower rows show a moment after the
+  first ones. On the wall iPad that takes about half a second.
+- #134's stalls are gone from the scripted run on the wall iPad (every page,
+  each opened four times, then typing and saving; Release, 2026-12-24): no frame
+  0.25 s or more late. Longest late frame in ms, median / worst:
+
+  | Action | Before | After |
+  |---|---|---|
+  | Unlock | 178 / 245 | 91 / 150 |
+  | Close Settings | 242 / 250 | 83 / 90 |
+  | Open Family | 128 / 129 | 104 / 105 |
+  | Open Calendar | 205 / 208 | 131 / 132 |
+  | Open Screen | 257 / 280 | 129 / 138 |
+  | Open Weather | 123 / 138 | 84 / 89 |
+  | Open Home Assistant | 110 / 120 | 73 / 94 |
+  | Open a member | 267 / 298 | 161 / 166 |
+  | Open a new member | 244 / 262 | 147 / 168 |
+  | Open a timetable | 327 / 357 | 182 / 188 |
+  | Open a countdown | not measured | 239 / 244 |
+  | Choose Buttons | not measured; 297 / 327 half-way | 173 / 178 |
+  | Go back from a page | 100–112 / 114 | 99–127 / 130 |
+
+  A countdown's page is the one still close to a stall.
 
 ## Sources
 

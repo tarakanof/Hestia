@@ -14,38 +14,46 @@ struct ScreenSettingsPage: View {
     }
 
     var body: some View {
-        Form {
+        SettingsForm(steps: 5) { step in
             Section("Brightness") {
                 BrightnessRow(title: "In use", state: .active, panel: panel)
                 BrightnessRow(title: "Screensaver", state: .ambient, panel: panel)
                 BrightnessRow(title: "At night", state: .night, panel: panel)
             }
-            Section {
-                Picker("Screensaver after", selection: $panel.settings.lockTimeout) {
-                    ForEach(timeouts, id: \.self) { seconds in
-                        Text(verbatim: Self.label(seconds)).tag(seconds)
+            if step > 1 {
+                Section {
+                    Picker("Screensaver after", selection: $panel.settings.lockTimeout) {
+                        ForEach(timeouts, id: \.self) { seconds in
+                            Text(verbatim: Self.label(seconds)).tag(seconds)
+                        }
                     }
+                    Toggle("Wake when someone is near", isOn: binding(\.enabled, presence.setEnabled))
+                    Toggle("Also at night", isOn: binding(\.atNight, presence.setAtNight))
+                        .disabled(!presence.enabled)
+                    if let problem { SettingsProblem(problem) }
+                } header: {
+                    Text("Screensaver")
+                } footer: {
+                    Text("The front camera looks for a person every few seconds, here on the iPad. Pictures are never kept or sent.")
                 }
-                Toggle("Wake when someone is near", isOn: binding(\.enabled, presence.setEnabled))
-                Toggle("Also at night", isOn: binding(\.atNight, presence.setAtNight))
-                    .disabled(!presence.enabled)
-                if let problem { SettingsProblem(problem) }
-            } header: {
-                Text("Screensaver")
-            } footer: {
-                Text("The front camera looks for a person every few seconds, here on the iPad. Pictures are never kept or sent.")
             }
-            Section {
-                DatePicker("Starts", selection: $panel.settings.nightHours.start.date, displayedComponents: .hourAndMinute)
-                DatePicker("Ends", selection: $panel.settings.nightHours.end.date, displayedComponents: .hourAndMinute)
-            } header: {
-                Text("Night hours")
-            } footer: {
-                Text("The same start and end time turns Night off.")
+            if step > 2 {
+                Section {
+                    DatePicker("Starts", selection: $panel.settings.nightHours.start.date, displayedComponents: .hourAndMinute)
+                    if step > 3 {
+                        DatePicker("Ends", selection: $panel.settings.nightHours.end.date, displayedComponents: .hourAndMinute)
+                    }
+                } header: {
+                    Text("Night hours")
+                } footer: {
+                    Text("The same start and end time turns Night off.")
+                }
             }
-            Section {
-                Picker("Theme", selection: $panel.settings.theme) {
-                    ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) }
+            if step > 4 {
+                Section {
+                    Picker("Theme", selection: $panel.settings.theme) {
+                        ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
                 }
             }
         }

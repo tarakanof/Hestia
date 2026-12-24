@@ -33,6 +33,8 @@ struct RootView: View {
     @StateObject private var panelSettings = PanelSettingsModel()
     @StateObject private var language = LanguageModel()
     @State private var showsSettings = false
+    /// `showsSettings`, once the panel under it may be drawn for it.
+    @State private var panelIsCovered = false
     /// What Settings works with; made each time it opens.
     @State private var settingsContext: SettingsContext?
     /// Where Home's member buttons are, for a touch on Glance.
@@ -106,8 +108,10 @@ struct RootView: View {
         // it stays in the window, and with it the touch observer below.
         ZStack {
             // Still while Settings covers it: a setting changed there must not
-            // draw Home again underneath, on a page nobody sees.
-            Held(isHeld: showsSettings) { panel }
+            // draw Home again underneath, on a page nobody sees. It is drawn
+            // once after Settings opened and once after it closed, not in the
+            // same frame: on the wall iPad that froze both (#134).
+            Held(isHeld: showsSettings || panelIsCovered, version: panelIsCovered ? 1 : 0) { panel }
                 .equatable()
                 .appLanguage(language.language)
                 // A screen too tall for the room above Settings' keyboard must
@@ -205,6 +209,11 @@ struct RootView: View {
             }
         }
         .task { await presence.run() }
+        .task(id: showsSettings) {
+            // Opening: once the fade is over.
+            try? await Task.sleep(nanoseconds: showsSettings ? UInt64((Motion.tab + 0.1) * 1e9) : SettingsStep.frame)
+            if !Task.isCancelled { panelIsCovered = showsSettings }
+        }
         .task {
             if let device = homeAssistant.device { await panelFeed.run(display: model, device: device) }
         }
@@ -505,28 +514,29 @@ struct RootView: View {
     }
 }
 
-/// Content that isn't drawn again while it is held; views inside that observe
-/// a model of their own still follow it.
+/// Content that isn't drawn again while it is held, except once for each new
+/// `version`; views inside that observe a model of their own still follow it.
 struct Held<Content: View>: View, Equatable {
     let isHeld: Bool
+    var version = 0
     @ViewBuilder let content: () -> Content
     @State private var kept = Kept()
 
     /// Just after it first appears, SwiftUI may draw it again without asking
     /// `==`. A draw while held then gets the content it already had.
-    var body: some View { kept.content(isHeld: isHeld, content) }
+    var body: some View { kept.content(isHeld: isHeld, version: version, content) }
 
-    /// Unequal on the way in and out, so each end draws once.
-    nonisolated static func == (old: Held, new: Held) -> Bool { old.isHeld && new.isHeld }
+    nonisolated static func == (old: Held, new: Held) -> Bool {
+        old.isHeld && new.isHeld && old.version == new.version
+    }
 
     @MainActor private final class Kept {
-        private var last: Content?
+        private var last: (version: Int, content: Content)?
 
-        func content(isHeld: Bool, _ make: () -> Content) -> Content {
-            if isHeld, let last { return last }
+        func content(isHeld: Bool, version: Int, _ make: () -> Content) -> Content {
+            if isHeld, let last, last.version == version { return last.content }
             let new = make()
-            // Kept only while held, from the draw on the way in.
-            last = isHeld ? new : nil
+            last = (version, new)
             return new
         }
     }

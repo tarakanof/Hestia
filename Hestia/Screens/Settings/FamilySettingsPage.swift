@@ -12,7 +12,7 @@ struct FamilySettingsPage: View {
     private var members: [FamilyMember] { panel.settings.family.members }
 
     var body: some View {
-        Form {
+        SettingsForm(steps: 2) { step in
             Section {
                 ForEach(members) { member in
                     NavigationLink(value: SettingsRoute.member(member.id)) {
@@ -31,7 +31,7 @@ struct FamilySettingsPage: View {
             } footer: {
                 Text("Give each person their calendars in Calendar.")
             }
-            if !members.isEmpty {
+            if step > 1, !members.isEmpty {
                 Section("School Timetables") {
                     ForEach(members) { member in
                         NavigationLink(value: SettingsRoute.timetable(member.id)) {
@@ -78,7 +78,7 @@ struct MemberEditor: View {
     private var name: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Form {
+        SettingsForm(steps: 5) { step in
             Section {
                 HStack(spacing: 14) {
                     MemberPicture(member: draft, size: 44)
@@ -92,28 +92,14 @@ struct MemberEditor: View {
                         .multilineTextAlignment(.trailing)
                         .tappableField()
                 }
-                ColorPickerRow(title: "Colour", selection: Binding { draft.color } set: { draft.color = $0 ?? 0 })
+                if step > 1 {
+                    ColorPickerRow(title: "Colour", selection: Binding { draft.color } set: { draft.color = $0 ?? 0 })
+                }
             } footer: {
                 Text("Their calendars take this colour.")
             }
-            Section {
-                Picker("Their Page", selection: $draft.layout) {
-                    Text("Standard").tag(FamilyMember.Layout.standard)
-                    Text("Big & simple").tag(FamilyMember.Layout.bigAndSimple)
-                }
-                if homeAssistant.isSignedIn {
-                    EntityPicker(title: "To-do List", selection: $draft.toDoList, catalog: lists)
-                    EntityPicker(title: "Home Assistant Person", selection: $draft.person, catalog: persons)
-                }
-            } footer: {
-                if draft.choresNeedBigLayout {
-                    // A list on the standard page is a plain to-do list (#78).
-                    Text("Chores with the progress bar and the celebration show on Big & simple.")
-                } else {
-                    Text("Big & simple is for a child: larger type, today first, fewer details.")
-                }
-            }
-            if !isNew {
+            if step > 2 { page(lists: step > 3, person: step > 4) }
+            if step > 4, !isNew {
                 SettingsRemoveButton(title: "Remove Member", question: Text("Remove \(original.name)?")) {
                     change { $0.members.removeAll { $0.id == original.id } }
                 }
@@ -137,6 +123,26 @@ struct MemberEditor: View {
             async let lists: Void = toDo.loadCatalog()
             async let persons: Void = people.loadCatalog()
             _ = await (lists, persons)
+        }
+    }
+
+    private func page(lists showsLists: Bool, person showsPerson: Bool) -> some View {
+        Section {
+            Picker("Their Page", selection: $draft.layout) {
+                Text("Standard").tag(FamilyMember.Layout.standard)
+                Text("Big & simple").tag(FamilyMember.Layout.bigAndSimple)
+            }
+            if homeAssistant.isSignedIn {
+                if showsLists { EntityPicker(title: "To-do List", selection: $draft.toDoList, catalog: lists) }
+                if showsPerson { EntityPicker(title: "Home Assistant Person", selection: $draft.person, catalog: persons) }
+            }
+        } footer: {
+            if draft.choresNeedBigLayout {
+                // A list on the standard page is a plain to-do list (#78).
+                Text("Chores with the progress bar and the celebration show on Big & simple.")
+            } else {
+                Text("Big & simple is for a child: larger type, today first, fewer details.")
+            }
         }
     }
 

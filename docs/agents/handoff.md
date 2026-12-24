@@ -52,10 +52,28 @@
   were confirmed with #135.
 - Next action: done; merged in PR #133. Epic #104's own criteria are the
   orchestrating thread's.
-- Follow-ups: #132 (older text tests fail in Russian), #134 (Settings stalls
-  on the wall iPad).
+- Follow-ups: #132 (older text tests fail in Russian).
 - Docs updated: `CONTEXT.md` (Home, Moon, lanes), regression checklist, this
   file.
+
+## Settings smooth on the wall iPad (#134)
+
+- Summary: a Settings page is built a part a frame (`SettingsForm(steps:)`), the
+  areas show before the first page, and Home under Settings is drawn once after
+  they opened and once after they closed, never in the same frame. The time went
+  into iPadOS laying out its own controls, 0.02–0.05 s each, not into our code.
+- Files changed: `Hestia/Screens/Settings/` (`SettingsParts.swift` and the
+  pages), `RootView.swift` (`Held`, `panelIsCovered`); `SettingsScreenTests`,
+  `LanguageTests`; ADR 0009.
+- Tests run: the parts of `./scripts/check.sh`; EN snapshots of every page.
+- Wall iPad, 2026-12-24, scripted run: no stall. Figures before and after are in
+  ADR 0009 (Consequences). The script was a temporary build and is not in the
+  repo.
+- Risks: a page's lower rows come a moment later than its first. A countdown's
+  page has one frame 0.24 s late, just under a stall.
+- Next action: done once merged.
+- Follow-ups: none.
+- Docs updated: ADR 0009, this file.
 
 ## Settings redesigned (#134, ADR 0009)
 
@@ -71,12 +89,10 @@
   (`CalendarAssignment`), `DisplayBrightness.swift`, `Countdown.swift`
   (`byDate`); `Localizable.xcstrings`; tests.
 - Tests run: `./scripts/check.sh`; EN and RU snapshots of every page.
-- Wall iPad, 2026-12-24: the owner used it and found it good. The stalls are
-  not gone: 9 of 0.26–0.47 s in 82 s, on unlocking, opening Screen, and
-  opening, using or leaving a member. Figures are on #134.
-- Risks: those stalls.
-- Next action: #134: find what holds the main thread on the member page and on
-  Screen.
+- Wall iPad, 2026-12-24: the owner used it and found it good. The stalls seen
+  then are fixed in the section above.
+- Risks: none known.
+- Next action: done; merged in PR #138.
 - Follow-ups: none. #70 (Paper and Dial Settings) is closed; ADR 0009 replaces
   it.
 - Docs updated: ADR 0009, `CONTEXT.md`, setup guide, device testing, `AGENTS.md`.

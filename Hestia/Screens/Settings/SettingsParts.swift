@@ -5,6 +5,55 @@ import SwiftUI
 // own: `Form`, `Section`, `Toggle`, `Picker`, `Slider`, `DatePicker`,
 // `LabeledContent`, `TextField` (ADR 0009).
 
+/// A `Form` built a part a frame. The wall iPad needs 0.02-0.05 s for each of
+/// the system's controls, so a page of them at once froze it for a quarter of a
+/// second and more (#134). `content` gets the step, from 1 to `steps`: it shows
+/// the first section at 1 and adds the others, or a few rows, at each next one.
+struct SettingsForm<Content: View>: View {
+    private struct Goal: Equatable {
+        let steps: Int
+        let rows: AnyHashable
+    }
+
+    private let goal: Goal
+    private let from: Int
+    private let content: (Int) -> Content
+    @State private var built = (step: 1, rows: AnyHashable(0))
+
+    /// When `rows` changes, the parts after step `from` are built again a part
+    /// at a time: for a choice that puts other controls in the same rows.
+    init(
+        steps: Int, rebuilding rows: some Hashable = 0, from: Int = 1,
+        @ViewBuilder content: @escaping (Int) -> Content
+    ) {
+        goal = Goal(steps: steps, rows: AnyHashable(rows))
+        self.from = from
+        self.content = content
+        _built = State(initialValue: (1, AnyHashable(rows)))
+    }
+
+    private var step: Int { built.rows == goal.rows ? built.step : min(built.step, from) }
+
+    var body: some View {
+        Form { content(step) }
+            .task(id: goal) {
+                built = (step, goal.rows)
+                while built.step < goal.steps {
+                    await SettingsStep.next()
+                    if Task.isCancelled { return }
+                    built.step += 1
+                }
+            }
+    }
+}
+
+enum SettingsStep {
+    /// Enough for a frame to reach the screen before the next part.
+    static let frame: UInt64 = 20_000_000
+
+    static func next() async { try? await Task.sleep(nanoseconds: frame) }
+}
+
 extension View {
     /// The page of an item with fields of its own: nothing is kept until Save,
     /// and leaving changes behind asks first. `save` returns false when it was

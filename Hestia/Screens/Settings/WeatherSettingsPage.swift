@@ -17,7 +17,7 @@ struct WeatherSettingsPage: View {
     }
 
     var body: some View {
-        Form {
+        SettingsForm(steps: 2) { step in
             Section {
                 Picker("Source", selection: choice) {
                     Text("Automatic").tag(WeatherSourceChoice.automatic)
@@ -34,7 +34,7 @@ struct WeatherSettingsPage: View {
             } footer: {
                 Text("Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather.")
             }
-            if weather.settings.choice != .homeAssistant {
+            if step > 1, weather.settings.choice != .homeAssistant {
                 Section {
                     city
                 } header: {

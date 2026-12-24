@@ -16,15 +16,15 @@ struct HomeAssistantSettingsPage: View {
 
     var body: some View {
         if case .signedIn(let server) = homeAssistant.status {
-            Form {
+            SettingsForm(steps: 3) { step in
                 Section {
                     LabeledContent("Connected to", value: server.url.absoluteString)
                     LabeledContent("Panel device", value: homeAssistant.deviceStatus.message)
                     if let problem = homeAssistant.problem { SettingsProblem(problem.message) }
                     Button("Sign Out", role: .destructive) { Task { await homeAssistant.signOut() } }
                 }
-                HouseButtonsSection(buttons: buttons)
-                DashboardSection(dashboard: context.dashboard)
+                if step > 1 { HouseButtonsSection(buttons: buttons) }
+                if step > 2 { DashboardSection(dashboard: context.dashboard) }
             }
             // For the buttons' names; the list of IDs is Hestia's own.
             .task {
