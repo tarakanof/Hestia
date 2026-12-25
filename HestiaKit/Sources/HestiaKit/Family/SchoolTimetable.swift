@@ -42,11 +42,32 @@ public struct SchoolLesson: Equatable, Identifiable, Sendable {
     public var end: TimeOfDay
 }
 
-/// A dated day's lessons, in order; none on a weekend or a free day.
+/// Days off school, the first and the last included.
+public struct SchoolHoliday: Equatable, Identifiable, Sendable, Codable {
+    public var id: UUID
+    /// May be empty: the screen then says it is a holiday.
+    public var name: String
+    /// Moved past the last day, it takes that along, and the other way round.
+    public var first: CountdownDay { didSet { if last < first { last = first } } }
+    public var last: CountdownDay { didSet { if last < first { first = last } } }
+
+    public init(id: UUID = UUID(), name: String = "", first: CountdownDay, last: CountdownDay) {
+        self.id = id
+        self.name = name
+        self.first = first
+        self.last = last
+    }
+
+    public func contains(_ day: CountdownDay) -> Bool { first <= day && day <= last }
+}
+
+/// A dated day's lessons, in order; none on a weekend, a free day or a holiday.
 public struct SchoolDay: Equatable, Sendable {
     public var day: CountdownDay
     public var shift: SchoolShift
     public var lessons: [SchoolLesson]
+    /// The holiday the day is in.
+    public var holiday: SchoolHoliday?
 
     /// The first bell and the last.
     public var start: TimeOfDay? { lessons.first?.start }
@@ -63,13 +84,14 @@ public struct SchoolWeek: Equatable, Sendable {
 /// A student's lessons (`CONTEXT.md` › School timetable): a grid for each
 /// shift, and a week whose shift is known. Weeks alternate from it both ways,
 /// counted in calendar days, so clock changes, New Year and week 53 don't
-/// matter. School holidays are not known here. Personal data: never logged.
+/// matter; they alternate through the holidays too. Personal data: never logged.
 public struct SchoolTimetable: Equatable, Sendable, Codable {
     /// Monday to Friday.
     public static let weekdays = 5
     /// The most lessons in a shift's day.
     public static let maxLessons = 12
     public static let maxSubjectLength = 40
+    public static let maxHolidays = 20
 
     /// Off: kept, but not used.
     public var isOn: Bool
@@ -78,16 +100,31 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
     /// The Monday of a week whose shift is known.
     public var referenceWeek: CountdownDay
     public var referenceShift: SchoolShift
+    /// Days without lessons, whatever the grids say.
+    public var holidays: [SchoolHoliday]
 
     public init(
         isOn: Bool = true, first: [SchoolPeriod] = [], second: [SchoolPeriod] = [],
-        referenceWeek: CountdownDay, referenceShift: SchoolShift = .first
+        referenceWeek: CountdownDay, referenceShift: SchoolShift = .first, holidays: [SchoolHoliday] = []
     ) {
         self.isOn = isOn
         self.first = first
         self.second = second
         self.referenceWeek = referenceWeek.monday
         self.referenceShift = referenceShift
+        self.holidays = holidays
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        isOn = try values.decode(Bool.self, forKey: .isOn)
+        first = try values.decode([SchoolPeriod].self, forKey: .first)
+        second = try values.decode([SchoolPeriod].self, forKey: .second)
+        referenceWeek = try values.decode(CountdownDay.self, forKey: .referenceWeek)
+        referenceShift = try values.decode(SchoolShift.self, forKey: .referenceShift)
+        // Timetables saved before have none; damaged ones don't cost the lessons.
+        let saved = (try? values.decodeIfPresent([SchoolHoliday].self, forKey: .holidays)) ?? []
+        holidays = Self.areSound(saved) ? saved : []
     }
 
     public subscript(shift: SchoolShift) -> [SchoolPeriod] {
@@ -106,11 +143,26 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
     // MARK: Dates
 
     /// The first day after `day` with lessons, past weekends, blank days and
-    /// into the other shift; nil when neither shift has any. Both shifts'
-    /// weeks come round within two weeks, so the search ends there.
+    /// holidays, and into the other shift; nil when neither shift has any. Both
+    /// shifts' weeks come round within two weeks, so the search ends after so
+    /// many days in a row without a holiday.
     public func nextSchoolDay(after day: CountdownDay) -> SchoolDay? {
-        (1...14).lazy.map { schoolDay(day.adding(days: $0)) }.first { !$0.lessons.isEmpty }
+        var next = day.adding(days: 1), searched = 0
+        while searched < 14 {
+            if let holiday = holiday(on: next) {
+                next = holiday.last.adding(days: 1)
+                searched = 0
+                continue
+            }
+            let school = schoolDay(next)
+            if !school.lessons.isEmpty { return school }
+            next = next.adding(days: 1)
+            searched += 1
+        }
+        return nil
     }
+
+    public func holiday(on day: CountdownDay) -> SchoolHoliday? { holidays.first { $0.contains(day) } }
 
     /// The shift of the week `day` is in; a weekend's is the week's before it.
     public func shift(on day: CountdownDay) -> SchoolShift {
@@ -120,6 +172,7 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
 
     public func schoolDay(_ day: CountdownDay) -> SchoolDay {
         let shift = shift(on: day)
+        if let holiday = holiday(on: day) { return SchoolDay(day: day, shift: shift, lessons: [], holiday: holiday) }
         let weekday = day.weekday
         guard weekday < Self.weekdays else { return SchoolDay(day: day, shift: shift, lessons: []) }
         let lessons = self[shift].enumerated().compactMap { index, period -> SchoolLesson? in
@@ -176,7 +229,19 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
         ))
     }
 
+    /// One day off, `day`, to be stretched.
+    public mutating func addHoliday(on day: CountdownDay) {
+        guard holidays.count < Self.maxHolidays else { return }
+        holidays.append(SchoolHoliday(first: day, last: day))
+    }
+
     // MARK: Validation
+
+    private static func areSound(_ holidays: [SchoolHoliday]) -> Bool {
+        holidays.count <= maxHolidays && Set(holidays.map(\.id)).count == holidays.count && holidays.allSatisfy {
+            [$0.first, $0.last].allSatisfy { (1900...9999).contains($0.year) && $0.exists } && $0.first <= $0.last
+        }
+    }
 
     /// Why a timetable can't be kept. Lessons count from 1.
     public enum Problem: Equatable, Sendable {
@@ -193,7 +258,8 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
         guard first.count <= Self.maxLessons, second.count <= Self.maxLessons,
               Set(periods.map(\.id)).count == periods.count,
               periods.allSatisfy({ $0.subjects.count == Self.weekdays && $0.start.isValid && $0.end.isValid }),
-              (1900...9999).contains(referenceWeek.year), referenceWeek.exists
+              (1900...9999).contains(referenceWeek.year), referenceWeek.exists,
+              Self.areSound(holidays)
         else { return [.damaged] }
 
         var found: [Problem] = []
@@ -210,8 +276,8 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
         return found
     }
 
-    /// Fit to keep: names trimmed and capped, the reference a Monday; nil when
-    /// it has a problem.
+    /// Fit to keep: names trimmed and capped, the reference a Monday, the
+    /// holidays by date; nil when it has a problem.
     public func validated() -> SchoolTimetable? {
         guard problems.isEmpty else { return nil }
         var valid = self
@@ -225,6 +291,13 @@ public struct SchoolTimetable: Equatable, Sendable, Codable {
             }
         }
         valid.referenceWeek = referenceWeek.monday
+        valid.holidays = holidays.map { holiday in
+            var holiday = holiday
+            holiday.name = String(
+                holiday.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxSubjectLength)
+            )
+            return holiday
+        }.sorted { $0.first < $1.first }
         return valid
     }
 }

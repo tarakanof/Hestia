@@ -50,8 +50,8 @@ struct FamilySettingsPage: View {
 }
 
 /// One member: name, picture, colour, page layout and what is theirs in Home
-/// Assistant. Their calendars are given in Calendar, the timetable has its own
-/// page.
+/// Assistant. Their calendars are given in Calendar; the timetable has its own
+/// page, which opens from here too.
 struct MemberEditor: View {
     private let panel: PanelSettingsModel
     @ObservedObject private var toDo: ToDoModel
@@ -100,6 +100,11 @@ struct MemberEditor: View {
             }
             if step > 2 { page(lists: step > 3, person: step > 4) }
             if step > 4, !isNew {
+                // People look for it here (ADR 0009). It has its own Save, and
+                // this page's changes wait underneath.
+                Section {
+                    NavigationLink("School Timetable", value: SettingsRoute.timetable(original.id))
+                }
                 SettingsRemoveButton(title: "Remove Member", question: Text("Remove \(original.name)?")) {
                     change { $0.members.removeAll { $0.id == original.id } }
                 }

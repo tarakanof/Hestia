@@ -52,6 +52,12 @@ struct SchoolHomeTests {
         #expect(opened == [CountdownDay(year: 2026, month: 9, day: 14)])
     }
 
+    /// A name the system lacks would draw nothing.
+    @Test(arguments: SchoolSubject.allCases)
+    func everySubjectHasAnIcon(subject: SchoolSubject) {
+        #expect(UIImage(systemName: subject.symbol) != nil)
+    }
+
     /// Glance finds the card by its place, one a student.
     @Test func aCardTellsGlanceWhereItIsAndItsDay() async throws {
         let next = try #require(Self.school().next.first)

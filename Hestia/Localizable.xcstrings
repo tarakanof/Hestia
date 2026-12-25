@@ -334,6 +334,16 @@
         }
       }
     },
+    "Add Holidays" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить каникулы"
+          }
+        }
+      }
+    },
     "Add Member" : {
       "localizations" : {
         "ru" : {
@@ -1325,6 +1335,16 @@
         }
       }
     },
+    "First Day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Первый день"
+          }
+        }
+      }
+    },
     "Fog" : {
       "localizations" : {
         "ru" : {
@@ -1521,6 +1541,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отпуск"
+          }
+        }
+      }
+    },
+    "Holiday Name" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название каникул"
+          }
+        }
+      }
+    },
+    "Holidays" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каникулы"
           }
         }
       }
@@ -1945,6 +1985,16 @@
         }
       }
     },
+    "Last Day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последний день"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "ru" : {
@@ -1981,6 +2031,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уроки"
+          }
+        }
+      }
+    },
+    "Lessons and Holidays" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уроки и каникулы"
           }
         }
       }
@@ -2311,6 +2371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уроков нет"
+          }
+        }
+      }
+    },
+    "No lessons from the first day to the last. Swipe left to remove." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С первого по последний день уроков нет. Смахните влево, чтобы удалить."
           }
         }
       }

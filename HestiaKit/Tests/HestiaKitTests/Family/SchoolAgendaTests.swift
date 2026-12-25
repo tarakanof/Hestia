@@ -209,6 +209,16 @@ struct HomeSchoolTests {
 
     private func subjects(_ student: StudentDay?) -> [String]? { student?.day.lessons.map(\.subject) }
 
+    @Test func aHolidayIsNamedForEveryoneAndHasNoLessons() {
+        var off = timetable
+        off.holidays = [SchoolHoliday(name: "Autumn", first: september(8), last: september(9))]
+        let household = family([(mila, off), (leo, timetable)])
+        let shown = school(8, of: household)
+        #expect(shown.today.map(\.day.holiday?.name) == ["Autumn", nil])
+        #expect(shown.next.map(\.day.day) == [september(11), september(9)])
+        #expect(rows(home(of: household, for: mila.id, browsed: moment(8), now: moment(7, 7))[0]) == [])
+    }
+
     @Test func fridayShowsMondaysOtherShift() throws {
         let next = try #require(school(11).next.first)
         #expect(next.member == mila)

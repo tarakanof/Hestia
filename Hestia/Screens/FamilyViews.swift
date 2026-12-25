@@ -320,12 +320,12 @@ private struct PersonDay: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(width: big ? 110 : (shown.isBig ? 86 : 64), alignment: .leading)
-                    if row.event.school != nil {
-                        Image(systemName: SchoolText.symbol)
+                    if let symbol = row.event.schoolSymbol {
+                        Image(systemName: symbol)
                             .font(.system(size: big ? 18 : 12, weight: .semibold))
                             .foregroundColor(row.event.color.color)
                             .frame(width: big ? 16 : 11)
-                            // The big page shows the book alone.
+                            // The big page shows the icon alone.
                             .accessibilityLabel(Text(verbatim: row.event.schoolCaption ?? ""))
                             .accessibilityHidden(!shown.isBig)
                     } else {
