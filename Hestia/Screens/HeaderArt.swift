@@ -28,6 +28,8 @@ enum HeaderArt {
         case sketch(HeaderSketch.Part)
         /// Trees, smoke and what flies (#151).
         case season(SeasonArt.Part)
+        /// The city on Paper's Home (#152).
+        case paperHome(PaperHomeArt.Part)
 
         /// Any theme's Moon.
         var isMoon: Bool {
@@ -71,6 +73,7 @@ enum HeaderArt {
         case .banks(_, _, let isNear): CGSize(width: isNear ? 940 : 780, height: designHeight)
         case .sketch(let part): HeaderSketch.size(of: part)
         case .season(let part): SeasonArt.size(of: part)
+        case .paperHome(let part): PaperHomeArt.size(of: part)
         }
     }
 
@@ -121,6 +124,7 @@ enum HeaderArt {
             banks(palette.mist, alpha: palette.isDark ? 0.7 : 0.85, isNear: isNear, width: design.width, in: context)
         case .sketch(let sketch): HeaderSketch.draw(sketch, in: context)
         case .season(let part): SeasonArt.draw(part, in: context)
+        case .paperHome(let part): PaperHomeArt.draw(part, in: context)
         }
         return context.makeImage().map { Tile(image: $0, size: CGSize(width: width / pixels, height: rows / pixels)) }
     }

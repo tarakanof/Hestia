@@ -24,6 +24,33 @@
 - Risks: not run on the wall iPad.
 - Next action: on the wall iPad, half an hour of Home in the Dial theme:
   `docs/testing/device-testing.md`, "Dial's Home sky".
+
+## An engraved weather scene behind Paper's Home (#152)
+
+- Summary: Paper's Home has the weather behind its header: Paper's sky, and
+  Belgrade engraved on the hairline, with its own trees, smoke, snow and hail
+  ground. The header says the sky in words and shows the gusts with the windsock;
+  a tap on the wind or the Moon says more. The header grew by 32 points; the rows
+  under it are a little closer, so the same ones fit.
+- Files changed: `Paper/PaperHomeArt.swift` and `Paper/PaperHomeHeader.swift`
+  (new), `PaperScreens.swift`; small seams in `HeaderScenery.swift`,
+  `HeaderArt.swift`, `WeatherSprites.swift` (`SeasonWays.Bank`: a theme's trees,
+  chimneys and tree picture), `SkySigns.swift` (the Moon's words go right of a
+  Moon on the left), `HeaderSketch.swift` (the engraved lines met their copies in
+  a seam); tests, docs.
+- For Living sky (#154): `HeaderScenery` draws the city for Paper when
+  `showsCity` is on. Paper's city is a strip 84 of 192 design points high and
+  1780 wide (`PaperHomeArt.citySize`); a full screen needs a larger `height`, so
+  check its memory. `PaperHomeArt.Part.sharp` draws clouds and fog at the
+  screen's scale, four times the memory of the weather screens' soft ones. The
+  clear paper is `PaperWash`, behind the words themselves.
+- Cost: pictures at 2× for the heaviest scene (a night with a few clouds): All
+  and Still 8.1 MB, Calm 7.9 MB (Frame 10.2). Moving on a 1024 pt page: up to 14
+  trees, 15 curls of smoke, about 20 leaves or petals, two strips of clouds.
+- Tests run: named in the PR; pictures of every condition and season, EN and RU,
+  looked at.
+- Risks: not timed on the wall iPad.
+- Next action: on the wall iPad, `docs/testing/device-testing.md`, "Paper's Home".
 - Follow-ups: #154.
 - Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
 

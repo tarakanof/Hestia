@@ -31,6 +31,7 @@ fail, a seven-hour forecast).
 | Lightning and its flash, hail, sleet, fog's banks | `HeaderSceneTests`, `WeatherStrikesTests`, `HeaderSceneryTests`, `DayLineTests` |
 | Trees, smoke, leaves, petals, lying snow, past hours, Effects | `LandscapeTests`, `SeasonTests`, `WeatherModelTests`, `ThemeSnapshotTests` |
 | Dial's Home sky: words readable, nothing over the timelines, no ground, warning sign | `DialHomeSkyTests` |
+| Paper's Home: the engraved scene, clear paper behind the words, Today and Tomorrow still fit | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | Every button named for VoiceOver | `HouseholdTests` |

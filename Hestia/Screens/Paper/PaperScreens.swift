@@ -72,8 +72,8 @@ struct PaperAmbient: View {
     }
 }
 
-/// Paper's Home (Glance, and Active's Today): clock and date over a hairline,
-/// Today and then Tomorrow as quiet lists, the countdown and the next days
+/// Paper's Home (Glance, and Active's Today): the header with its engraved
+/// scene (#152) over a hairline, Today and then Tomorrow as quiet lists, the countdown and the next days
 /// beside them, and the family along the foot.
 struct PaperGlance: View {
     let now: Date
@@ -94,26 +94,30 @@ struct PaperGlance: View {
     var openMember: (UUID) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 28) {
-                Text(Paper.time(now)).rollingDigits(Paper.time(now)).font(Paper.serif(64))
-                Spacer()
-                if let weather {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 14) {
-                            if let warning { HomeWarningSign(level: warning) }
-                            Text(degrees(weather.now.temperature)).font(Paper.serif(44, weight: .regular)).lineLimit(1)
-                        }
-                        WeatherAgeMark(age: weatherAge, font: Paper.text(14), tint: Paper.mute)
-                    }
-                    .opensWeather(openWeather)
-                        .accessibilityIdentifier("paper-temperature")
-                } else if let warning {
-                    HomeWarningSign(level: warning).opensWeather(openWeather)
-                }
-                Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
+        // As Frame's: the weather now over the city, on the hairline.
+        let scene = HeaderScene(weather, now: now)
+        GeometryReader { page in
+            let moonInset = PaperHomeHeader.moonInset(width: page.size.width, now: now)
+            VStack(spacing: 0) {
+                PaperHomeHeader(
+                    now: now, scene: scene, weather: weather, weatherAge: weatherAge, warning: warning, openWeather: openWeather,
+                    moonInset: moonInset
+                )
+                content
             }
-            Rectangle().fill(Paper.rule).frame(height: 1).padding(.top, 14)
+            // On Glance the first touch only wakes the panel.
+            .skySigns(
+                moon: scene.moon, wind: weather == nil ? nil : scene.wind, height: PaperHomeHeader.height, moonInset: moonInset,
+                look: WeatherLook(.paper), isWindBelow: true, isOn: openWeather != nil
+            )
+        }
+        .foregroundColor(Paper.ink)
+        .background(Paper.paper.ignoresSafeArea())
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(Paper.ink.opacity(0.7)).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
                 agenda
                 if HomeCardColumn.hasCards(countdowns: countdowns, weather: weather, now: now, calendar: calendar) {
@@ -125,19 +129,16 @@ struct PaperGlance: View {
                     .frame(width: 260, alignment: .top)
                 }
             }
-            .padding(.top, 20)
+            .padding(.top, 15)
             .frame(maxHeight: .infinity, alignment: .top)
             if !members.isEmpty {
                 FamilyStrip(tiles: members, look: .of(.paper), open: openMember)
                     .padding(.top, 14)
             }
         }
-        .padding(.horizontal, 40)
-        .padding(.top, 28)
+        .padding(.horizontal, PaperHomeHeader.margin)
         .padding(.bottom, members.isEmpty ? 0 : 16)
-        .foregroundColor(Paper.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Paper.paper.ignoresSafeArea())
     }
 
     @ViewBuilder private var agenda: some View {
@@ -153,7 +154,7 @@ struct PaperGlance: View {
             // family off the screen; they fade out at the bottom.
             Color.clear
                 .overlay(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 14) {
                         // Without calendars the days themselves say so.
                         if !coverage.hasNoCalendars {
                             CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.paper), size: 16)
@@ -168,6 +169,9 @@ struct PaperGlance: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .clipped()
+                .background(GeometryReader { box in
+                    Color.clear.preference(key: HomeRowFrames.self, value: [HomeRowFrames.page: box.frame(in: .global)])
+                })
                 .mask(
                     VStack(spacing: 0) {
                         Color.black
@@ -190,7 +194,7 @@ private struct PaperDayList: View {
         let rows = shown.allDay.map { ($0, nil as AgendaEntry?) } + shown.timed.map { ($0.event, $0 as AgendaEntry?) }
         let hidden = day.allDay.count + day.timed.count - rows.count
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(Paper.serif(30, weight: .regular)).padding(.bottom, 10)
+            Text(title).font(Paper.serif(30, weight: .regular)).padding(.bottom, 8)
             if rows.isEmpty {
                 Text(CoverageText.empty(coverage, free: String(localized: "Nothing planned", bundle: .app, locale: .app)))
                     .font(Paper.text(20)).foregroundColor(Paper.mute)
@@ -211,9 +215,12 @@ private struct PaperDayList: View {
                         Spacer(minLength: 8)
                         Text(event.calendarTitle).font(Paper.text(16)).foregroundColor(Paper.mute).lineLimit(1)
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 7)
                     .opacity(entry?.isOver == true ? 0.4 : 1)
                 }
+                .background(GeometryReader { box in
+                    Color.clear.preference(key: HomeRowFrames.self, value: [event.id: box.frame(in: .global)])
+                })
             }
             if hidden > 0 {
                 Text("+ \(hidden) more").font(Paper.text(15)).foregroundColor(Paper.mute)
