@@ -252,7 +252,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
     weather on Home while a warning holds or starts within three hours, on a
     day's card or column that a warning touches, and in the strip.
   - The **warning strip** is on every weather screen while there are warnings:
-    the worst one, when, and how many more. A tap opens the **warning sheet**
+    the open day's worst one, or else the worst of all, when, and how many more
+    there are on any day. A tap opens the **warning sheet**
     with all of them, what to do and who issued them. On Day line the hours of a
     warning are tinted in the graph as well, the worst one's where several meet.
   - No warnings to show never says "no warnings": the panel may not know. When

@@ -50,16 +50,18 @@ private enum Sample {
         """
     }
 
+    static func reference(_ id: String) -> String { "office@example.com,\(id),2027-01-08T09:30:00+01:00" }
+
     static func alert(
-        _ id: String = "a1", type: String = "Alert", sent: String? = "2027-01-09T09:30:00+01:00", status: String = "Actual",
-        replaces: String? = nil, infos: [String] = [info("en-GB", "English"), info("sr", "Ћирилица"), info("sr-Latn", "Latinica")]
+        _ id: String = "a1", type: String = "Alert", sent: String? = "2027-01-09T09:30:00+01:00", status: String = "Actual", scope: String = "Public",
+        replaces: String? = nil, references: String? = nil, infos: [String] = [info("en-GB", "English"), info("sr", "Ћирилица"), info("sr-Latn", "Latinica")]
     ) -> Data {
         Data("""
         <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
         <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
           <identifier>\(id)</identifier><sender>office@example.com</sender>\(sent.map { "<sent>\($0)</sent>" } ?? "")
-          <status>\(status)</status><msgType>\(type)</msgType><scope>Public</scope>
-          \(replaces.map { "<references>office@example.com,\($0),2027-01-08T09:30:00+01:00</references>" } ?? "")
+          <status>\(status)</status><msgType>\(type)</msgType><scope>\(scope)</scope>
+          \((references ?? replaces.map(reference)).map { "<references>\($0)</references>" } ?? "")
           \(infos.joined())
         </alert>
         """.utf8)
@@ -154,6 +156,9 @@ struct MeteoAlarmTests {
         ("no time of issue", Sample.alert(sent: nil)),
         ("unknown type", Sample.alert(type: "Error")),
         ("an update of nothing", Sample.alert(type: "Update")),
+        ("a reference without a time", Sample.alert(type: "Cancel", references: "office@example.com,old,yesterday")),
+        ("one good reference and a bad one", Sample.alert(type: "Update", references: Sample.reference("old") + " office@example.com,older")),
+        ("not for the public", Sample.alert(scope: "Restricted")),
         ("no languages", Sample.alert(infos: [])),
         ("unknown level", Sample.alert(infos: [Sample.info("en", "E", level: "5; violet; Extreme")])),
         ("level and word differ", Sample.alert(infos: [Sample.info("en", "E", level: "2; red; Extreme")])),
@@ -186,12 +191,39 @@ struct MeteoAlarmTests {
         // The update of `old` is there, but not its file: `old` stays.
         let old = [Sample.url("old"): try MeteoAlarm.message(in: Sample.alert("old"), for: .west)]
         let server = Server([MeteoAlarm.feed: .success(Sample.feed([Sample.entry("new")])), Sample.url("new"): .failure(URLError(.timedOut))])
-        let reading = try await server.source.read(.west, kept: old)
+        let reading = try await server.source.read(.west, kept: old, now: date("2027-01-10T18:00:00+01:00"))
         #expect(reading.missed == 1 && reading.messages == old)
 
         await server.set(Sample.url("new"), .success(Sample.alert("new", type: "Update", sent: "2027-01-09T12:00:00+01:00", replaces: "old")))
         let next = try await server.source.read(.west, kept: reading.messages)
         #expect(next.missed == 0 && next.messages.values.map(\.id) == ["new"])
+    }
+
+    /// One file missed for weeks: what is over, or was replaced, doesn't pile up,
+    /// and a cancelled warning never comes back.
+    @Test func whileAFileIsMissedOnlyWarningsThatHoldAreKept() async throws {
+        let now = date("2027-01-10T18:00:00+01:00")
+        func message(_ data: Data) throws -> MeteoAlarmMessage { try MeteoAlarm.message(in: data, for: .west) }
+        let over = Sample.info("en", "E", onset: "2027-01-09T10:00:00+01:00", expires: "2027-01-09T20:00:00+01:00")
+        var kept = [
+            Sample.url("a"): try message(Sample.alert("a")),
+            Sample.url("cancel-a"): try message(Sample.alert("cancel-a", type: "Cancel", replaces: "a", infos: [])),
+            Sample.url("over"): try message(Sample.alert("over", infos: [over])),
+            Sample.url("b"): try message(Sample.alert("b")),
+            Sample.url("holds"): try message(Sample.alert("holds")),
+        ]
+        let green = Sample.info("en", "E", level: "1; green; Minor")
+        let server = Server([
+            MeteoAlarm.feed: .success(Sample.feed([Sample.entry("green-b"), Sample.entry("missed")])),
+            Sample.url("green-b"): .success(Sample.alert("green-b", type: "Update", replaces: "b", infos: [green])),
+            Sample.url("missed"): .failure(URLError(.timedOut)),
+        ])
+        let reading = try await server.source.read(.west, kept: kept, now: now)
+        #expect(Set(reading.messages.values.map(\.id)) == ["green-b", "holds"])
+        #expect(MeteoAlarm.warnings(in: reading.messages.values).map(\.id) == ["holds 0"])
+
+        for number in 0..<200 { kept[Sample.url("\(number)")] = try message(Sample.alert("\(number)")) }
+        #expect(try await server.source.read(.west, kept: kept, now: now).messages.count == MeteoAlarm.mostFiles + 1)
     }
 
     // MARK: Updates and cancellations

@@ -49,9 +49,9 @@ public struct MeteoAlarm: Sendable {
     public init(fetch: @escaping @Sendable (URL, Int) async throws -> Data) { self.fetch = fetch }
 
     /// The area's messages now. A file in `kept` isn't fetched again. While some
-    /// can't be had, the kept ones stay: one of the missing may be the update of
-    /// a warning the feed no longer names.
-    public func read(_ area: WarningArea, kept: [URL: MeteoAlarmMessage] = [:]) async throws -> MeteoAlarmReading {
+    /// can't be had, the kept warnings that still hold stay: one of the missing
+    /// may be the update of a warning the feed no longer names.
+    public func read(_ area: WarningArea, kept: [URL: MeteoAlarmMessage] = [:], now: Date = Date()) async throws -> MeteoAlarmReading {
         let (links, bad) = try Self.links(in: await fetch(Self.feed, Self.feedLimit), for: area)
         var reading = MeteoAlarmReading(messages: [:], dropped: bad + max(links.count - Self.mostFiles, 0))
         for link in links.prefix(Self.mostFiles) {
@@ -72,12 +72,27 @@ public struct MeteoAlarm: Sendable {
                 reading.missed += 1
             }
         }
-        if reading.missed > 0 { reading.messages.merge(kept) { new, _ in new } }
+        if reading.missed > 0 { reading.messages.merge(Self.holding(kept, beside: reading.messages, now: now)) { new, _ in new } }
         return reading
+    }
+
+    /// Of the kept messages the feed no longer names, those with a warning that
+    /// holds. One already replaced goes for good, so what replaced it needn't be
+    /// remembered; and never more than a reading takes, the latest first.
+    private static func holding(_ kept: [URL: MeteoAlarmMessage], beside listed: [URL: MeteoAlarmMessage], now: Date) -> [URL: MeteoAlarmMessage] {
+        let holding = Set(unreplaced(Array(listed.values) + kept.values).map(\.id))
+        let left = kept.filter { url, message in
+            listed[url] == nil && holding.contains(message.id) && message.warnings.contains { now < $0.end }
+        }
+        return Dictionary(uniqueKeysWithValues: left.sorted { ($0.value.sent, $0.value.id) > ($1.value.sent, $1.value.id) }.prefix(mostFiles).map { ($0.key, $0.value) })
     }
 
     /// The warnings that hold: a later message about one takes its place.
     public static func warnings(in messages: some Sequence<MeteoAlarmMessage>) -> [WeatherWarning] {
+        unreplaced(messages).sorted { $0.id < $1.id }.flatMap(\.warnings)
+    }
+
+    private static func unreplaced(_ messages: some Sequence<MeteoAlarmMessage>) -> [MeteoAlarmMessage] {
         let messages = Dictionary(messages.map { ($0.id, $0) }) { $0.sent >= $1.sent ? $0 : $1 }
         var replaced: Set<String> = []
         for message in messages.values {
@@ -85,7 +100,7 @@ public struct MeteoAlarm: Sendable {
                 if let old = messages[id], old.sent <= message.sent { replaced.insert(id) }
             }
         }
-        return messages.values.filter { !replaced.contains($0.id) }.sorted { $0.id < $1.id }.flatMap(\.warnings)
+        return messages.values.filter { !replaced.contains($0.id) }
     }
 
     // MARK: The feed
@@ -124,14 +139,16 @@ public struct MeteoAlarm: Sendable {
     static func message(in data: Data, for area: WarningArea) throws -> MeteoAlarmMessage {
         let alert = try MarkupNode.parse(data)
         guard alert.name == "alert", alert.namespace == "urn:oasis:names:tc:emergency:cap:1.2",
-              alert.value("status") == "Actual", let type = alert.value("msgType"), ["Alert", "Update", "Cancel"].contains(type),
+              alert.value("status") == "Actual", alert.value("scope") == "Public", let type = alert.value("msgType"), ["Alert", "Update", "Cancel"].contains(type),
               let id = alert.value("identifier"), let sent = date(alert.value("sent"))
         else { throw MeteoAlarmError.malformed }
-        // "sender,identifier,sent", several with spaces between.
+        // "sender,identifier,sent", several with spaces between. A list only half
+        // understood may leave a warning that was replaced: refused whole.
         let references = type == "Alert" ? "" : alert.value("references") ?? ""
-        let replaces: [String] = references.split(whereSeparator: \.isWhitespace).compactMap {
-            let parts = $0.split(separator: ",")
-            return parts.count == 3 ? String(parts[1]) : nil
+        let replaces: [String] = try references.split(whereSeparator: \.isWhitespace).map {
+            let parts = $0.split(separator: ",", omittingEmptySubsequences: false)
+            guard parts.count == 3, !parts[1].isEmpty, date(String(parts[2])) != nil else { throw MeteoAlarmError.malformed }
+            return String(parts[1])
         }
         // A cancellation or an update of nothing in particular isn't understood.
         guard type == "Alert" || !replaces.isEmpty else { throw MeteoAlarmError.malformed }

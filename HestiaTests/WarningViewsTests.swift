@@ -16,7 +16,7 @@ struct WarningViewsTests {
         return calendar.date(byAdding: .minute, value: (day * 24 + hour) * 60 + minute, to: calendar.startOfDay(for: now))!
     }
 
-    nonisolated static let states = ["dayline", "dayline-one", "dayline-day", "columns", "columns-many", "columns-part", "sheet", "sheet-long", "no-weather", "home", "home-crowded"]
+    nonisolated static let states = ["dayline", "dayline-one", "dayline-day", "columns", "columns-many", "columns-part", "columns-later", "sheet", "sheet-long", "no-weather", "home", "home-crowded"]
     nonisolated static let names = Theme.allCases.flatMap { theme in states.map { "\(theme.rawValue)-warnings-\($0)" } }
 
     /// A worst case for every place: many at once, long names and long texts.
@@ -32,7 +32,7 @@ struct WarningViewsTests {
     private static func screen(_ theme: Theme, _ state: String) -> AnyView {
         let isMany = ["dayline", "columns-many", "columns-part", "sheet-long"].contains(state)
         let samples = SampleWarnings.warnings(now: now)
-        let warnings = (isMany ? many : state == "dayline-one" ? [samples[0]] : samples).upcoming(at: now)
+        let warnings = (isMany ? many : state == "dayline-one" ? [samples[0]] : state == "columns-later" ? [samples[1]] : samples).upcoming(at: now)
         let report = SampleWeather.report(now: now, hours: 150)
         if state.hasPrefix("home") {
             let tiles = MemberSample.tiles(state == "home" ? 4 : 8)
@@ -140,6 +140,23 @@ struct WarningViewsTests {
             .init(hours: DateInterval(start: Self.at(20), end: Self.at(30)), level: .orange),
             .init(hours: DateInterval(start: Self.at(30), end: Self.at(35)), level: .yellow),
         ])
+    }
+
+    /// Late in the evening Home already shows tomorrow's: Columns, open at today,
+    /// must say it too, and count those on days it has no column for.
+    @Test func columnsStripSaysAWarningOfAnotherDay() throws {
+        func strip(_ warnings: [WeatherWarning], _ day: Int = 0) -> WarningDays.Strip? {
+            WarningDays.Strip(warnings.upcoming(at: Self.now), on: Self.at(0, day), now: Self.now, calendar: .current)
+        }
+        let night = SampleWarnings.warning("night", .red, .rain, Self.at(1, 1), Self.at(12, 1), issued: Self.at(0))
+        let evening = SampleWarnings.warning("evening", .yellow, .wind, Self.at(17), Self.at(23), issued: Self.at(0))
+        #expect(strip([]) == nil)
+        let other = try #require(strip([night]))
+        #expect(other.warning == night && other.others.isEmpty && other.when == WarningText.when(night, now: Self.now, calendar: .current))
+        let today = try #require(strip([night, evening]))
+        #expect(today.warning == evening && today.others == [night])
+        #expect(today.when == WarningText.hours(evening, on: Self.at(0), now: Self.now, calendar: .current))
+        #expect(strip([night, evening], 1)?.warning == night && strip([night, evening], 9)?.warning == night)
     }
 
     // MARK: Words

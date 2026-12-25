@@ -39,7 +39,8 @@ a few KB, each with a CAP 1.2 file of about 5 KB.
 - **It fails closed**. Only HTTPS, only that host and that path for files, no
   redirects, no document type in the XML, at most 1 MB of feed, 128 KB a file and
   60 files. An entry with an unknown level or kind, times that are missing or
-  reversed, or nothing to say is dropped and the others stay.
+  reversed, a list of replaced messages that can't be read whole, or nothing to say
+  is dropped and the others stay.
 - **Later messages replace earlier ones** through CAP's `references`, whether an
   update, a cancellation or one back to green. A warning that is over is left out
   by the clock, not by the next reading.

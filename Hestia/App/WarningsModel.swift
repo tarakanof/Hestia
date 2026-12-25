@@ -90,11 +90,7 @@ final class WarningsModel: ObservableObject {
         do {
             let reading = try await read(area, messages)
             guard mine == generation else { return }
-            // Kept ones pile up while a file can't be had: let go of old ones that
-            // say nothing any more.
-            messages = reading.messages.filter { _, message in
-                message.sent > started.addingTimeInterval(-14 * 86400) || message.warnings.contains { $0.end > started }
-            }
+            messages = reading.messages
             select()
             failures = reading.missed > 0 ? failures + 1 : 0
             if reading.missed == 0 { readAt = started }

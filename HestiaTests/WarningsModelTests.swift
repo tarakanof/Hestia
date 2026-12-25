@@ -131,19 +131,6 @@ struct WarningsModelTests {
         #expect(model.problem == .incomplete && model.readAt == harness.now)
     }
 
-    @Test func oldMessagesThatSayNothingAnyMoreAreLetGo() async {
-        let harness = Harness()
-        let old = harness.now.addingTimeInterval(-15 * 86400)
-        func message(_ id: String, until end: Date) -> (URL, MeteoAlarmMessage) {
-            let warning = SampleWarnings.warning(id, .yellow, .wind, old, end, issued: old)
-            return (URL(string: "https://example.com/\(id)")!, MeteoAlarmMessage(id: id, sent: old, warnings: [warning]))
-        }
-        let messages = Dictionary(uniqueKeysWithValues: [message("over", until: old + 3600), message("long", until: harness.now + 3600)])
-        await harness.feed.set(.success(MeteoAlarmReading(messages: messages)))
-        await harness.model().tick()
-        #expect(harness.cache.kept?.messages.values.map(\.id) == ["long"])
-    }
-
     @Test func theLevelsAreChosenWithoutReadingAgain() async {
         let harness = Harness()
         await harness.feed.set(.success(harness.reading([.yellow, .orange])))

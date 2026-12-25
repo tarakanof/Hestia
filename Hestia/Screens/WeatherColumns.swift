@@ -70,7 +70,7 @@ struct WeatherColumns: View {
                     }
                     WeatherOpenDay(
                         timeline: timeline, day: open, calendar: calendar,
-                        warnings: warnings.on(open.date, now: timeline.now, calendar: calendar), openWarnings: openWarnings,
+                        strip: WarningDays.Strip(warnings, on: open.date, now: timeline.now, calendar: calendar), openWarnings: openWarnings,
                         choice: choice, width: layout.wide
                     )
                         .frame(width: layout.wide, height: page.size.height)
@@ -307,8 +307,8 @@ private struct WeatherOpenDay: View {
     let timeline: WeatherTimeline
     let day: WeatherTimeline.Day
     let calendar: Calendar
-    /// The day's own, the worst first.
-    let warnings: [WeatherWarning]
+    /// Its warning, or another day's when it has none.
+    let strip: WarningDays.Strip?
     let openWarnings: () -> Void
     @ObservedObject var choice: WeatherColumnsChoice
     let width: CGFloat
@@ -317,10 +317,9 @@ private struct WeatherOpenDay: View {
         let parts = timeline.parts(of: day, calendar: calendar)
         VStack(spacing: 0) {
             sky
-            if let worst = warnings.first {
+            if let strip {
                 WarningStrip(
-                    warning: worst, others: Array(warnings.dropFirst()),
-                    when: WarningText.hours(worst, on: day.date, now: timeline.now, calendar: calendar), open: openWarnings
+                    warning: strip.warning, others: strip.others, when: strip.when, open: openWarnings
                 )
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)

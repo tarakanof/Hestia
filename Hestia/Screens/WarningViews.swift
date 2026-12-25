@@ -294,7 +294,8 @@ enum WarningText {
         let who = String(localized: "\(text.sender), issued \(issued).", bundle: .app, locale: .app)
         // In Russian the words above are the service's, in Serbian.
         let whose = isRussian && text.isSerbian ? String(localized: "In Serbian, as issued.", bundle: .app, locale: .app) : nil
-        return [text.headline.map { "“\($0)”." }, who, whose].compactMap { $0 }.joined(separator: " ")
+        let quotes = isRussian ? ("«", "»") : ("“", "”")
+        return [text.headline.map { "\(quotes.0)\($0)\(quotes.1)." }, who, whose].compactMap { $0 }.joined(separator: " ")
     }
 
     /// What MeteoAlarm's terms ask for: the source, the address and the disclaimer.
@@ -332,6 +333,25 @@ enum WarningDays {
     struct Band: Equatable {
         let hours: DateInterval
         let level: WeatherWarning.Level
+    }
+
+    /// What Columns' strip says: the open day's worst warning and its hours of that
+    /// day, or else the worst there is with its day. The others are all counted,
+    /// so none is left out for being on another day, or on one without a column.
+    struct Strip: Equatable {
+        let warning: WeatherWarning
+        let others: [WeatherWarning]
+        let when: String
+
+        init?(_ warnings: [WeatherWarning], on day: Date, now: Date, calendar: Calendar) {
+            let ofDay = warnings.on(day, now: now, calendar: calendar).first
+            guard let shown = ofDay ?? warnings.first else { return nil }
+            warning = shown
+            others = warnings.filter { $0.id != shown.id }
+            when = ofDay == nil
+                ? WarningText.when(shown, now: now, calendar: calendar)
+                : WarningText.hours(shown, on: day, now: now, calendar: calendar)
+        }
     }
 
     /// By the day's index, the worst level it has.
