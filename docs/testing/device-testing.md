@@ -117,6 +117,9 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   `weather` mean the drag is not smooth. Paper and Dial draw their own sky
   (#147): check the same lines in each theme.
   `grep -E "weather|stall|frames late|header drew" .device/logs/wall.log`.
+- Columns (#148): choosing it logs `weather screen columns`; a day tapped logs
+  `weather day 0` to `5`, a part `weather part open` or `closed`. A day opened
+  for the second time should draw no pictures. The same `grep` shows them.
 
 - Windsock and Moon (#149): `windsock drew in` is logged when the wind changes,
   off the main thread, never while the sock moves or for a wind it has. The

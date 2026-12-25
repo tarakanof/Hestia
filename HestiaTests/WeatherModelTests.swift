@@ -170,6 +170,54 @@ struct WeatherModelTests {
         #expect(sky(model, harness) == .dry)
     }
 
+    // MARK: The weather screen's form (#148)
+
+    private static func stored(_ json: String?, _ check: (DefaultsWeatherSettings) throws -> Void) throws {
+        let scratch = "hestia.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: scratch))
+        defer { defaults.removePersistentDomain(forName: scratch) }
+        if let json { defaults.set(Data(json.utf8), forKey: DefaultsWeatherSettings.key) }
+        try check(DefaultsWeatherSettings(defaults: defaults))
+    }
+
+    /// As the build before Columns saved them.
+    @Test func settingsFromBeforeColumnsKeepTheirSourceEntityAndCity() throws {
+        let old = #"{"choice":"homeAssistant","entity":"weather.home","city":{"name":"Belgrade","location":{"latitude":44.8,"longitude":20.46}}}"#
+        try Self.stored(old) { store in
+            var settings = store.load()
+            #expect(settings.choice == .homeAssistant && settings.entity == "weather.home")
+            #expect(settings.city?.name == "Belgrade" && settings.city?.location == WeatherLocation(latitude: 44.8, longitude: 20.46))
+            #expect(settings.screen == .dayLine)
+            settings.screen = .columns
+            store.save(settings)
+            #expect(store.load() == settings)
+        }
+        // Without the optional ones, as most panels have it.
+        try Self.stored(#"{"choice":"apple"}"#) { #expect($0.load() == WeatherSettings(choice: .apple)) }
+        try Self.stored(nil) { #expect($0.load() == WeatherSettings()) }
+    }
+
+    /// A screen or a source of a later build costs only itself.
+    @Test func anUnknownValueFallsBackAloneToItsDefault() throws {
+        try Self.stored(#"{"choice":"apple","entity":"weather.home","screen":"livingSky"}"#) {
+            #expect($0.load() == WeatherSettings(choice: .apple, entity: "weather.home", screen: .dayLine))
+        }
+        try Self.stored(#"{"choice":"smoke","entity":5,"city":{"name":"Nowhere"},"screen":"columns"}"#) {
+            #expect($0.load() == WeatherSettings(screen: .columns))
+        }
+    }
+
+    @Test func anotherScreenIsKeptAndFetchesNothing() async {
+        let harness = Harness()
+        let model = harness.model()
+        await model.tick()
+        let (calls, report) = (harness.apple.calls, model.report)
+        model.show(as: .columns)
+        #expect(model.settings.screen == .columns)
+        #expect(harness.model().settings.screen == .columns)
+        #expect(harness.apple.calls == calls && model.report == report && !model.isLoading)
+    }
+
     @Test func listsProblemsInTheOrderTheSourcesWereTried() async {
         let harness = Harness(signedIn: true)
         harness.homeAssistant.error = URLError(.timedOut)

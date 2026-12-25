@@ -140,6 +140,8 @@ struct HeaderScenery: View {
     var moonInset: CGFloat = 0
     /// Paper's and Dial's weather screens have their own drawing (#147).
     var theme = Theme.frame
+    /// It runs out into the look's card instead of its page (#148).
+    var isOnCard = false
     var store = HeaderArtStore.shared
     /// What the log calls it.
     var name = "header"
@@ -177,7 +179,7 @@ struct HeaderScenery: View {
         theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
     }
 
-    private var page: Color { WeatherLook(theme).page }
+    private var page: Color { isOnCard ? WeatherLook(theme).card : WeatherLook(theme).page }
 
     /// Frame's sky has colours of its own; the others draw on their page.
     private var sky: [Gradient.Stop] {
@@ -219,10 +221,11 @@ struct HeaderScenery: View {
             GeometryReader { sky in
                 ZStack(alignment: .topLeading) {
                     if let shown = isSnapshot ? scene : drawn { pictures(shown, width: sky.size.width) }
-                    // Paper's lines and clouds stay faint behind the words.
-                    if theme == .paper {
+                    // Paper's lines and clouds stay faint behind the words, and so
+                    // does Dial's downpour where the words stand close to its light.
+                    if theme == .paper || (theme == .dial && isOnCard) {
                         LinearGradient(
-                            stops: [.init(color: page.opacity(0.72), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
+                            stops: [.init(color: page.opacity(theme == .paper ? 0.72 : 0.4), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
                             startPoint: .leading, endPoint: .trailing
                         )
                     }

@@ -23,12 +23,13 @@ extension View {
 
     /// Lets a tap on the Moon, and on what is marked `windSign`, say what it
     /// is. For the page whose top the scenery fills: the words lie over
-    /// everything in it.
+    /// everything in it. `isWindBelow`: the wind's words go under its figure,
+    /// where the line it ends has no room beside it.
     func skySigns(
         moon: HeaderScene.Moon?, wind: WeatherWind?, height: CGFloat, moonInset: CGFloat, look: WeatherLook,
-        isOn: Bool = true
+        isWindBelow: Bool = false, isOn: Bool = true
     ) -> some View {
-        modifier(SkySigns(moon: moon, wind: wind, height: height, moonInset: moonInset, look: look, isOn: isOn))
+        modifier(SkySigns(moon: moon, wind: wind, height: height, moonInset: moonInset, look: look, isWindBelow: isWindBelow, isOn: isOn))
     }
 }
 
@@ -38,6 +39,7 @@ private struct SkySigns: ViewModifier {
     let height: CGFloat
     let moonInset: CGFloat
     let look: WeatherLook
+    let isWindBelow: Bool
     let isOn: Bool
     @State private var open: SkySign?
 
@@ -78,9 +80,12 @@ private struct SkySigns: ViewModifier {
             words(lines)
                 // Beside the sign, inside the sky: the Moon is on the right.
                 .alignmentGuide(.leading) { size in
-                    sign == .moon ? size.width + 6 - area.minX : -(area.maxX + 6)
+                    if sign == .moon { return size.width + 6 - area.minX }
+                    return isWindBelow ? size.width - area.maxX : -(area.maxX + 6)
                 }
-                .alignmentGuide(.top) { size in -max(area.midY - size.height / 2, 8) }
+                .alignmentGuide(.top) { size in
+                    sign == .wind && isWindBelow ? -(area.maxY + 6) : -max(area.midY - size.height / 2, 8)
+                }
                 .onTapGesture { open = nil }
                 .transition(.opacity)
                 .zIndex(1)

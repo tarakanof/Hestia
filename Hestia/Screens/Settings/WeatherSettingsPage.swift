@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// Settings › Weather: where it comes from, the Home Assistant entity, and the
+/// Settings › Weather: the form of its screen, where it comes from, the Home Assistant entity, and the
 /// city Apple Weather looks at.
 struct WeatherSettingsPage: View {
     @ObservedObject private var weather: WeatherModel
@@ -17,24 +17,33 @@ struct WeatherSettingsPage: View {
     }
 
     var body: some View {
-        SettingsForm(steps: 2) { step in
+        SettingsForm(steps: 3) { step in
             Section {
-                Picker("Source", selection: choice) {
-                    Text("Automatic").tag(WeatherSourceChoice.automatic)
-                    Text("Apple Weather").tag(WeatherSourceChoice.apple)
-                    Text("Home Assistant").tag(WeatherSourceChoice.homeAssistant)
+                Picker("Weather screen", selection: Binding { weather.settings.screen } set: { weather.show(as: $0) }) {
+                    ForEach(WeatherScreenStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                if weather.settings.choice != .apple, !entities.isEmpty {
-                    EntityPicker(
-                        title: "Weather entity", none: "First found", selection: entity,
-                        catalog: .loaded(entities.map { .init(id: $0.id, name: $0.name ?? $0.id) })
-                    )
-                }
-                status
             } footer: {
-                Text("Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather.")
+                Text("What opens when you tap the weather on Home.")
             }
-            if step > 1, weather.settings.choice != .homeAssistant {
+            if step > 1 {
+                Section {
+                    Picker("Source", selection: choice) {
+                        Text("Automatic").tag(WeatherSourceChoice.automatic)
+                        Text("Apple Weather").tag(WeatherSourceChoice.apple)
+                        Text("Home Assistant").tag(WeatherSourceChoice.homeAssistant)
+                    }
+                    if weather.settings.choice != .apple, !entities.isEmpty {
+                        EntityPicker(
+                            title: "Weather entity", none: "First found", selection: entity,
+                            catalog: .loaded(entities.map { .init(id: $0.id, name: $0.name ?? $0.id) })
+                        )
+                    }
+                    status
+                } footer: {
+                    Text("Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather.")
+                }
+            }
+            if step > 2, weather.settings.choice != .homeAssistant {
                 Section {
                     city
                 } header: {

@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ from %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ с %2$@"
+          }
+        }
+      }
+    },
+    "%@ until %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ до %2$@"
+          }
+        }
+      }
+    },
+    "%@, feels like %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, ощущается как %2$@"
+          }
+        }
+      }
+    },
     "%@: lesson %lld can't start before lesson %lld ends." : {
       "localizations" : {
         "ru" : {
@@ -370,6 +400,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Адрес"
+          }
+        }
+      }
+    },
+    "Afternoon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "День"
           }
         }
       }
@@ -879,6 +919,16 @@
         }
       }
     },
+    "Columns" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Колонки"
+          }
+        }
+      }
+    },
     "Coming soon: Agenda, Week and Month." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1132,6 +1182,16 @@
         }
       }
     },
+    "Day line" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Линия дня"
+          }
+        }
+      }
+    },
     "Default dashboard" : {
       "localizations" : {
         "ru" : {
@@ -1261,6 +1321,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Введите PIN-код настроек"
+          }
+        }
+      }
+    },
+    "Evening" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вечер"
           }
         }
       }
@@ -1561,6 +1631,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Порывы ветра"
+          }
+        }
+      }
+    },
+    "Gusts %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порывы %@"
           }
         }
       }
@@ -2301,6 +2381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ещё сообщений: %lld"
+          }
+        }
+      }
+    },
+    "Morning" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Утро"
           }
         }
       }
@@ -4681,6 +4771,32 @@
         }
       }
     },
+    "Weather screen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экран погоды"
+          }
+        }
+      }
+    },
+    "weather.night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Night"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ночь"
+          }
+        }
+      }
+    },
     "weather.none" : {
       "localizations" : {
         "en" : {
@@ -4733,6 +4849,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неделя %lld · Эта неделя"
+          }
+        }
+      }
+    },
+    "What opens when you tap the weather on Home." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывается касанием погоды на главном экране."
           }
         }
       }

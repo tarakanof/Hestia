@@ -166,7 +166,7 @@ extension WeatherNote {
     }
 
     /// What to wear and take, as a plain list; nil when there is nothing to say.
-    private var takeLine: String? {
+    var takeLine: String? {
         var things: [String] = []
         switch wear {
         case .warmCoat: things.append(String(localized: "warm coat", bundle: .app, locale: .app))
