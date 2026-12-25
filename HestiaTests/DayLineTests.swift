@@ -171,7 +171,10 @@ struct DayLineTests {
         await prepare([.sun(.day)])
         #expect(store.drawn == 3)
         for step in 2..<30 { await prepare([.stars, .moon(step: step)]) }
-        #expect(store.count <= 6)
+        #expect(store.count == 4)
+        let drawn = store.drawn
+        await prepare([.sun(.day)])
+        #expect(store.drawn == drawn)
     }
 
     // MARK: Data and words

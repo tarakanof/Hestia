@@ -72,6 +72,48 @@ struct SkySignTests {
         #expect(abs(mean(with, -13..<13) - mean(without, -13..<13)) > 0.02)
     }
 
+    /// A finger goes on while the Moon's first picture is drawn: it then stands
+    /// where the finger is, not where it was.
+    @Test func theMoonDoesNotStayBehindTheFinger() async throws {
+        let size = CGSize(width: 600, height: 192)
+        var night = Self.scene(.clear, from: nil)
+        night.light = .night
+        var (low, high) = (night, night)
+        low.moon = Self.moon(across: 0, height: 0.02, elongation: 180)
+        high.moon = Self.moon(across: 1, height: 0.7, elongation: 180)
+        let store = HeaderArtStore()
+        func view(_ scene: HeaderScene) -> some View {
+            HeaderScenery(scene: scene, height: size.height, showsCity: false, moonInset: 100, store: store, settle: 0.4)
+                .frame(width: size.width, height: size.height).ignoresSafeArea()
+        }
+        let windowScene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: windowScene)
+        window.frame = CGRect(origin: .zero, size: size)
+        let host = UIHostingController(rootView: view(night))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        host.rootView = view(low)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        host.rootView = view(high)
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        func light(_ scene: HeaderScene) throws -> Double {
+            let place = HeaderScenery.moonPlace(try #require(scene.moon), width: size.width, height: size.height, inset: 100)
+            let area = CGRect(x: place.x.rounded() - 5, y: place.y.rounded() - 5, width: 10, height: 10)
+            let shades = try HeaderSceneryTests.luminances(#require(picture.cgImage), in: area)
+            return shades.reduce(0, +) / Double(shades.count)
+        }
+        #expect(try light(high) > 0.4)
+        #expect(try light(low) < 0.2)
+    }
+
     /// It goes across the sky with one picture; the phase changes it by the
     /// half day.
     @Test func aNightNeedsOneMoon() {

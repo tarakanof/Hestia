@@ -38,6 +38,9 @@ final class HeaderArtStore {
     /// The last scenes' parts: two for the fade from one to the other; older
     /// ones are let go (the wall iPad has 2 GB).
     private var recent: [Set<Key>] = []
+    /// The last Moons, apart: one that comes up or a new phase is a small
+    /// picture over the same sky, and pushes no sky out (#149).
+    private var moons: [Key] = []
     private let keeps: Int
     /// How many pictures were drawn so far: a scene that stays draws none.
     private(set) var drawn = 0
@@ -72,13 +75,13 @@ final class HeaderArtStore {
     }
 
     private func keep(_ keys: Set<Key>) {
-        if recent.last != keys {
-            // Skies that differ by the small Moon alone share the big pictures
-            // and count as one, or a night would push out the day (#149).
-            recent = (recent.filter { $0 != keys } + [keys]).suffix(2 * max(keeps, 2))
-            while Set(recent.map { $0.filter { !$0.part.isMoon } }).count > max(keeps, 2) { recent.removeFirst() }
+        let count = max(keeps, 2)
+        let sky = keys.filter { !$0.part.isMoon }
+        if recent.last != sky { recent = recent.filter { $0 != sky }.suffix(count - 1) + [sky] }
+        if let moon = keys.first(where: \.part.isMoon), moons.last != moon {
+            moons = moons.filter { $0 != moon }.suffix(count - 1) + [moon]
         }
-        let wanted = recent.reduce(into: Set<Key>()) { $0.formUnion($1) }
+        let wanted = recent.reduce(into: Set(moons)) { $0.formUnion($1) }
         tiles = tiles.filter { wanted.contains($0.key) }
     }
 }
@@ -126,6 +129,8 @@ struct HeaderScenery: View {
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The scene whose pictures are drawn; the sky's colours don't wait.
     @State private var drawn: HeaderScene?
+    /// The scene of now, for a drawing that ends after it has moved on.
+    @State private var latest: HeaderScene?
     let scene: HeaderScene
     let height: CGFloat
     /// The weather screen has the sky alone (#146).
@@ -235,9 +240,12 @@ struct HeaderScenery: View {
             guard !isSnapshot, await store.prepare(
                 parts(of: scene), height: height, scale: scale, settle: drawn == nil ? 0 : settle
             ) else { return }
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = scene }
+            // The same pictures, but where the Moon and the wind are by now.
+            let now = latest.flatMap { parts(of: $0) == parts(of: scene) ? $0 : nil } ?? scene
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = now }
         }
         .onChange(of: scene) { new in
+            latest = new
             // The sun's and the Moon's place and the wind need no new picture.
             guard let old = drawn, parts(of: old) == parts(of: new) else { return }
             withAnimation(old.blowsLeft == new.blowsLeft || reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = new }

@@ -64,6 +64,10 @@ struct WeatherTimelineTests {
         // Now has no gust of its own: the forecast's, in the wind of now.
         let now = try #require(line.reading(at: Self.now))
         #expect(now.air?.gust == now.wind && now.air?.speed == 5 && now.air?.direction == 90)
+        // The forecast's gust is weaker than the wind measured now.
+        weather.now.wind = WeatherWind(speed: 30, gust: nil, direction: 90)
+        let strong = try #require(Self.timeline(weather).reading(at: Self.now))
+        #expect(strong.wind == 30 && strong.air?.gust == 30 && strong.air?.speed == 30)
     }
 
     @Test func betweenTwoHoursItLiesBetweenThem() throws {

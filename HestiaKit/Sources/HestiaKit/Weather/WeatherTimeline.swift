@@ -225,7 +225,10 @@ public struct WeatherTimeline: Equatable, Sendable {
         }
         if isNow, !isStale || hour == nil {
             let current = report.now
-            let measured = windIsGusts ? current.wind?.gust : current.wind?.speed
+            // The forecast's gust can't be weaker than the wind that blows.
+            let measured = windIsGusts
+                ? current.wind?.gust ?? current.wind?.speed.flatMap { speed in wind.map { max($0, speed) } }
+                : current.wind?.speed
             var rain = hour.flatMap(Self.rain)
             // The sky now has the last word on whether anything falls.
             if let kind = current.condition.precipitation, rain == nil || rain == .dry {
