@@ -141,8 +141,35 @@ extension WeatherTimeline {
                 forecast: forecast(begins: begins, window: window, isUnderway: isUnderway, part: part)
             )
         }
-        let cover = parts.compactMap(\.forecast?.known.duration).reduce(0, +)
+        // Hour by hour: `known` reaches over the ones missing between.
+        let cover = parts.reduce(0) { $0 + Self.cover(of: $1.window, by: entries) }
         return cover > 0 && (day.index == 0 || cover >= Self.leastCover) ? parts : []
+    }
+
+    /// How much of `window` the entries speak for.
+    private static func cover(of window: DateInterval, by entries: [Entry]) -> TimeInterval {
+        entries.reduce(0) { $0 + max(min($1.end, window.end).timeIntervalSince(max($1.hour.date, window.start)), 0) }
+    }
+
+    /// A day told by its hours alone. Nil unless they are all there: the high
+    /// of some of them isn't the day's.
+    static func outline(of date: Date, from start: Date, to end: Date, entries: [Entry]) -> DayForecast? {
+        let known = entries.filter { $0.end > start && $0.hour.date < end }
+        guard let first = known.first else { return nil }
+        // Today a source may begin with the next hour.
+        let begins = start == date ? start : min(max(first.hour.date, start), start.addingTimeInterval(3600))
+        guard begins < end, cover(of: DateInterval(start: begins, end: end), by: known) >= end.timeIntervalSince(begins) else { return nil }
+        let hours = known.map(\.hour)
+        let amounts = known.compactMap { entry in
+            entry.hour.precipitationAmount.map {
+                $0 * min(entry.end, end).timeIntervalSince(max(entry.hour.date, start)) / entry.end.timeIntervalSince(entry.hour.date)
+            }
+        }
+        let temperatures = hours.map(\.temperature)
+        return DayForecast(
+            date: date, high: temperatures.max() ?? first.hour.temperature, low: temperatures.min(), condition: sky(of: hours),
+            precipitationAmount: amounts.count == hours.count ? amounts.reduce(0, +) : nil
+        )
     }
 
     private func forecast(begins: Date, window: DateInterval, isUnderway: Bool, part: DayPart) -> WeatherPeriod.Forecast? {
@@ -160,9 +187,12 @@ extension WeatherTimeline {
         }
         guard let first = pieces.first, let last = pieces.last else { return nil }
         let reading = isUnderway && !isStale ? report.now : nil
-        // As in the note: what falls now counts, whatever the hour says.
+        // As in the note: what falls now counts, whatever the hour says. Its
+        // figures were for other weather.
         if let reading, let kind = reading.condition.precipitation, first.span.start <= now, first.hour.expected != kind {
             pieces[0].hour.condition = reading.condition
+            pieces[0].hour.precipitationChance = nil
+            pieces[0].hour.precipitationAmount = nil
         }
         let hours = pieces.map(\.hour)
         let temperatures = hours.map(\.temperature)

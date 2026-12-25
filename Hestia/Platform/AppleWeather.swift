@@ -17,7 +17,9 @@ struct AppleWeather: HestiaWeatherSource {
     static func hours(from now: Date, calendar: Calendar = .autoupdatingCurrent) -> DateInterval {
         let start = calendar.dateInterval(of: .hour, for: now)?.start ?? now
         let end = calendar.date(byAdding: .day, value: 6, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(6 * 86400)
-        return DateInterval(start: start, end: end.addingTimeInterval(6 * 3600))
+        // By the wall clock: that night may have five hours, or seven.
+        let morning = calendar.date(bySettingHour: 6, minute: 0, second: 0, of: end) ?? end.addingTimeInterval(6 * 3600)
+        return DateInterval(start: start, end: morning)
     }
 
     func report() async throws -> WeatherReport {

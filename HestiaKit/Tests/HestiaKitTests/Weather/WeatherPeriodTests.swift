@@ -155,11 +155,38 @@ struct WeatherPeriodTests {
         let wet = WeatherNow(temperature: 6, condition: .drizzle)
         let weather = report(now: wet, hours: forecast(from: 14, count: 24))
         let parts = periods(weather, now: at(14, 35))
-        #expect(parts[0].forecast?.falls.first?.end == at(15))
+        // The dry hour's 10% isn't the chance of what already falls.
+        #expect(parts[0].forecast?.falls == [.init(kind: .rain, start: nil, end: at(15), amount: nil, chance: nil)])
+        #expect(parts[0].forecast?.hours.first?.precipitationChance == nil)
         #expect(parts[0].forecast?.condition == .drizzle)
         #expect(parts[1].forecast?.falls.isEmpty == true)
         // An old reading isn't the weather now.
         #expect(periods(weather, now: at(15, 35))[0].forecast?.falls.isEmpty == true)
+    }
+
+    /// Four hours known with a gap between them aren't six.
+    @Test func missingHoursBetweenDoNotCount() {
+        let hours = forecast(from: 6, count: 6).filter { ![at(8), at(9)].contains($0.date) }.map { hour in
+            var hour = hour
+            hour.date += 86400
+            return hour
+        }
+        #expect(periods(report(hours: hours, days: week()), now: at(14, 35), day: 1).isEmpty)
+    }
+
+    @Test func aDayWithoutASummaryIsOutlinedByItsHours() throws {
+        let hours = forecast(from: 14, count: 40) { offset, hour in
+            hour.temperature = Double(offset % 24)
+            hour.precipitationAmount = 0.5
+        }
+        let days = WeatherTimeline(report(hours: hours), now: at(14, 35), calendar: utc).days
+        // Today's hours to come; all of tomorrow; the day after only to 06.
+        #expect(days[0].outline?.high == 23 && days[0].outline?.low == 14 && days[0].outline?.precipitationAmount == 5)
+        #expect(days[1].outline?.high == 23 && days[1].outline?.low == 0 && days[1].outline?.precipitationAmount == 12)
+        #expect(days.dropFirst(2).allSatisfy { $0.outline == nil })
+        #expect(days.allSatisfy { $0.summary == nil })
+        // The source's own summary comes first.
+        #expect(WeatherTimeline(report(hours: hours, days: week()), now: at(14, 35), calendar: utc).days[1].outline == week()[1])
     }
 
     @Test func theWorstWetSkyNamesThePart() throws {

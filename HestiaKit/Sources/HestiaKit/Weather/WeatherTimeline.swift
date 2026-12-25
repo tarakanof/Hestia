@@ -136,6 +136,9 @@ public struct WeatherTimeline: Equatable, Sendable {
         /// midnight: no source gives the hours already past.
         public var window: DateInterval
         public var summary: DayForecast?
+        /// The day in a few figures: its summary or, from a source without
+        /// one, its hours when all of them (today, all still to come) are known.
+        public var outline: DayForecast?
         /// The window's hours; empty when too few are known to draw the day,
         /// and its summary tells it.
         public var hours: [HourForecast]
@@ -206,7 +209,9 @@ public struct WeatherTimeline: Equatable, Sendable {
             let summary = report.days.first { calendar.isDate($0.date, inSameDayAs: date) }
             guard index == 0 || summary != nil || isDrawn else { return nil }
             return Day(
-                index: index, date: date, window: window, summary: summary, hours: isDrawn ? known.map(\.hour) : [],
+                index: index, date: date, window: window, summary: summary,
+                outline: summary ?? Self.outline(of: date, from: index == 0 ? thisHour : date, to: next, entries: entries),
+                hours: isDrawn ? known.map(\.hour) : [],
                 spans: isDrawn ? spans : [],
                 nights: sun.nights(in: window), turns: sun.turns(in: window)
             )

@@ -146,7 +146,7 @@ struct WeatherColumnsLayout: Equatable {
         self.gap = gap
         self.open = open
         indices = days.map(\.index)
-        scale = Scale(height: size.height, range: WeatherReport.temperatureRange(days.compactMap(\.summary)))
+        scale = Scale(height: size.height, range: WeatherReport.temperatureRange(days.compactMap(\.outline)))
     }
 
     func x(_ index: Int) -> CGFloat {
@@ -223,7 +223,7 @@ struct WeatherColumn: View, Equatable {
     /// By what it shows: a day's hours change with every minute's timeline.
     nonisolated static func == (old: WeatherColumn, new: WeatherColumn) -> Bool {
         old.look == new.look && old.day.index == new.day.index && old.day.date == new.day.date
-            && old.day.summary == new.day.summary && old.layout == new.layout && old.today == new.today
+            && old.day.outline == new.day.outline && old.layout == new.layout && old.today == new.today
             && old.calendar == new.calendar && old.locale == new.locale
     }
 
@@ -232,7 +232,7 @@ struct WeatherColumn: View, Equatable {
         Button(action: choose) {
             ZStack(alignment: .top) {
                 head
-                if let summary = day.summary { bar(summary) }
+                if let outline = day.outline { bar(outline) }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -250,8 +250,8 @@ struct WeatherColumn: View, Equatable {
                 .font(look.text(18))
                 .minimumScaleFactor(0.83)
             Text(verbatim: day.date.formatted(.appDateTime.day())).font(look.text(17, weight: .medium)).foregroundColor(look.mute)
-            if let summary = day.summary {
-                look.symbol(summary.condition, date: summary.date, size: 34).frame(height: 42).padding(.top, 8)
+            if let outline = day.outline {
+                look.symbol(outline.condition, date: outline.date, size: 34).frame(height: 42).padding(.top, 8)
             } else {
                 Text(verbatim: "—").font(look.number(25)).foregroundColor(look.mute).padding(.top, 8)
             }

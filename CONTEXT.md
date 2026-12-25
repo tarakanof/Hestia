@@ -238,6 +238,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   high of a morning or afternoon, the low of an evening or night), when rain or
   snow comes and how much, strong wind and what to wear. A tap on a part shows
   its hours. A day with fewer than six hours known shows its summary.
+  A source without daily forecasts gets its bars from the hours, for the days
+  whose hours are all known (`Day.outline`).
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
   overnight). A day's parts (`WeatherTimeline.parts`, `WeatherPeriod`) are its
   morning, afternoon, evening and the night after it; today leaves out the ones
