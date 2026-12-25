@@ -3,6 +3,21 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## The weather epic (#145) is done
+
+- Summary: every part is merged and closed. The build of 358f552 is on the wall
+  iPad and the owner has approved it. The "next action" lines about #145's parts
+  further down are done.
+- Tests run on 358f552: HestiaKit 1004, the in-app language check, app 561 of 561
+  in English; 542 of 561 in Russian, the 19 being those of #132.
+- On the wall iPad: Living sky opened and played 24 hours in Frame with no stall,
+  a look's pictures in 0.18 to 0.54 s off the main thread, 116 to 120 MB in use.
+- Risks: Paper's weather screens, fog and a real warning in force were not seen on
+  the iPad. Home Assistant gives hours for 48 h only, so later days have no graph.
+- Next action: none for the epic; pick from #166, #167 or #132.
+- Follow-ups: #166, #167, #132.
+- Docs updated: this file.
+
 ## The Belgrade Waterfront, the river and the time pointer (#174)
 
 - Summary: the owner's second feedback on Living sky. The church gave way to the
