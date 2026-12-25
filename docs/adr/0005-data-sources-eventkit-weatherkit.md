@@ -5,7 +5,10 @@ Date: 2026-12-08
 ## Status
 
 Accepted. The calendar part is superseded by ADR 0008 (calendars from Home
-Assistant).
+Assistant). Since 2026-12-25 the weather source's credit shows only in
+Settings › Weather, not on the panel's screens (the owner's choice). WeatherKit's
+terms ask for Apple's mark and legal link wherever its data shows, so put them
+back on the screens before giving Hestia to anyone else.
 
 ## Context
 

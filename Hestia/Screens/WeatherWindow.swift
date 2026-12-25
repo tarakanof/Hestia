@@ -165,7 +165,6 @@ struct WeatherWindowContent: View {
             }
             Spacer(minLength: 0)
             WeatherAgeMark(age: age, size: 13, always: true)
-            WeatherAttributionView(report: report, showsLegalLink: true)
         }
         .frame(width: 230, alignment: .topLeading)
     }

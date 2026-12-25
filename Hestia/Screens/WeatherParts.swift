@@ -339,40 +339,33 @@ struct WeatherAgeMark: View {
     }
 }
 
-/// The source's credit. Apple Weather's mark is required wherever its data
-/// shows; its legal link goes on the Weather window.
+/// The source's credit, with Apple Weather's mark and legal link. Only in
+/// Settings › Weather: the owner wants none on the panel's screens (ADR 0005).
+/// Draws nothing for a source that asks for no credit.
 struct WeatherAttributionView: View {
     let report: WeatherReport
-    var showsLegalLink = false
-    /// For a dark theme: the mark made for dark backgrounds, and a light-on-dark tint.
-    var tint = Frame.mute
-    var onDark = false
-    /// The text credit's size: smaller in Home's header (#94).
-    var size: CGFloat = 12
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showsLegal = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            if report.provider == .apple {
+        if report.provider == .apple {
+            HStack(spacing: 10) {
                 appleMark
-                if showsLegalLink, report.attribution?.legalPage != nil {
+                Spacer(minLength: 0)
+                if let url = report.attribution?.legalPage {
                     Button("Other data sources") { showsLegal = true }
-                        .font(Frame.text(13, weight: .medium))
-                        .foregroundColor(tint)
-                        .underline()
+                        .buttonStyle(.borderless)
+                        .sheet(isPresented: $showsLegal) { LegalPage(url: url) }
                 }
-            } else if let text = report.attribution?.text {
-                Text(text).font(Frame.text(size, weight: .regular)).foregroundColor(tint).lineLimit(1)
             }
-        }
-        .sheet(isPresented: $showsLegal) {
-            if let url = report.attribution?.legalPage { LegalPage(url: url) }
+        } else if let text = report.attribution?.text {
+            Text(text).foregroundColor(.secondary)
         }
     }
 
     @ViewBuilder private var appleMark: some View {
-        let fallback = Text(verbatim: "\u{F8FF} Weather").font(Frame.text(14, weight: .semibold)).foregroundColor(tint)
-        if let url = onDark ? report.attribution?.markDark : report.attribution?.markLight {
+        let fallback = Text(verbatim: "\u{F8FF} Weather").fontWeight(.semibold).foregroundColor(.secondary)
+        if let url = colorScheme == .dark ? report.attribution?.markDark : report.attribution?.markLight {
             AsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFit().frame(height: 14)

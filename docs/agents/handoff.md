@@ -3,6 +3,19 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## No weather source on the screens
+
+- Summary: Ambient, Home (all themes) and the Weather window no longer name the
+  weather's source; its credit and Apple's legal link are in Settings › Weather.
+- Files changed: `Hestia/Screens/WeatherParts.swift`, `HomeParts.swift`,
+  `WeatherWindow.swift`, `WeatherOnScreens.swift`, `Paper/PaperScreens.swift`,
+  `Dial/DialScreens.swift`, `Settings/WeatherSettingsPage.swift`.
+- Tests run: `./scripts/check.sh`; snapshots of the changed screens.
+- Risks: WeatherKit's terms ask for the credit wherever its data shows (ADR 0005).
+- Next action: install on the wall iPad.
+- Follow-ups: none.
+- Docs updated: ADR 0005, this file.
+
 ## Frame Home end to end (#118)
 
 - Summary: a made-up household (`FakeHousehold`) drives Frame's Home and rail
