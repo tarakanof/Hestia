@@ -228,4 +228,18 @@ struct DayLineTests {
         _ = await store.prepare(parts, height: 246, scale: 2)
         #expect(store.drawn == parts.count && store.count == parts.count)
     }
+
+    /// A changeable day must not fill the wall iPad's 2 GB: Paper's pictures,
+    /// all there are, stay near what Frame's ten looks take.
+    @Test func allOfPapersPicturesAreSmall() throws {
+        let scenes = [false, true].flatMap { isWindy in
+            HeaderSceneryTests.looks.map { HeaderSceneryTests.scene($0.0, $0.1, wind: isWindy ? 12 : 1) }
+        }
+        let parts = Set(scenes.flatMap { $0.sketchParts(.paper) })
+        let bytes = try parts.reduce(0) { sum, part in
+            let image = try #require(HeaderArt.draw(part, height: 246, scale: 2)).image
+            return sum + image.bytesPerRow * image.height
+        }
+        #expect(bytes <= 32_000_000, "\(bytes)")
+    }
 }

@@ -157,7 +157,7 @@ final class DayLineTouch: ObservableObject {
     /// The handle follows the finger between the steps.
     let finger = Live<CGFloat?>(nil)
     /// The sky's pictures, let go with the screen. A changeable day has up to
-    /// ten looks, 25 MB at most, so going back and forth draws nothing.
+    /// ten looks, about 30 MB at most, so going back and forth draws nothing.
     let store = HeaderArtStore(keeps: 10)
 
     init(day: Date? = nil, chosen: Date? = nil) {

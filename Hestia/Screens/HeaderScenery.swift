@@ -229,6 +229,7 @@ struct HeaderScenery: View {
             if theme == .paper {
                 // One picture repeated: it stands.
                 stream(shown.sketchLines, step: (1, 0), speed: 0, rate: 10)
+                    .opacity(shown.sketchLinesOpacity)
                 if shown.light == .night, !shown.isGrey { still(.sketch(.stars)) }
             } else {
                 still(.sketch(.glow(shown.light, level: shown.cloudLevel, fall: shown.fall)))

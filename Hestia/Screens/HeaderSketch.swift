@@ -7,9 +7,9 @@ import SwiftUI
 /// Frame's: once per look, off the main thread, and moved by Core Animation.
 enum HeaderSketch {
     enum Part: Hashable, Sendable {
-        /// Paper: the engraver's lines, denser in the dark and under cloud.
-        /// `dark` 0 (day) to 2 (night).
-        case lines(dark: Int, level: Int)
+        /// Paper: the engraver's lines, denser in the dark. `dark` 0 (day) to 2
+        /// (night). Cut at full strength; the view fades them under less cloud.
+        case lines(dark: Int)
         /// Paper's crosses.
         case stars
         /// Paper's ringed sun; Dial's warm light.
@@ -37,10 +37,11 @@ enum HeaderSketch {
         }
     }
 
-    /// Soft pictures need only one pixel a point, a quarter of the memory.
+    /// Soft and faint pictures need only one pixel a point, a quarter of the
+    /// memory: both themes' clouds are.
     static func isSoft(_ part: Part) -> Bool {
         switch part {
-        case .glow, .sun(.dial), .clouds(.dial, _, _): true
+        case .glow, .sun(.dial), .clouds: true
         default: false
         }
     }
@@ -48,7 +49,7 @@ enum HeaderSketch {
     /// Draws into a context in the header's points. Safe on any thread.
     static func draw(_ part: Part, in context: CGContext) {
         switch part {
-        case .lines(let dark, let level): lines(dark: dark, level: level, in: context)
+        case .lines(let dark): lines(dark: dark, in: context)
         case .stars: stars(in: context)
         case .sun(let theme): sun(theme, in: context)
         case .clouds(let theme, let level, let isNear):
@@ -63,8 +64,11 @@ enum HeaderSketch {
     private static let page = HeaderColor(0xF3EFE7)
     private static let warm = HeaderColor(0xC0693F)
 
-    private static func lines(dark: Int, level: Int, in context: CGContext) {
-        let strength = 0.06 + Double(dark) * 0.06 + Double(level) * 0.015
+    /// How strong the lines are under `level` of cloud.
+    fileprivate static func strength(dark: Int, level: Int) -> Double { 0.06 + Double(dark) * 0.06 + Double(level) * 0.015 }
+
+    private static func lines(dark: Int, in context: CGContext) {
+        let strength = strength(dark: dark, level: 4)
         context.setLineWidth(1)
         for (index, y) in stride(from: CGFloat(5), to: HeaderArt.designHeight, by: 5).enumerated() {
             // By day every other line is left out.
@@ -311,13 +315,19 @@ extension HeaderScene {
     }
 
     /// Paper's engraving, denser in the dark.
-    var sketchLines: HeaderArt.Part {
-        let dark = switch light {
+    var sketchLines: HeaderArt.Part { .sketch(.lines(dark: sketchDark)) }
+
+    /// What the view shows of the lines: all of them under a full cover.
+    var sketchLinesOpacity: Double {
+        HeaderSketch.strength(dark: sketchDark, level: cloudLevel) / HeaderSketch.strength(dark: sketchDark, level: 4)
+    }
+
+    private var sketchDark: Int {
+        switch light {
         case .night: 2
         case .dawn, .dusk: 1
         case .day, .unknown: 0
         }
-        return .sketch(.lines(dark: dark, level: cloudLevel))
     }
 
     func sketchCloud(_ theme: Theme, isNear: Bool) -> HeaderArt.Part? {
