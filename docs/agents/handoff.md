@@ -3,6 +3,32 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## The Moon, the wind's direction and a windsock (#149)
+
+- Summary: the sky of Frame's Home and of every theme's Weather screen has the Moon in its phase while it is up at the weather's
+  place; clouds, rain, snow and gusts go where the wind goes; a windsock stands by
+  the gusts on Home (which had no wind figure before) and the Weather screen.
+  Taps on the Moon and the sock say what they show.
+- Files changed: HestiaKit `MoonPhase.swift` (`MoonPosition`), `Windsock.swift`
+  (new), `WeatherReport.swift` (`direction`, `location`), `HAWeather.swift`,
+  `HeaderScene.swift`, `WeatherTimeline.swift`; app `WindsockView.swift`,
+  `SkySigns.swift` (new), `HeaderScenery.swift`, `HeaderArt.swift`,
+  `HeaderSketch.swift`, `HomeParts.swift`, `GlanceScreen.swift`, `DayLine.swift`, `AppleWeather.swift`,
+  `WeatherModel.swift`, `DebugOptions.swift`, `Localizable.xcstrings`; tests.
+- For the next layers (#150 to #153): `HeaderScene` decides, `HeaderScenery` draws.
+  A `stream` mirrors itself for a westerly, so draw every tile going right. Take
+  the header's width from `pictures(_:width:)`: a `GeometryReader` inside that
+  stack is as wide as the clouds' strips. `WindsockView`
+  takes its colours; Paper's and Dial's Moon is in `HeaderSketch.swift`.
+- Home Assistant is asked for `/api/config` with each weather refresh, for its
+  home's place; the kept report holds it in whole degrees only.
+- Tests run: `swift test`, the app suites named in the PR, RU and EN pictures.
+- Risks: not timed on the wall iPad.
+- Next action: on the wall iPad compare `stall`, `frames late` and memory on
+  `today` and `weather` with before, and read `windsock drew in`.
+- Follow-ups: #148, #150 to #153.
+- Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
+
 ## Day line in Paper and Dial, the Weather window gone (#147)
 
 - Summary: Day line has Paper's and Dial's own looks, with the same content and

@@ -52,6 +52,24 @@ struct WeatherTimelineTests {
         #expect(Self.timeline(report(fetchedAt: at(12))).reading(at: Self.now)?.temperature == 6)
     }
 
+    /// What the windsock and its words say is the figure beside them.
+    @Test func theWholeWindAgreesWithTheFigure() throws {
+        var weather = report(hours: Self.hours(count: 24) { offset, hour in
+            hour.wind = WeatherWind(speed: 2, gust: Double(offset) / 2, direction: Double(offset) * 10)
+        })
+        weather.now.wind = WeatherWind(speed: 5, gust: nil, direction: 90)
+        let line = Self.timeline(weather)
+        let later = try #require(line.reading(at: at(18, 30)))
+        #expect(later.air?.gust == later.wind && later.air?.speed == 2 && later.air?.direction == 180)
+        // Now has no gust of its own: the forecast's, in the wind of now.
+        let now = try #require(line.reading(at: Self.now))
+        #expect(now.air?.gust == now.wind && now.air?.speed == 5 && now.air?.direction == 90)
+        // The forecast's gust is weaker than the wind measured now.
+        weather.now.wind = WeatherWind(speed: 30, gust: nil, direction: 90)
+        let strong = try #require(Self.timeline(weather).reading(at: Self.now))
+        #expect(strong.wind == 30 && strong.air?.gust == 30 && strong.air?.speed == 30)
+    }
+
     @Test func betweenTwoHoursItLiesBetweenThem() throws {
         let line = Self.timeline(report(hours: Self.hours(count: 24) { offset, hour in
             hour.feelsLike = Double(offset) - 4

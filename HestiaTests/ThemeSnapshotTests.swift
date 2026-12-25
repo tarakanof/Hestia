@@ -86,7 +86,7 @@ struct ThemeSnapshotTests {
 
     /// Belgrade in Frame's header (#115), in every light and weather.
     nonisolated static let headerStates = [
-        "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "fog", "partial", "stale", "night-rain", "night-snow",
+        "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "west", "crescent", "fog", "partial", "stale", "night-rain", "night-snow", "night-many",
     ]
     nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide"] }
         + ["rail-frame-header-night"]
@@ -100,10 +100,12 @@ struct ThemeSnapshotTests {
         case "dawn": at(7, 35)
         case "dusk": at(15, 50)
         case _ where state.hasPrefix("night"): at(21, 40)
+        // Going down in the west an evening after the new moon (#149).
+        case "crescent": Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 19, minute: 30))!
         default: at(11, 20)
         }
         var report = SampleWeather.report(now: time)
-        report.now.isDaylight = !state.hasPrefix("night")
+        report.now.isDaylight = !state.hasPrefix("night") && state != "crescent"
         var age: WeatherRefresh.Age?
         func turn(_ condition: WeatherCondition, _ cover: Double, _ temperature: Double = 6) {
             report.now.condition = condition
@@ -113,13 +115,17 @@ struct ThemeSnapshotTests {
         switch state {
         case "dawn", "dusk": turn(.partlyCloudy, 0.35)
         case "day": turn(.clear, 0.1, 21)
-        case "night": turn(.partlyCloudy, 0.25, 17)
+        case "night", "night-many": turn(.partlyCloudy, 0.25, 17)
         case "overcast": turn(.cloudy, 1)
         case "rain", "night-rain": turn(.rain, 0.95)
         case "snow", "night-snow": turn(.snow, 0.95, -3)
         case "wind":
             turn(.windy, 0.5)
             report.now.wind = WeatherWind(speed: 14, gust: 21)
+        case "west":
+            turn(.rain, 0.9)
+            report.now.wind = WeatherWind(speed: 12, gust: 19, direction: 280)
+        case "crescent": turn(.clear, 0.1, 2)
         case "fog": turn(.fog, 0.8)
         // No sun, wind or clouds from the source, and a sky Hestia doesn't know.
         case "partial":
@@ -133,7 +139,7 @@ struct ThemeSnapshotTests {
             age = .hours(3)
         default: break
         }
-        return home(at: time, members: MemberSample.tiles(4), report: report, weatherAge: age)
+        return home(at: time, members: MemberSample.tiles(state == "night-many" ? 8 : 4), report: report, weatherAge: age)
     }
 
     /// An Active screen as `RootView` lays it out.
@@ -569,7 +575,7 @@ struct ThemeSnapshotTests {
 
     /// Day line (#146, #147) in each theme, as it opens and where a finger took it.
     nonisolated static let dayLineStates = [
-        "now", "evening", "night", "tomorrow", "summary", "snow", "wind", "dry", "no-hours", "ends", "old", "off", "loading", "rail",
+        "now", "evening", "night", "crescent", "tomorrow", "summary", "snow", "wind", "dry", "no-hours", "ends", "old", "off", "loading", "rail",
     ]
     nonisolated static let dayLineNames = Theme.allCases.flatMap { theme in
         dayLineStates.map { "\(theme.rawValue)-dayline-\($0)" } + ["now", "snow"].map { "\(theme.rawValue)-dayline-\($0)-wide" }
@@ -585,6 +591,9 @@ struct ThemeSnapshotTests {
     }
 
     private static func dayLine(_ state: String, theme: Theme) -> AnyView {
+        // A young Moon going down, over a westerly (#149).
+        let now = state == "crescent"
+            ? Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 19, minute: 10))! : now
         var report = SampleWeather.report(now: now, hours: state == "summary" ? 48 : 150)
         var opening = DayLine.Opening()
         switch state {
@@ -609,7 +618,11 @@ struct ThemeSnapshotTests {
             }
             opening = .init(day: 1, hours: 10)
         case "wind": opening = .init(day: 2, measure: .wind, hours: 15)
-        case "dry":
+        case "dry", "crescent":
+            report.now.wind = WeatherWind(speed: 6, gust: 12, direction: 280)
+            report.now.condition = .clear
+            report.now.isDaylight = state != "crescent"
+            report.now.cloudCover = 0.1
             report.hours = report.hours.map { hour in
                 var hour = hour
                 (hour.condition, hour.precipitationAmount, hour.precipitationChance) = (.clear, 0, 0)
@@ -1074,8 +1087,12 @@ struct ThemeSnapshotTests {
         ), theme: .dial)),
     ] }
 
-    @Test(arguments: names + headerNames + schoolNames)
+    @Test(arguments: names + schoolNames)
     func drawsAtTheWallIPadsSize(name: String) throws { try Self.draw(name, from: Self.screens) }
+
+    /// On its own, to draw only these while working on them.
+    @Test(arguments: headerNames)
+    func drawsTheHeader(name: String) throws { try Self.draw(name, from: Self.screens) }
 
     /// On its own, to draw only these while working on them.
     @Test(arguments: dayLineNames)

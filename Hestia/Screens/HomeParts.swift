@@ -14,6 +14,8 @@ struct HomeWeather: View {
     let age: WeatherRefresh.Age?
     /// By the sky behind it (#115).
     var ink = HeaderInk(isLight: false)
+    /// The wind of now, for its figure and sock (#149).
+    var wind: WeatherWind?
 
     /// Never a fixed crescent: a moon on Home has its date's phase (#117).
     private var nightSymbol: String? {
@@ -28,28 +30,47 @@ struct HomeWeather: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             // Toned by the weather, so it doesn't read as a second clock (#84).
-            Text(degrees(report.now.temperature))
-                .font(Frame.number(46))
-                .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
-                    ? ink.warm : ink.cold)
-                .lineLimit(1)
-                .fixedSize()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(degrees(report.now.temperature))
+                    .font(Frame.number(46))
+                    .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
+                        ? ink.warm : ink.cold)
+                if let wind, let strongest = wind.gust ?? wind.speed {
+                    HStack(spacing: 5) {
+                        WindsockView(wind: wind, stripe: Frame.warm, line: ink.text, height: 28)
+                        Text(verbatim: WeatherText.wind(strongest, locale: .app)).font(Frame.text(14)).monospacedDigit()
+                    }
+                    .windSign()
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
                 WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
-                HStack(spacing: 10) {
-                    ConditionLabel(
-                        condition: report.now.condition, daylight: report.now.isDaylight, size: 11, symbol: nightSymbol
-                    )
-                    Text(highLowText(
-                        today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
-                    ))
-                    .font(Frame.text(13, weight: .regular))
+                // Between many people and the Moon it takes two lines, never "…".
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { condition(); figures() }
+                    HStack(spacing: 8) { condition(0.8); figures(0.8) }
+                    VStack(alignment: .leading, spacing: 1) { condition(); figures() }
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 WeatherAgeMark(age: age, size: 11, tint: ink.text)
             }
         }
+    }
+
+    private func condition(_ scale: CGFloat = 1) -> some View {
+        ConditionLabel(
+            condition: report.now.condition, daylight: report.now.isDaylight, size: 11 * scale, symbol: nightSymbol
+        )
+    }
+
+    private func figures(_ scale: CGFloat = 1) -> some View {
+        Text(highLowText(
+            today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
+        ))
+        .font(Frame.text(13 * scale, weight: .regular))
     }
 }
 

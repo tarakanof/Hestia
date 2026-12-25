@@ -360,6 +360,36 @@ struct HAWeatherOptionalFieldTests {
         #expect(abs(try #require(weather.hours.first?.wind?.speed) - metresPerSecond) < 0.01)
     }
 
+    @Test func readsWhereTheWindComesFrom() async throws {
+        let weather = try await report(
+            now: #""wind_speed":5,"wind_bearing":240.5,"wind_speed_unit":"m/s","#, hour: #""wind_speed":6,"wind_bearing":250,"#
+        )
+        #expect(weather.now.wind == WeatherWind(speed: 5, gust: nil, direction: 240.5))
+        #expect(weather.hours.first?.wind == WeatherWind(speed: 6, gust: nil, direction: 250))
+        // Home Assistant's place wasn't there to read, and the weather is.
+        #expect(weather.location == nil)
+    }
+
+    /// Roughly: the report is kept in a file.
+    @Test func knowsTheHomesPlaceForTheMoon() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", """
+            {"entity_id":"weather.home","state":"cloudy","attributes":{"temperature":5,"temperature_unit":"°C"}}
+            """)
+        transport.answer("/api/config", #"{"latitude":51.48,"longitude":0}"#)
+        let weather = try await source(transport, entity: "weather.home").report()
+        #expect(weather.location == WeatherLocation(latitude: 51, longitude: 0))
+    }
+
+    @Test(arguments: ["-10", "400", #""SW""#, "null", "true"])
+    func leavesOutABearingThatIsNone(_ value: String) async throws {
+        let weather = try await report(
+            now: #""wind_speed":5,"wind_bearing":\#(value),"wind_speed_unit":"m/s","#, hour: #""wind_speed":6,"wind_bearing":\#(value),"#
+        )
+        #expect(weather.now.wind == WeatherWind(speed: 5, gust: nil))
+        #expect(weather.hours.first?.wind == WeatherWind(speed: 6, gust: nil))
+    }
+
     @Test(arguments: ["", #""wind_speed_unit":"furlongs","#])
     func leavesOutWindInNoKnownUnit(_ unit: String) async throws {
         let weather = try await report(now: #""wind_speed":5,"# + unit, hour: #""wind_speed":6,"#)

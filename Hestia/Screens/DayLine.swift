@@ -455,7 +455,8 @@ private struct DayLineHeader: View {
         let scene = timeline.scene(at: instant, in: day)
         ZStack(alignment: .topLeading) {
             HeaderScenery(
-                scene: scene, height: height, showsCity: false, theme: look.theme, store: store, name: "weather sky", settle: 0.12
+                scene: scene, height: height, showsCity: false, moonInset: Self.moonInset, theme: look.theme,
+                store: store, name: "weather sky", settle: 0.12
             )
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 8) {
@@ -466,7 +467,7 @@ private struct DayLineHeader: View {
                 if day.index > 0, day.hours.isEmpty {
                     DayLineSummary(summary: day.summary)
                 } else if let reading = timeline.reading(at: instant) {
-                    DayLineReading(reading: reading, isGusts: timeline.windIsGusts, widest: widest)
+                    DayLineReading(reading: reading, isGusts: timeline.windIsGusts, widest: widest, ink: ink(over: scene))
                 } else {
                     Text(verbatim: ForecastText.unavailable).font(look.heading(31))
                 }
@@ -479,7 +480,14 @@ private struct DayLineHeader: View {
             .foregroundColor(ink(over: scene))
         }
         .frame(height: height, alignment: .top)
+        .skySigns(
+            moon: scene.moon, wind: timeline.reading(at: instant)?.air, height: height, moonInset: Self.moonInset,
+            look: look
+        )
     }
+
+    /// Clear of the close button.
+    private static let moonInset: CGFloat = 92
 
     /// Frame's sky turns dark and its words light; the others keep their page.
     private func ink(over scene: HeaderScene) -> Color { look.theme == .frame ? scene.ink.text : look.ink }
@@ -500,6 +508,7 @@ private struct DayLineReading: View {
     let reading: WeatherReading
     let isGusts: Bool
     let widest: String
+    let ink: Color
 
     var body: some View {
         HStack(alignment: .top, spacing: 26) {
@@ -517,8 +526,10 @@ private struct DayLineReading: View {
                     if let wind = reading.wind {
                         DayLineFact(
                             label: isGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
-                            value: WeatherText.wind(wind, locale: .app)
+                            value: WeatherText.wind(wind, locale: .app),
+                            sock: reading.air.map { WindsockView(wind: $0, stripe: look.line, line: ink, height: 36, isFine: look.isRuled) }
                         )
+                        .windSign()
                     }
                     if let rain = DayLineText.rain(reading.rain) { DayLineFact(label: rain.label, value: rain.value) }
                 }
@@ -550,15 +561,20 @@ private struct DayLineFact: View {
     @Environment(\.weatherLook) private var look
     let label: String
     let value: String
+    /// The wind's own fact has one (#149).
+    var sock: WindsockView?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(look.text(16, weight: .medium))
-            Text(verbatim: value).font(look.theme == .frame ? Frame.text(28) : look.number(30)).monospacedDigit()
+            HStack(spacing: 8) {
+                sock
+                Text(verbatim: value).font(look.theme == .frame ? Frame.text(28) : look.number(30)).monospacedDigit()
+            }
         }
         .fixedSize()
         // Another figure mustn't push its neighbours.
-        .frame(minWidth: 112, alignment: .leading)
+        .frame(minWidth: sock == nil ? 112 : 150, alignment: .leading)
     }
 }
 

@@ -153,8 +153,9 @@ final class WeatherModel: ObservableObject {
                 publish(problems)
                 cache.save(fresh)
                 let windy = fresh.hours.filter { $0.wind != nil }.count
+                let directed = fresh.hours.filter { $0.wind?.direction != nil }.count
                 Log.weather.notice(
-                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours (\(windy, privacy: .public) with wind), \(fresh.days.count, privacy: .public) days in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
+                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours (\(windy, privacy: .public) with wind, \(directed, privacy: .public) with its direction), \(fresh.days.count, privacy: .public) days, \(fresh.location == nil ? "no place for the moon" : "a place for the moon", privacy: .public), in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
                 )
                 return
             } catch {

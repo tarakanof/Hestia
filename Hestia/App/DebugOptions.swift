@@ -68,14 +68,14 @@ struct SampleWeather: WeatherSource {
                     condition: wet ? ahead.2 : ahead.2.precipitation == nil ? ahead.2 : .cloudy,
                     precipitationChance: ahead.3, isDaylight: daylight,
                     precipitationAmount: wet ? 0.3 + 2 * sin(Double(hour - 5) / 10 * .pi) : 0,
-                    feelsLike: ahead.1 + (ahead.0 - ahead.1) * warmth - 3, wind: WeatherWind(speed: 5, gust: Double(8 + hour % 7))
+                    feelsLike: ahead.1 + (ahead.0 - ahead.1) * warmth - 3, wind: WeatherWind(speed: 5, gust: Double(8 + hour % 7), direction: 120)
                 )
             }
             return HourForecast(
                 date: date, temperature: temperature,
                 condition: rain ? .rain : (daylight ? (hour < 13 ? .partlyCloudy : .cloudy) : .clear),
                 precipitationChance: rain ? 0.8 : 0.1, isDaylight: daylight, precipitationAmount: rain ? 1.2 : 0,
-                feelsLike: temperature - 2, cloudCover: rain ? 1 : 0.4, wind: WeatherWind(speed: 4, gust: 7)
+                feelsLike: temperature - 2, cloudCover: rain ? 1 : 0.4, wind: WeatherWind(speed: 4, gust: 7, direction: 120)
             )
         }
         let days = week.enumerated().map { day, entry in
@@ -90,10 +90,11 @@ struct SampleWeather: WeatherSource {
         return WeatherReport(
             now: WeatherNow(
                 temperature: 6, condition: .partlyCloudy, feelsLike: 4, isDaylight: true, cloudCover: 0.4,
-                wind: WeatherWind(speed: 4, gust: 7)
+                wind: WeatherWind(speed: 4, gust: 7, direction: 120)
             ),
             hours: hours, days: days, provider: .sample, fetchedAt: now,
-            attribution: WeatherAttribution(text: "Sample weather")
+            attribution: WeatherAttribution(text: "Sample weather"),
+            location: WeatherLocation(latitude: 51.48, longitude: 0)  // Greenwich
         )
     }
 }

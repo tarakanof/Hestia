@@ -254,6 +254,16 @@
         }
       }
     },
+    "%lld%% lit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Освещено %lld%%"
+          }
+        }
+      }
+    },
     "+ %lld more" : {
       "localizations" : {
         "ru" : {
@@ -1335,6 +1345,16 @@
         }
       }
     },
+    "First quarter" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Первая четверть"
+          }
+        }
+      }
+    },
     "First shift" : {
       "localizations" : {
         "ru" : {
@@ -1395,6 +1415,96 @@
         }
       }
     },
+    "From the east" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с востока"
+          }
+        }
+      }
+    },
+    "From the north" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с севера"
+          }
+        }
+      }
+    },
+    "From the north-east" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с северо-востока"
+          }
+        }
+      }
+    },
+    "From the north-west" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с северо-запада"
+          }
+        }
+      }
+    },
+    "From the south" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с юга"
+          }
+        }
+      }
+    },
+    "From the south-east" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с юго-востока"
+          }
+        }
+      }
+    },
+    "From the south-west" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с юго-запада"
+          }
+        }
+      }
+    },
+    "From the west" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дует с запада"
+          }
+        }
+      }
+    },
+    "Full moon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полнолуние"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "ru" : {
@@ -1451,6 +1561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Порывы ветра"
+          }
+        }
+      }
+    },
+    "Gusts up to %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порывы до %@"
           }
         }
       }
@@ -2025,6 +2145,16 @@
         }
       }
     },
+    "Last quarter" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя четверть"
+          }
+        }
+      }
+    },
     "Leave a lesson empty on the days it doesn't take place. Swipe left to remove it from every day." : {
       "localizations" : {
         "ru" : {
@@ -2201,6 +2331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новый член семьи"
+          }
+        }
+      }
+    },
+    "New moon" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новолуние"
           }
         }
       }
@@ -4461,6 +4601,26 @@
         }
       }
     },
+    "Waning crescent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убывающий серп"
+          }
+        }
+      }
+    },
+    "Waning gibbous" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убывающая луна"
+          }
+        }
+      }
+    },
     "warm coat" : {
       "localizations" : {
         "ru" : {
@@ -4477,6 +4637,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "С %@ теплее."
+          }
+        }
+      }
+    },
+    "Waxing crescent" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Растущий серп"
+          }
+        }
+      }
+    },
+    "Waxing gibbous" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Растущая луна"
           }
         }
       }
@@ -4583,6 +4763,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ветер"
+          }
+        }
+      }
+    },
+    "Wind %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветер %@"
           }
         }
       }
