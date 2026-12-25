@@ -30,6 +30,41 @@
 - Docs updated: ADR 0010 (new), ADR 0009, `CONTEXT.md`, `docs/testing/`,
   `THIRD_PARTY_NOTICES.md`, this file.
 
+## Trees, smoke, leaves, petals and lying snow, and Effects (#151)
+
+- Summary: Frame's city lives with the season and the wind: trees that lean,
+  smoke in the cold, a white bank after snow. Leaves, petals or drifting snow fly
+  on Home and on the weather screens of every theme. Settings › Weather ›
+  Effects: All (default), Calm, Still; it applies at once and is kept.
+- Files changed: HestiaKit `Landscape.swift` (new: `Season`, `Landscape`,
+  `Flight`, `WeatherEffects`, past hours), `HeaderScene.swift`,
+  `WeatherReport.swift` (`past`), `WeatherTimeline.swift`; app `SeasonArt.swift`
+  (new: the pictures), `WeatherSprites.swift` (new: `SpritesView`, the ways, the
+  Effects environment, the count of layers), `HeaderScenery.swift`,
+  `HeaderArt.swift`, `HeaderPalette.swift` (`snow`), `WeatherModel.swift`,
+  `WeatherSettingsPage.swift`, `RootView.swift`, `StallWatch.swift` (thermal
+  state), `WindsockView.swift`, `Localizable.xcstrings`; tests, docs.
+- For Paper's and Dial's Home (#152, #153): `scene.landscape` holds every
+  decision (`lean`, `sway`, `smoke`, `smokeTilt`, `snowLies`, `flight`). What
+  flies is drawn for all three themes already. Trees and smoke take their places
+  from `SeasonWays.trees`, `chimneys` and `foot`, which are Frame's, and their
+  colours from Frame's palette: Paper needs its own of both. Trees and smoke
+  lean by a sign, not by mirroring, because they stand in fixed places. A new
+  kind of moving layer belongs in `HeaderScene.movers`, which the log reads.
+- Cost: pictures at 2× for the heaviest scene: All and Still 10.2 MB, Calm
+  9.9 MB; about 0.3 MB is new. Moving layers on a 1024 pt header: up to 13
+  trees, 15 puffs of smoke, 16 leaves or petals, or one strip of drifting snow.
+  If All costs too much, drop in this order: the smoke (three animations a
+  puff), then the leaves behind the words, then the trees' sway (they can lean
+  and stand).
+- Tests run: named in the PR; pictures of every season looked at, EN and RU.
+- Risks: not timed on the wall iPad. The wind and snow thresholds are guesses to
+  tune, all in `Landscape`.
+- Next action: on the wall iPad, 30 minutes each of All, Calm and Still:
+  `docs/testing/device-testing.md`, "Landscape and Effects".
+- Follow-ups: #152, #153.
+- Docs updated: `CONTEXT.md`, ADR 0009, `docs/testing/`, this file.
+
 ## Lightning, hail, sleet and drifting fog (#150)
 
 - Summary: every weather condition has its own scene on Frame's Home and on the

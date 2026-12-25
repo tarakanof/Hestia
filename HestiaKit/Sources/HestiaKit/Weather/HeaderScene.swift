@@ -67,8 +67,16 @@ public struct HeaderScene: Equatable, Sendable {
     public var blowsLeft: Bool
     /// The wind it draws: the reading's, or the hour's underway.
     public var wind: WeatherWind?
+    /// The season, the trees, the smoke, what flies and what lies (#151); nil
+    /// under Calm.
+    public var landscape: Landscape?
 
-    public init(_ report: WeatherReport?, now: Date) {
+    public init(_ report: WeatherReport?, now: Date, calendar: Calendar = .autoupdatingCurrent) {
+        self.init(report, now: now, calendar: calendar, snowfall: report?.snowfall(before: now) ?? 0)
+    }
+
+    /// `snowfall`: what fell as snow before `now`, when `report` holds only its hour.
+    init(_ report: WeatherReport?, now: Date, calendar: Calendar, snowfall: Double) {
         let isStale = report.map { now.timeIntervalSince($0.fetchedAt) >= WeatherRefresh().staleAfter } ?? true
         let reading = isStale ? nil : report?.now
         let underway = report?.hours.last { $0.isUnderway(at: now) }
@@ -86,6 +94,11 @@ public struct HeaderScene: Equatable, Sendable {
         isWindy = WeatherNote.isStrong(wind, condition) == true
         // A gust says more than nothing: the wind is a good half of it.
         drift = min(max(wind?.speed ?? wind?.gust.map { $0 * 0.6 } ?? 3, 0.5), Self.fastest)
+        landscape = Landscape(
+            season: Season(at: now, isSouth: (report?.location?.latitude ?? 0) < 0, calendar: calendar),
+            condition: condition, temperature: reading?.temperature ?? underway?.temperature,
+            wind: wind, isWindy: isWindy, snowfall: snowfall
+        )
 
         let times = SunTimes(report)
         light = times.light(at: now) ?? (underway?.isDaylight ?? reading?.isDaylight).map { $0 ? .day : .night } ?? .unknown

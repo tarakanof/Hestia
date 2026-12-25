@@ -111,7 +111,9 @@ struct RootView: View {
             // draw Home again underneath, on a page nobody sees. It is drawn
             // once after Settings opened and once after it closed, not in the
             // same frame: on the wall iPad that froze both (#134).
-            Held(isHeld: showsSettings || panelIsCovered, version: panelIsCovered ? 1 : 0) { panel }
+            Held(isHeld: showsSettings || panelIsCovered, version: panelIsCovered ? 1 : 0) {
+                panel.weatherEffects(weather.settings.effects)
+            }
                 .equatable()
                 .appLanguage(language.language)
                 // A screen too tall for the room above Settings' keyboard must

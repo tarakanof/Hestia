@@ -310,10 +310,31 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   and the people, and one flash of at most a fifth, about every 10 s and never
   regular. Under Reduce Motion or Low Power Mode the bolt stands and nothing
   flashes; while Home is covered there is none. Paper engraves these in ink and
-  Dial shows them as light. A reading 40 minutes old
+  Dial shows them as light. The scene also has a **landscape** (below). A reading 40 minutes old
   gives way to the forecast's hour underway, else the sky is plain. At night
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
+- **Landscape** (#151, `Landscape` in HestiaKit): what the season, the cold and
+  the wind do to the scene. HestiaKit decides; a theme only draws. The **season**
+  goes by the Gregorian month, turned round south of the equator: summer (March
+  to August), autumn (September to November), winter. The wind it goes by is the
+  mean one, or 0.6 of the gust where that says more. On Home, where the city is:
+  **trees** on the bank, green, russet or bare, lean and sway with it; **smoke**
+  rises from three chimneys below 9° and lies down in the wind; **lying snow**
+  whitens the bank and the roofs when 1 mm or more fell as snow in the last two
+  days and it is no warmer than 1.5°. In every sky, from 5 m/s, one thing
+  **flies**: leaves in autumn, petals in summer, fewer in rain and none in a
+  downpour, hail or snow; over lying snow, in any month, only snow drifting low.
+  Wind alone never looks like snowfall: without lying snow a windy winter day has
+  nothing in the air. What flies is faint behind the words.
+- **Past hours** (#151, `WeatherReport.past`): the hours gone by, each with the
+  snow that fell, taken from the report before at every refresh and kept with the
+  last one: two days at most, only of the same place, and no hour forecast more
+  than a day ahead. Without them there is no lying snow.
+- **Effects** (#151, `WeatherEffects`): Settings › Weather, for Home and the
+  weather screens. **All**; **Calm**, without the landscape, the bolt and the
+  flash (clouds, rain and snow go on moving); **Still**, the whole picture
+  standing, the windsock too.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
   Its principal phases are within 15 minutes of the US Naval Observatory's,
@@ -336,9 +357,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   unknown sky, which draws nothing. An hour whose source
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
-  starts an animation. Only the header scene's clouds, gusts, rain and snow
+  starts an animation. Only the header scene's sky and landscape
   and the windsock loop, in the header and on the Weather screen: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
-  and they stand still under Reduce Motion, in Low Power Mode, and whenever Home
+  and they stand still under Reduce Motion, in Low Power Mode, with Effects on Still, and whenever Home
   is covered, left or not in front. Display states cross-fade (0.6 s, into
   Night 1.5 s); Active's screens and the calendar views cross-fade
   (0.25 s); Calendar pages slide the way the dates run. Live details: clock

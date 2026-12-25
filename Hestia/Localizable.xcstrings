@@ -454,6 +454,16 @@
         }
       }
     },
+    "All" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все"
+          }
+        }
+      }
+    },
     "All chores done" : {
       "localizations" : {
         "ru" : {
@@ -765,6 +775,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Календари могли устареть"
+          }
+        }
+      }
+    },
+    "Calm" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спокойные"
+          }
+        }
+      }
+    },
+    "Calm leaves out leaves, petals, trees, smoke, lying snow and lightning. Still is a picture that doesn't move." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спокойные — без листьев, лепестков, деревьев, дыма, лежащего снега и молний. Неподвижные — картинка, которая не движется."
           }
         }
       }
@@ -1368,6 +1398,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Восточная Сербия"
+          }
+        }
+      }
+    },
+    "Effects" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эффекты"
           }
         }
       }
@@ -4153,6 +4193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начало"
+          }
+        }
+      }
+    },
+    "Still" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неподвижные"
           }
         }
       }

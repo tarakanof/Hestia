@@ -173,6 +173,7 @@ public struct WeatherTimeline: Equatable, Sendable {
     let report: WeatherReport
     let isStale: Bool
     let sun: SunTimes
+    private let calendar: Calendar
 
     public init(_ report: WeatherReport, now: Date, calendar: Calendar, count: Int = 6) {
         let entries = zip(report.hours, HomeForecastTrack.ends(of: report.hours.map(\.date))).map(Entry.init)
@@ -183,6 +184,7 @@ public struct WeatherTimeline: Equatable, Sendable {
         }
         self.now = now
         self.report = report
+        self.calendar = calendar
         self.entries = entries
         isStale = now.timeIntervalSince(report.fetchedAt) >= WeatherRefresh().staleAfter
         temperature = trace(\.temperature)
@@ -307,6 +309,7 @@ public struct WeatherTimeline: Equatable, Sendable {
     public func scene(at date: Date, in day: Day) -> HeaderScene {
         var report = report
         let date = max(date, now)
+        let snowfall = report.snowfall(before: date)
         if day.index > 0, day.hours.isEmpty {
             report.hours = []
             report.fetchedAt = date
@@ -323,6 +326,6 @@ public struct WeatherTimeline: Equatable, Sendable {
             // The words are the forecast's then, and so is the sky.
             if date > now { report.fetchedAt = .distantPast }
         }
-        return HeaderScene(report, now: date)
+        return HeaderScene(report, now: date, calendar: calendar, snowfall: snowfall)
     }
 }
