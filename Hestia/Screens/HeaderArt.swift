@@ -17,6 +17,16 @@ enum HeaderArt {
         case city(HeaderScene.Light, isGrey: Bool)
         case fall(HeaderScene.Fall, onDark: Bool, isWindy: Bool)
         case gusts(onDark: Bool)
+        /// Paper's and Dial's (#147).
+        case sketch(HeaderSketch.Part)
+
+        /// Any theme's Moon.
+        var isMoon: Bool {
+            switch self {
+            case .moon, .sketch(.moon): true
+            default: false
+            }
+        }
     }
 
     /// A drawn part. The bitmap never changes, so it may cross threads.
@@ -45,6 +55,7 @@ enum HeaderArt {
         case .clouds(_, _, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
         case .fall: CGSize(width: 192, height: designHeight)
         case .gusts: CGSize(width: 700, height: 140)
+        case .sketch(let part): HeaderSketch.size(of: part)
         }
     }
 
@@ -53,7 +64,12 @@ enum HeaderArt {
         let factor = height / designHeight
         let design = size(of: part)
         // Clouds are soft: one pixel a point is enough, and a quarter of the memory.
-        let pixels: CGFloat = if case .clouds = part { 1 } else { scale }
+        let isSoft = switch part {
+        case .clouds: true
+        case .sketch(let sketch): HeaderSketch.isSoft(sketch)
+        default: false
+        }
+        let pixels: CGFloat = isSoft ? 1 : scale
         // Whole pixels, so a tile meets its copy without a seam.
         let (width, rows) = ((design.width * factor * pixels).rounded(), (design.height * factor * pixels).rounded())
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -74,6 +90,7 @@ enum HeaderArt {
         case .fall(let fall, let onDark, let isWindy):
             self.fall(fall, onDark: onDark, isWindy: isWindy, tile: design, in: context)
         case .gusts(let onDark): gusts(onDark: onDark, in: context)
+        case .sketch(let sketch): HeaderSketch.draw(sketch, in: context)
         }
         return context.makeImage().map { Tile(image: $0, size: CGSize(width: width / pixels, height: rows / pixels)) }
     }

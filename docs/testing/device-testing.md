@@ -114,7 +114,8 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Weather screen (#146): its sky logs the same lines as `weather sky`, and a day
   card tapped logs `weather day 0` to `5`. Dragging back over hours already seen
   should draw no new pictures; `stall … on weather` or many `frames late` on
-  `weather` mean the drag is not smooth.
+  `weather` mean the drag is not smooth. Paper and Dial draw their own sky
+  (#147): check the same lines in each theme.
   `grep -E "weather|stall|frames late|header drew" .device/logs/wall.log`.
 
 - Windsock and Moon (#149): `windsock drew in` is logged when the wind changes,

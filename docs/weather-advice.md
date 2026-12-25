@@ -3,7 +3,7 @@
 The serif note on Frame's Ambient and Home (`WeatherNote` in HestiaKit, its
 words in `Hestia/Screens/WeatherParts.swift`) says what to wear and take, when
 rain or snow comes, and when the wind or the temperature changes. It has at most three
-lines and shows times but no measurements; those are in the Weather window.
+lines and shows times but no measurements; those are on the weather screen.
 
 It uses only the report Hestia already has, from the source chosen in Settings
 (Automatic, Apple Weather or Home Assistant).
@@ -37,7 +37,7 @@ The outlook is the next **12 hours by the clock**, however many entries the sour
 | Windy | gusts from 14 m/s (50 km/h), or wind from 10.8 m/s (Beaufort 6), or a windy sky when the gusts aren't known |
 | Warmer / colder from | the first hour at least 5 °C from now that also asks for other clothes; only when there is no wind line |
 
-An hour is wet as in the Weather window: its sky says so, or the chance is 50 %
+An hour is wet as on the weather screen: its sky says so, or the chance is 50 %
 or more under a sky that isn't clear, or at least 0.1 mm is expected.
 
 ## What it doesn't know, it doesn't promise

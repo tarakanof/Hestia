@@ -335,7 +335,7 @@ struct GlanceContent: View {
             // On Glance the first touch only wakes the panel.
             .skySigns(
                 moon: scene.moon, wind: scene.wind, height: headerHeight, moonInset: moonInset,
-                card: Frame.card, ink: Frame.ink, isOn: openWeather != nil
+                look: WeatherLook(.frame), isOn: openWeather != nil
             )
         }
         .background(Frame.paper.ignoresSafeArea())

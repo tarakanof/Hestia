@@ -25,10 +25,10 @@ extension View {
     /// is. For the page whose top the scenery fills: the words lie over
     /// everything in it.
     func skySigns(
-        moon: HeaderScene.Moon?, wind: WeatherWind?, height: CGFloat, moonInset: CGFloat, card: Color, ink: Color,
+        moon: HeaderScene.Moon?, wind: WeatherWind?, height: CGFloat, moonInset: CGFloat, look: WeatherLook,
         isOn: Bool = true
     ) -> some View {
-        modifier(SkySigns(moon: moon, wind: wind, height: height, moonInset: moonInset, card: card, ink: ink, isOn: isOn))
+        modifier(SkySigns(moon: moon, wind: wind, height: height, moonInset: moonInset, look: look, isOn: isOn))
     }
 }
 
@@ -37,8 +37,7 @@ private struct SkySigns: ViewModifier {
     let wind: WeatherWind?
     let height: CGFloat
     let moonInset: CGFloat
-    let card: Color
-    let ink: Color
+    let look: WeatherLook
     let isOn: Bool
     @State private var open: SkySign?
 
@@ -91,14 +90,15 @@ private struct SkySigns: ViewModifier {
     private func words(_ lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                Text(verbatim: line).font(Frame.text(index == 0 ? 17 : 16, weight: index == 0 ? .semibold : .medium))
+                Text(verbatim: line).font(look.text(index == 0 ? 17 : 16, weight: index == 0 ? .semibold : .medium))
             }
         }
-        .foregroundColor(ink)
+        .foregroundColor(look.ink)
         .fixedSize()
         .padding(.horizontal, 16)
         .padding(.vertical, 11)
-        .background(card, in: RoundedRectangle(cornerRadius: 14))
+        .background(look.card, in: RoundedRectangle(cornerRadius: min(look.radius, 14)))
+        .overlay { if look.isRuled { Rectangle().stroke(look.ink, lineWidth: 1) } }
         .shadow(color: .black.opacity(0.2), radius: 8, y: 2)
         .accessibilityHidden(true)
     }

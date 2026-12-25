@@ -187,7 +187,7 @@ struct HeaderSceneryTests {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
-    private static func luminance(_ color: Color) -> Double {
+    static func luminance(_ color: Color) -> Double {
         var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
         UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: nil)
         return luminance(red, green, blue)

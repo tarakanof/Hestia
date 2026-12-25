@@ -50,7 +50,7 @@ struct HomeWeather: View {
                 // Between many people and the Moon it takes two lines, never "…".
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { condition(); figures() }
-                    HStack(spacing: 8) { condition(0.85); figures(0.85) }
+                    HStack(spacing: 8) { condition(0.8); figures(0.8) }
                     VStack(alignment: .leading, spacing: 1) { condition(); figures() }
                 }
                 .lineLimit(1)

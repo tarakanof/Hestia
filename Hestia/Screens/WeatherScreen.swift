@@ -1,8 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// The weather over Home, opened from its temperature. Frame has a screen of
-/// its own (#146); Paper and Dial keep the Weather window until theirs (#147).
+/// The weather over Home, opened from its temperature, in the theme's look.
 struct ThemedWeather: View {
     let theme: Theme
     let weather: WeatherModel
@@ -11,11 +10,10 @@ struct ThemedWeather: View {
     let close: () -> Void
 
     var body: some View {
-        if theme == .frame {
-            WeatherScreen(weather: weather, fixedNow: fixedNow, close: close)
-        } else {
-            WeatherWindow(weather: weather, fixedNow: fixedNow, close: close)
-        }
+        WeatherScreen(weather: weather, fixedNow: fixedNow, close: close)
+            .environment(\.weatherLook, WeatherLook(theme))
+            // The system's spinner and controls are light on Dial's dark page.
+            .environment(\.colorScheme, theme == .dial ? .dark : .light)
     }
 }
 
@@ -40,6 +38,7 @@ struct WeatherScreen: View {
 
 /// The screen for given data, so previews and snapshots can feed it directly.
 struct WeatherScreenContent: View {
+    @Environment(\.weatherLook) private var look
     let now: Date
     let report: WeatherReport?
     let age: WeatherRefresh.Age?
@@ -51,7 +50,7 @@ struct WeatherScreenContent: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Frame.paper.ignoresSafeArea()
+            look.page.ignoresSafeArea()
             if let report {
                 DayLine(
                     timeline: WeatherTimeline(report, now: now, calendar: calendar), age: age, calendar: calendar,
@@ -62,7 +61,7 @@ struct WeatherScreenContent: View {
             }
         }
         .overlay(alignment: .topTrailing) { closeButton }
-        .foregroundColor(Frame.ink)
+        .foregroundColor(look.ink)
         .accessibilityAddTraits(.isModal)
     }
 
@@ -71,11 +70,12 @@ struct WeatherScreenContent: View {
             Image(systemName: "xmark")
                 .font(.system(size: 20, weight: .semibold))
                 .frame(width: 54, height: 54)
-                .background(Frame.card, in: Circle())
+                .background(look.button, in: Circle())
+                .overlay(Circle().strokeBorder(look.ink, lineWidth: look.isRuled ? 1 : 0))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .foregroundColor(Frame.ink)
+        .foregroundColor(look.ink)
         .accessibilityLabel(Text("Close"))
         .padding(.top, 20)
         .padding(.trailing, DayLine.margin)
@@ -83,18 +83,18 @@ struct WeatherScreenContent: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Weather").font(Frame.serif(52))
-            FrameRule()
+            Text("Weather").font(look.serif(52))
+            Rectangle().fill(look.ink).frame(height: look.isRuled ? 1 : 3)
             if isLoading {
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text("Fetching the weather…").font(Frame.serif(28))
+                    Text("Fetching the weather…").font(look.serif(28))
                 }
             } else {
-                if problems.isEmpty { Text("No weather yet.").font(Frame.serif(28)) }
-                ForEach(problems, id: \.self) { Text($0).font(Frame.serif(28)) }
+                if problems.isEmpty { Text("No weather yet.").font(look.serif(28)) }
+                ForEach(problems, id: \.self) { Text($0).font(look.serif(28)) }
                 Text("Choose where the weather comes from in Settings › Weather.")
-                    .font(Frame.text(18, weight: .regular)).foregroundColor(Frame.mute)
+                    .font(look.text(18, weight: .regular)).foregroundColor(look.mute)
             }
         }
         .padding(.horizontal, 34)

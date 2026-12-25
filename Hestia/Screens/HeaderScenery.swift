@@ -72,7 +72,12 @@ final class HeaderArtStore {
     }
 
     private func keep(_ keys: Set<Key>) {
-        if recent.last != keys { recent = recent.filter { $0 != keys }.suffix(max(keeps, 2) - 1) + [keys] }
+        if recent.last != keys {
+            // Skies that differ by the small Moon alone share the big pictures
+            // and count as one, or a night would push out the day (#149).
+            recent = (recent.filter { $0 != keys } + [keys]).suffix(2 * max(keeps, 2))
+            while Set(recent.map { $0.filter { !$0.part.isMoon } }).count > max(keeps, 2) { recent.removeFirst() }
+        }
         let wanted = recent.reduce(into: Set<Key>()) { $0.formUnion($1) }
         tiles = tiles.filter { wanted.contains($0.key) }
     }
@@ -90,8 +95,10 @@ extension HeaderScene {
 
     var starsPart: HeaderArt.Part? { light == .night && !isGrey ? .stars : nil }
     var moonPart: HeaderArt.Part? {
-        moon.map { .moon(step: Int(($0.phase.elongation / HeaderArt.moonStep).rounded())) }
+        moonStep.map { .moon(step: $0) }
     }
+    /// One picture lasts about half a day of the phase.
+    var moonStep: Int? { moon.map { Int(($0.phase.elongation / HeaderArt.moonStep).rounded()) } }
     var gustPart: HeaderArt.Part? { isWindy ? .gusts(onDark: palette.isDark) : nil }
     var fallPart: HeaderArt.Part? { fall.map { .fall($0, onDark: palette.isDark, isWindy: isWindy) } }
 
@@ -126,6 +133,8 @@ struct HeaderScenery: View {
     /// How far the Moon's room keeps from the right edge, in points: what lies
     /// there is the page's (#149).
     var moonInset: CGFloat = 0
+    /// Paper's and Dial's weather screens have their own drawing (#147).
+    var theme = Theme.frame
     var store = HeaderArtStore.shared
     /// What the log calls it.
     var name = "header"
@@ -159,7 +168,28 @@ struct HeaderScenery: View {
         (2 * HeaderArt.moonRadius + moonTravel) * height / HeaderArt.designHeight
     }
 
-    private func parts(of scene: HeaderScene) -> [HeaderArt.Part] { showsCity ? scene.parts : scene.skyParts }
+    private func parts(of scene: HeaderScene) -> [HeaderArt.Part] {
+        theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
+    }
+
+    private var page: Color { WeatherLook(theme).page }
+
+    /// Frame's sky has colours of its own; the others draw on their page.
+    private var sky: [Gradient.Stop] {
+        guard theme == .frame else { return [.init(color: page, location: 0)] }
+        return zip(scene.palette.sky, [0, 0.42, 0.78]).map { Gradient.Stop(color: $0.color, location: $1) }
+    }
+
+    /// Where the picture runs out into the page: under Frame's river, and
+    /// gently everywhere else.
+    private var fade: [Gradient.Stop] {
+        guard theme == .frame else { return [.init(color: page.opacity(0), location: 0.62), .init(color: page, location: 0.97)] }
+        return [
+            .init(color: page.opacity(0), location: 0.83),
+            .init(color: page.opacity(0.82), location: 0.9),
+            .init(color: page, location: 0.94),
+        ]
+    }
 
     /// What to draw next: a new look, not a new minute.
     private struct Look: Equatable {
@@ -178,24 +208,20 @@ struct HeaderScenery: View {
 
     var body: some View {
         // The sky also fills what lies above the header's safe area.
-        LinearGradient(
-            stops: zip(scene.palette.sky, [0, 0.42, 0.78]).map { Gradient.Stop(color: $0.color, location: $1) },
-            startPoint: .top, endPoint: .bottom
-        )
+        LinearGradient(stops: sky, startPoint: .top, endPoint: .bottom)
         .overlay {
             // Its own width: the clouds' strips are far wider than it is.
             GeometryReader { sky in
                 ZStack(alignment: .topLeading) {
                     if let shown = isSnapshot ? scene : drawn { pictures(shown, width: sky.size.width) }
-                    // The river runs out into the page.
-                    LinearGradient(
-                        stops: [
-                            .init(color: Frame.paper.opacity(0), location: 0.83),
-                            .init(color: Frame.paper.opacity(0.82), location: 0.9),
-                            .init(color: Frame.paper, location: 0.94),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
+                    // Paper's lines and clouds stay faint behind the words.
+                    if theme == .paper {
+                        LinearGradient(
+                            stops: [.init(color: page.opacity(0.72), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    }
+                    LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom)
                 }
                 .frame(width: sky.size.width, height: height, alignment: .topLeading)
                 .frame(height: sky.size.height, alignment: .bottom)
@@ -236,25 +262,70 @@ struct HeaderScenery: View {
 
     @ViewBuilder private func pictures(_ shown: HeaderScene, width: CGFloat) -> some View {
         let unit = height / HeaderArt.designHeight
+        if theme != .frame {
+            sketch(shown, width: width, unit: unit).transition(.opacity)
+        } else {
+            drawing(shown, width: width, unit: unit)
+        }
+    }
+
+    /// Paper's and Dial's sky, in the same places and at the same paces.
+    @ViewBuilder private func sketch(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
+        Group {
+            if theme == .paper {
+                // One picture repeated: it stands.
+                stream(shown.sketchLines, left: false, step: (1, 0), speed: 0, rate: 10)
+                    .opacity(shown.sketchLinesOpacity)
+                if shown.light == .night, !shown.isGrey { still(.sketch(.stars)) }
+            } else {
+                still(.sketch(.glow(shown.light, level: shown.cloudLevel, fall: shown.fall)))
+                if let part = shown.starsPart { still(part) }
+            }
+            // Lower than Frame's: Paper's rays reach the top at noon.
+            if let sun = shown.sun { placed(.sketch(.sun(theme)), sun: sun, unit: unit).offset(y: 10 * unit) }
+            if let moon = shown.moon, let part = shown.sketchMoon(theme) { placed(part, moon: moon, width: width, unit: unit) }
+            stream(shown.sketchCloud(theme, isNear: false), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
+            stream(shown.sketchCloud(theme, isNear: true), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
+            if shown.fog {
+                LinearGradient(
+                    stops: [
+                        .init(color: WeatherLook(theme).mute.opacity(0), location: 0),
+                        .init(color: WeatherLook(theme).mute.opacity(theme == .paper ? 0.16 : 0.12), location: 0.75),
+                        .init(color: WeatherLook(theme).mute.opacity(0.05), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+            stream(shown.isWindy ? theme == .paper ? .sketch(.gusts) : .gusts(onDark: true) : nil, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
+            let lean = HeaderArt.lean(isWindy: shown.isWindy)
+            stream(shown.sketchFall(theme), left: shown.blowsLeft, step: lean, speed: (shown.fall?.speed ?? 0) * unit, rate: shown.fall == .snow ? 20 : 30)
+        }
+    }
+
+    /// Low at its ends and high at noon; mid-sky when nobody knows.
+    private func placed(_ part: HeaderArt.Part, sun: HeaderScene.Sun, unit: CGFloat) -> some View {
+        let along = sun.progress ?? 0.5
+        return still(part)
+            .opacity(0.35 + 0.65 * sun.strength)
+            .offset(
+                x: (560 + 150 * along - HeaderArt.sunSize.width / 2) * unit,
+                y: (124 - 88 * sin(along * .pi) - HeaderArt.sunSize.height / 2) * unit
+            )
+    }
+
+    /// It comes up and goes down softly, and a thin cover dims it.
+    private func placed(_ part: HeaderArt.Part, moon: HeaderScene.Moon, width: CGFloat, unit: CGFloat) -> some View {
+        let place = Self.moonPlace(moon, width: width, height: height, inset: moonInset)
+        return still(part)
+            .opacity((0.35 + 0.65 * moon.strength) * min(0.25 + moon.height * 15, 1))
+            .offset(x: place.x - HeaderArt.sunSize.width / 2 * unit, y: place.y - HeaderArt.sunSize.height / 2 * unit)
+    }
+
+    @ViewBuilder private func drawing(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
         Group {
             if let part = shown.starsPart { still(part) }
-            if let sun = shown.sun {
-                // Low at its ends and high at noon; mid-sky when nobody knows.
-                let along = sun.progress ?? 0.5
-                still(.sun(shown.light))
-                    .opacity(0.35 + 0.65 * sun.strength)
-                    .offset(
-                        x: (560 + 150 * along - HeaderArt.sunSize.width / 2) * unit,
-                        y: (124 - 88 * sin(along * .pi) - HeaderArt.sunSize.height / 2) * unit
-                    )
-            }
-            if let moon = shown.moon, let part = shown.moonPart {
-                let place = Self.moonPlace(moon, width: width, height: height, inset: moonInset)
-                still(part)
-                    // It comes up and goes down softly, and a thin cover dims it.
-                    .opacity((0.35 + 0.65 * moon.strength) * min(0.25 + moon.height * 15, 1))
-                    .offset(x: place.x - HeaderArt.sunSize.width / 2 * unit, y: place.y - HeaderArt.sunSize.height / 2 * unit)
-            }
+            if let sun = shown.sun { placed(.sun(shown.light), sun: sun, unit: unit) }
+            if let moon = shown.moon, let part = shown.moonPart { placed(part, moon: moon, width: width, unit: unit) }
             stream(shown.cloudPart(isNear: false), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
             stream(shown.cloudPart(isNear: true), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
             if showsCity { still(.city(shown.light, isGrey: shown.isGrey)) }

@@ -123,7 +123,7 @@ struct DisplayModelTests {
         #expect(model.screen == .calendar)
     }
 
-    @Test func openingSettingsClosesTheWeatherWindowOnly() {
+    @Test func openingSettingsClosesTheWeatherScreenOnly() {
         let model = DisplayModel()
         model.send(.touch)
         model.show(.calendar)

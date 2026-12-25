@@ -43,24 +43,33 @@ struct SkySignTests {
     }
 
     /// The clouds' strips are far wider than the header; the Moon keeps to the
-    /// header's own edge.
-    @Test func theMoonIsDrawnInItsPlace() throws {
-        var scene = Self.scene(.partlyCloudy, from: nil)
+    /// header's own edge, in every theme's sky.
+    @Test(arguments: Theme.allCases)
+    func theMoonIsDrawnInItsPlace(theme: Theme) throws {
+        // Paper's clouds are solid, and hide it.
+        var scene = Self.scene(theme == .paper ? .clear : .partlyCloudy, from: nil)
         scene.light = .night
-        scene.moon = Self.moon(across: 0.5, height: 0.6, elongation: 180)
+        scene.moon = Self.moon(across: 0.5, height: 0.6, elongation: 90)
         let width = 600
         func shades(_ scene: HeaderScene) throws -> [Double] {
-            let renderer = ImageRenderer(content: HeaderScenery(scene: scene, height: 192, moonInset: 100)
+            let renderer = ImageRenderer(content: HeaderScenery(scene: scene, height: 192, showsCity: false, moonInset: 100, theme: theme)
                 .environment(\.headerMotion, .snapshot).frame(width: CGFloat(width), height: 192))
             return try HeaderSceneryTests.luminances(
                 #require(renderer.cgImage), in: CGRect(x: 0, y: 0, width: width, height: 192)
             )
         }
         let place = HeaderScenery.moonPlace(try #require(scene.moon), width: CGFloat(width), height: 192, inset: 100)
-        let middle = Int(place.y) * width + Int(place.x)
-        let lit = try shades(scene)[middle]
+        let with = try shades(scene)
         scene.moon = nil
-        #expect(try lit > shades(scene)[middle] * 3)
+        let without = try shades(scene)
+        // The first quarter, lit on the right.
+        func mean(_ shades: [Double], _ columns: Range<Int>) -> Double {
+            let all = (-8..<8).flatMap { row in columns.map { shades[(Int(place.y) + row) * width + Int(place.x) + $0] } }
+            return all.reduce(0, +) / Double(all.count)
+        }
+        // Ink on a light page tells the sides apart less than light on a dark one.
+        #expect(mean(with, 3..<13) > mean(with, -13..<(-3)) * 1.15)
+        #expect(abs(mean(with, -13..<13) - mean(without, -13..<13)) > 0.02)
     }
 
     /// It goes across the sky with one picture; the phase changes it by the

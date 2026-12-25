@@ -169,9 +169,9 @@ struct RailLayoutTests {
         #expect(scroll.contentOffset.y == 500)
     }
 
-    /// The Weather window keeps its corner: the button is under it, and the
+    /// The weather screen keeps its corner: the button is under it, and the
     /// screen behind doesn't move.
-    @Test func noButtonOverTheWeatherWindow() async throws {
+    @Test func noButtonOverTheWeatherScreen() async throws {
         for (screen, shows) in [(PanelScreen.today, true), (.weather, false)] {
             var frame = CGRect.zero
             let layout = RailLayout(

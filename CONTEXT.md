@@ -199,10 +199,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Weather has no item: it opens over Home.
 - **Weather screen**: the forecast over Home, opened by a tap on the weather on
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
-  closed with × or a rail item, and whenever Active ends. Frame has the **Day
-  line**; Paper and Dial still have the **Weather window**, a modal in Frame's
-  look with now, four **day periods**, the next 24 hours, the next days and
-  today's rain, opened from their temperature or next days.
+  closed with × or a rail item, and whenever Active ends. It is the **Day
+  line** in every theme (Paper and Dial open it from their temperature or next
+  days), each in its own look: a theme changed in Settings shows the next time
+  it opens.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
   temperature or wind line with the rain under it, and the six days as cards.
   Today is the 24 hours from the hour underway, another day midnight to
@@ -211,23 +211,28 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   goes back to now. Every figure has one place. A day the source gives fewer
   than six hours of shows its summary instead of a line; missing hours are a
   gap that says "No forecast", never a guess, and a sunrise or sunset worked out
-  from another day's is drawn without a time. The sky is the header scene's,
-  without the city. The **windsock** stands by the gusts.
+  from another day's is drawn without a time. The sky shows the header scene
+  without the city, drawn by each theme its own way (#147): Frame in the sky's
+  colours, **Paper** as an engraving of fine ink lines on its page, **Dial** as
+  soft light on its dark one. Paper has rules where the others have cards, a
+  thin line and a heavy rule over the chosen day; Dial a thick line. The
+  **windsock** stands by the gusts.
 - **Windsock** (#149, `Windsock` in HestiaKit, `WindsockView`): a small sock that
   stands by a wind figure, on Frame's Home and the Weather screen, and never in
   the landscape. Each of its five stripes stands for another 1.5 m/s; from
   7.7 m/s it is straight. It swings between the wind and the gusts, and streams
   the way the wind blows as seen looking south. A tap on it says the wind, the
   gusts and where the wind comes from, as far as the source says; on Glance the
-  first touch only wakes the panel. Its frames are drawn once per wind.
+  first touch only wakes the panel. Its frames are drawn once
+  per wind, in the theme's colours.
 - **Weather note**: the serif lines on Frame's Ambient and Home: what to wear
   and take, when rain or snow starts, stops or changes, and strong wind or a
   clear change of temperature, over the next 12 hours. It promises nothing
   the report doesn't cover: missing hours aren't dry, missing wind isn't calm,
   and an old report is called out of date. Rules: `docs/weather-advice.md`.
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
-  overnight); the Weather window shows the one underway and the next three, from the
-  hours still to come. **Dry** means none of them expects rain or snow.
+  overnight). `WeatherPeriod` sums up the one underway and the next three from
+  the hours still to come; no screen shows them until Columns (#148).
 - **House**: the Home Assistant screen: the entities chosen in Settings as
   cards in a section per Home Assistant **area** (an entity's own area, else its
   device's), in HA's order of areas, with **Other** for those without one; a
@@ -240,8 +245,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Screen and applied at once. Ambient, Glance (and Active's Today),
-  Night and the Calendar screen have a view per theme;
-  the Weather window of Paper and Dial is in Frame's look, and Settings are the system's.
+  Night and the Calendar screen have a view per theme,
+  so has the Weather screen (`WeatherLook`), and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
 - **Calendar views**: each theme offers its own (`Theme.calendarModes`).
   Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,
@@ -272,9 +277,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
   Its principal phases are within 15 minutes of the US Naval Observatory's,
-  which the tests check; no screen shows a phase's date or name. A silver lit part on a
+  which the tests check; no screen shows a phase's date. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
-  from north of the equator, not tilted by latitude or hour). Frame only.
+  from north of the equator, not tilted by latitude or hour). On
+  Frame's Home, and on every theme's Weather screen in its own drawing.
   In the sky of the header scene and the Weather screen (#149) it stands at night
   while it is above the horizon at the weather's place: higher as it climbs, from
   left to right, in a room of its own beside the people or the close button. A

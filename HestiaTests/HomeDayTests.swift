@@ -111,7 +111,7 @@ struct ReadingSessionTests {
         #expect(model.screen == .today)
     }
 
-    /// The school week is Home's: the Weather window over it keeps it, the
+    /// The school week is Home's: the weather screen over it keeps it, the
     /// Calendar and the house don't.
     @Test func anotherScreenClosesTheSchoolWeek() {
         let clock = Clock(), model = model(clock)
@@ -146,7 +146,7 @@ struct ReadingSessionTests {
         }
     }
 
-    /// Under a member's page or the Weather window the week isn't on screen:
+    /// Under a member's page or the weather screen the week isn't on screen:
     /// the action brings it back instead of closing it.
     @Test func theRailUncoversTheSchoolWeek() {
         let family = FamilySample.school()

@@ -1265,16 +1265,6 @@
         }
       }
     },
-    "Evening" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вечером"
-          }
-        }
-      }
-    },
     "Everyone" : {
       "localizations" : {
         "ru" : {
@@ -1321,16 +1311,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ощущается"
-          }
-        }
-      }
-    },
-    "Feels like %@" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ощущается как %@"
           }
         }
       }
@@ -2385,16 +2365,6 @@
         }
       }
     },
-    "NEXT 24 HOURS" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "БЛИЖАЙШИЕ 24 ЧАСА"
-          }
-        }
-      }
-    },
     "Next day" : {
       "localizations" : {
         "ru" : {
@@ -2491,16 +2461,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет календарей"
-          }
-        }
-      }
-    },
-    "No daily forecast from this source." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Этот источник не даёт прогноз по дням."
           }
         }
       }
@@ -2966,16 +2926,6 @@
         }
       }
     },
-    "Overnight" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ночью"
-          }
-        }
-      }
-    },
     "Page" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3203,16 +3153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Осадки"
-          }
-        }
-      }
-    },
-    "Rain today" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дождь сегодня"
           }
         }
       }
@@ -3767,16 +3707,6 @@
         }
       }
     },
-    "Snow today" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Снег сегодня"
-          }
-        }
-      }
-    },
     "Snow until %@." : {
       "localizations" : {
         "ru" : {
@@ -4108,32 +4038,12 @@
         }
       }
     },
-    "This afternoon" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Днём"
-          }
-        }
-      }
-    },
     "This iPad's front camera isn't available to Hestia." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фронтальная камера этого iPad недоступна для Hestia."
-          }
-        }
-      }
-    },
-    "This morning" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Утром"
           }
         }
       }
@@ -4299,16 +4209,6 @@
         }
       }
     },
-    "Tomorrow afternoon" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Завтра днём"
-          }
-        }
-      }
-    },
     "tomorrow at %@" : {
       "comment" : "A child's next event",
       "localizations" : {
@@ -4316,16 +4216,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "завтра в %@"
-          }
-        }
-      }
-    },
-    "Tomorrow morning" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Завтра утром"
           }
         }
       }
@@ -4641,16 +4531,6 @@
         }
       }
     },
-    "Updated just now" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Только что обновлено"
-          }
-        }
-      }
-    },
     "Use 4 to 8 digits." : {
       "localizations" : {
         "ru" : {
@@ -4797,22 +4677,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Объект погоды"
-          }
-        }
-      }
-    },
-    "weather.dry" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dry"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Без осадков"
           }
         }
       }

@@ -5,7 +5,7 @@
 
 ## The Moon, the wind's direction and a windsock (#149)
 
-- Summary: Frame's sky has the Moon in its phase while it is up at the weather's
+- Summary: the sky of Frame's Home and of every theme's Weather screen has the Moon in its phase while it is up at the weather's
   place; clouds, rain, snow and gusts go where the wind goes; a windsock stands by
   the gusts on Home (which had no wind figure before) and the Weather screen.
   Taps on the Moon and the sock say what they show.
@@ -13,20 +13,44 @@
   (new), `WeatherReport.swift` (`direction`, `location`), `HAWeather.swift`,
   `HeaderScene.swift`, `WeatherTimeline.swift`; app `WindsockView.swift`,
   `SkySigns.swift` (new), `HeaderScenery.swift`, `HeaderArt.swift`,
-  `HomeParts.swift`, `GlanceScreen.swift`, `DayLine.swift`, `AppleWeather.swift`,
+  `HeaderSketch.swift`, `HomeParts.swift`, `GlanceScreen.swift`, `DayLine.swift`, `AppleWeather.swift`,
   `WeatherModel.swift`, `DebugOptions.swift`, `Localizable.xcstrings`; tests.
 - For the next layers (#150 to #153): `HeaderScene` decides, `HeaderScenery` draws.
   A `stream` mirrors itself for a westerly, so draw every tile going right. Take
   the header's width from `pictures(_:width:)`: a `GeometryReader` inside that
-  stack is as wide as the clouds' strips. `WindsockView` takes its colours.
+  stack is as wide as the clouds' strips. `WindsockView`
+  takes its colours; Paper's and Dial's Moon is in `HeaderSketch.swift`.
 - Home Assistant is asked for `/api/config` with each weather refresh, for its
   home's place; the kept report holds it in whole degrees only.
 - Tests run: `swift test`, the app suites named in the PR, RU and EN pictures.
 - Risks: not timed on the wall iPad.
 - Next action: on the wall iPad compare `stall`, `frames late` and memory on
   `today` and `weather` with before, and read `windsock drew in`.
-- Follow-ups: #147, #150 to #153.
+- Follow-ups: #148, #150 to #153.
 - Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
+
+## Day line in Paper and Dial, the Weather window gone (#147)
+
+- Summary: Day line has Paper's and Dial's own looks, with the same content and
+  gestures as Frame's. The old Weather window, its views and its strings are
+  removed. Frame's pictures are pixel-identical.
+- Files changed: `WeatherLook.swift` (new: colours, type, symbols and shapes of
+  a theme's weather screens, read from `\.weatherLook`; #148 uses it),
+  `HeaderSketch.swift` (new: the two skies); `DayLine.swift`,
+  `WeatherScreen.swift`, `HeaderScenery.swift`, `HeaderArt.swift`,
+  `WeatherParts.swift` (symbol tones), `Localizable.xcstrings`; tests, docs.
+  `WeatherWindow.swift` deleted.
+- Speed: the new skies are drawn, kept, moved and freed like Frame's.
+- Tests run: `swift test`, `scripts/l10n-app-language.sh`, the app suites
+  named in the PR; EN and RU pictures looked at.
+- Risks: not timed on the wall iPad.
+- Next action: on the wall iPad, in Paper and in Dial, open the weather, drag
+  along the line and read `header drew` and `frames late` on `weather`.
+- Follow-ups: #148 (Columns, with `WeatherLook`). `WeatherPeriod` and
+  `WeatherChart.temperatureCurve` in HestiaKit have no screen now.
+  `HourlyStrip` and `DayBarRow` in `WeatherParts.swift` were already unused.
+- Docs updated: `CONTEXT.md`, `docs/testing/`, `docs/weather-advice.md`, this
+  file.
 
 ## Day line, Frame's Weather screen (#146)
 
