@@ -14,7 +14,7 @@ struct SettingsSnapshotTests {
     nonisolated static let names = SettingsArea.allCases.map { "settings-\($0.rawValue)" } + [
         "settings-pin", "settings-pin-wrong", "settings-pin-change", "settings-member", "settings-member-new",
         "settings-school", "settings-school-times", "settings-school-holidays", "settings-school-new", "settings-countdown", "settings-buttons",
-        "settings-calendar-full", "settings-homeAssistant-full", "settings-screen-full",
+        "settings-calendar-full", "settings-homeAssistant-full", "settings-screen-full", "settings-weather-warnings-full",
     ]
 
     @Test(arguments: names)
@@ -102,6 +102,14 @@ struct SettingsSnapshotTests {
                 SchoolTimetableEditor(panel: context.panel, member: mila, listed: .holidays)
             })
         case "settings-countdown": return browser(context, .calendar, .countdown(context.panel.settings.countdowns[0].id))
+        case "settings-weather-warnings-full":
+            let read = MeteoAlarmReading(messages: [:], dropped: 1)
+            let weather = WeatherModel(
+                makeSource: { _, _ in SampleWeather() }, isSignedIn: { false }, settingsStore: NoWeatherSettings(), cache: NoWeatherCache(),
+                makeWarnings: { WarningsModel(choice: $0.warnings, area: $0.area, read: { _, _ in read }, cache: NoWarningsCache()) }
+            )
+            await weather.warn(.orangeAndRed, area: .southWest)
+            return browser(try await SettingsSample.context(weather: weather), .weather)
         case "settings-buttons": return browser(context, .homeAssistant, .buttons)
         default:
             let area = try #require(SettingsArea(rawValue: name.split(separator: "-")[1].description))
@@ -123,7 +131,7 @@ struct SettingsSnapshotTests {
 /// (signed out, it would search the real network).
 @MainActor
 enum SettingsSample {
-    static func context(timetable: SchoolTimetable? = nil) async throws -> SettingsContext {
+    static func context(timetable: SchoolTimetable? = nil, weather: WeatherModel? = nil) async throws -> SettingsContext {
         let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
         defaults.removePersistentDomain(forName: "settings-snapshots")
         // The language model reads the run's language; an empty store would reset it.
@@ -148,7 +156,7 @@ enum SettingsSample {
             buttons: HAButtonsModel(link: SampleEntities(), store: SampleButtons()),
             dashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
             toDo: ToDoModel(link: NoToDo(), onSignedOut: {}), people: PeopleModel(link: SamplePeopleLink()),
-            weather: WeatherModel.live(session: session), calendarSources: sources
+            weather: weather ?? WeatherModel.live(session: session), calendarSources: sources
         )
     }
 
@@ -156,6 +164,17 @@ enum SettingsSample {
         lock.submit("1234")
         lock.submit("1234")
     }
+}
+
+private struct NoWeatherSettings: WeatherSettingsStore {
+    func load() -> WeatherSettings { WeatherSettings() }
+    func save(_ settings: WeatherSettings) {}
+}
+
+private struct NoWeatherCache: WeatherCache {
+    func load() -> WeatherReport? { nil }
+    func save(_ report: WeatherReport) {}
+    func clear() {}
 }
 
 private struct SampleButtons: HAButtonStore {

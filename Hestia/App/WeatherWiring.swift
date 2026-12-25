@@ -23,7 +23,8 @@ extension WeatherModel {
             },
             isSignedIn: { await session.server != nil },
             settingsStore: DefaultsWeatherSettings(),
-            cache: FileWeatherCache()
+            cache: FileWeatherCache(),
+            makeWarnings: WarningsModel.live
         )
     }
 }

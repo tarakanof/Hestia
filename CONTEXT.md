@@ -104,7 +104,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   first), a ruled right column, and ruled member buttons with a bar of their
   colour and a serif name. **Dial**'s: today and tomorrow as timelines, the
   right column with the days left in a ring and a pill per day, and pill
-  buttons whose ring round the picture fills with a child's chores. In both,
+  buttons whose ring round the picture fills with a child's chores. Behind
+  Dial's clock and temperature is the header scene as light (#153), with the
+  sky in words and the gusts beside the temperature. In both,
   the days take the whole width when there is no countdown or forecast.
 - **Reading context** (#107, `ReadingContext` in HestiaKit): whose plans and
   which day Frame shows, shared by Home and Calendar and kept in
@@ -240,6 +242,24 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   its hours. A day with fewer than six hours known shows its summary.
   A source without daily forecasts gets its bars from the hours, for the days
   whose hours are all known (`Day.outline`).
+- **Warning** (#155, ADR 0010, `WeatherWarning` in HestiaKit): an official
+  warning of Serbia's weather service for the chosen **area**, read from
+  MeteoAlarm. It has a **level** (yellow, orange or red), a **kind** (wind,
+  snow, fog…), its hours and the service's own words. Level, kind and hours are
+  in the app's language; the words are shown as issued, in English for an
+  English app and in Serbian, Latin script, for a Russian one. A later message
+  about a warning takes its place; one that is over goes with the next minute,
+  without a new reading. The worst comes first, then the soonest.
+  - The **warning sign**, a triangle in the level's colour, stands beside the
+    weather on Home while a warning holds or starts within three hours, on a
+    day's card or column that a warning touches, and in the strip.
+  - The **warning strip** is on every weather screen while there are warnings:
+    the open day's worst one, or else the worst of all, when, and how many more
+    there are on any day. A tap opens the **warning sheet**
+    with all of them, what to do and who issued them. On Day line the hours of a
+    warning are tinted in the graph as well, the worst one's where several meet.
+  - No warnings to show never says "no warnings": the panel may not know. When
+    a reading failed, Settings says so, with the time of the last good one.
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
   overnight). A day's parts (`WeatherTimeline.parts`, `WeatherPeriod`) are its
   morning, afternoon, evening and the night after it; today leaves out the ones
@@ -296,6 +316,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   gives way to the forecast's hour underway, else the sky is plain. At night
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
+  **Dial's Home** (#153) has the same scene as light on dark, only as high as
+  its clock row, so nothing moves in the layout and nothing falls over the
+  timelines: warm by day, blue at night and in rain, no city and no ground, so
+  hail doesn't bounce and no snow lies or drifts. Its words come first: what
+  falls is half as strong there as on the weather screen. The **sky in words**
+  ("Rain") and the gusts ("up to 12 m/s", beside the windsock) stand to the
+  left of the temperature. Without weather there is no sky.
 - **Landscape** (#151, `Landscape` in HestiaKit): what the season, the cold and
   the wind do to the scene. HestiaKit decides; a theme only draws. The **season**
   goes by the Gregorian month, turned round south of the equator: summer (March
@@ -506,6 +533,10 @@ the HA client sends sensor updates when inputs change.
   location; never the iPad's own location.
 - **Weather source**: Automatic (Home Assistant's `weather.*` entity when signed
   in, else Apple Weather), Apple Weather, or Home Assistant; set in Settings.
+- **MeteoAlarm**: Serbia's public feed of official weather warnings (ADR 0010),
+  read without a key, every 20 minutes, only when an area is chosen in Settings ›
+  Weather and Warnings isn't Off. The area is picked out on the iPad: the
+  requests say nothing about the household. Kept on the iPad for a restart.
 - **Home Assistant** (optional): OAuth sign-in, mobile_app webhook for sensors,
   calendar events (REST and WebSocket), web view with external auth. Tokens
   live in the Keychain.

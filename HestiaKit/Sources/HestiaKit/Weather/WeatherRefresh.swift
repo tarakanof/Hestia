@@ -17,6 +17,16 @@ public struct WeatherRefresh: Equatable, Sendable {
 
     public init() {}
 
+    /// The same after so many failed tries in a row: each doubles the wait, up
+    /// to the usual interval.
+    public func backingOff(after failures: Int) -> WeatherRefresh {
+        let times = pow(2, Double(min(max(failures - 1, 0), 10)))
+        var slower = self
+        slower.retry = min(retry * times, interval)
+        slower.firstRetry = min(firstRetry * times, interval)
+        return slower
+    }
+
     public enum Age: Equatable, Sendable {
         case fresh
         case minutes(Int)

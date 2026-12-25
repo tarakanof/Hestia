@@ -144,6 +144,8 @@ struct DialGlance: View {
     /// Nil hides the temperature; a tap on it opens the weather screen.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    /// The level of the warning that holds or is near (#155).
+    var warning: WeatherWarning.Level?
     var members: [MemberTile] = []
     var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
@@ -183,7 +185,7 @@ struct DialGlance: View {
     /// hang beside the temperature and take no room in the layout.
     private var header: some View {
         let scene = HeaderScene(weather, now: now)
-        let moonInset = DialHomeSky.moonInset(isStale: weatherAge.map { $0 != .fresh } ?? false)
+        let moonInset = DialHomeSky.moonInset(isStale: weatherAge.map { $0 != .fresh } ?? false, warns: warning != nil)
         return HStack(alignment: .firstTextBaseline, spacing: 18) {
             Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(72))
             Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
@@ -191,9 +193,10 @@ struct DialGlance: View {
             Spacer(minLength: 0)
             if let weather {
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(degrees(weather.now.temperature))
-                        .font(DialPalette.font(44, weight: .regular))
-                        .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        if let warning { HomeWarningSign(level: warning) }
+                        Text(degrees(weather.now.temperature)).font(DialPalette.font(44, weight: .regular)).lineLimit(1)
+                    }
                     WeatherAgeMark(age: weatherAge, font: DialPalette.font(14, weight: .regular), tint: DialHomeSky.mute)
                 }
                 .frame(minWidth: DialHomeSky.temperatureWidth, alignment: .trailing)
@@ -203,6 +206,8 @@ struct DialGlance: View {
                     skyWords(weather.now, wind: scene.wind)
                         .alignmentGuide(.leading) { $0.width + DialHomeSky.wordsSpacing }
                 }
+            } else if let warning {
+                HomeWarningSign(level: warning).opensWeather(openWeather)
             }
         }
         .padding(.horizontal, DialHomeSky.margin)
@@ -210,7 +215,11 @@ struct DialGlance: View {
         .padding(.bottom, 24)
         .background {
             // Without weather there is no sky to tell of.
-            if weather != nil { DialHomeSky(scene: scene, moonInset: moonInset).ignoresSafeArea() }
+            if weather != nil {
+                GeometryReader { header in
+                    DialHomeSky(scene: scene, height: header.size.height, moonInset: moonInset).ignoresSafeArea()
+                }
+            }
         }
         // On Glance the first touch only wakes the panel.
         .skySigns(

@@ -120,6 +120,15 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Columns (#148): choosing it logs `weather screen columns`; a day tapped logs
   `weather day 0` to `5`, a part `weather part open` or `closed`. A day opened
   for the second time should draw no pictures. The same `grep` shows them.
+- Warnings (#155): choosing them logs `warnings all, an area` (never which), and
+  every 20 minutes a reading logs its counts. `dropped` are entries that made no
+  sense, `missed` files that couldn't be had; after `warnings failed` the next
+  try comes later each time, up to 20 minutes. A tap on the strip logs `weather
+  warnings opened`. `grep warnings .device/logs/wall.log`.
+
+  ```
+  Hestia[472] <Notice>: warnings read: 1 yellow, 0 orange, 0 red, 0 dropped, 0 missed, in 0.41 s
+  ```
 
 - Windsock and Moon (#149): `windsock drew in` is logged when the wind changes,
   off the main thread, never while the sock moves or for a wind it has. The
@@ -150,6 +159,18 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 
   Compare half an hour each of All, Calm and Still:
   `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`.
+
+- Dial's Home sky (#153): with the Dial theme the same `header` lines come from
+  it, with no trees, smoke or drifting snow among the movers. Leave Home up for
+  half an hour in the Dial theme and compare `stall`, `frames late`, `memory`
+  and `header drew` with a half hour before this change:
+  `grep -E "header |stall|frames late|memory|thermal" .device/logs/wall.log`.
+
+  ```
+  Hestia[472] <Notice>: header drew 8 pictures in 0.40 s
+  Hestia[472] <Notice>: header night, clouds 4 of 4, downpour, wind, autumn, moving
+  Hestia[472] <Notice>: header moves 4 layers: clouds 2, gusts 1, falling 1, effects all
+  ```
 
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at

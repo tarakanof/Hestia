@@ -27,17 +27,23 @@ struct DialHomeSky: View {
     /// "Updated 45 min ago" widens the temperature's column by about this.
     private static let ageWidth: CGFloat = 90
 
+    /// The warning's sign widens it too (#155).
+    private static let signWidth: CGFloat = 40
+
     /// How far from the right edge the Moon and the bolt keep: the words are there.
-    static func moonInset(isStale: Bool) -> CGFloat {
-        margin + temperatureWidth + wordsSpacing + wordsWidth + (isStale ? ageWidth : 0)
+    static func moonInset(isStale: Bool, warns: Bool = false) -> CGFloat {
+        // The age is the wider of the two lines.
+        margin + temperatureWidth + wordsSpacing + wordsWidth + (isStale ? ageWidth : warns ? signWidth : 0)
     }
 
     let scene: HeaderScene
+    /// The header's own, which "Updated … ago" makes taller.
+    var height = Self.height
     var moonInset = Self.moonInset(isStale: false)
 
     var body: some View {
         HeaderScenery(
-            scene: Self.shown(scene), height: Self.height, showsCity: false, moonInset: moonInset, theme: .dial,
+            scene: Self.shown(scene), height: height, showsCity: false, moonInset: moonInset, theme: .dial,
             isDialHome: true
         )
     }

@@ -39,6 +39,9 @@ struct WeatherSettings: Codable, Equatable {
     var entity: String?
     /// What a tap on the weather opens.
     var screen: WeatherScreenStyle = .dayLine
+    /// The official warnings to show, and the area they are for (#155).
+    var warnings: WarningChoice = .all
+    var area: WarningArea?
     /// How lively the sky is, on Home and on the weather screen.
     var effects: WeatherEffects = .all
 }
@@ -53,6 +56,8 @@ extension WeatherSettings {
         city = (try? values.decodeIfPresent(WeatherCity.self, forKey: .city)) ?? nil
         entity = (try? values.decodeIfPresent(String.self, forKey: .entity)) ?? nil
         screen = (try? values.decodeIfPresent(WeatherScreenStyle.self, forKey: .screen)) ?? screen
+        warnings = (try? values.decodeIfPresent(WarningChoice.self, forKey: .warnings)) ?? warnings
+        area = (try? values.decodeIfPresent(WarningArea.self, forKey: .area)) ?? nil
         effects = (try? values.decodeIfPresent(WeatherEffects.self, forKey: .effects)) ?? effects
     }
 }
@@ -116,6 +121,8 @@ final class WeatherModel: ObservableObject {
     @Published private(set) var isLoading = false
 
     let policy = WeatherRefresh()
+    /// Official warnings, read on their own; their settings are the weather's.
+    let warnings: WarningsModel
     private let makeSource: (WeatherProvider, WeatherSettings) -> WeatherSource
     private let isSignedIn: () async -> Bool
     private let plan: (WeatherSourceChoice, Bool) -> [WeatherProvider]
@@ -133,6 +140,7 @@ final class WeatherModel: ObservableObject {
         isSignedIn: @escaping () async -> Bool,
         settingsStore: WeatherSettingsStore,
         cache: WeatherCache,
+        makeWarnings: @MainActor (WeatherSettings) -> WarningsModel = WarningsModel.sample,
         plan: @escaping (WeatherSourceChoice, Bool) -> [WeatherProvider] = { $0.order(signedIn: $1) },
         now: @escaping () -> Date = { Date() }
     ) {
@@ -144,6 +152,7 @@ final class WeatherModel: ObservableObject {
         self.now = now
         let settings = settingsStore.load()
         self.settings = settings
+        warnings = makeWarnings(settings)
         report = cache.load().flatMap { Self.allowed($0, by: settings.choice) ? $0 : nil }
     }
 
@@ -240,6 +249,15 @@ final class WeatherModel: ObservableObject {
         settings.screen = screen
         settingsStore.save(settings)
         Log.weather.notice("weather screen \(screen.rawValue, privacy: .public)")
+    }
+
+    /// Which warnings, and for which area: the weather itself isn't fetched again.
+    func warn(_ choice: WarningChoice, area: WarningArea?) async {
+        guard choice != settings.warnings || area != settings.area else { return }
+        (settings.warnings, settings.area) = (choice, area)
+        settingsStore.save(settings)
+        Log.weather.notice("warnings \(choice.rawValue, privacy: .public), \(area == nil ? "no area" : "an area", privacy: .public)")
+        await warnings.use(choice, area: area)
     }
 
     /// The same weather, livelier or calmer: nothing is fetched again.
