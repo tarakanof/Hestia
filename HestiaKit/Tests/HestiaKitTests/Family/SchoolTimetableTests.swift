@@ -147,6 +147,74 @@ struct SchoolRotationTests {
     }
 }
 
+struct SchoolHolidayTests {
+    private func table(_ holidays: SchoolHoliday...) -> SchoolTimetable {
+        var table = timetable()
+        table.holidays = holidays
+        return table
+    }
+
+    @Test func aHolidayHasNoLessonsFromItsFirstDayToItsLast() {
+        let autumn = SchoolHoliday(name: "Autumn", first: day(2026, 9, 8), last: day(2026, 9, 9))
+        let week = table(autumn).week(containing: anchor)
+        #expect(week.days.map { $0.lessons.isEmpty } == [false, true, true, true, false])
+        // Thursday is only a free day.
+        #expect(week.days.map(\.holiday) == [nil, autumn, autumn, nil, nil])
+        #expect(week.shift == .first)
+    }
+
+    @Test func theNextSchoolDayIsAfterTheHolidaysHoweverLong() {
+        let summer = SchoolHoliday(first: day(2026, 9, 8), last: day(2026, 12, 6))
+        let more = SchoolHoliday(first: day(2026, 12, 7), last: day(2026, 12, 8))
+        let next = table(summer, more).nextSchoolDay(after: anchor)
+        #expect(next?.day == day(2026, 12, 9))
+        #expect(next?.shift == timetable().shift(on: day(2026, 12, 9)))
+
+        var blank = SchoolTimetable(referenceWeek: anchor)
+        blank.holidays = [summer]
+        #expect(blank.nextSchoolDay(after: anchor) == nil)
+    }
+
+    @Test func theDaysStayInOrderWhileEdited() {
+        var table = timetable()
+        table.addHoliday(on: anchor)
+        #expect(table.holidays.map(\.first) == [anchor] && table.holidays.map(\.last) == [anchor])
+        table.holidays[0].first = day(2026, 12, 31)
+        #expect(table.holidays[0].last == day(2026, 12, 31))
+        table.holidays[0].last = day(2026, 12, 1)
+        #expect(table.holidays[0].first == day(2026, 12, 1))
+        for _ in 0..<30 { table.addHoliday(on: anchor) }
+        #expect(table.holidays.count == SchoolTimetable.maxHolidays)
+    }
+
+    @Test func holidaysAreKeptTidyAndInOrder() throws {
+        let late = SchoolHoliday(name: " Winter ", first: day(2026, 12, 31), last: day(2027, 1, 10))
+        let early = SchoolHoliday(first: day(2026, 11, 11), last: day(2026, 11, 11))
+        let valid = try #require(table(late, early).validated())
+        #expect(valid.holidays.map(\.name) == ["", "Winter"])
+        #expect(try JSONDecoder().decode(SchoolTimetable.self, from: JSONEncoder().encode(valid)) == valid)
+
+        #expect(table(SchoolHoliday(first: day(2026, 2, 31), last: day(2026, 3, 1))).problems == [.damaged])
+        #expect(table(SchoolHoliday(first: day(2026, 3, 2), last: day(2026, 3, 1))).problems == [.damaged])
+    }
+
+    /// Saved by an older Hestia, or damaged: the lessons stay.
+    @Test(arguments: [
+        nil, "5", #"[{"name": "Winter"}]"#,
+        #"[{"id": "\#(UUID())", "name": "", "first": {"year": 2026, "month": 2, "day": 31}, "last": {"year": 2026, "month": 3, "day": 1}}]"#,
+    ])
+    func withoutSoundHolidaysTheLessonsStay(saved: String?) throws {
+        var json = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(timetable())) as? [String: Any]
+        )
+        json["holidays"] = try saved.map {
+            try JSONSerialization.jsonObject(with: Data($0.utf8), options: .fragmentsAllowed)
+        }
+        let loaded = try JSONDecoder().decode(SchoolTimetable.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(loaded == timetable())
+    }
+}
+
 struct SchoolProblemTests {
     private func problems(_ change: (inout SchoolTimetable) -> Void) -> [SchoolTimetable.Problem] {
         var table = timetable()

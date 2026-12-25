@@ -105,7 +105,7 @@ public struct StudentWeek: Equatable, Identifiable, Sendable {
 /// everyone or the person picked. Empty without a timetable.
 public struct HomeSchool: Equatable, Sendable {
     /// The day shown, for its shift and times: everyone's view leaves out a
-    /// student with no lessons, their own says so.
+    /// student with no lessons unless it is a holiday, their own says so.
     public var today: [StudentDay] = []
     /// Each student's first school day after it, to pack for.
     public var next: [StudentDay] = []
@@ -122,7 +122,7 @@ public struct HomeSchool: Equatable, Sendable {
         }
         today = timetables
             .map { StudentDay(member: $0, day: $1.schoolDay(day)) }
-            .filter { member != nil || !$0.day.lessons.isEmpty }
+            .filter { member != nil || !$0.day.lessons.isEmpty || $0.day.holiday != nil }
         next = timetables.compactMap { student, timetable in
             timetable.nextSchoolDay(after: day).map { StudentDay(member: student, day: $0) }
         }

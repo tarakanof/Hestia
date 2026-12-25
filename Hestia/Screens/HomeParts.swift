@@ -183,7 +183,7 @@ struct PersonDisc: View {
     let owner: EventOwner
     let color: Color
     var size: CGFloat = 26
-    /// In place of the initial: a lesson's book.
+    /// In place of the initial: a lesson's icon.
     var symbol: String?
 
     var body: some View {
@@ -503,7 +503,7 @@ struct HomeDayRow: View {
                 .frame(width: 68, alignment: .leading)
             PersonDisc(
                 owner: family.whose(event), color: event.color.color, size: 22,
-                symbol: event.school == nil ? nil : SchoolText.symbol
+                symbol: event.schoolSymbol
             )
             // The place only where it can be read, never squeezed to a stub. A
             // lesson always says whose it is; its subject gives way.

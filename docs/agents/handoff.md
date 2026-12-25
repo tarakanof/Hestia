@@ -21,6 +21,31 @@
   own brightness, until someone taps its icon.
 - Docs updated: `CONTEXT.md` (Settings), this file.
 
+## School holidays, and the timetable on a member's page
+
+- Summary: the owner couldn't find where to edit the school timetable and missed
+  the holidays. The wall log shows Family and a member's page opened, never the
+  timetable's. A member's page now has a School Timetable row (an exception in
+  ADR 0009). A timetable has **holidays**: a third choice beside the shifts, with
+  a name, a first and a last day. No lessons show then, Home and the school week
+  name the holiday, and the next school day is the first after it.
+- Subject icons (owner's wish, same branch): `SchoolSubject` finds one from the
+  subject's name (Russian, Serbian, English), for the agenda, the person page,
+  the school week and the editor's row. No setting; an unknown name has the book.
+- Files changed: `HestiaKit/…/Family/SchoolTimetable.swift`,
+  `SchoolSubject.swift` (new), `SchoolAgenda.swift`; `Hestia/Screens/SchoolHome.swift`,
+  `SchoolText.swift`, `HomeParts.swift`, `FamilyViews.swift`,
+  `Settings/SchoolTimetableEditor.swift`, `Settings/FamilySettingsPage.swift`,
+  `Localizable.xcstrings`; tests; `CONTEXT.md`, ADR 0009.
+- Tests run: `swift test`, the app's tests, RU pictures of the changed pages. By
+  hand in the simulator: a new member, their timetable from their page, a subject
+  and an end time changed, a lesson removed, holidays added, a restart.
+- Risks: not seen or timed on the wall iPad. An older Hestia drops the holidays
+  on its next settings save. Shifts alternate through holidays by the calendar.
+- Next action: review, merge, install on the wall iPad.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, ADR 0009, this file.
+
 ## No weather source on the screens
 
 - Summary: Ambient, Home (all themes) and the Weather window no longer name the
