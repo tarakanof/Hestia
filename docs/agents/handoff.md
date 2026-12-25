@@ -3,6 +3,28 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Light and weather behind Dial's Home (#153)
+
+- Summary: Dial's Home has the header scene as light on dark behind its clock
+  row: warm by day, blue at night and in rain, Moon and stars, clouds, rain,
+  snow, hail, fog, lightning, gusts, leaves and petals. No city, no ground, no
+  lying or drifting snow. The sky in words and the gusts (with the windsock)
+  stand beside the temperature. The layout under the header is as it was.
+- Files changed: app `Dial/DialHomeSky.swift` (new), `Dial/DialScreens.swift`,
+  `HeaderScenery.swift` (`isDialHome`), `HeaderSketch.swift` (`homeGlow`),
+  `Localizable.xcstrings`; `DialHomeSkyTests` (new); `CONTEXT.md`,
+  `docs/testing/`.
+- For the Living sky (#154): `HeaderScenery` takes any height and width;
+  `DialHomeSky.shown` and `dialHomeParts` are Home's own, not the full screen's.
+  A Dial sky higher than the text must keep words readable: on Home rain and
+  snow are at half strength (`fallStrength`) and the gusts sit 16 pt lower. The sketch
+  stars are repeated sideways, because a 140 pt sky is narrower than the page.
+- Cost: pictures at 2× for the heaviest scene 3.7 MB (Frame's 10.2 MB).
+- Tests run: named in the PR.
+- Risks: not run on the wall iPad.
+- Next action: on the wall iPad, half an hour of Home in the Dial theme:
+  `docs/testing/device-testing.md`, "Dial's Home sky".
+
 ## An engraved weather scene behind Paper's Home (#152)
 
 - Summary: Paper's Home has the weather behind its header: Paper's sky, and

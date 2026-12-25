@@ -160,6 +160,18 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   Compare half an hour each of All, Calm and Still:
   `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`.
 
+- Dial's Home sky (#153): with the Dial theme the same `header` lines come from
+  it, with no trees, smoke or drifting snow among the movers. Leave Home up for
+  half an hour in the Dial theme and compare `stall`, `frames late`, `memory`
+  and `header drew` with a half hour before this change:
+  `grep -E "header |stall|frames late|memory|thermal" .device/logs/wall.log`.
+
+  ```
+  Hestia[472] <Notice>: header drew 8 pictures in 0.40 s
+  Hestia[472] <Notice>: header night, clouds 4 of 4, downpour, wind, autumn, moving
+  Hestia[472] <Notice>: header moves 4 layers: clouds 2, gusts 1, falling 1, effects all
+  ```
+
 - Paper's Home (#152): the same `header …`, `header moves …` and `header drew`
   lines, with Paper chosen. To compare it with Frame in the same weather:
 

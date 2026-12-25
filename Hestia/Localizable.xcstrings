@@ -4893,6 +4893,17 @@
         }
       }
     },
+    "up to %@" : {
+      "comment" : "Dial's Home: the strongest gust, beside the windsock",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "до %@"
+          }
+        }
+      }
+    },
     "up to date" : {
       "localizations" : {
         "ru" : {

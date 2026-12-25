@@ -154,25 +154,8 @@ struct DialGlance: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 18) {
-                Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(72))
-                Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
-                    .foregroundColor(DialPalette.day.dim)
-                Spacer(minLength: 0)
-                if let weather {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 14) {
-                            if let warning { HomeWarningSign(level: warning) }
-                            Text(degrees(weather.now.temperature)).font(DialPalette.font(44, weight: .regular)).lineLimit(1)
-                        }
-                        WeatherAgeMark(age: weatherAge, font: DialPalette.font(14, weight: .regular), tint: DialPalette.day.dim)
-                    }
-                    .opensWeather(openWeather)
-                        .accessibilityIdentifier("dial-temperature")
-                } else if let warning {
-                    HomeWarningSign(level: warning).opensWeather(openWeather)
-                }
-            }
+            // Over the timelines, for what a tap on the sky says.
+            header.zIndex(1)
             HStack(alignment: .top, spacing: 28) {
                 timelines
                 if HomeCardColumn.hasCards(countdowns: countdowns, weather: weather, now: now, calendar: calendar) {
@@ -183,19 +166,89 @@ struct DialGlance: View {
                     .frame(width: 260, alignment: .top)
                 }
             }
-            .padding(.top, 24)
+            .padding(.horizontal, DialHomeSky.margin)
             .frame(maxHeight: .infinity, alignment: .top)
             if !members.isEmpty {
                 FamilyStrip(tiles: members, look: .of(.dial), open: openMember)
                     .padding(.top, 14)
+                    .padding(.horizontal, DialHomeSky.margin)
             }
         }
-        .padding(.horizontal, 36)
-        .padding(.top, 30)
         .padding(.bottom, members.isEmpty ? 0 : 16)
         .foregroundColor(DialPalette.day.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(DialPalette.day.background.ignoresSafeArea())
+    }
+
+    /// The clock and the date on the left, the sky in words, the gusts and the
+    /// temperature on the right, in the light of the weather (#153). The words
+    /// hang beside the temperature and take no room in the layout.
+    private var header: some View {
+        let scene = HeaderScene(weather, now: now)
+        let moonInset = DialHomeSky.moonInset(isStale: weatherAge.map { $0 != .fresh } ?? false, warns: warning != nil)
+        return HStack(alignment: .firstTextBaseline, spacing: 18) {
+            Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(72))
+            Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
+                .foregroundColor(DialHomeSky.mute)
+            Spacer(minLength: 0)
+            if let weather {
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        if let warning { HomeWarningSign(level: warning) }
+                        Text(degrees(weather.now.temperature)).font(DialPalette.font(44, weight: .regular)).lineLimit(1)
+                    }
+                    WeatherAgeMark(age: weatherAge, font: DialPalette.font(14, weight: .regular), tint: DialHomeSky.mute)
+                }
+                .frame(minWidth: DialHomeSky.temperatureWidth, alignment: .trailing)
+                .opensWeather(openWeather)
+                .accessibilityIdentifier("dial-temperature")
+                .overlay(alignment: .topLeading) {
+                    skyWords(scene)
+                        .alignmentGuide(.leading) { $0.width + DialHomeSky.wordsSpacing }
+                }
+            } else if let warning {
+                HomeWarningSign(level: warning).opensWeather(openWeather)
+            }
+        }
+        .padding(.horizontal, DialHomeSky.margin)
+        .padding(.top, 30)
+        .padding(.bottom, 24)
+        .background {
+            // Without weather there is no sky to tell of.
+            if weather != nil {
+                GeometryReader { header in
+                    DialHomeSky(scene: scene, height: header.size.height, moonInset: moonInset).ignoresSafeArea()
+                }
+            }
+        }
+        // On Glance the first touch only wakes the panel.
+        .skySigns(
+            moon: scene.moon, wind: scene.wind, height: nil, moonInset: moonInset,
+            look: WeatherLook(.dial), isWindBelow: true, isOn: openWeather != nil
+        )
+    }
+
+    /// From the scene, so they name the sky behind them.
+    private func skyWords(_ scene: HeaderScene) -> some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            if scene.condition != .unknown {
+                Text(scene.condition.title).font(DialPalette.font(17, weight: .regular))
+                    .opensWeather(openWeather)
+            }
+            if let wind = scene.wind, let strongest = wind.gust ?? wind.speed {
+                let figure = WeatherText.wind(strongest, locale: .app)
+                HStack(spacing: 6) {
+                    WindsockView(wind: wind, stripe: Frame.warm, line: DialPalette.day.ink, height: 26)
+                    Text(verbatim: wind.gust == nil ? figure : String(localized: "up to \(figure)", bundle: .app, locale: .app))
+                        .font(DialPalette.font(17, weight: .semibold))
+                }
+                .windSign()
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(width: DialHomeSky.wordsWidth, alignment: .trailing)
+        .padding(.top, 6)
     }
 
     @ViewBuilder private var timelines: some View {

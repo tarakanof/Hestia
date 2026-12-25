@@ -105,7 +105,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   first), a ruled right column, and ruled member buttons with a bar of their
   colour and a serif name. **Dial**'s: today and tomorrow as timelines, the
   right column with the days left in a ring and a pill per day, and pill
-  buttons whose ring round the picture fills with a child's chores. In both,
+  buttons whose ring round the picture fills with a child's chores. Behind
+  Dial's clock and temperature is the header scene as light (#153), with the
+  sky in words and the gusts beside the temperature. In both,
   the days take the whole width when there is no countdown or forecast.
 - **Reading context** (#107, `ReadingContext` in HestiaKit): whose plans and
   which day Frame shows, shared by Home and Calendar and kept in
@@ -315,6 +317,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   gives way to the forecast's hour underway, else the sky is plain. At night
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
+  **Dial's Home** (#153) has the same scene as light on dark, only as high as
+  its clock row, so nothing moves in the layout and nothing falls over the
+  timelines: warm by day, blue at night and in rain, no city and no ground, so
+  hail doesn't bounce and no snow lies or drifts. Its words come first: rain
+  and snow are half as strong there as on the weather screen, and hailstones are
+  faint down to where the words end. The **sky in words**
+  ("Rain") and the gusts ("up to 12 m/s", beside the windsock) stand to the
+  left of the temperature. Without weather there is no sky.
   **Paper**'s Home has the scene too (#152), in its own drawing: the sky of
   Paper's weather screen, and the city engraved on the hairline that ends the
   header, with trees and smoke of its own (`PaperHomeArt`). The sun, the Moon and
