@@ -628,20 +628,21 @@ struct ThemeSnapshotTests {
     /// Living sky (#154) in each theme: its skies, and what a day can lack.
     nonisolated static let livingSkyStates = [
         "now", "clear", "dusk", "night", "rain", "rain-night", "storm", "hail", "fog", "snow", "leaves", "summary", "no-hours", "old", "warnings", "rail",
+        "amounts", "winter-night",
     ]
     nonisolated static let livingSkyNames = Theme.allCases.flatMap { theme in
         livingSkyStates.map { "\(theme.rawValue)-sky-\($0)" } + ["now", "rain-night"].map { "\(theme.rawValue)-sky-\($0)-wide" }
     }
 
     private static func livingSky(_ state: String, theme: Theme) -> AnyView {
-        let night = ["night", "rain-night"].contains(state)
+        let night = ["night", "rain-night", "winter-night"].contains(state)
         // A full Moon high at night; leaves fall in October.
         let now = switch state {
-        case "night", "rain-night": Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
+        case "night", "rain-night", "winter-night": Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
         case "leaves": Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 13, minute: 10))!
         default: now
         }
-        var report = SampleWeather.report(now: now, hours: state == "summary" ? 48 : 150)
+        var report = SampleWeather.report(now: now, hours: ["summary", "amounts", "winter-night"].contains(state) ? 48 : 150)
         var opening = LivingSky.Opening()
         func all(_ condition: WeatherCondition, degrees: Double = 0, wind: WeatherWind? = WeatherWind(speed: 6, gust: 12, direction: 280)) {
             report.now.condition = condition
@@ -668,6 +669,16 @@ struct ThemeSnapshotTests {
         case "hail": all(.hail)
         case "fog": all(.fog)
         case "snow": all(.snow, degrees: -16)
+        // Home Assistant's: an amount and no chance.
+        case "amounts":
+            all(.cloudy)
+            report.hours = report.hours.enumerated().map { index, hour in
+                var hour = hour
+                let falls = [0, 0, 0.3, 0.8, 1.4, 0.6, 0, 0, 0, 2.2, 0.2, 0, 0][index % 13]
+                (hour.condition, hour.precipitationAmount, hour.precipitationChance) = (falls > 0 ? .rain : .cloudy, falls, nil)
+                return hour
+            }
+        case "winter-night": all(.cloudy, degrees: -9, wind: WeatherWind(speed: 2, gust: 4, direction: 90))
         case "summary": opening.day = 4
         case "no-hours": report.hours = []
         case "old": report.fetchedAt = now.addingTimeInterval(-5 * 3600)

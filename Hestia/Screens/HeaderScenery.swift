@@ -194,6 +194,9 @@ struct HeaderScenery: View {
     /// A finger may ask for looks faster than they can be drawn: only one it
     /// stays on for this long is.
     var settle: Double = 0
+    /// Drawn between the sky and the city, in the stage's points: Living sky's
+    /// sun and Moon (#171). It moves on its own, so no fade is its own.
+    var behindCity: AnyView?
 
     /// Whether anything may move, whatever is on screen.
     static func moves(_ motion: HeaderMotion, reduceMotion: Bool, savesPower: Bool, effects: WeatherEffects = .all) -> Bool {
@@ -293,10 +296,12 @@ struct HeaderScenery: View {
                     // Paper's lines and clouds stay faint behind the words, and so
                     // does Dial's downpour where the words stand close to its light.
                     if let stage, theme == .paper {
-                        RadialGradient(
-                            stops: [.init(color: page.opacity(0.92), location: 0), .init(color: page.opacity(0.84), location: 0.6), .init(color: page.opacity(0), location: 1)],
-                            center: UnitPoint(x: 240 / sky.size.width, y: 190 / height), startRadius: 0, endRadius: stage.words * 1.2
+                        // Round the words only: Living sky's sun passes under them.
+                        EllipticalGradient(
+                            stops: [.init(color: page.opacity(0.92), location: 0), .init(color: page.opacity(0.84), location: 0.6), .init(color: page.opacity(0), location: 1)]
                         )
+                        .frame(width: stage.words * 2.4, height: 380)
+                        .offset(x: 240 - stage.words * 1.2)
                     } else if (theme == .paper && !isPaperHome) || (theme == .dial && isOnCard) {
                         LinearGradient(
                             stops: [.init(color: page.opacity(theme == .paper ? 0.72 : 0.4), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
@@ -396,6 +401,7 @@ struct HeaderScenery: View {
             stream(forHome(shown.sketchCloud(theme, isNear: false)), left: shown.blowsLeft, step: (1, 0), speed: 1.5 + shown.drift * 0.6, rate: 10)
             stream(forHome(shown.sketchCloud(theme, isNear: true)), left: shown.blowsLeft, step: (1, 0), speed: 2.5 + shown.drift * 1.2, rate: 12)
             if isPaperHome {
+                between(width: width)
                 still(shown.paperCity).offset(y: stage == nil ? PaperHomeArt.cityTop * unit : 0)
                 smoke(shown, width: width, unit: unit)
                 trees(shown, width: width, unit: unit)
@@ -427,6 +433,14 @@ struct HeaderScenery: View {
             flying(shown, width: width, unit: unit)
             // Paper's days and hours stand on clear paper under the city.
             if let stage, theme == .paper { page.frame(height: max(height - stage.ground, 0)).offset(y: stage.ground) }
+        }
+    }
+
+    @ViewBuilder private func between(width: CGFloat) -> some View {
+        if let behindCity {
+            behindCity
+                .frame(width: width, height: height, alignment: .topLeading)
+                .transaction { $0.animation = nil }
         }
     }
 
@@ -474,6 +488,7 @@ struct HeaderScenery: View {
                         .frame(height: max(height - stage.ground, 0))
                         .offset(y: stage.ground + 1)
                 }
+                between(width: width)
                 still(shown.cityPart)
                 smoke(shown, width: width, unit: unit)
                 trees(shown, width: width, unit: unit)

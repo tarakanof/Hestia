@@ -55,10 +55,91 @@ struct LivingSkyTests {
         #expect(zip(heights, heights.dropFirst()).allSatisfy { abs($0 - $1) < 0.12 })
     }
 
+    /// Summer and winter, with a Moon and without: by the minute the height
+    /// neither jumps nor turns a corner.
+    @Test(arguments: [6, 12], [true, false])
+    func theHandlesHeightHasNoJumpAndNoKink(month: Int, hasMoon: Bool) {
+        let (start, days) = (utc.date(from: DateComponents(year: 2026, month: month, day: 1))!, 30)
+        let (rise, set) = month == 6 ? (4, 20) : (7, 16)
+        let weather = WeatherReport(
+            now: WeatherNow(temperature: 5, condition: .clear),
+            hours: [],
+            days: (-1...days + 1).map { day in
+                let midnight = start.addingTimeInterval(Double(day) * 86_400)
+                return DayForecast(
+                    date: midnight, high: 9, low: 1, condition: .clear,
+                    sunrise: midnight.addingTimeInterval(Double(rise) * 3600), sunset: midnight.addingTimeInterval(Double(set) * 3600)
+                )
+            },
+            provider: .sample, fetchedAt: start, location: hasMoon ? WeatherLocation(latitude: 45, longitude: 20) : nil
+        )
+        let timeline = WeatherTimeline(weather, now: start, calendar: utc)
+        let heights = stride(from: 0.0, to: Double(days) * 86_400, by: 60).map { timeline.body(at: start.addingTimeInterval($0)).height }
+        let steps = zip(heights, heights.dropFirst()).map { $1 - $0 }
+        #expect(heights.allSatisfy { (0...1).contains($0) })
+        #expect(steps.allSatisfy { abs($0) < 0.02 }, "jump \(steps.map(abs).max() ?? 0)")
+        let bends = zip(steps, steps.dropFirst()).map { abs($1 - $0) }
+        #expect(bends.allSatisfy { $0 < 0.001 }, "kink \(bends.max() ?? 0)")
+        #expect((heights.max() ?? 0) > 0.9)
+    }
+
     @Test func withoutSunTimesTheSourcesWordDecides() {
         #expect(Self.timeline(sunTimes: false, daylight: true).body(at: at(20)).kind == .sun)
         #expect(Self.timeline(sunTimes: false, place: false, daylight: false).body(at: at(20)).kind == .none)
         #expect(Self.timeline(sunTimes: false, daylight: nil).body(at: at(20)) == SkyBody(kind: .none, height: 0))
+    }
+
+    // MARK: The graph
+
+    @Test func onlyHoursSaidToBeDryAreCalledDry() {
+        var report = Self.timeline().report
+        report.hours = (0..<48).compactMap { index in
+            // Nothing known of the fifth hour, no entry for the ninth and
+            // tenth, rain in the thirteenth.
+            if index == 8 || index == 9 { return nil }
+            return HourForecast(date: at(14 + index), temperature: 5, condition: index == 4 ? .unknown : index == 12 ? .rain : .cloudy)
+        }
+        let timeline = WeatherTimeline(report, now: at(14, 35), calendar: utc)
+        let dry = timeline.dryStretches(of: timeline.days[0])
+        #expect(dry.map(\.start) == [at(14), at(19), at(24), at(27)])
+        #expect(dry.map(\.end) == [at(18), at(22), at(26), at(38)])
+    }
+
+    /// A shower the forecast missed: the hour underway isn't dry while the sky
+    /// now says it falls, until the reading is old.
+    @Test(arguments: [(0.0, false), (3 * 3600.0, true)])
+    func theSkyNowHasTheLastWordOnTheHourUnderway(age: Double, isDry: Bool) {
+        var report = Self.timeline().report
+        report.now = WeatherNow(temperature: 5, condition: .rain)
+        report.fetchedAt = at(14, 35).addingTimeInterval(-age)
+        let timeline = WeatherTimeline(report, now: at(14, 35), calendar: utc)
+        let day = timeline.days[0]
+        #expect(timeline.rain(of: day).first == (isDry ? .dry : .wet(.rain, chance: nil, amount: nil)))
+        #expect(timeline.rain(of: day).dropFirst().allSatisfy { $0 == .dry })
+        #expect(timeline.dryStretches(of: day).first?.start == at(isDry ? 14 : 15))
+    }
+
+    @Test func aBarIsNamedByItsAmountAndElseByItsChance() {
+        func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
+            HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
+        }
+        #expect(WeatherChart.rainFigure(hour(1.2, 0.8)) == .millimetres(1.2))
+        #expect(WeatherChart.rainFigure(hour(1.2, nil)) == .millimetres(1.2))
+        #expect(WeatherChart.rainFigure(hour(nil, 0.8)) == .chance(0.8))
+        #expect(WeatherChart.rainFigure(hour(0.05, 0.6)) == .chance(0.6) && WeatherChart.rainFigure(hour(0, 0.55)) == .chance(0.55))
+        #expect(WeatherChart.rainFigure(hour(0, 0)) == nil && WeatherChart.rainFigure(hour(0, nil)) == nil)
+        #expect(WeatherChart.rainFigure(hour(nil, nil)) == nil)
+        let russian = WeatherText.rainParts(1.2, locale: Locale(identifier: "ru_RS"))
+        #expect(russian.figure == "1,2" && russian.unit == "мм", "\(russian)")
+    }
+
+    @Test func aSpellIsNamedEvenWhenNothingInItCanBeMeasured() {
+        func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
+            HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
+        }
+        #expect(WeatherChart.peakFigure([hour(0, 0.6), hour(0.05, 0.8)]) == .chance(0.8))
+        #expect(WeatherChart.peakFigure([hour(0, 0.9), hour(0.4, 0.5), hour(1.2, nil)]) == .millimetres(1.2))
+        #expect(WeatherChart.peakFigure([hour(0, 0), hour(nil, nil)]) == nil && WeatherChart.peakFigure([]) == nil)
     }
 
     // MARK: The ring

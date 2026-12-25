@@ -264,13 +264,39 @@ public struct WeatherTimeline: Equatable, Sendable {
         entries.last { $0.hour.date <= date && date < $0.end }?.hour
     }
 
-    private static func rain(_ hour: HourForecast) -> RainOutlook? {
+    /// What falls in this hour; nil when the source says nothing about it.
+    public static func rain(_ hour: HourForecast) -> RainOutlook? {
         guard let kind = hour.expected else {
             let isSaid = hour.condition != .unknown || hour.precipitationAmount != nil || hour.precipitationChance != nil
             return isSaid ? .dry : nil
         }
         let amount = hour.precipitationAmount.flatMap { $0 >= RainOutlook.trace ? $0 : nil }
         return .wet(kind, chance: hour.precipitationChance, amount: amount)
+    }
+
+    /// What falls in each of a day's hours. As in `reading`, the sky now has
+    /// the last word on the hour underway.
+    public func rain(of day: Day) -> [RainOutlook?] {
+        zip(day.hours, day.spans).map { hour, span in
+            let rain = Self.rain(hour)
+            guard !isStale, span.start <= now, now < span.end, rain == nil || rain == .dry,
+                  let kind = report.now.condition.precipitation
+            else { return rain }
+            return .wet(kind, chance: nil, amount: nil)
+        }
+    }
+
+    /// The stretches of a day whose hours are all known to be dry (#171): an
+    /// hour the source says nothing about, or has none for, is not one.
+    public func dryStretches(of day: Day) -> [DateInterval] {
+        zip(rain(of: day), day.spans).reduce(into: []) { stretches, next in
+            guard next.0 == .dry else { return }
+            if let last = stretches.last, last.end >= next.1.start {
+                stretches[stretches.count - 1].end = max(last.end, next.1.end)
+            } else {
+                stretches.append(next.1)
+            }
+        }
     }
 
     /// Where the handle stands when a day opens: now, or noon.

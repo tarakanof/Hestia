@@ -17,21 +17,29 @@ public struct SkyBody: Equatable, Sendable {
 
 extension WeatherTimeline {
     /// The Moon takes this long to its full height after the sunset, and back
-    /// before the sunrise, so the path has no jump.
-    private static let twilight: TimeInterval = 3600
+    /// before the sunrise.
+    private static let twilight: TimeInterval = 2 * 3600
 
+    /// The height leaves the horizon and comes back to it level, so the
+    /// handle's way has no jump and no kink where one gives way to the other.
     public func body(at date: Date) -> SkyBody {
         let nothing = SkyBody(kind: .none, height: 0)
         guard let isDay = sun.isUp(at: date) ?? reading(at: date)?.isDaylight else { return nothing }
         if isDay {
             // Mid-way up when nobody says how far the day is.
-            return SkyBody(kind: .sun, height: sun.progress(at: date).map { max(sin($0 * .pi), 0) } ?? 0.6)
+            let height = sun.progress(at: date).map { progress in
+                let arc = max(sin(progress * .pi), 0)
+                return arc * arc
+            }
+            return SkyBody(kind: .sun, height: height ?? 0.6)
         }
         guard let place = report.location else { return nothing }
         let moon = MoonPosition(at: date, from: place)
         guard moon.isUp else { return nothing }
-        let dark = min((sun.distance(to: date) ?? Self.twilight) / Self.twilight, 1)
-        return SkyBody(kind: .moon(MoonPhase(at: date)), height: max(sin(moon.altitude * .pi / 180), 0) * dark)
+        let after = min((sun.distance(to: date) ?? Self.twilight) / Self.twilight, 1)
+        let dark = after * after * (3 - 2 * after)
+        let above = max(sin(moon.altitude * .pi / 180), 0)
+        return SkyBody(kind: .moon(MoonPhase(at: date)), height: 1.1 * above * above / (above + 0.1) * dark)
     }
 }
 

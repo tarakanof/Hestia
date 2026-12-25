@@ -245,12 +245,22 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   whose hours are all known (`Day.outline`).
 - **Living sky** (#154, `LivingSky.swift` in HestiaKit and the app): the whole
   screen is the header scene over the city, at the instant shown. The sun, or the
-  Moon while it is up at night, is the **handle** on its path over the day
-  (`SkyBody`); while neither is up it is a plain knob. Under the city are the
-  temperatures and the rain by the hour, on the right six days with bars on one
-  scale. Dial has no city: the handle goes round a ring of 24 hours by the clock
-  (`DayRing`, midnight on top) with arcs for daylight, rain, snow and warnings,
-  and the reading stands inside. **24 hours** plays the day once, in ten seconds;
+  Moon while it is up at night, is the **handle** of the time: it moves along by
+  time and up and down on a soft arc (`SkyBody`), with no line drawn for its way,
+  and sets and rises behind the city; while neither is up it is a plain knob.
+  Under the city is the day's **graph** (#171): the temperature as a smooth line
+  with a figure at every third hour, what falls as bars by the hour with their
+  figures (millimetres, or the chance where the source gives no amount; the unit
+  once for the row, crowded figures on two rows), the hours, warnings' bands and
+  a **mark** on the line at the chosen time. A day whose hours are all dry says
+  so in the bars' place; hours the source says nothing about are not called dry.
+  While the current reading says something falls, the hour underway is not dry.
+  The graph names what falls, so the reading above doesn't. A finger on the
+  graph moves the time too. On the right are six days with bars on one scale.
+  Dial has no city and no graph: the handle goes round a ring of 24 hours by the
+  clock (`DayRing`, midnight on top) with arcs for daylight, rain, snow and
+  warnings, each rain or snow arc with its wettest hour's figure, and the reading
+  stands inside. **24 hours** plays the day once, in ten seconds;
   a touch, the end of the day or closing the screen stops it. A finger across the
   empty sky makes a gust, unless Effects are Still. A tap on the Moon tells about it. A day without
   hours shows its summary, with no handle and nothing to play. Its pictures have
