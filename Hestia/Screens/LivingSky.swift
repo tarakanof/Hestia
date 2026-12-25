@@ -662,6 +662,7 @@ struct LivingHandle: View {
                     }
                     .font(.system(size: 17, weight: .bold))
                     .foregroundColor(ink.opacity(0.85))
+                    .opacity(Self.arrows(timeline.body(at: instant)))
                 }
             }
             .frame(width: 220, height: 220)
@@ -684,6 +685,14 @@ struct LivingHandle: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// How strong the arrows beside the handle are: gone before the city cuts
+    /// them, as the sun and the Moon go down behind it. The knob is in front.
+    nonisolated static func arrows(_ body: SkyBody) -> Double {
+        guard body.kind != .none else { return 1 }
+        let overGround = LivingLayout.horizon + LivingLayout.climb * body.height
+        return min(max((overGround - 62) / 20, 0), 1)
     }
 
     @ViewBuilder private func disc(_ kind: SkyBody.Kind, _ scene: HeaderScene) -> some View {

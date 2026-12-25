@@ -131,6 +131,16 @@ extension LivingSkyTests {
         }
     }
 
+    /// The arrows are gone before the city cuts them (#171).
+    @Test func theArrowsAreGoneWhereTheCityHidesTheHandle() {
+        let timeline = Self.timeline()
+        let day = timeline.days[0]
+        let bodies = stride(from: day.window.start, to: day.window.end, by: 300).map { timeline.body(at: $0) }.filter { $0.kind != .none }
+        #expect(bodies.contains { LivingHandle.arrows($0) == 1 })
+        #expect(bodies.contains { LivingHandle.arrows($0) == 0 })
+        for body in bodies where body.height < 0.5 { #expect(LivingHandle.arrows(body) == 0) }
+    }
+
     @Test func theDaysPlayEndsAtItsEnd() async {
         let (timeline, touch) = (Self.timeline(hours: 3), LivingSkyTouch())
         let day = timeline.days[0]
