@@ -93,7 +93,33 @@ extension HeaderScene {
     /// The same without the city.
     var skyParts: [HeaderArt.Part] {
         [starsPart, sun.map { _ in .sun(light) }, moonPart, cloudPart(isNear: false), cloudPart(isNear: true),
-         gustPart, fallPart].compactMap { $0 }
+         gustPart].compactMap { $0 } + extraParts(.frame)
+    }
+
+    /// Lightning, fog's banks, what falls and the hailstones.
+    func extraParts(_ theme: Theme) -> [HeaderArt.Part] {
+        boltParts(theme) + bankParts(theme) + (theme == .frame ? fallParts : sketchFalls(theme)) + [stonePart(theme)].compactMap { $0 }
+    }
+
+    func boltParts(_ theme: Theme) -> [HeaderArt.Part] {
+        guard lightning else { return [] }
+        return (0..<2).map {
+            theme == .frame ? .bolt(variant: $0, onDark: palette.isDark) : .sketch(.bolt(theme, variant: $0))
+        }
+    }
+
+    /// The far banks first. Paper's lines are one layer.
+    func bankParts(_ theme: Theme) -> [HeaderArt.Part] {
+        guard fog else { return [] }
+        return switch theme {
+        case .frame: [false, true].map { .banks(light, isGrey: isGrey, isNear: $0) }
+        case .paper: [.sketch(.banks(.paper, isNear: true))]
+        case .dial: [false, true].map { .sketch(.banks(.dial, isNear: $0)) }
+        }
+    }
+
+    func stonePart(_ theme: Theme) -> HeaderArt.Part? {
+        hail ? theme == .frame ? .hailstone : .sketch(.hailstone(theme)) : nil
     }
 
     var starsPart: HeaderArt.Part? { light == .night && !isGrey ? .stars : nil }
@@ -103,7 +129,9 @@ extension HeaderScene {
     /// One picture lasts about half a day of the phase.
     var moonStep: Int? { moon.map { Int(($0.phase.elongation / HeaderArt.moonStep).rounded()) } }
     var gustPart: HeaderArt.Part? { isWindy ? .gusts(onDark: palette.isDark) : nil }
-    var fallPart: HeaderArt.Part? { fall.map { .fall($0, onDark: palette.isDark, isWindy: isWindy) } }
+    var fallParts: [HeaderArt.Part] {
+        (fall?.streams ?? []).map { .fall($0, onDark: palette.isDark, isWindy: isWindy) }
+    }
 
     func cloudPart(isNear: Bool) -> HeaderArt.Part? {
         cloudLevel == 0 ? nil : .clouds(light, isGrey: isGrey, level: cloudLevel, isNear: isNear)
@@ -112,7 +140,8 @@ extension HeaderScene {
     /// For the log: the light and the sky, no place and no person.
     var summary: String {
         let extra = [
-            moon == nil ? nil : "moon", fall?.rawValue, fog ? "fog" : nil, isWindy ? "wind" : nil, blowsLeft ? "to the left" : nil,
+            moon == nil ? nil : "moon", fall?.rawValue, hail ? "hail" : nil, lightning ? "lightning" : nil,
+            fog ? "fog" : nil, isWindy ? "wind" : nil, blowsLeft ? "to the left" : nil,
         ].compactMap { $0 }
         return (["\(light.rawValue)", "clouds \(cloudLevel) of 4"] + extra).joined(separator: ", ")
     }
@@ -126,6 +155,7 @@ struct HeaderScenery: View {
     @Environment(\.headerMotion) private var motion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
+    @Environment(\.headerStrikes) private var strikes
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The scene whose pictures are drawn; the sky's colours don't wait.
     @State private var drawn: HeaderScene?
@@ -136,7 +166,7 @@ struct HeaderScenery: View {
     /// The weather screen has the sky alone (#146).
     var showsCity = true
     /// How far the Moon's room keeps from the right edge, in points: what lies
-    /// there is the page's (#149).
+    /// there is the page's (#149). Lightning strikes in the same room.
     var moonInset: CGFloat = 0
     /// Paper's and Dial's weather screens have their own drawing (#147).
     var theme = Theme.frame
@@ -297,6 +327,7 @@ struct HeaderScenery: View {
             if let moon = shown.moon, let part = shown.sketchMoon(theme) { placed(part, moon: moon, width: width, unit: unit) }
             stream(shown.sketchCloud(theme, isNear: false), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
             stream(shown.sketchCloud(theme, isNear: true), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
+            strike(shown, width: width)
             if shown.fog {
                 LinearGradient(
                     stops: [
@@ -307,9 +338,10 @@ struct HeaderScenery: View {
                     startPoint: .top, endPoint: .bottom
                 )
             }
+            banks(shown, unit: unit)
             stream(shown.isWindy ? theme == .paper ? .sketch(.gusts) : .gusts(onDark: true) : nil, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
-            let lean = HeaderArt.lean(isWindy: shown.isWindy)
-            stream(shown.sketchFall(theme), left: shown.blowsLeft, step: lean, speed: (shown.fall?.speed ?? 0) * unit, rate: shown.fall == .snow ? 20 : 30)
+            falls(shown.sketchFalls(theme), of: shown, unit: unit)
+            hail(shown, width: width, unit: unit)
         }
     }
 
@@ -340,21 +372,92 @@ struct HeaderScenery: View {
             stream(shown.cloudPart(isNear: false), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
             stream(shown.cloudPart(isNear: true), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
             if showsCity { still(.city(shown.light, isGrey: shown.isGrey)) }
+            strike(shown, width: width)
             if shown.fog {
                 let mist = shown.palette.mist.color
                 LinearGradient(
                     stops: [
-                        .init(color: mist.opacity(0.1), location: 0), .init(color: mist.opacity(0.45), location: 0.5),
-                        .init(color: mist.opacity(0.78), location: 0.72), .init(color: mist.opacity(0.5), location: 1),
+                        .init(color: mist.opacity(0.08), location: 0), .init(color: mist.opacity(0.34), location: 0.5),
+                        .init(color: mist.opacity(0.62), location: 0.72), .init(color: mist.opacity(0.4), location: 1),
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
             }
+            banks(shown, unit: unit)
             stream(shown.gustPart, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
-            let lean = HeaderArt.lean(isWindy: shown.isWindy)
-            stream(shown.fallPart, left: shown.blowsLeft, step: lean, speed: (shown.fall?.speed ?? 0) * unit, rate: shown.fall == .snow ? 20 : 30)
+            falls(shown.fallParts, of: shown, unit: unit)
+            hail(shown, width: width, unit: unit)
         }
         .transition(.opacity)
+    }
+
+    /// Sleet is two streams: its rain and its snow, each at its own pace.
+    @ViewBuilder private func falls(_ parts: [HeaderArt.Part], of shown: HeaderScene, unit: CGFloat) -> some View {
+        let kinds = shown.fall?.streams ?? []
+        let lean = HeaderArt.lean(isWindy: shown.isWindy)
+        ForEach(Array(zip(parts, kinds)), id: \.0) { part, kind in
+            stream(part, left: shown.blowsLeft, step: lean, speed: kind.speed * unit, rate: kind == .snow ? 20 : 30)
+        }
+    }
+
+    /// Fog's banks drift slowly with the wind, the near ones faster.
+    @ViewBuilder private func banks(_ shown: HeaderScene, unit: CGFloat) -> some View {
+        ForEach(shown.bankParts(theme), id: \.self) { part in
+            let pace = part == shown.bankParts(theme).last ? 1.6 : 1
+            stream(part, left: shown.blowsLeft, step: (1, 0), speed: (3 + shown.drift * 1.4) * pace * unit, rate: 10)
+        }
+    }
+
+    @ViewBuilder private func hail(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
+        if let part = shown.stonePart(theme), let tile = tile(part) {
+            Group {
+                if isSnapshot {
+                    let ground = theme.hailGround.map { $0 * unit }
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(Hailstone.stones(
+                            width: width, height: height, ground: ground, isWindy: shown.isWindy, left: shown.blowsLeft
+                        ).enumerated()), id: \.offset) { _, stone in
+                            let (place, size) = (stone.place(at: stone.phase), tile.size.width * stone.size)
+                            Image(decorative: tile.image, scale: 1)
+                                .resizable()
+                                .frame(width: size, height: size)
+                                .opacity(Double(stone.opacity(at: stone.phase, words: Hailstone.words(showsCity: showsCity) * unit)))
+                                .offset(x: place.x - size / 2, y: place.y - size / 2)
+                        }
+                    }
+                    .frame(width: width, height: height, alignment: .topLeading)
+                } else {
+                    Hail(
+                        tile: tile, ground: theme.hailGround, words: Hailstone.words(showsCity: showsCity),
+                        isWindy: shown.isWindy, left: shown.blowsLeft, moves: moves
+                    )
+                }
+            }
+            .id(part)
+            .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder private func strike(_ shown: HeaderScene, width: CGFloat) -> some View {
+        let parts = strikes ? shown.boltParts(theme) : []
+        let tiles = parts.compactMap { tile($0) }
+        if let first = tiles.first {
+            let left = Lightning.left(width: width, height: height, inset: moonInset)
+            Group {
+                if isSnapshot {
+                    Image(decorative: first.image, scale: CGFloat(first.image.width) / first.size.width)
+                        .offset(x: left)
+                        .frame(width: width, height: height, alignment: .topLeading)
+                } else {
+                    Strikes(
+                        tiles: tiles, left: left, color: (theme == .dial ? HeaderColor(0xC8D7FF) : HeaderColor(0xFFFAE1)).cg(),
+                        show: Lightning.show(motion, reduceMotion: reduceMotion, savesPower: savesPower)
+                    )
+                }
+            }
+            .id(parts)
+            .transition(.opacity)
+        }
     }
 
     @ViewBuilder private func still(_ part: HeaderArt.Part) -> some View {
@@ -379,6 +482,8 @@ struct HeaderScenery: View {
                         }
                     }
                     .fixedSize()
+                    // As wide as the header, like the moving one: what lies over it keeps its place.
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 } else {
                     TileStream(tile: tile, step: step, speed: speed, rate: rate, moves: moves)
                 }
@@ -395,7 +500,10 @@ struct HeaderScenery: View {
     }
 }
 
-private extension HeaderScene.Fall {
+extension HeaderScene.Fall {
+    /// What is drawn and moved for it.
+    var streams: [HeaderScene.Fall] { self == .sleet ? [.rain, .snow] : [self] }
+
     /// Points a second.
     var speed: CGFloat {
         switch self {
@@ -403,6 +511,7 @@ private extension HeaderScene.Fall {
         case .rain: 400
         case .downpour: 560
         case .snow: 26
+        case .sleet: 400
         }
     }
 }

@@ -22,13 +22,35 @@
 - Tests run: `swift test`, the app suites named in the PR; EN and RU pictures
   looked at.
 - Risks: not run on the wall iPad. The feed was empty for Serbia on 2026-12-25,
-  so real warnings the parser has read are Croatia's, checked by hand. 20 minutes against MeteoAlarm's 5 to 10 for redistributors:
-  ADR 0010.
+  so real warnings the parser has read are Croatia's, checked by hand. 20
+  minutes against MeteoAlarm's 5 to 10 for redistributors: ADR 0010.
 - Next action: on the wall iPad choose Settings › Weather › Area and read
   `warnings read` in the log; look at Home and the sheet when there is a warning.
 - Follow-ups: #156.
 - Docs updated: ADR 0010 (new), ADR 0009, `CONTEXT.md`, `docs/testing/`,
   `THIRD_PARTY_NOTICES.md`, this file.
+
+## Lightning, hail, sleet and drifting fog (#150)
+
+- Summary: every weather condition has its own scene on Frame's Home and on the
+  Day line in all three themes: a bolt with one soft flash, hailstones that
+  bounce, rain and snow together, and fog banks.
+- Files changed: HestiaKit `HeaderScene.swift` (`lightning`, `hail`,
+  `Fall.sleet`); app `WeatherStrikes.swift` (new: `StrikeView`, `HailView`),
+  `HeaderScenery.swift`, `HeaderArt.swift`, `HeaderSketch.swift`,
+  `GlanceScreen.swift` (the Moon's room also holds the bolt); tests, docs.
+- For the next layers (#151 to #153): `\.headerStrikes` set to false takes
+  away the bolt and the flash (for the Calm setting). The bolt's place is
+  `Lightning.left`, the hail's ground `Theme.hailGround`; Paper's and Dial's
+  Home must give both their own values if their headers differ.
+- Tests run: `swift test`, `scripts/l10n-app-language.sh`, the app suites named
+  in the PR; pictures of every condition and the live app (RU) looked at.
+- Risks: not timed on the wall iPad. Hail is up to about 60 small layers.
+- Next action: on the wall iPad, in a thunderstorm, hail or fog (or with sample
+  weather), compare `stall`, `frames late` and memory on `today` with before,
+  and read `header drew` and `header …, lightning, moving`.
+- Follow-ups: #151 to #153.
+- Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
 
 ## Columns, and the choice of weather screen (#148)
 

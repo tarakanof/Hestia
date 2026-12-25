@@ -371,8 +371,8 @@ struct GlanceContent: View {
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Words don't lie over the Moon.
-            if scene.moon != nil { Color.clear.frame(width: HeaderScenery.moonRoom(height: height)) }
+            // Words don't lie over the Moon or a bolt.
+            if scene.moon != nil || scene.lightning { Color.clear.frame(width: HeaderScenery.moonRoom(height: height)) }
             if !members.isEmpty {
                 HomePeople(
                     tiles: members, selected: filter, tap: switchReader, open: openMember,
