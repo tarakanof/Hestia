@@ -198,12 +198,13 @@ enum SeasonWays {
 
     /// Along Frame's bank, clear of the waterfront, the bridge and the fortress.
     static let trees: [TreeSpot] = [
-        (12, 17), (25, 19), (39, 15), (52, 18), (74, 17), (87, 15), (236, 16), (812, 18), (826, 15),
+        (12, 17), (25, 19), (54, 18), (64, 15), (75, 17), (87, 15), (236, 16), (812, 18), (826, 15),
         (884, 20), (900, 16), (962, 18), (1034, 19), (1050, 15), (1120, 18), (1196, 20), (1212, 16),
     ].map { TreeSpot(x: $0.0, height: $0.1) }
     static let foot: CGFloat = 155
-    /// The chimneys' tops, as `HeaderArt` draws them.
-    static let chimneys: [CGPoint] = [CGPoint(x: 63, y: 135), CGPoint(x: 258, y: 131), CGPoint(x: 858, y: 135)]
+    /// The chimneys' tops, as `HeaderArt` draws them: so far from the waterfront
+    /// that a storm's smoke fades before it.
+    static let chimneys: [CGPoint] = [CGPoint(x: 40, y: 135), CGPoint(x: 270, y: 131), CGPoint(x: 858, y: 135)]
     static let puffs = 5
     /// The most leaves or petals over a header 1024 points wide.
     static let mostFlyers = 16

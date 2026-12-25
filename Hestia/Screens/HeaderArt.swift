@@ -339,7 +339,7 @@ enum HeaderArt {
     /// The whole waterfront, from the mall to the podium: no trees, smoke or lamps.
     static let waterfront: ClosedRange<CGFloat> = 96...228
 
-    /// The Belgrade Waterfront (#174): Kula Belgrade, two residential towers and
+    /// The Belgrade Waterfront (#174): Kula Belgrade, residential towers and
     /// the long low mall on the quay.
     private static func waterfront(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
         context.saveGState()

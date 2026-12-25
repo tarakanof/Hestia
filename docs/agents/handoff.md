@@ -13,7 +13,7 @@
 - Files changed: app `HeaderArt.swift`, `HeaderPalette.swift` (glass),
   `PaperHomeArt.swift` (the city, `water`), `WeatherSprites.swift`,
   `LivingStage.swift`, `LivingSky.swift` (`LivingPointer`, `LivingLayout`),
-  `HeaderScenery.swift`, `GlanceScreen.swift` (`towerRoom`); tests; docs.
+  `HeaderScenery.swift`, `GlanceScreen.swift` (`clock`); tests; docs.
 - Cost in the simulator, a Frame look at full screen: 0.09 s mean (0.12 at
   most), ten looks 84.5 MB at most, Paper 47 MB; #171's were 0.08, 0.12 and 84.
 - Tests run: named in the PR; EN and RU pictures looked at.

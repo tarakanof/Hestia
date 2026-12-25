@@ -261,16 +261,16 @@ struct GlanceContent: View {
 
     static let margin: CGFloat = 18
     static let spacing: CGFloat = 14
-    /// Between the clock and the weather, besides the spacing: with it Kula
-    /// Belgrade stands behind neither, however much the weather says (#174). The
-    /// city grows with the header, the clock doesn't. `clock`: its width.
-    static func towerRoom(height: CGFloat, clock: CGFloat) -> CGFloat {
+    /// The clock with the room of Kula Belgrade beside it, which grows with the
+    /// header: the tower stands behind neither the clock nor the weather, however
+    /// narrow the time and however much the weather says (#174).
+    static func clock(_ time: String, height: CGFloat) -> some View {
         let tower = (HeaderArt.towerX + HeaderArt.towerHalf + 4) * height / HeaderArt.designHeight
-        return max(tower - margin - clock - spacing, 0)
+        // A 12-hour time is half as wide again.
+        return FrameClock(time: time, size: time.count > 5 ? 56 : 74)
+            .fixedSize()
+            .frame(minWidth: tower - margin - spacing, alignment: .leading)
     }
-    /// The header's clocks, whose widths don't change with the time.
-    static let clockWidth: CGFloat = 180
-    static let longClockWidth: CGFloat = 220
     /// The date row's height; half of it lies over the header's fade.
     private static let dateRow = HomeDateRow.height
     /// Counts taps on Now, each of which brings the agenda back to its top.
@@ -366,10 +366,7 @@ struct GlanceContent: View {
     /// right, over Belgrade in the weather and the light of now (#115).
     private func header(height: CGFloat, scene: HeaderScene) -> some View {
         HStack(alignment: .top, spacing: Self.spacing) {
-            let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
-            // A 12-hour time is half as wide again.
-            FrameClock(time: time, size: time.count > 5 ? 56 : 74)
-                .fixedSize()
+            Self.clock(ClockText.time(now, locale: .app, timeZone: calendar.timeZone), height: height)
             // There without weather too, so the people stay on the right.
             ZStack {
                 if let weather {
@@ -381,7 +378,6 @@ struct GlanceContent: View {
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.leading, Self.towerRoom(height: height, clock: time.count > 5 ? Self.longClockWidth : Self.clockWidth))
             // Words don't lie over the Moon or a bolt.
             if scene.moon != nil || scene.lightning { Color.clear.frame(width: HeaderScenery.moonRoom(height: height)) }
             if !members.isEmpty {
