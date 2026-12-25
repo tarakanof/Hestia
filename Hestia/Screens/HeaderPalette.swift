@@ -31,6 +31,8 @@ struct HeaderPalette: Equatable, Sendable {
     let far, town, land, roof: HeaderColor
     let stone, stoneShade, copper, brick, brickShade, figure, opening: HeaderColor
     let bridge, water, deep, ripple: HeaderColor
+    /// Snow that lies (#151).
+    let snow: HeaderColor
     /// 0 off to 1 lit.
     let lamps: Double
     /// The sky is dark: light text over it.
@@ -71,6 +73,14 @@ struct HeaderPalette: Equatable, Sendable {
         (stone, stoneShade, copper) = (greyed[4], greyed[5], greyed[6])
         (brick, brickShade, figure, opening) = (greyed[7], greyed[8], greyed[9], greyed[10])
         (bridge, water, deep, ripple) = (greyed[11], greyed[12], greyed[13], greyed[14])
+
+        let white: UInt32 = switch light {
+        case .dawn: 0xF6EDF2
+        case .day, .unknown: 0xFBFDFF
+        case .dusk: 0xF3E1E6
+        case .night: 0xA3B2D6
+        }
+        snow = isGrey ? HeaderColor(white).mixed(with: far, 0.14) : HeaderColor(white)
 
         let clouds: [UInt32] = switch (light, isGrey) {
         case (.dawn, false): [0xFFF4EC, 0xE3C6CC, 0xF0E2E0]

@@ -9,6 +9,7 @@ import SwiftUI
 /// of many frames; Core Animation goes through them and redraws nothing.
 struct WindsockView: View {
     @Environment(\.headerMotion) private var motion
+    @Environment(\.headerEffects) private var effects
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -31,7 +32,7 @@ struct WindsockView: View {
                 } else {
                     WindsockFrames(
                         sock: sock, ink: ink, height: height, scale: scale,
-                        moves: HeaderScenery.moves(motion, reduceMotion: reduceMotion, savesPower: savesPower)
+                        moves: HeaderScenery.moves(motion, reduceMotion: reduceMotion, savesPower: savesPower, effects: effects)
                     )
                 }
             }

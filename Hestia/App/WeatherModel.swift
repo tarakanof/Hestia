@@ -20,6 +20,16 @@ enum WeatherScreenStyle: String, Codable, CaseIterable {
     }
 }
 
+extension WeatherEffects {
+    var title: String {
+        switch self {
+        case .all: String(localized: "All", bundle: .app, locale: .app)
+        case .calm: String(localized: "Calm", bundle: .app, locale: .app)
+        case .still: String(localized: "Still", bundle: .app, locale: .app)
+        }
+    }
+}
+
 /// Weather settings: not secret, kept in UserDefaults.
 struct WeatherSettings: Codable, Equatable {
     var choice: WeatherSourceChoice = .automatic
@@ -29,6 +39,8 @@ struct WeatherSettings: Codable, Equatable {
     var entity: String?
     /// What a tap on the weather opens.
     var screen: WeatherScreenStyle = .dayLine
+    /// How lively the sky is, on Home and on the weather screen.
+    var effects: WeatherEffects = .all
 }
 
 extension WeatherSettings {
@@ -41,6 +53,7 @@ extension WeatherSettings {
         city = (try? values.decodeIfPresent(WeatherCity.self, forKey: .city)) ?? nil
         entity = (try? values.decodeIfPresent(String.self, forKey: .entity)) ?? nil
         screen = (try? values.decodeIfPresent(WeatherScreenStyle.self, forKey: .screen)) ?? screen
+        effects = (try? values.decodeIfPresent(WeatherEffects.self, forKey: .effects)) ?? effects
     }
 }
 
@@ -175,15 +188,17 @@ final class WeatherModel: ObservableObject {
         for provider in order {
             let started = Date()
             do {
-                let fresh = try await makeSource(provider, settings).report()
+                let answer = try await makeSource(provider, settings).report()
                 guard mine == generation else { return }
+                // The hours gone by, for the snow that lies (#151).
+                let fresh = answer.keepingPast(of: report)
                 report = fresh
                 publish(problems)
                 cache.save(fresh)
                 let windy = fresh.hours.filter { $0.wind != nil }.count
                 let directed = fresh.hours.filter { $0.wind?.direction != nil }.count
                 Log.weather.notice(
-                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours (\(windy, privacy: .public) with wind, \(directed, privacy: .public) with its direction), \(fresh.days.count, privacy: .public) days, \(fresh.location == nil ? "no place for the moon" : "a place for the moon", privacy: .public), in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
+                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours (\(windy, privacy: .public) with wind, \(directed, privacy: .public) with its direction), \(fresh.days.count, privacy: .public) days, \(fresh.past?.count ?? 0, privacy: .public) hours gone by, \(fresh.location == nil ? "no place for the moon" : "a place for the moon", privacy: .public), in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
                 )
                 return
             } catch {
@@ -225,6 +240,14 @@ final class WeatherModel: ObservableObject {
         settings.screen = screen
         settingsStore.save(settings)
         Log.weather.notice("weather screen \(screen.rawValue, privacy: .public)")
+    }
+
+    /// The same weather, livelier or calmer: nothing is fetched again.
+    func show(effects: WeatherEffects) {
+        guard effects != settings.effects else { return }
+        settings.effects = effects
+        settingsStore.save(settings)
+        Log.weather.notice("weather effects \(effects.rawValue, privacy: .public)")
     }
 
     /// Home Assistant's sign-in status changed: fetch again when that changes

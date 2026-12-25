@@ -87,6 +87,8 @@ struct ThemeSnapshotTests {
     /// Belgrade in Frame's header (#115), in every light and weather.
     nonisolated static let headerStates = [
         "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "west", "crescent", "fog", "partial", "stale", "night-rain", "night-snow", "night-many",
+        // The seasons in the wind (#151).
+        "petals", "leaves", "leaves-dusk", "lying-snow", "night-lying-snow",
     ]
     nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide"] }
         + ["rail-frame-header-night"]
@@ -99,6 +101,9 @@ struct ThemeSnapshotTests {
         let time = switch state {
         case "dawn": at(7, 35)
         case "dusk": at(15, 50)
+        case "petals": Calendar.current.date(from: DateComponents(year: 2027, month: 6, day: 15, hour: 11, minute: 20))!
+        case "leaves": Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 11, minute: 20))!
+        case "leaves-dusk": Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 15, minute: 50))!
         case _ where state.hasPrefix("night"): at(21, 40)
         // Going down in the west an evening after the new moon (#149).
         case "crescent": Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 19, minute: 30))!
@@ -125,6 +130,18 @@ struct ThemeSnapshotTests {
         case "west":
             turn(.rain, 0.9)
             report.now.wind = WeatherWind(speed: 12, gust: 19, direction: 280)
+        case "petals":
+            turn(.partlyCloudy, 0.4, 24)
+            report.now.wind = WeatherWind(speed: 9, gust: 14, direction: 100)
+        case "leaves", "leaves-dusk":
+            turn(.partlyCloudy, 0.4, 6)
+            report.now.wind = WeatherWind(speed: 10, gust: 16, direction: 280)
+        case "lying-snow", "night-lying-snow":
+            turn(.partlyCloudy, 0.4, -4)
+            report.now.wind = WeatherWind(speed: 8, gust: 13, direction: 100)
+            report.hours = (2...5).reversed().map {
+                HourForecast(date: time.addingTimeInterval(Double($0) * -3600), temperature: -4, condition: .snow, precipitationAmount: 1)
+            } + report.hours
         case "crescent": turn(.clear, 0.1, 2)
         case "fog": turn(.fog, 0.8)
         // No sun, wind or clouds from the source, and a sky Hestia doesn't know.

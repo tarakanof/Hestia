@@ -218,6 +218,48 @@ struct WeatherModelTests {
         #expect(harness.apple.calls == calls && model.report == report && !model.isLoading)
     }
 
+    // MARK: Effects and the hours gone by (#151)
+
+    @Test func effectsAreKeptAndFetchNothing() async throws {
+        let harness = Harness()
+        let model = harness.model()
+        #expect(model.settings.effects == .all)
+        await model.tick()
+        let calls = harness.apple.calls
+        for effects in [WeatherEffects.calm, .still, .all] {
+            model.show(effects: effects)
+            #expect(model.settings.effects == effects && harness.model().settings.effects == effects)
+        }
+        #expect(harness.apple.calls == calls && !model.isLoading)
+        // From before Effects, and from a later build.
+        try Self.stored(#"{"choice":"apple","screen":"columns"}"#) {
+            #expect($0.load() == WeatherSettings(choice: .apple, screen: .columns, effects: .all))
+        }
+        try Self.stored(#"{"choice":"apple","effects":"fireworks","screen":"columns"}"#) {
+            #expect($0.load() == WeatherSettings(choice: .apple, screen: .columns, effects: .all))
+        }
+        try Self.stored(#"{"effects":"calm"}"#) { store in
+            #expect(store.load() == WeatherSettings(effects: .calm))
+            store.save(store.load())
+            #expect(store.load().effects == .calm)
+        }
+    }
+
+    @Test func theHoursGoneByOutliveARefreshAndARestartButNotAnotherPlace() async {
+        let harness = Harness()
+        harness.apple.sky = Array(repeating: .snow, count: 6)
+        await harness.model().tick()
+        harness.clock.advance(minutes: 125)
+        // Launched again: the kept report tells of the hours since.
+        let model = harness.model()
+        await model.tick()
+        #expect(model.report?.past?.count == 3)
+        #expect(harness.cache.kept?.past?.count == 3)
+
+        await model.update { $0.city = WeatherCity(name: "Novi Sad", location: WeatherLocation(latitude: 45.25, longitude: 19.85)!) }
+        #expect(model.report != nil && model.report?.past == nil)
+    }
+
     @Test func listsProblemsInTheOrderTheSourcesWereTried() async {
         let harness = Harness(signedIn: true)
         harness.homeAssistant.error = URLError(.timedOut)
