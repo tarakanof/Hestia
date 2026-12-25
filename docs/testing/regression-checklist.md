@@ -29,6 +29,7 @@ fail, a seven-hour forecast).
 | The Moon in the sky, the wind's way, the windsock and what a tap says | `MoonPositionTests`, `HeaderSceneTests`, `WindsockTests`, `SkySignTests`, `HeaderSceneryTests` |
 | Lightning and its flash, hail, sleet, fog's banks | `HeaderSceneTests`, `WeatherStrikesTests`, `HeaderSceneryTests`, `DayLineTests` |
 | Trees, smoke, leaves, petals, lying snow, past hours, Effects | `LandscapeTests`, `SeasonTests`, `WeatherModelTests`, `ThemeSnapshotTests` |
+| Paper's Home: the engraved scene, clear paper behind the words, Today and Tomorrow still fit | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | Every button named for VoiceOver | `HouseholdTests` |

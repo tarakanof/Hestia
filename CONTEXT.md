@@ -99,8 +99,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   link has been down for five minutes. Every member's to-do list is followed
   the same way, from `RootView`.
   Layout logic is `HomeLayout` in HestiaKit; the members' is `Family.tiles`.
-  **Paper**'s Home (#80): clock, temperature and date over a hairline, Today
-  over Tomorrow as ruled lists (five rows each; finished events give way
+  **Paper**'s Home (#80): a header 150 points high with the clock, the date,
+  the sky in words, the gusts with their windsock and the temperature over its
+  own header scene (#152), a hairline, Today over Tomorrow as ruled lists (five rows each; finished events give way
   first), a ruled right column, and ruled member buttons with a bar of their
   colour and a serif name. **Dial**'s: today and tomorrow as timelines, the
   right column with the days left in a ring and a pill per day, and pill
@@ -296,6 +297,12 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   gives way to the forecast's hour underway, else the sky is plain. At night
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
+  **Paper**'s Home has the scene too (#152), in its own drawing: the sky of
+  Paper's weather screen, and the city engraved on the hairline that ends the
+  header, with trees and smoke of its own (`PaperHomeArt`). The sun, the Moon and
+  the bolt stand between the clock and the words. The words bring clear paper
+  with soft edges, which nothing in the scene draws over; hail bounces off the
+  hairline, and fog fades the city.
 - **Landscape** (#151, `Landscape` in HestiaKit): what the season, the cold and
   the wind do to the scene. HestiaKit decides; a theme only draws. The **season**
   goes by the Gregorian month, turned round south of the equator: summer (March
