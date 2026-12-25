@@ -459,7 +459,7 @@ struct GlanceContent: View {
         .padding(.horizontal, look.inset)
         // With no side column this card is the one under the menu button: it
         // keeps its width and its rows stop short of it.
-        .padding(.trailing, menuButtonShown && !hasSide ? FrameMenuButton.clearance - 14 : 0)
+        .padding(.trailing, menuButtonShown && !hasSide ? FrameMenuButton.clearance - look.inset : 0)
         .padding(.top, 8)
         .homeCard(look)
     }

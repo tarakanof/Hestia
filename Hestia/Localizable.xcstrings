@@ -1252,16 +1252,6 @@
         }
       }
     },
-    "Countdown" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Обратный отсчёт"
-          }
-        }
-      }
-    },
     "COUNTDOWN" : {
       "localizations" : {
         "ru" : {
@@ -2695,26 +2685,6 @@
         }
       }
     },
-    "Next days" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ближайшие дни"
-          }
-        }
-      }
-    },
-    "NEXT DAYS" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "БЛИЖАЙШИЕ ДНИ"
-          }
-        }
-      }
-    },
     "Next school day" : {
       "localizations" : {
         "ru" : {
@@ -3036,16 +3006,6 @@
         }
       }
     },
-    "Nothing planned these seven days" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На эти семь дней ничего не запланировано"
-          }
-        }
-      }
-    },
     "Nothing planned today" : {
       "localizations" : {
         "ru" : {
@@ -3212,16 +3172,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открывает настройки"
-          }
-        }
-      }
-    },
-    "Opens their page." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открывает страницу."
           }
         }
       }
@@ -4685,16 +4635,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завтра"
-          }
-        }
-      }
-    },
-    "TOMORROW" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ЗАВТРА"
           }
         }
       }

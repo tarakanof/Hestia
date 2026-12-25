@@ -86,7 +86,7 @@ struct NextSchoolDayCard: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.trailing, menuButtonShown ? FrameMenuButton.clearance - 14 : 0)
+                .padding(.trailing, menuButtonShown ? FrameMenuButton.clearance - look.inset : 0)
             }
             .padding(.horizontal, look.inset)
             .padding(.vertical, 10)
