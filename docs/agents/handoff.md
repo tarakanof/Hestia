@@ -3,6 +3,28 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## The Belgrade Waterfront, the river and the time pointer (#174)
+
+- Summary: the owner's second feedback on Living sky. The church gave way to the
+  Belgrade Waterfront in Frame's and Paper's city, so also on Home. In Living
+  sky the city stands higher over a band of river (Paper's is engraved), and the
+  chosen time stands in a capsule over the hours, under a line from the mark;
+  the line at the top keeps only its word. Dial is as it was.
+- Files changed: app `HeaderArt.swift`, `HeaderPalette.swift` (glass),
+  `PaperHomeArt.swift` (the city, `water`), `WeatherSprites.swift`,
+  `LivingStage.swift`, `LivingSky.swift` (`LivingPointer`, `LivingLayout`),
+  `HeaderScenery.swift`, `GlanceScreen.swift` (`towerRoom`); tests; docs.
+- Cost in the simulator, a Frame look at full screen: 0.09 s mean (0.12 at
+  most), ten looks 84.5 MB at most, Paper 47 MB; #171's were 0.08, 0.12 and 84.
+- Tests run: named in the PR; EN and RU pictures looked at.
+- Risks: not seen or timed on the wall iPad. Frame's weather on Home begins at
+  least 13 pt further right, for the tower; its smallest line shrinks a little sooner.
+- Next action: on the wall iPad, look at Home and the regression checklist's
+  Living sky steps (33–36) in Frame and Paper; then close #174.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, `docs/testing/regression-checklist.md`, this file,
+  the vault design note.
+
 ## Living sky: a graph under the city, no dotted way (#171)
 
 - Summary: the owner's feedback from the wall iPad. No line for the sun's and
@@ -674,7 +696,7 @@
 ## Belgrade in Frame's header (#115)
 
 - Summary: Frame Home's header is an original drawing of Belgrade in the
-  weather and the light of now: Saint Sava, the Ada Bridge, the fortress with
+  weather and the light of now: a church (the Belgrade Waterfront since #174), the Ada Bridge, the fortress with
   Pobednik, the river; clouds by cover and wind, gusts, rain, snow, fog, stars
   and lamps with their reflections. `HeaderScene` (HestiaKit) decides what it
   shows; `HeaderArt` draws each picture once per look, off the main thread;

@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import HestiaKit
 
-/// Hestia's own drawing of Belgrade for Frame's header (#115): the Church of
-/// Saint Sava, the Ada Bridge and the fortress with Pobednik over the river.
+/// Hestia's own drawing of Belgrade for Frame's header (#115): the Belgrade
+/// Waterfront, the Ada Bridge and the fortress with Pobednik over the river.
 /// Every shape is drawn here, in the header's points at `designHeight`.
 enum HeaderArt {
     /// One picture of the scene. Each is drawn once per look, never per frame.
@@ -241,7 +241,7 @@ enum HeaderArt {
             town(palette, snow: snow, in: context)
             chimneys(palette, snow: snow, in: context)
             fortress(palette, snow: snow, in: context)
-            church(palette, in: context)
+            waterfront(palette, snow: snow, in: context)
             bridge(palette, in: context)
             bushes(palette, season, snow: snow, in: context)
             if snow { snowdrift(palette, in: context) }
@@ -330,72 +330,163 @@ enum HeaderArt {
         context.fill([CGRect(x: 0, y: ground - 0.9, width: designWidth, height: 0.9)])
     }
 
-    /// Saint Sava: a white cross-shaped church under one great dome, half-domes
-    /// against it and a bell tower at each corner.
-    private static func church(_ palette: HeaderPalette, in context: CGContext) {
+    /// The middle of Kula Belgrade. On Home it stands between the clock and the
+    /// weather, the one place with nothing over it.
+    static let towerX: CGFloat = 209
+    /// Half its width, balconies and all.
+    static let towerHalf: CGFloat = 12.5
+    static let towerHeight: CGFloat = 77
+    /// The whole waterfront, from the mall to the podium: no trees, smoke or lamps.
+    static let waterfront: ClosedRange<CGFloat> = 96...228
+
+    /// The Belgrade Waterfront (#174): Kula Belgrade, two residential towers and
+    /// the long low mall on the quay.
+    private static func waterfront(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
         context.saveGState()
-        context.translateBy(x: 118, y: 140)
-        context.scaleBy(x: 0.9, y: 0.9)
-        let (wall, shade, copper) = (palette.stone.cg(), palette.stoneShade.cg(), palette.copper.cg())
-        func dome(at x: CGFloat, base: CGFloat, half: CGFloat, height: CGFloat) {
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: x - half, y: base))
-            path.addCurve(
-                to: CGPoint(x: x, y: base - height),
-                control1: CGPoint(x: x - half, y: base - height * 0.72), control2: CGPoint(x: x - half * 0.5, y: base - height)
-            )
-            path.addCurve(
-                to: CGPoint(x: x + half, y: base),
-                control1: CGPoint(x: x + half * 0.5, y: base - height), control2: CGPoint(x: x + half, y: base - height * 0.72)
-            )
-            path.closeSubpath()
-            fill(path, copper, in: context)
+        defer { context.restoreGState() }
+        context.translateBy(x: 0, y: 140)
+        residence(palette, x: 103, width: 16, height: 30, snow: snow, seed: 5, in: context)
+        residence(palette, x: 124, width: 16, height: 30, snow: snow, seed: 11, in: context)
+        residence(palette, x: 149, width: 13, height: 20, snow: snow, seed: 23, in: context)
+        residence(palette, x: 167, width: 14, height: 24, snow: snow, seed: 37, in: context)
+        mall(palette, snow: snow, in: context)
+        context.translateBy(x: towerX, y: 0)
+        tower(palette, snow: snow, in: context)
+    }
+
+    /// Flats behind white balconies, a floor at a time.
+    private static func residence(
+        _ palette: HeaderPalette, x: CGFloat, width: CGFloat, height: CGFloat, snow: Bool, seed: UInt64, in context: CGContext
+    ) {
+        var random = Seeded(seed)
+        let side = width * 0.3
+        context.setFillColor(palette.glass.mixed(with: palette.town, 0.45).cg())
+        context.fill([CGRect(x: x, y: -height, width: width - side, height: height)])
+        context.setFillColor(palette.glassShade.mixed(with: palette.town, 0.45).cg())
+        context.fill([CGRect(x: x + width - side, y: -height, width: side, height: height)])
+        for y in stride(from: -height + 1.6, to: -4, by: 2.6) {
+            context.setFillColor(palette.stone.cg(palette.isDark ? 0.34 : 0.95))
+            context.fill([CGRect(x: x - 0.5, y: y, width: width - side + 0.5, height: 0.9)])
+            context.setFillColor(palette.stoneShade.cg(palette.isDark ? 0.24 : 0.85))
+            context.fill([CGRect(x: x + width - side, y: y, width: side + 0.5, height: 0.9)])
+            lit(palette, x: x + 0.8, to: x + width - 1.6, y: y + 1, chance: 0.4, &random, in: context)
         }
-        func cross(at x: CGFloat, foot: CGFloat, height: CGFloat) {
-            let gold = HeaderColor(palette.isDark ? 0xE9C77C : 0xC28F32).cg()
-            context.setFillColor(gold)
-            context.fill([
-                CGRect(x: x - 0.45, y: foot - height, width: 0.9, height: height),
-                CGRect(x: x - height * 0.28, y: foot - height * 0.72, width: height * 0.56, height: 0.9),
-            ])
+        // The set-back top floor.
+        context.setFillColor(palette.stoneShade.cg(palette.isDark ? 0.5 : 1))
+        context.fill([CGRect(x: x + 2, y: -height - 1.6, width: width - 5, height: 1.8)])
+        guard snow else { return }
+        context.setFillColor(palette.snow.cg())
+        context.fill([CGRect(x: x - 0.4, y: -height - 0.7, width: width + 0.8, height: 1.4), CGRect(x: x + 1.6, y: -height - 2.4, width: width - 4.2, height: 1.3)])
+    }
+
+    /// Some windows of one floor, after dark.
+    private static func lit(
+        _ palette: HeaderPalette, x: CGFloat, to end: CGFloat, y: CGFloat, chance: CGFloat, _ random: inout Seeded, in context: CGContext
+    ) {
+        for window in stride(from: x, to: end, by: 2.1) {
+            let isLit = random.next() < chance
+            guard palette.lamps > 0, isLit else { continue }
+            context.setFillColor(HeaderColor(0xFFD78A).cg(palette.lamps * (0.6 + 0.35 * random.next())))
+            context.fill([CGRect(x: window, y: y, width: 1.4, height: 1.1)])
         }
-        // The arms and their half-domes.
-        dome(at: -14, base: -14, half: 9, height: 8)
-        dome(at: 14, base: -14, half: 9, height: 8)
-        context.setFillColor(shade)
-        context.fill([CGRect(x: -27, y: -14, width: 54, height: 14)])
-        context.setFillColor(wall)
-        context.fill([CGRect(x: -23, y: -14, width: 34, height: 14), CGRect(x: -10, y: -20, width: 20, height: 20)])
-        // The four towers.
-        for x in [-24.0, 24.0, -17.0, 17.0] {
-            let isFront = abs(x) > 20
-            let top: CGFloat = isFront ? -18 : -21
-            context.setFillColor(x < 0 ? wall : shade)
-            context.fill([CGRect(x: x - 2.6, y: top, width: 5.2, height: -top)])
-            dome(at: x, base: top, half: 3.2, height: 4.4)
-            cross(at: x, foot: top - 4, height: 3.4)
+    }
+
+    /// Long and low under a folded roof with grass on it, glazed to the quay.
+    private static func mall(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
+        context.setFillColor(palette.glassShade.cg())
+        context.fill([CGRect(x: 99, y: -7, width: 92, height: 7)])
+        context.setFillColor(palette.lamps > 0 ? HeaderColor(0xFFD78A).cg(palette.lamps * 0.7) : palette.glassLight.cg(0.8))
+        for x in stride(from: CGFloat(100.5), to: 189, by: 4.4) { context.fill([CGRect(x: x, y: -4.6, width: 3, height: 3.2)]) }
+        let roof: [(CGFloat, CGFloat)] = [(96, -7.4), (103, -9.6), (121, -8), (138, -10.8), (156, -8.4), (174, -10.2), (193, -7.6)]
+        let edge = roof.reversed().map { ($0.0, $0.1 + 2.2) }
+        polygon(roof + edge, palette.stone.mixed(with: palette.town, palette.isDark ? 0.62 : 0.12).cg(), in: context)
+        let top = snow ? palette.snow : palette.land.mixed(with: palette.copper, 0.35)
+        polygon(roof + roof.reversed().map { ($0.0, $0.1 + 0.9) }, top.cg(), in: context)
+    }
+
+    /// Kula Belgrade: the foot shows its narrow side and the body, turned a
+    /// quarter over it, its wide one, so the walls lean out between them.
+    /// Balconies line the body; the crown is bare glass with round shoulders.
+    private static func tower(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
+        let (foot, turn, body, crown) = (CGFloat(-7), CGFloat(-24), CGFloat(-37), CGFloat(-67))
+        let (narrow, wide, top) = (CGFloat(8.7), CGFloat(11.8), CGFloat(11))
+        let outline = CGMutablePath()
+        outline.move(to: CGPoint(x: -narrow - 0.7, y: foot))
+        outline.addLine(to: CGPoint(x: -narrow, y: turn))
+        outline.addCurve(to: CGPoint(x: -wide, y: body), control1: CGPoint(x: -narrow, y: turn - 6), control2: CGPoint(x: -wide, y: body + 7))
+        // The shoulders, and the roof a little bowed between them.
+        func roof(_ path: CGMutablePath) {
+            path.addCurve(to: CGPoint(x: -top + 5.6, y: -towerHeight + 0.7), control1: CGPoint(x: -top + 0.1, y: -towerHeight + 3.4), control2: CGPoint(x: -top + 1.6, y: -towerHeight + 1.2))
+            path.addCurve(to: CGPoint(x: top - 5.6, y: -towerHeight + 0.7), control1: CGPoint(x: -2, y: -towerHeight - 0.2), control2: CGPoint(x: 2, y: -towerHeight - 0.2))
+            path.addCurve(to: CGPoint(x: top, y: crown), control1: CGPoint(x: top - 1.6, y: -towerHeight + 1.2), control2: CGPoint(x: top - 0.1, y: -towerHeight + 3.4))
         }
-        // The great drum, its windows and the dome.
-        context.setFillColor(wall)
-        context.fill([CGRect(x: -11, y: -26, width: 22, height: 8)])
-        context.setFillColor(shade)
-        context.fill([CGRect(x: 4, y: -26, width: 7, height: 8), CGRect(x: -11.6, y: -26.8, width: 23.2, height: 1.2)])
-        dome(at: 0, base: -26.6, half: 11.6, height: 12)
-        cross(at: 0, foot: -38, height: 6)
-        context.setFillColor(palette.opening.cg())
-        for x in stride(from: CGFloat(-8), through: 8, by: 4) { context.fill([CGRect(x: x - 0.7, y: -24, width: 1.4, height: 4)]) }
-        let portal = CGMutablePath()
-        portal.addArc(center: CGPoint(x: 0, y: -8), radius: 4.6, startAngle: .pi, endAngle: 0, clockwise: false)
-        portal.addLine(to: CGPoint(x: 4.6, y: 0))
-        portal.addLine(to: CGPoint(x: -4.6, y: 0))
-        portal.closeSubpath()
-        fill(portal, palette.opening.cg(), in: context)
-        for x in [-18.5, 18.5] { context.fill([CGRect(x: x - 1, y: -10, width: 2, height: 5)]) }
+        outline.addLine(to: CGPoint(x: -top, y: crown))
+        roof(outline)
+        outline.addLine(to: CGPoint(x: wide, y: body))
+        outline.addCurve(to: CGPoint(x: narrow, y: turn), control1: CGPoint(x: wide, y: body + 7), control2: CGPoint(x: narrow, y: turn - 6))
+        outline.addLine(to: CGPoint(x: narrow + 0.7, y: foot))
+        outline.closeSubpath()
+        fill(outline, palette.glass.cg(), in: context)
+
+        context.saveGState()
+        context.addPath(outline)
+        context.clip()
+        // The body's shaded side.
+        context.setFillColor(palette.glassShade.cg())
+        context.fill([CGRect(x: 5.4, y: crown - 12, width: 8, height: body - crown + 12)])
+        // The turn: a lit wall leans out to the left, a dark one to the right.
+        polygon([(-12.5, body), (5.4, body), (narrow - 5, turn), (-narrow, turn)], palette.glassLight.mixed(with: palette.glass, 0.35).cg(), in: context)
+        polygon([(5.4, body), (12.5, body), (narrow + 1, turn), (narrow - 5, turn)], palette.glassShade.cg(), in: context)
+        // The foot's own shaded side.
+        context.setFillColor(palette.glassShade.cg())
+        context.fill([CGRect(x: narrow - 5, y: turn, width: 7, height: foot - turn)])
+        // The crown has more of the sky in it.
+        context.setFillColor(palette.glassLight.cg())
+        context.fill([CGRect(x: -12, y: crown - 12, width: 17.4, height: 12)])
+        context.setFillColor(palette.glassLight.mixed(with: palette.glassShade, 0.55).cg())
+        context.fill([CGRect(x: 5.4, y: crown - 12, width: 8, height: 12)])
+        // The foot's and the turn's floors are fine lines.
+        context.setFillColor(palette.stone.cg(palette.isDark ? 0.2 : 0.5))
+        for y in stride(from: foot - 2.6, to: body + 1, by: -2.6) { context.fill([CGRect(x: -13, y: y, width: 26, height: 0.5)]) }
+        var random = Seeded(174)
+        for y in stride(from: foot - 2, to: body + 1, by: -2.6) { lit(palette, x: -narrow + 0.8, to: narrow - 1, y: y, chance: 0.42, &random, in: context) }
+        for y in stride(from: body - 1.6, to: crown + 1, by: -2.5) { lit(palette, x: -10.4, to: 10.6, y: y, chance: 0.38, &random, in: context) }
         context.restoreGState()
+
+        // The balconies stand out over the walls.
+        for y in stride(from: body, through: crown, by: -2.5) {
+            let half = wide + 0.7 - (body - y) / (body - crown) * (wide - top)
+            context.setFillColor(palette.stone.cg(palette.isDark ? 0.5 : 0.95))
+            context.fill([CGRect(x: -half, y: y, width: half + 5.4, height: 0.95)])
+            context.setFillColor(palette.stoneShade.cg(palette.isDark ? 0.36 : 0.9))
+            context.fill([CGRect(x: 5.4, y: y, width: half - 5.4, height: 0.95)])
+        }
+        // The podium's disc, and its hall under it.
+        context.setFillColor(palette.lamps > 0 ? HeaderColor(0xFFD78A).mixed(with: palette.glass, 1 - palette.lamps * 0.75).cg() : palette.glassLight.cg())
+        context.fill([CGRect(x: -14, y: -6, width: 28, height: 6)])
+        context.setFillColor(palette.glassShade.cg())
+        for x in stride(from: CGFloat(-14), through: 13.2, by: 3.4) { context.fill([CGRect(x: x, y: -6, width: 0.8, height: 6)]) }
+        let disc = CGRect(x: -19, y: -8.2, width: 38, height: 3.2)
+        context.setFillColor((snow ? palette.snow : palette.isDark ? palette.stone.mixed(with: palette.town, 0.35) : palette.stone).cg())
+        context.fillEllipse(in: disc)
+        // The roof's edge: lit after dark, or under snow.
+        let rim = CGMutablePath()
+        rim.move(to: CGPoint(x: -top, y: crown))
+        roof(rim)
+        context.addPath(rim)
+        context.setStrokeColor((snow ? palette.snow : palette.isDark ? HeaderColor(0xCFDDF5) : palette.stone).cg(snow ? 1 : palette.isDark ? 0.8 : 0.9))
+        context.setLineWidth(0.8)
+        context.strokePath()
+        guard snow else { return }
+        let cap = CGMutablePath()
+        cap.move(to: CGPoint(x: -top + 1.4, y: -towerHeight + 2.4))
+        cap.addCurve(to: CGPoint(x: top - 1.4, y: -towerHeight + 2.4), control1: CGPoint(x: -5, y: -towerHeight - 1.6), control2: CGPoint(x: 5, y: -towerHeight - 1.6))
+        cap.addQuadCurve(to: CGPoint(x: -top + 1.4, y: -towerHeight + 2.4), control: CGPoint(x: 0, y: -towerHeight + 1.6))
+        fill(cap, palette.snow.cg(), in: context)
     }
 
     /// The Ada Bridge: one needle of a pylon off the middle, cables to both
-    /// sides, the long span towards the church.
+    /// sides, the long span towards the waterfront.
     private static func bridge(_ palette: HeaderPalette, in context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
@@ -489,7 +580,7 @@ enum HeaderArt {
         case .summer, nil: palette.land
         }
         var random = Seeded(93)
-        for (from, to, tall) in [(0.0, 74.0, 6.0), (160.0, 262.0, 4.0), (580.0, 618.0, 4.0), (730.0, 806.0, 5.0), (806.0, 1280.0, 7.0)] {
+        for (from, to, tall) in [(0.0, 74.0, 6.0), (232.0, 262.0, 4.0), (580.0, 618.0, 4.0), (730.0, 806.0, 5.0), (806.0, 1280.0, 7.0)] {
             var x = from
             while x < to {
                 let radius = tall * (0.55 + random.next() * 0.55)
@@ -522,6 +613,7 @@ enum HeaderArt {
         var random = Seeded(17)
         let warm = HeaderColor(0xFFD27A)
         let quay = stride(from: CGFloat(10), to: designWidth, by: 27).map { CGPoint(x: $0 + random.next() * 7, y: waterline - 3) }
+            .filter { !waterfront.contains($0.x) }
         let road = stride(from: CGFloat(252), to: 596, by: 17).map { CGPoint(x: $0, y: waterline - 13) }
         for lamp in quay + road {
             radial([warm.cg(0.55 * palette.lamps), warm.cg(0)], at: lamp, radius: 5, in: context)

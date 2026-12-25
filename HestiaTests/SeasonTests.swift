@@ -130,6 +130,38 @@ struct SeasonTests {
         }
     }
 
+    /// In both drawings (#174).
+    @Test func treesAndChimneysStandClearOfTheWaterfront() {
+        for (bank, waterfront) in [(SeasonWays.Bank.frame, HeaderArt.waterfront), (PaperHomeArt.bank, PaperHomeArt.waterfront)] {
+            for tree in bank.trees { #expect(!waterfront.contains(tree.x - 6) && !waterfront.contains(tree.x + 6), "\(tree.x)") }
+            for chimney in bank.chimneys { #expect(!waterfront.contains(chimney.x), "\(chimney.x)") }
+        }
+        #expect(HeaderArt.waterfront.contains(HeaderArt.towerX) && PaperHomeArt.waterfront.contains(PaperHomeArt.towerX))
+        #expect(PaperHomeArt.towerHeight < PaperHomeArt.citySize.height)
+    }
+
+    /// The tower is higher than the clock's foot: it stands beside the widest
+    /// time, and under a 12-hour one, which is wider and lower (#174).
+    @Test func theTowerStandsBetweenTheClockAndTheWeather() {
+        func clock(_ time: String, _ size: CGFloat) -> CGSize {
+            UIHostingController(rootView: FrameClock(time: time, size: size).fixedSize()).sizeThatFits(in: CGSize(width: 900, height: 900))
+        }
+        let (short, long) = (clock("11:11", 74), clock("12:00 PM", 56))
+        #expect(short == clock("00:00", 74))
+        #expect(abs(short.width - GlanceContent.clockWidth) < 2 && abs(long.width - GlanceContent.longClockWidth) < 2)
+        for height in [192.0, 208, 246] {
+            let unit = height / HeaderArt.designHeight
+            // The last figure's own margin is two points and more.
+            #expect((HeaderArt.towerX - HeaderArt.towerHalf) * unit >= GlanceContent.margin + short.width - 2.5)
+            for size in [short, long] {
+                let weather = GlanceContent.margin + size.width + GlanceContent.spacing + GlanceContent.towerRoom(height: height, clock: size.width)
+                #expect(weather >= (HeaderArt.towerX + HeaderArt.towerHalf) * unit, "\(height)")
+            }
+            // Its figures stand on Oswald's baseline, under four fifths of the line.
+            #expect(8 + long.height * 0.81 <= (HeaderArt.waterline - 2 - HeaderArt.towerHeight) * unit, "\(height)")
+        }
+    }
+
     /// Faint behind Home's words; and nothing rises or falls like snow.
     @Test func leavesGoAcrossAndAreFaintBehindTheWords() throws {
         for flyer in try Self.sprites(.autumn, speed: 15).flyers {

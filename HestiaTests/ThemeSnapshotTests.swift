@@ -628,7 +628,7 @@ struct ThemeSnapshotTests {
     /// Living sky (#154) in each theme: its skies, and what a day can lack.
     nonisolated static let livingSkyStates = [
         "now", "clear", "dusk", "night", "rain", "rain-night", "storm", "hail", "fog", "snow", "leaves", "summary", "no-hours", "old", "warnings", "rail",
-        "amounts", "winter-night",
+        "amounts", "winter-night", "rain-end", "rain-middle",
     ]
     nonisolated static let livingSkyNames = Theme.allCases.flatMap { theme in
         livingSkyStates.map { "\(theme.rawValue)-sky-\($0)" } + ["now", "rain-night"].map { "\(theme.rawValue)-sky-\($0)-wide" }
@@ -665,6 +665,13 @@ struct ThemeSnapshotTests {
         case "clear", "night", "leaves": all(.clear)
         case "dusk": opening.hours = 2.4
         case "rain", "rain-night": all(.rain)
+        // The pointer at the last hour, and over the bars' figures (#174).
+        case "rain-end":
+            all(.rain)
+            opening.hours = 23.8
+        case "rain-middle":
+            all(.rain)
+            opening.hours = 19.5
         case "storm": all(.thunderstorm, wind: WeatherWind(speed: 14, gust: 24, direction: 90))
         case "hail": all(.hail)
         case "fog": all(.fog)

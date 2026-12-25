@@ -26,11 +26,12 @@ fail, a seven-hour forecast).
 | Lanes and household lane | `HomeLaneTests`, `HomeScaleTests` |
 | Chore tick, rollback, recurrence | `HouseholdTests`, `HomeChoresTests`, `ToDoModelTests` |
 | Weather screen (Day line, Living sky, Columns, the choice in Settings), the night hours' Moon | `WeatherTimelineTests`, `WeatherPeriodTests`, `DayLineTests`, `WeatherColumnsTests`, `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
-| Living sky: handle and ring, the day's play, gust, readable words, pictures kept and let go | `LivingSkyTests` (HestiaKit and app), `ThemeSnapshotTests`, `WarningViewsTests` |
+| Living sky: handle and ring, the pointer and its time, the river, the day's play, gust, readable words, pictures kept and let go | `LivingSkyTests` (HestiaKit and app), `ThemeSnapshotTests`, `WarningViewsTests` |
 | The Moon in the sky, the wind's way, the windsock and what a tap says | `MoonPositionTests`, `HeaderSceneTests`, `WindsockTests`, `SkySignTests`, `HeaderSceneryTests` |
 | Official warnings: reading, updates and cancellations, no answer, expiry; strip, sheet, signs, Settings | `MeteoAlarmTests`, `WeatherWarningTests`, `WarningsModelTests`, `MeteoAlarmFetchTests`, `WarningViewsTests`, `SettingsSnapshotTests` |
 | Lightning and its flash, hail, sleet, fog's banks | `HeaderSceneTests`, `WeatherStrikesTests`, `HeaderSceneryTests`, `DayLineTests` |
 | Trees, smoke, leaves, petals, lying snow, past hours, Effects | `LandscapeTests`, `SeasonTests`, `WeatherModelTests`, `ThemeSnapshotTests` |
+| The Belgrade Waterfront in the city: clear of the clock, the weather, trees and smoke | `SeasonTests`, `HeaderSceneryTests`, `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Dial's Home sky: words readable, nothing over the timelines, no ground, warning sign | `DialHomeSkyTests` |
 | Paper's Home: the engraved scene, clear paper behind the words, Today and Tomorrow still fit | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
@@ -123,7 +124,10 @@ are the English ones (**Settings › General › Language**).
 33. Drag the sun or the Moon (a plain knob when neither is up) to the right. In
     **Dial**, drag the point round the ring. There is no dotted or ruled line in
     the sky; the sun and the Moon go behind the city at the horizon; in **Frame**
-    and **Paper** a dot on the temperature line moves with them.
+    and **Paper** the river shows between the city and the graph, and a dot on
+    the temperature line moves with them. A line goes down from the dot to the
+    time in a dark capsule over the hours, whole at both ends; the line at the
+    top says only **Now**, **Today** or the day.
     Drag a finger along the graph under the city: the time follows it too. Under
     the line, rainy hours have bars with figures, and a dry day says
     **No rain or snow**. In **Dial**, rain and snow arcs carry a figure.

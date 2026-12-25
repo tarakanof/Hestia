@@ -10,6 +10,9 @@ enum PaperHomeArt {
     enum Part: Hashable, Sendable {
         /// `isDark`: closer lines, and windows left bare for the lamps.
         case city(isDark: Bool, snow: Bool)
+        /// The river under the bank, on Living sky only (#174): Home's city
+        /// stands on the hairline over the day's plans.
+        case water(isDark: Bool)
         /// Upright: the wind leans the layer.
         case tree(Season, variant: Int)
         /// One curl of smoke.
@@ -21,20 +24,26 @@ enum PaperHomeArt {
 
     static let trees = 3
     /// The city is a strip along the foot: as wide as the widest iPad needs,
-    /// no higher than its bridge.
+    /// no higher than Kula Belgrade.
     static let citySize = CGSize(width: 1780, height: 84)
     static let cityTop = HeaderArt.designHeight - citySize.height
     /// The hairline, which the houses stand on.
     static let ground = HeaderArt.designHeight
+    static let waterSize = CGSize(width: citySize.width, height: 23)
+    /// The middle of Kula Belgrade, between the clock and the sun's room.
+    static let towerX: CGFloat = 380
+    static let towerHeight: CGFloat = 80
+    /// The whole waterfront: no trees or smoke.
+    static let waterfront: ClosedRange<CGFloat> = 264...400
     /// Where the header's words end.
     static let words: CGFloat = 134
     /// How far the sun goes from sunrise to sunset, about the free sky's middle.
     static let sunTravel: CGFloat = 104
 
-    /// Clear of the church, the bridge and the fortress.
+    /// Clear of the waterfront, the bridge and the fortress.
     static let bank = SeasonWays.Bank(
         trees: [
-            (36, 28), (67, 22), (180, 24), (326, 24), (346, 31), (436, 26), (482, 29), (508, 23), (806, 24), (905, 25),
+            (36, 28), (67, 22), (160, 24), (214, 27), (236, 22), (424, 24), (440, 28), (482, 29), (508, 23), (806, 24), (905, 25),
             (934, 31), (963, 22), (1164, 27), (1196, 21), (1330, 29), (1362, 22), (1520, 27), (1552, 31), (1700, 25),
         ].map { SeasonWays.TreeSpot(x: $0.0, height: $0.1) },
         foot: ground - 1,
@@ -45,6 +54,7 @@ enum PaperHomeArt {
     static func size(of part: Part) -> CGSize {
         switch part {
         case .city: citySize
+        case .water: waterSize
         case .tree: bank.treeSize
         case .curl: CGSize(width: 16, height: 16)
         case .sharp(let part): HeaderSketch.size(of: part)
@@ -58,6 +68,7 @@ enum PaperHomeArt {
         case .city(let isDark, let snow):
             context.translateBy(x: 0, y: -cityTop)
             City(isDark: isDark, snow: snow, context: context).draw()
+        case .water(let isDark): water(isDark: isDark, in: context)
         case .tree(let season, let variant): tree(season, variant, in: context)
         case .curl: curl(in: context)
         case .sharp(let part): HeaderSketch.draw(part, in: context)
@@ -66,6 +77,44 @@ enum PaperHomeArt {
 
     fileprivate static let ink = HeaderColor(0x1D1B18)
     fileprivate static let page = HeaderColor(0xF3EFE7)
+
+    // MARK: The river
+
+    /// Short level strokes, close under the bank and further apart towards the
+    /// page, thick where the tower, the pylon and the column are mirrored.
+    private static func water(isDark: Bool, in context: CGContext) {
+        func mix(_ index: Int, _ step: Double) -> CGFloat { CGFloat((Double(index) * step + 0.21).truncatingRemainder(dividingBy: 1)) }
+        let mirrored: [(x: CGFloat, half: CGFloat, depth: CGFloat)] = [
+            (towerX, 12, 24), (towerX - 97, 9, 13), (towerX - 74, 9, 13), (640, 3.5, 21), (1021, 3, 13), (1098, 7, 12),
+        ]
+        var (y, row) = (CGFloat(2.4), 0)
+        while y < waterSize.height - 1 {
+            let fade = 1 - y / waterSize.height
+            context.setLineWidth(0.8)
+            context.setStrokeColor(ink.cg((isDark ? 0.55 : 0.42) * (0.35 + 0.65 * fade)))
+            var (x, index) = (-30 * mix(row, 0.618_034), row * 31)
+            while x < waterSize.width {
+                let long = 14 + 44 * mix(index, 0.754_878) * (0.5 + fade)
+                context.strokeLineSegments(between: [CGPoint(x: x, y: y), CGPoint(x: x + long, y: y)])
+                x += long + 5 + 34 * mix(index, 0.569_840) * (1.25 - fade)
+                index += 1
+            }
+            context.setStrokeColor(ink.cg((isDark ? 0.85 : 0.68) * (0.4 + 0.6 * fade)))
+            context.setLineWidth(1.3)
+            for (index, shape) in mirrored.enumerated() where y < shape.depth {
+                // Broken by the current.
+                let (shift, half) = ((mix(row * 7 + index, 0.618_034) - 0.5) * 4, shape.half * (0.72 + 0.4 * mix(row * 5 + index, 0.754_878)))
+                context.strokeLineSegments(between: [CGPoint(x: shape.x + shift - half, y: y), CGPoint(x: shape.x + shift + half, y: y)])
+                // A lit window or two, after dark.
+                guard isDark, index < 3, (row + index).isMultiple(of: 2) else { continue }
+                context.setStrokeColor(HeaderColor(0xF0D9A6).cg())
+                context.strokeLineSegments(between: [CGPoint(x: shape.x + shift - half * 0.5, y: y), CGPoint(x: shape.x + shift - half * 0.1, y: y)])
+                context.setStrokeColor(ink.cg(0.85 * (0.4 + 0.6 * fade)))
+            }
+            y += 2.2 + CGFloat(row) * 0.22
+            row += 1
+        }
+    }
 
     // MARK: Trees and smoke
 
@@ -151,7 +200,7 @@ private struct City {
         chimneys()
         town()
         fortress()
-        church(at: 388)
+        waterfront()
         bridge(at: 640)
         if snow { drifts() }
     }
@@ -255,48 +304,126 @@ private struct City {
         }
     }
 
-    private func dome(_ x: CGFloat, _ base: CGFloat, half: CGFloat, height: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: x - half, y: base))
-        path.addCurve(to: CGPoint(x: x, y: base - height), control1: CGPoint(x: x - half, y: base - height * 0.7), control2: CGPoint(x: x - half * 0.52, y: base - height))
-        path.addCurve(to: CGPoint(x: x + half, y: base), control1: CGPoint(x: x + half * 0.52, y: base - height), control2: CGPoint(x: x + half, y: base - height * 0.7))
-        path.closeSubpath()
-        return path
-    }
-
-    /// Saint Sava, the proportions of Frame's.
-    private func church(at middle: CGFloat) {
+    /// The Belgrade Waterfront (#174), the proportions of Frame's: Kula
+    /// Belgrade, the residential towers and the long low mall on the quay.
+    private func waterfront() {
+        let tower = PaperHomeArt.towerX
+        for (x, width, height) in [(-106.0, 17.0, 33.0), (-83.0, 17.0, 33.0), (-57.0, 14.0, 21.0), (-39.0, 14.0, 26.0)] as [(CGFloat, CGFloat, CGFloat)] {
+            residence(tower + x, width: width, height: height)
+        }
+        // The mall under its folded roof.
+        engrave(box(tower - 112, ground - 8, 94, 8), .down, tone: 0.6, by: 2.9, outline: 0.6)
+        let roof: [(CGFloat, CGFloat)] = [(-116, -8), (-108, -11), (-90, -8.8), (-72, -12), (-54, -9.2), (-36, -11.4), (-15, -8.2)]
+        engrave(
+            shape((roof + roof.reversed().map { ($0.0, $0.1 + 2.6) }).map { (tower + $0.0, ground + $0.1) }),
+            .across, tone: snow ? 0 : 0.12, by: 1.3, outline: 0.75, width: 0.8
+        )
         context.saveGState()
         defer { context.restoreGState() }
-        context.translateBy(x: middle, y: ground)
-        context.scaleBy(x: 1.28, y: 1.28)
-        func cross(_ x: CGFloat, foot: CGFloat, height: CGFloat) {
-            context.setStrokeColor(ink.cg(0.85))
-            context.setLineWidth(0.9)
-            line(x, foot, x, foot - height)
-            line(x - height * 0.28, foot - height * 0.68, x + height * 0.28, foot - height * 0.68)
+        context.translateBy(x: tower, y: ground)
+        kula()
+    }
+
+    /// Flats behind their balconies.
+    private func residence(_ x: CGFloat, width: CGFloat, height: CGFloat) {
+        let (top, side) = (ground - height, width * 0.3)
+        engrave(box(x, top, width, height), .across, tone: 0.42, by: 2.7, outline: 0.65, width: 0.8)
+        shade(box(x + width - side, top, side, height), .down, tone: 0.42, by: 1.5)
+        engrave(box(x + 2, top - 2, width - 5, 2), .across, tone: snow ? 0 : 0.5, by: 1.2, outline: 0.6, width: 0.7)
+        lights(from: x + 1.6, to: x + width - side - 1.4, top: top + 2.7, foot: ground - 13, by: 5.4, seed: Int(x))
+        if snow { engrave(box(x - 0.8, top - 1, width + 1.6, 2), tone: 0, outline: 0.55, width: 0.7) }
+    }
+
+    /// Lines over what is there already.
+    private func shade(_ path: CGPath, _ hatch: Hatch, tone: Double, by step: CGFloat) {
+        let box = path.boundingBox
+        context.saveGState()
+        context.addPath(path)
+        context.clip()
+        context.setStrokeColor(ink.cg(min(tone * (isDark ? 1.3 : 1), 0.9)))
+        context.setLineWidth(0.7)
+        if hatch == .down {
+            for x in stride(from: box.minX + step / 2, to: box.maxX, by: step) { line(x, box.minY, x, box.maxY) }
+        } else {
+            for x in stride(from: box.minX - box.height, to: box.maxX, by: step) { line(x, box.maxY, x + box.height, box.minY) }
         }
-        for x in [-14.0, 14.0] { engrave(dome(x, -14, half: 9, height: 8), .down, tone: 0.5, by: 1.7) }
-        engrave(box(-27, -14, 54, 14), .slant, tone: 0.16, by: 2)
-        engrave(box(-10, -20, 20, 20), .slant, tone: 0.1, by: 2)
-        for x in [-17.0, 17.0, -24.0, 24.0] {
-            let top: CGFloat = abs(x) > 20 ? -18 : -21
-            engrave(box(x - 2.6, top, 5.2, -top), .down, tone: x > 0 ? 0.45 : 0.15, by: 1.5)
-            engrave(dome(x, top, half: 3.2, height: 4.6), .down, tone: 0.6, by: 1.4)
-            cross(x, foot: top - 4.4, height: 3.6)
+        context.restoreGState()
+    }
+
+    /// Lit windows between the floors, after dark only.
+    private func lights(from left: CGFloat, to right: CGFloat, top: CGFloat, foot: CGFloat, by step: CGFloat, seed: Int) {
+        guard isDark else { return }
+        context.setFillColor(HeaderColor(0xF0D9A6).cg())
+        for (row, y) in stride(from: top, to: foot, by: step).enumerated() {
+            for (column, x) in stride(from: left, to: right - 1.6, by: 3.1).enumerated() where (abs(seed) + row * 5 + column * 3) % 7 < 3 {
+                context.fill([CGRect(x: x, y: y, width: 2.3, height: 1.8)])
+            }
         }
-        engrave(box(-11, -26.5, 22, 8), .slant, tone: 0.12, by: 2)
-        engrave(dome(0, -26.5, half: 11.8, height: 12.5), .down, tone: 0.55, by: 1.7)
-        cross(0, foot: -39, height: 6)
-        for x in stride(from: CGFloat(-8), through: 8, by: 4) { engrave(box(x - 0.7, -24.5, 1.4, 4.4), tone: 0.9, by: 0.8, outline: 0.7, width: 0.5) }
-        let portal = CGMutablePath()
-        portal.addArc(center: CGPoint(x: 0, y: -8), radius: 4.4, startAngle: .pi, endAngle: 0, clockwise: false)
-        portal.addLine(to: CGPoint(x: 4.4, y: 0))
-        portal.addLine(to: CGPoint(x: -4.4, y: 0))
-        portal.closeSubpath()
-        engrave(portal, .down, tone: 0.7, by: 1.2)
+    }
+
+    /// Kula Belgrade: a slender foot, walls that lean out through the turn, the
+    /// wide body behind balconies and a bare glass crown with round shoulders.
+    private func kula() {
+        let height = PaperHomeArt.towerHeight
+        let (foot, turn, body, crown) = (CGFloat(-7), CGFloat(-25), CGFloat(-39), CGFloat(-70))
+        let (narrow, wide, top) = (CGFloat(9.2), CGFloat(12.6), CGFloat(11.8))
+        func side(_ path: CGMutablePath, _ sign: CGFloat, up: Bool) {
+            if up {
+                path.move(to: CGPoint(x: sign * narrow, y: foot))
+                path.addLine(to: CGPoint(x: sign * narrow, y: turn))
+                path.addCurve(to: CGPoint(x: sign * wide, y: body), control1: CGPoint(x: sign * narrow, y: turn - 6), control2: CGPoint(x: sign * wide, y: body + 7))
+                path.addLine(to: CGPoint(x: sign * top, y: crown))
+            } else {
+                path.addLine(to: CGPoint(x: sign * wide, y: body))
+                path.addCurve(to: CGPoint(x: sign * narrow, y: turn), control1: CGPoint(x: sign * wide, y: body + 7), control2: CGPoint(x: sign * narrow, y: turn - 6))
+                path.addLine(to: CGPoint(x: sign * narrow, y: foot))
+            }
+        }
+        let outline = CGMutablePath()
+        side(outline, -1, up: true)
+        outline.addCurve(to: CGPoint(x: -top + 6, y: -height + 0.7), control1: CGPoint(x: -top, y: -height + 3.4), control2: CGPoint(x: -top + 1.8, y: -height + 1.2))
+        outline.addCurve(to: CGPoint(x: top - 6, y: -height + 0.7), control1: CGPoint(x: -2, y: -height - 0.2), control2: CGPoint(x: 2, y: -height - 0.2))
+        outline.addCurve(to: CGPoint(x: top, y: crown), control1: CGPoint(x: top - 1.8, y: -height + 1.2), control2: CGPoint(x: top, y: -height + 3.4))
+        side(outline, 1, up: false)
+        outline.closeSubpath()
+        engrave(outline, .across, tone: 0, outline: 0)
+
+        context.saveGState()
+        context.addPath(outline)
+        context.clip()
+        // The shaded walls: the body's right, and the turn's, leaning out.
+        shade(box(5.6, crown, 9, body - crown), .down, tone: 0.55, by: 1.4)
+        shade(shape([(5.6, body), (14, body), (narrow, turn), (narrow, foot), (narrow - 5, foot), (narrow - 5, turn)]), .down, tone: 0.6, by: 1.4)
+        shade(box(5.6, -height, 9, height + crown), .down, tone: 0.3, by: 1.8)
+        // The turn's lit wall is bare but for a few slanting lines.
+        shade(shape([(-14, body), (5.6, body), (narrow - 5, turn), (-narrow, turn)]), .slant, tone: 0.22, by: 3.6)
+        context.setStrokeColor(ink.cg(0.35))
+        context.setLineWidth(0.6)
+        for y in stride(from: foot - 3, to: turn, by: -3) { line(-narrow, y, narrow, y) }
+        lights(from: -narrow + 1.4, to: narrow - 5, top: turn + 1, foot: foot - 3, by: 6, seed: 3)
+        lights(from: -10.6, to: 5.4, top: crown + 1.5, foot: body - 2, by: 5.4, seed: 8)
+        context.restoreGState()
+
+        context.setStrokeColor(ink.cg(isDark ? 0.85 : 0.7))
+        context.setLineWidth(0.95)
+        for y in stride(from: body, through: crown - 0.1, by: -2.7) {
+            let half = wide + 0.9 - (body - y) / (body - crown) * (wide - top)
+            line(-half, y, half, y)
+        }
+        context.addPath(outline)
+        context.setStrokeColor(ink.cg(0.8))
+        context.setLineWidth(1)
+        context.strokePath()
+        // The hall and the podium's disc over it.
+        engrave(box(-14.5, -6, 29, 6), .down, tone: 0.55, by: 2.4, outline: 0.65, width: 0.8)
+        let disc = CGPath(ellipseIn: CGRect(x: -20, y: -9, width: 40, height: 3.8), transform: nil)
+        engrave(disc, tone: 0, outline: 0.8, width: 0.9)
         guard snow else { return }
-        for x in [-14.0, 14.0] { engrave(box(x - 7.4, -15.6, 14.8, 2), tone: 0, outline: 0.55) }
+        let cap = CGMutablePath()
+        cap.move(to: CGPoint(x: -top + 1, y: -height + 3))
+        cap.addCurve(to: CGPoint(x: top - 1, y: -height + 3), control1: CGPoint(x: -5, y: -height - 1.8), control2: CGPoint(x: 5, y: -height - 1.8))
+        cap.addQuadCurve(to: CGPoint(x: -top + 1, y: -height + 3), control: CGPoint(x: 0, y: -height + 2.4))
+        engrave(cap, tone: 0, outline: 0.6, width: 0.8)
     }
 
     /// The Ada Bridge, its one pylon a needle.
@@ -371,6 +498,8 @@ extension HeaderScene {
     var paperHomeParts: [HeaderArt.Part] { sketchParts(.paper).map(\.sharp) + [paperCity] + paperTrees + [paperCurl].compactMap { $0 } }
 
     var paperCity: HeaderArt.Part { .paperHome(.city(isDark: light == .night, snow: landscape?.snowLies == true)) }
+
+    var paperWater: HeaderArt.Part { .paperHome(.water(isDark: light == .night)) }
 
     var paperTrees: [HeaderArt.Part] {
         guard let landscape else { return [] }

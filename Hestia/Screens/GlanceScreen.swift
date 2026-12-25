@@ -259,8 +259,18 @@ struct GlanceContent: View {
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
 
-    private static let margin: CGFloat = 18
-    private static let spacing: CGFloat = 14
+    static let margin: CGFloat = 18
+    static let spacing: CGFloat = 14
+    /// Between the clock and the weather, besides the spacing: with it Kula
+    /// Belgrade stands behind neither, however much the weather says (#174). The
+    /// city grows with the header, the clock doesn't. `clock`: its width.
+    static func towerRoom(height: CGFloat, clock: CGFloat) -> CGFloat {
+        let tower = (HeaderArt.towerX + HeaderArt.towerHalf + 4) * height / HeaderArt.designHeight
+        return max(tower - margin - clock - spacing, 0)
+    }
+    /// The header's clocks, whose widths don't change with the time.
+    static let clockWidth: CGFloat = 180
+    static let longClockWidth: CGFloat = 220
     /// The date row's height; half of it lies over the header's fade.
     private static let dateRow = HomeDateRow.height
     /// Counts taps on Now, each of which brings the agenda back to its top.
@@ -371,6 +381,7 @@ struct GlanceContent: View {
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.leading, Self.towerRoom(height: height, clock: time.count > 5 ? Self.longClockWidth : Self.clockWidth))
             // Words don't lie over the Moon or a bolt.
             if scene.moon != nil || scene.lightning { Color.clear.frame(width: HeaderScenery.moonRoom(height: height)) }
             if !members.isEmpty {

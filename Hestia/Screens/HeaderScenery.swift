@@ -431,8 +431,11 @@ struct HeaderScenery: View {
                 .opacity(isDialHome || (stage != nil && theme == .dial) ? DialHomeSky.fallStrength : 1)
             hail(shown, width: width, unit: unit)
             flying(shown, width: width, unit: unit)
-            // Paper's days and hours stand on clear paper under the city.
-            if let stage, theme == .paper { page.frame(height: max(height - stage.ground, 0)).offset(y: stage.ground) }
+            // Paper's days and hours stand on clear paper under the city, past the river.
+            if let stage, theme == .paper {
+                page.frame(height: max(height - stage.ground, 0)).offset(y: stage.ground)
+                still(shown.paperWater)
+            }
         }
     }
 
