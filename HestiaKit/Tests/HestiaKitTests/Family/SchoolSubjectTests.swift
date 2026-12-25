@@ -7,6 +7,7 @@ struct SchoolSubjectTests {
         ("Русский язык", .writing), ("Srpski jezik", .writing), ("Српски језик", .writing),
         ("Русская литература", .literature), ("Чтение", .literature),
         ("Английский", .language), ("Engleski jezik", .language), ("Немачки језик", .language), ("Китайский", .language),
+        ("Russian", .language), ("Serbian", .language),
         ("Физика", .physics), ("Fizika", .physics), ("Physics", .physics),
         ("Физкультура", .sport), ("Физическая культура", .sport), ("Физичко васпитање", .sport),
         ("Fizičko i zdravstveno vaspitanje", .sport), ("PE", .sport), ("Physical education", .sport),

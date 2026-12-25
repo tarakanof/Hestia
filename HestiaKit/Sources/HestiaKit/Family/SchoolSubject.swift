@@ -85,7 +85,7 @@ public enum SchoolSubject: CaseIterable, Sendable {
         case .literature: "литерат|чтени|књижев|književ|literat|reading"
         case .writing: "русск|родной |письм|азбук|грамот|правопис|српск|srpsk|writing|spelling|grammar"
         case .language: "язык|иностран|англ|енгл|немец|немач|франц|испан|шпанск|итал|китайск|сербск|руск|језик"
-            + "|engl|nemač|francus|špansk|italij|rusk|jezik|language|german|french|spanish|italian|chinese"
+            + "|engl|nemač|francus|špansk|italij|rusk|jezik|language|german|french|spanish|italian|chinese|russian|serbian"
         case .homeroom: "классн|разговор|одељењск|odeljensk|homeroom"
         case .science: "естествозн|science"
         }

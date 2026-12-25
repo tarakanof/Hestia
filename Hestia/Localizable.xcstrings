@@ -1545,6 +1545,16 @@
         }
       }
     },
+    "Holiday Name" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название каникул"
+          }
+        }
+      }
+    },
     "Holidays" : {
       "localizations" : {
         "ru" : {

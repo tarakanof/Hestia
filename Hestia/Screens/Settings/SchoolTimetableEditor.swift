@@ -149,7 +149,7 @@ struct SchoolTimetableEditor: View {
         ForEach(Array(draft.holidays.enumerated()), id: \.element.id) { index, holiday in
             HStack(spacing: 14) {
                 if index < built {
-                    TextField("Name", text: holidayBinding(holiday, \.name), prompt: Text("Holidays"))
+                    TextField("Holiday Name", text: holidayBinding(holiday, \.name), prompt: Text("Holidays"))
                         .autocorrectionDisabled()
                         .tappableField()
                     DatePicker("First Day", selection: holidayBinding(holiday, \.first).noon, displayedComponents: .date)
