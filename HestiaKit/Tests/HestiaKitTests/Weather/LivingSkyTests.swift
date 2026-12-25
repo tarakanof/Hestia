@@ -95,4 +95,23 @@ struct LivingSkyTests {
             }
         }
     }
+
+    @Test func anArcIsAsLongAsTheClockSays() throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        func at(_ month: Int, _ day: Int, _ hour: Int) throws -> Date {
+            try #require(berlin.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
+        }
+        func sweep(_ from: Date, _ to: Date) -> Double {
+            DayRing(window: DateInterval(start: from, end: to), calendar: berlin).sweep(DateInterval(start: from, end: to))
+        }
+        #expect(try sweep(at(6, 1, 1), at(6, 1, 4)) == 3.0 / 24)
+        // 29 March: two hours pass from 01:00 to 04:00. 25 October: four.
+        #expect(try sweep(at(3, 29, 1), at(3, 29, 4)) == 3.0 / 24)
+        #expect(try sweep(at(10, 25, 1), at(10, 25, 4)) == 3.0 / 24)
+        #expect(try sweep(at(3, 29, 0), at(3, 30, 0)) == 1)
+        #expect(try sweep(at(10, 25, 0), at(10, 26, 0)) == 1)
+        // Today's 24 hours over that night go once round, not further.
+        #expect(try sweep(at(3, 28, 14), at(3, 28, 14).addingTimeInterval(86_400)) == 1)
+    }
 }

@@ -180,14 +180,18 @@ extension LivingSkyTests {
         #expect(store == nil && held == nil)
     }
 
+    private static func page(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) -> AnyView {
+        AnyView(LivingSky(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
+            .environment(\.weatherLook, WeatherLook(theme))
+            .frame(width: size.width, height: size.height).ignoresSafeArea())
+    }
+
     private static func show(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) throws -> (window: UIWindow, view: UIView) {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         let host = UIHostingController(
-            rootView: LivingSky(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
-                .environment(\.weatherLook, WeatherLook(theme))
-                .frame(width: size.width, height: size.height).ignoresSafeArea()
+            rootView: page(theme, timeline, touch)
         )
         window.rootViewController = host
         window.isHidden = false
@@ -265,6 +269,24 @@ extension LivingSkyTests {
             for isDark in [true, false] { #expect(touch.handles.tile(LivingHandle.streaks(theme, isDark: isDark)) != nil) }
         }
         #expect(touch.handles.bytes < 8 * 1_048_576, "\(touch.handles.bytes)")
+    }
+
+    /// The next report may bring the place, and with it the Moon.
+    @Test func aNewReportsMoonIsDrawnWhileTheScreenIsOpen() async throws {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
+        let full = SampleWeather.report(now: now, hours: 150)
+        let without = WeatherReport(now: full.now, hours: full.hours, days: full.days, provider: full.provider, fetchedAt: now, attribution: full.attribution)
+        let (before, after) = (WeatherTimeline(without, now: now, calendar: .current), WeatherTimeline(full, now: now, calendar: .current))
+        let touch = LivingSkyTouch()
+        let show = try Self.show(.frame, before, touch)
+        defer { show.window.isHidden = true }
+        try await Task.sleep(nanoseconds: 700_000_000)
+        guard case .moon = after.body(at: now).kind else { Issue.record("no Moon"); return }
+        let picture = try #require(LivingHandle.picture(after.body(at: now).kind, light: .night, theme: .frame, scale: show.window.traitCollection.displayScale))
+        #expect(touch.hasHandles && touch.handles.tile(picture) == nil)
+        (show.window.rootViewController as? UIHostingController<AnyView>)?.rootView = Self.page(.frame, after, touch)
+        try await Task.sleep(nanoseconds: 700_000_000)
+        #expect(touch.handles.tile(picture) != nil)
     }
 
     // MARK: Data and words

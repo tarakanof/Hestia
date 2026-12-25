@@ -170,7 +170,7 @@ public struct WeatherTimeline: Equatable, Sendable {
     private let speed: WeatherTrace
     private let feelsLike: WeatherTrace
     let entries: [Entry]
-    let report: WeatherReport
+    public let report: WeatherReport
     let isStale: Bool
     let sun: SunTimes
     private let calendar: Calendar

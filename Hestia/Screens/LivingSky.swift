@@ -78,7 +78,7 @@ struct LivingSky: View {
         }
         // Ends with the screen.
         .task(id: touch.isPlaying) { await touch.run(timeline, day: day) }
-        .task(id: Handles(window: day.window, turns: day.turns, scale: scale)) {
+        .task(id: Handles(window: day.window, report: timeline.report, theme: look.theme, scale: scale)) {
             if motion != .snapshot { await touch.prepare(day, of: timeline, theme: look.theme, scale: scale) }
         }
     }
@@ -146,7 +146,8 @@ struct LivingSky: View {
     /// What the handle's pictures depend on.
     private struct Handles: Equatable {
         let window: DateInterval
-        let turns: [SunTurn]
+        let report: WeatherReport
+        let theme: Theme
         let scale: CGFloat
     }
 }
@@ -610,7 +611,7 @@ private struct LivingPath: View, Equatable {
     let timeline: WeatherTimeline
 
     nonisolated static func == (old: LivingPath, new: LivingPath) -> Bool {
-        old.layout == new.layout && old.day.window == new.day.window && old.day.turns == new.day.turns && old.day.hours == new.day.hours
+        old.layout == new.layout && old.day.window == new.day.window && old.timeline.report == new.timeline.report
     }
 
     var body: some View {
@@ -844,14 +845,14 @@ struct LivingRing: View, Equatable {
         var path = Path()
         path.addArc(
             center: layout.center, radius: radius ?? layout.radius, startAngle: .degrees(from * 360 - 90),
-            endAngle: .degrees((from + min(hours.duration / 86_400, 0.9999)) * 360 - 90), clockwise: false
+            endAngle: .degrees((from + min(ring.sweep(hours), 0.9999)) * 360 - 90), clockwise: false
         )
         return path
     }
 
     private func draw(in context: GraphicsContext) {
         let track = StrokeStyle(lineWidth: LivingLayout.ringWidth)
-        context.stroke(arc(DateInterval(start: day.window.start, duration: 86_400)), with: .color(look.hairline), style: track)
+        context.stroke(arc(DateInterval(start: day.window.start, duration: 90_000)), with: .color(look.hairline), style: track)
         for light in daylight { context.stroke(arc(light), with: .color(look.line.opacity(0.72)), style: track) }
         for (falls, hours) in wet { context.stroke(arc(hours), with: .color(falls == .snow ? look.snow : look.rain), style: track) }
         for band in bands {

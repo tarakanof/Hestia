@@ -51,6 +51,14 @@ public struct DayRing: Equatable, Sendable {
         return Double(minutes * 60 + (time.second ?? 0)) / 86_400
     }
 
+    /// How much of the ring these hours take, by the clock: a night when it
+    /// goes forward is an hour shorter than its arc.
+    public func sweep(_ hours: DateInterval) -> Double {
+        let zone = calendar.timeZone
+        let moved = zone.secondsFromGMT(for: hours.end) - zone.secondsFromGMT(for: hours.start)
+        return min(max((hours.duration + Double(moved)) / 86_400, 0), 1)
+    }
+
     /// The window's instant at that place of the ring. `previous`: where the
     /// same finger was; from there it doesn't jump over the window's ends.
     public func date(turn: Double, from previous: Date?) -> Date {
