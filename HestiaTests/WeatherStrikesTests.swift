@@ -142,10 +142,23 @@ struct WeatherStrikesTests {
         }
     }
 
-    @Test func faintBehindTheWordsAndFullAtTheGround() {
-        #expect(Hailstone.opacity(at: 0.1) <= 0.45)
-        #expect(Hailstone.opacity(at: 0.7) > 0.8)
-        #expect(Hailstone.opacity(at: 1) == 0)
+    /// Faint wherever words stand, Home's and the lower ones of the weather
+    /// screen, and full only under them; with a ground or without.
+    @Test(arguments: [true, false], [154.0, 152, nil])
+    func faintBehindTheWordsAndFullBelowThem(showsCity: Bool, ground: Double?) {
+        let words = Hailstone.words(showsCity: showsCity)
+        // Home's words end by 124 of 192 and the Day line's by 140.
+        #expect(words >= (showsCity ? 124 : 140))
+        var full = 0
+        for stone in Hailstone.stones(width: 1024, height: 192, ground: ground.map { CGFloat($0) }, isWindy: false, left: false) {
+            for share in (0...200).map({ Double($0) / 200 }) {
+                let opacity = stone.opacity(at: share, words: words)
+                if stone.place(at: share).y <= words { #expect(opacity <= 0.4) }
+                if opacity > 0.8 { full += 1 }
+            }
+            #expect(stone.opacity(at: 1, words: words) == 0)
+        }
+        #expect(full > 0)
     }
 
     @Test func theStonesFallOnlyWhileTheyMay() throws {
@@ -153,7 +166,7 @@ struct WeatherStrikesTests {
         defer { window.isHidden = true }
         let tile = try #require(HeaderArt.draw(.hailstone, height: 192, scale: 2))
         let view = HailView(frame: CGRect(x: 0, y: 0, width: 1024, height: 192))
-        view.show(tile, ground: 154, isWindy: false, left: false)
+        view.show(tile, ground: 154, words: 124, isWindy: false, left: false)
         window.addSubview(view)
         view.layoutIfNeeded()
         #expect(!view.stones.isEmpty && !view.isFalling)
@@ -163,6 +176,28 @@ struct WeatherStrikesTests {
         #expect(!view.isFalling)
         view.moves = true
         #expect(view.isFalling)
+    }
+
+    /// What Core Animation shows follows the stone's way all through it.
+    @Test func theShownStoneKeepsToItsWay() async throws {
+        let window = try Self.window()
+        defer { window.isHidden = true }
+        let tile = try #require(HeaderArt.draw(.hailstone, height: 192, scale: 2))
+        let view = HailView(frame: CGRect(x: 0, y: 0, width: 1024, height: 192))
+        view.show(tile, ground: 154, words: 126, isWindy: false, left: false)
+        window.addSubview(view)
+        view.layoutIfNeeded()
+        view.moves = true
+        let stone = try #require(view.stones.first)
+        let layer = try #require(view.layer.sublayers?.first?.sublayers?.first)
+        var shown: [CGFloat] = []
+        for _ in 0..<12 {
+            try await Task.sleep(nanoseconds: 110_000_000)
+            shown.append(try #require(layer.presentation()).position.y)
+        }
+        // Falling for most of its way, so most samples differ and lie in the air.
+        #expect(Set(shown.map { Int($0.rounded()) }).count >= 7, "\(shown)")
+        #expect(shown.contains { $0 < stone.landing.y / 2 } && shown.contains { $0 > stone.landing.y / 2 }, "\(shown)")
     }
 
     // MARK: Looked at

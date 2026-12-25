@@ -208,6 +208,8 @@ struct HeaderSceneTests {
         #expect(hazy.strength < clear.strength)
         #expect(christmas(26, .cloudy, cover: 1).moon == nil)
         for condition in [WeatherCondition.rain, .snow, .fog, .unknown] { #expect(christmas(26, condition).moon == nil) }
+        // A bolt takes the Moon's room, under a thin cover too.
+        #expect(christmas(26, .lightning, cover: 0.6).moon == nil)
     }
 
     /// Looking south, east is on the left.

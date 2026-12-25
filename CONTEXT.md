@@ -288,7 +288,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   pace. **Hail** is stones among the rain that bounce once off the quay (Paper's
   ground; Dial has none), faint high up behind the words. **Fog** is a veil with
   banks that drift slowly with the wind. A **thunderstorm**, with rain, and
-  **lightning**, without, have a bolt in the Moon's room, between the weather
+  **lightning**, without, have a bolt in the Moon's room (the Moon gives way), between the weather
   and the people, and one flash of at most a fifth, about every 10 s and never
   regular. Under Reduce Motion or Low Power Mode the bolt stands and nothing
   flashes; while Home is covered there is none. Paper engraves these in ink and
@@ -306,7 +306,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   In the sky of the header scene and the Weather screen (#149) it stands at night
   while it is above the horizon at the weather's place: higher as it climbs, from
   left to right, in a room of its own beside the people or the close button. A
-  thin cover dims it; an overcast sky, rain, snow and fog hide it. A tap says the
+  thin cover dims it; an overcast sky, rain, snow, fog and lightning hide it. A tap says the
   phase and how much is lit. The sky had no Moon until then, because the phase
   alone doesn't say it is up: now the report carries its place and `MoonPosition`
   works out the height and the bearing (rise and set times checked against JPL

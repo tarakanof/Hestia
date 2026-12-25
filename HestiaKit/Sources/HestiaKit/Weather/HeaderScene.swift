@@ -94,7 +94,8 @@ public struct HeaderScene: Equatable, Sendable {
         let isUp = progress != nil || (light == .day && !times.isKnown(at: now))
         let isHidden = fall != nil || fog || condition == .unknown || strength <= 0.15
         sun = isUp && !isHidden ? Sun(progress: progress, strength: strength) : nil
-        moon = light == .night && !isHidden ? report?.location.flatMap { place in
+        // A bolt strikes in the Moon's room: they aren't shown together.
+        moon = light == .night && !isHidden && !lightning ? report?.location.flatMap { place in
             let position = MoonPosition(at: now, from: place)
             guard position.isUp else { return nil }
             return Moon(

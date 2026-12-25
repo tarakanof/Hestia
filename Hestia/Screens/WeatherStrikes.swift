@@ -205,13 +205,16 @@ struct Hailstone: Equatable {
         return between(apex, rest, part, part * part)
     }
 
-    /// Faint high up, behind the words; full down where it lands.
-    static let opacities: [(share: Double, opacity: Float)] = [(0, 0.4), (0.3, 0.4), (0.55, 0.9), (0.93, 0.9), (1, 0)]
+    /// Where a header's words end, in its design points: the weather
+    /// screens' reach lower than Home's.
+    static func words(showsCity: Bool) -> CGFloat { showsCity ? 126 : 140 }
 
-    static func opacity(at share: Double) -> Float {
-        guard let next = opacities.firstIndex(where: { $0.share >= share }), next > 0 else { return opacities[0].opacity }
-        let (a, b) = (opacities[next - 1], opacities[next])
-        return a.opacity + (b.opacity - a.opacity) * Float((share - a.share) / (b.share - a.share))
+    /// Faint behind the words, full once under them, gone at the end of its
+    /// way. `words` in the stone's own points.
+    func opacity(at share: Double, words: CGFloat) -> Float {
+        let under = min(max((place(at: share).y - words) / 8, 0), 1)
+        let left = min(max((1 - share) / 0.07, 0), 1)
+        return Float((0.4 + 0.5 * under) * left)
     }
 
     /// The stones of a sky so large; the same every time. `ground` is the
@@ -243,7 +246,7 @@ extension Theme {
     var hailGround: CGFloat? {
         switch self {
         case .frame: HeaderArt.waterline - 2
-        case .paper: 146
+        case .paper: 152
         case .dial: nil
         }
     }
@@ -254,6 +257,7 @@ final class HailView: UIView {
     private let belt = CALayer()
     private var tile: HeaderArt.Tile?
     private var ground: CGFloat?
+    private var words: CGFloat = 0
     private var isWindy = false
     private var left = false
     private var laid: CGSize = .zero
@@ -277,11 +281,12 @@ final class HailView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    /// `ground` in the header's design points.
-    func show(_ tile: HeaderArt.Tile, ground: CGFloat?, isWindy: Bool, left: Bool) {
-        guard self.tile?.image !== tile.image || self.ground != ground || self.isWindy != isWindy || self.left != left
+    /// `ground` and `words` in the header's design points.
+    func show(_ tile: HeaderArt.Tile, ground: CGFloat?, words: CGFloat, isWindy: Bool, left: Bool) {
+        guard self.tile?.image !== tile.image || self.ground != ground || self.words != words
+            || self.isWindy != isWindy || self.left != left
         else { return }
-        (self.tile, self.ground, self.isWindy, self.left) = (tile, ground, isWindy, left)
+        (self.tile, self.ground, self.words, self.isWindy, self.left) = (tile, ground, words, isWindy, left)
         laid = .zero
         setNeedsLayout()
     }
@@ -302,7 +307,7 @@ final class HailView: UIView {
             layer.contents = tile.image
             layer.bounds.size = CGSize(width: tile.size.width * stone.size, height: tile.size.height * stone.size)
             layer.position = stone.place(at: stone.phase)
-            layer.opacity = Hailstone.opacity(at: stone.phase)
+            layer.opacity = stone.opacity(at: stone.phase, words: words * unit)
             belt.addSublayer(layer)
         }
         CATransaction.commit()
@@ -319,13 +324,14 @@ final class HailView: UIView {
             belt.holdStill()
             return
         }
+        let words = words * bounds.height / HeaderArt.designHeight
         for (layer, stone) in zip(belt.sublayers ?? [], stones) where layer.animation(forKey: Self.key) == nil {
-            layer.add(Self.fall(stone), forKey: Self.key)
+            layer.add(Self.fall(stone, words: words), forKey: Self.key)
         }
         belt.goOn()
     }
 
-    private static func fall(_ stone: Hailstone) -> CAAnimationGroup {
+    private static func fall(_ stone: Hailstone, words: CGFloat) -> CAAnimationGroup {
         let way = CAKeyframeAnimation(keyPath: "position")
         if stone.bounce == 0 {
             way.values = [stone.start, stone.landing].map { NSValue(cgPoint: $0) }
@@ -335,8 +341,11 @@ final class HailView: UIView {
             way.timingFunctions = [.easeIn, .easeOut, .easeIn].map { CAMediaTimingFunction(name: $0) }
         }
         let shade = CAKeyframeAnimation(keyPath: "opacity")
-        shade.values = Hailstone.opacities.map(\.opacity)
-        shade.keyTimes = Hailstone.opacities.map { NSNumber(value: $0.share) }
+        // By its height, so sampled along the way.
+        let shares = (0...40).map { Double($0) / 40 }
+        shade.values = shares.map { stone.opacity(at: $0, words: words) }
+        shade.keyTimes = shares.map { NSNumber(value: $0) }
+        (way.duration, shade.duration) = (stone.duration, stone.duration)
         let group = CAAnimationGroup()
         group.animations = [way, shade]
         group.duration = stone.duration
@@ -351,6 +360,7 @@ final class HailView: UIView {
 struct Hail: UIViewRepresentable {
     let tile: HeaderArt.Tile
     let ground: CGFloat?
+    let words: CGFloat
     let isWindy: Bool
     let left: Bool
     let moves: Bool
@@ -358,7 +368,7 @@ struct Hail: UIViewRepresentable {
     func makeUIView(context: Context) -> HailView { HailView() }
 
     func updateUIView(_ view: HailView, context: Context) {
-        view.show(tile, ground: ground, isWindy: isWindy, left: left)
+        view.show(tile, ground: ground, words: words, isWindy: isWindy, left: left)
         view.moves = moves
     }
 }

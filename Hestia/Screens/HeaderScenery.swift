@@ -421,13 +421,16 @@ struct HeaderScenery: View {
                             Image(decorative: tile.image, scale: 1)
                                 .resizable()
                                 .frame(width: size, height: size)
-                                .opacity(Double(Hailstone.opacity(at: stone.phase)))
+                                .opacity(Double(stone.opacity(at: stone.phase, words: Hailstone.words(showsCity: showsCity) * unit)))
                                 .offset(x: place.x - size / 2, y: place.y - size / 2)
                         }
                     }
                     .frame(width: width, height: height, alignment: .topLeading)
                 } else {
-                    Hail(tile: tile, ground: theme.hailGround, isWindy: shown.isWindy, left: shown.blowsLeft, moves: moves)
+                    Hail(
+                        tile: tile, ground: theme.hailGround, words: Hailstone.words(showsCity: showsCity),
+                        isWindy: shown.isWindy, left: shown.blowsLeft, moves: moves
+                    )
                 }
             }
             .id(part)
