@@ -66,6 +66,28 @@ struct ThemedHomeTests {
         #expect(PanelRail.showsClock(on: .today, memberPage: true))
     }
 
+    /// The rule above reaches the screen: Paper's and Dial's rails (#156).
+    @Test(arguments: [Theme.paper, .dial])
+    func theDrawnRailHasNoClockOnHome(theme: Theme) async throws {
+        #expect(try await Self.railSays(theme: theme, on: .calendar, "25"))
+        #expect(try await !Self.railSays(theme: theme, on: .today, "25"))
+    }
+
+    /// Whether any text of a rail drawn on a 25th has `text` in it.
+    private static func railSays(theme: Theme, on screen: PanelScreen, _ text: String) async throws -> Bool {
+        var rail = PanelRail(selected: screen, show: { _ in }, openSettings: {}, theme: theme)
+        rail.fixedNow = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 16, minute: 7)))
+        let accessibility = try AccessibilityTree()
+        defer { accessibility.close() }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: PanelRail.width, height: 768))
+        window.rootViewController = UIHostingController(rootView: rail)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        window.layoutIfNeeded()
+        return AccessibilityTree.elements(in: window).contains { $0.accessibilityLabel?.contains(text) == true }
+    }
+
     /// On Glance the waking touch takes a message's Done (#90 review): Frame's
     /// Home reports where each shown Done is, and the touch finds it there.
     @Test func homeReportsWhereEachMessagesDoneIs() async throws {

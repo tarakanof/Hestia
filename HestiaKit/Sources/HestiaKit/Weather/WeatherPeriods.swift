@@ -8,7 +8,7 @@ public enum DayPart: Equatable, Sendable {
 }
 
 extension HourForecast {
-    /// What the window counts as falling in this hour: what `precipitation`
+    /// What counts as falling in this hour: what `precipitation`
     /// says, or else an amount the source expects.
     public var expected: Precipitation? {
         if let precipitation { return precipitation }

@@ -122,7 +122,10 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   for the second time should draw no pictures. The same `grep` shows them.
 - Living sky (#154): choosing it logs `weather screen livingSky`. Its sky logs
   `weather sky …`; the pictures log `header drew … pictures in … s, … MB
-  kept`. In each theme, Frame above all:
+  kept`. 24 hours logs `weather sky plays the day` and, when it ends or is
+  touched, `weather sky stopped`; a finger across the sky logs `weather sky gust
+  to the left` or `right`; a day tapped logs `weather day 0` to `5`. In each
+  theme, Frame above all:
 
   1. On the Mac, run `scripts/device.sh logs --out .device/logs/living-sky.log`
      and leave it running.

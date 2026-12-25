@@ -35,7 +35,7 @@ struct WeatherNoteSkyTests {
         #expect(WeatherNote(report(hours: forecast), now: at(14)).sky == .falls(.rain, .from(at(16))))
     }
 
-    @Test func countsAnAmountOfRainAsRainLikeTheWeatherWindow() {
+    @Test func countsAnAmountOfRainAsRainLikeTheDaysParts() {
         var forecast = hours(Array(repeating: .cloudy, count: 12))
         forecast[3].precipitationAmount = 1.2
 

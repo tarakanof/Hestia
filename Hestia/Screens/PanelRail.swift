@@ -77,9 +77,12 @@ struct PanelRail: View {
         }
     }
 
-    /// The clock at the foot, drawn by `clock` from the time.
+    /// The clock at the foot, drawn by `clock` from the time, where
+    /// `showsClock` wants one.
     @ViewBuilder func clock<Clock: View>(@ViewBuilder _ clock: @escaping (Date) -> Clock) -> some View {
-        if let fixedNow {
+        if !Self.showsClock(on: selected, memberPage: memberPageOpen) {
+            EmptyView()
+        } else if let fixedNow {
             clock(fixedNow)
         } else {
             TimelineView(.everyMinute) { clock($0.date) }

@@ -214,7 +214,11 @@ struct DayLineTests {
     // MARK: Paper and Dial (#147)
 
     private static func picture(_ theme: Theme) throws -> CGImage {
-        let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: .preview, fixedNow: now, close: {})
+        // The preview reads the app's own settings, which a hand run of this
+        // simulator may have changed.
+        let weather = WeatherModel.preview
+        weather.show(as: .dayLine)
+        let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: weather, fixedNow: now, close: {})
             .environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height))
         return try #require(renderer.cgImage)
     }
