@@ -158,6 +158,7 @@ Development switches (#136) go at the end of General.
 | Countdowns | kept: Calendar |
 | Weather source, entity, city | kept: Weather |
 | **Weather screen**: Day line (default) or Columns | new (#148): first in Weather, a menu; #154 adds Living sky |
+| **Effects**: All (default), Calm or Still | new (#151): second in Weather, a menu. How much should move all day is a matter of taste, and nothing tells Hestia |
 | Home Assistant sign-in, buttons, dashboard | kept; the buttons are listed and ordered on the area's page |
 | Browsing to-do lists | removed: members' pages show them. A list nobody has is in Home Assistant's dashboard |
 | "Messages to Home" how-to | moved to the setup guide |

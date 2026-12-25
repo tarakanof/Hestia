@@ -175,9 +175,11 @@ struct HeaderSceneryTests {
 
         let dusk = Self.scene(.dusk, .rain), night = Self.scene(.night, .rain)
         await prepare(dusk)
-        #expect(store.count == first + dusk.parts.count)
+        // Two scenes may share a picture, as day and dusk do their smoke (#151).
+        #expect(store.count == Set(day.parts + dusk.parts).count)
+        #expect(store.drawn == store.count)
         await prepare(night)
-        #expect(store.count == dusk.parts.count + night.parts.count)
+        #expect(store.count == Set(dusk.parts + night.parts).count)
     }
 
     // MARK: Colours
