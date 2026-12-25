@@ -35,7 +35,7 @@ struct HeaderSceneryTests {
     // MARK: Readable
 
     nonisolated static let looks: [(HeaderScene.Light, WeatherCondition)] = HeaderScene.Light.allCases.flatMap { light in
-        [.clear, .partlyCloudy, .cloudy, .fog, .windy, .heavyRain, .snow, .unknown].map { (light, $0) }
+        WeatherCondition.allCases.map { (light, $0) }
     }
 
     /// The clock and the weather's small print keep 4.5:1 over whatever is
