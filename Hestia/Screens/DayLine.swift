@@ -210,7 +210,7 @@ final class DayLineTouch: ObservableObject {
     }
 }
 
-/// Where the graph's parts are in its card.
+/// Where a graph's parts are in its card: Day line's, and Living sky's strip.
 struct DayLineLayout: Equatable {
     static let side: CGFloat = 46
     static let rainHeight: CGFloat = 52
@@ -221,9 +221,24 @@ struct DayLineLayout: Equatable {
     let window: DateInterval
     let measure: DayLine.Measure
     let range: ClosedRange<Double>
+    /// The hours run from here to here.
+    let leading: CGFloat
+    let trailing: CGFloat
+    /// The line's highest and lowest, and where the bars stand.
+    let top: CGFloat
+    let bottom: CGFloat
+    let base: CGFloat
 
-    init(size: CGSize, day: WeatherTimeline.Day, trace: WeatherTrace, measure: DayLine.Measure) {
+    /// The strip has its own places for the same parts.
+    struct Places {
+        var leading, trailing, top, bottom, base: CGFloat
+    }
+
+    init(size: CGSize, day: WeatherTimeline.Day, trace: WeatherTrace, measure: DayLine.Measure, places: Places? = nil) {
         self.size = size
+        let base = size.height - 34
+        let places = places ?? Places(leading: Self.side, trailing: Self.side, top: Self.labelRoom, bottom: base - Self.rainHeight - 24, base: base)
+        (leading, trailing, top, bottom, self.base) = (places.leading, places.trailing, places.top, places.bottom, places.base)
         self.measure = measure
         window = day.window
         let values = trace.pieces(in: day.window, every: 3600).joined().map(\.value)
@@ -236,21 +251,19 @@ struct DayLineLayout: Equatable {
         }()
     }
 
-    var base: CGFloat { size.height - 34 }
-    var bottom: CGFloat { base - Self.rainHeight - 24 }
-    private var width: CGFloat { max(size.width - 2 * Self.side, 1) }
+    private var width: CGFloat { max(size.width - leading - trailing, 1) }
     /// How far the handle goes for one step of the reading.
     var stepWidth: CGFloat { width * WeatherTimeline.step / window.duration }
 
-    func x(_ date: Date) -> CGFloat { Self.side + width * date.timeIntervalSince(window.start) / window.duration }
+    func x(_ date: Date) -> CGFloat { leading + width * date.timeIntervalSince(window.start) / window.duration }
 
     func date(at x: CGFloat) -> Date {
-        window.start.addingTimeInterval(Double((x - Self.side) / width) * window.duration)
+        window.start.addingTimeInterval(Double((x - leading) / width) * window.duration)
     }
 
     func y(_ value: Double) -> CGFloat {
         let share = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
-        return bottom - share * max(bottom - Self.labelRoom, 1)
+        return bottom - share * max(bottom - top, 1)
     }
 
     /// The named hours: every third by the clock.
@@ -281,8 +294,8 @@ struct DayLineGraph: View, Equatable {
             Self.draws.seen?(day.date)
             drawNights(in: context)
             drawWarnings(in: context)
-            drawLine(in: context)
-            drawGaps(in: context)
+            Self.drawLine(in: context, layout: layout, trace: trace, look: look)
+            Self.drawGaps(in: context, layout: layout, trace: trace, look: look)
             drawRain(in: context)
             drawHours(in: context)
         }
@@ -313,7 +326,7 @@ struct DayLineGraph: View, Equatable {
         }
     }
 
-    private func drawLine(in context: GraphicsContext) {
+    static func drawLine(in context: GraphicsContext, layout: DayLineLayout, trace: WeatherTrace, look: WeatherLook) {
         for piece in trace.pieces(in: layout.window) where piece.count > 1 {
             var line = Path()
             line.addLines(piece.map { CGPoint(x: layout.x($0.date), y: layout.y($0.value)) })
@@ -322,7 +335,7 @@ struct DayLineGraph: View, Equatable {
             fill.addLine(to: CGPoint(x: layout.x(piece[0].date), y: layout.bottom + 14))
             context.fill(fill, with: .linearGradient(
                 Gradient(colors: [look.line.opacity(0.24), look.line.opacity(0)]),
-                startPoint: CGPoint(x: 0, y: DayLineLayout.labelRoom), endPoint: CGPoint(x: 0, y: layout.bottom + 14)
+                startPoint: CGPoint(x: 0, y: layout.top), endPoint: CGPoint(x: 0, y: layout.bottom + 14)
             ))
             context.stroke(line, with: .color(look.line), style: StrokeStyle(lineWidth: look.lineWidth, lineCap: .round, lineJoin: .round))
         }
@@ -330,12 +343,15 @@ struct DayLineGraph: View, Equatable {
 
     /// A long enough stretch the source says nothing about is named, not left
     /// to look like a drawing cut short.
-    private func drawGaps(in context: GraphicsContext) {
-        for gap in trace.gaps(in: layout.window) where gap.duration >= 4 * 3600 {
-            context.draw(
-                Text(verbatim: ForecastText.unavailable).font(look.text(17, weight: .medium)).foregroundColor(look.mute),
-                at: CGPoint(x: (layout.x(gap.start) + layout.x(gap.end)) / 2, y: (DayLineLayout.labelRoom + layout.bottom) / 2)
-            )
+    /// Returns where the words went.
+    @discardableResult
+    static func drawGaps(in context: GraphicsContext, layout: DayLineLayout, trace: WeatherTrace, look: WeatherLook) -> [CGRect] {
+        trace.gaps(in: layout.window).filter { $0.duration >= 4 * 3600 }.map { gap in
+            let words = context.resolve(Text(verbatim: ForecastText.unavailable).font(look.text(17, weight: .medium)).foregroundColor(look.mute))
+            let size = words.measure(in: layout.size)
+            let middle = CGPoint(x: (layout.x(gap.start) + layout.x(gap.end)) / 2, y: (layout.top + layout.bottom) / 2)
+            context.draw(words, at: middle)
+            return CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)
         }
     }
 
@@ -731,6 +747,13 @@ enum DayLineText {
         measure == .temperature ? degrees(value) : String(WeatherText.wind(value, locale: .app).prefix { $0.isNumber })
     }
 
+    static func figure(_ rain: RainFigure) -> String {
+        switch rain {
+        case .millimetres(let amount): WeatherText.rain(amount, locale: .app)
+        case .chance(let chance): percent(chance)
+        }
+    }
+
     static func percent(_ chance: Double) -> String { "\(Int((chance * 100).rounded()))%" }
 
     /// "Today", "Tomorrow" or "Sunday".
@@ -778,8 +801,6 @@ enum DayLineText {
     /// The wettest hour's figure, over its bar.
     static func peak(_ hours: [HourForecast], _ bars: [Double]) -> (index: Int, text: String)? {
         guard let index = bars.indices.max(by: { bars[$0] < bars[$1] }), bars[index] > 0 else { return nil }
-        let hour = hours[index]
-        if let amount = hour.precipitationAmount { return (index, WeatherText.rain(amount, locale: .app)) }
-        return hour.precipitationChance.map { (index, percent($0)) }
+        return WeatherChart.rainFigure(hours[index]).map { (index, figure($0)) }
     }
 }

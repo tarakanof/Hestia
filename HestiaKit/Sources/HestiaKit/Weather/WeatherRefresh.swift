@@ -101,6 +101,14 @@ public enum WeatherText {
         return "\(from.dropLast())–\(to)"
     }
 
+    /// The figure of `rain` without its unit, and the unit on its own: a row
+    /// of bars names it once (#171).
+    public static func rainParts(_ millimetres: Double, locale: Locale) -> (figure: String, unit: String) {
+        let whole = rain(millimetres, locale: locale)
+        let figure = String(whole.prefix { $0.isNumber || $0 == "." || $0 == "," })
+        return (figure, whole.dropFirst(figure.count).trimmingCharacters(in: .whitespaces))
+    }
+
     /// An amount of rain ("2.4 mm"), in inches where the region measures so.
     public static func rain(_ millimetres: Double, locale: Locale) -> String {
         let inches = locale.measurementSystem == .us

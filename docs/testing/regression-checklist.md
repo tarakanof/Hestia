@@ -121,7 +121,12 @@ are the English ones (**Settings › General › Language**).
 31. Tap **Done**.
 32. Tap the temperature. The sky opens. Log: `weather sky …`.
 33. Drag the sun or the Moon (a plain knob when neither is up) to the right. In
-    **Dial**, drag the point round the ring.
+    **Dial**, drag the point round the ring. There is no dotted or ruled line in
+    the sky; the sun and the Moon go behind the city at the horizon; in **Frame**
+    and **Paper** a dot on the temperature line moves with them.
+    Drag a finger along the graph under the city: the time follows it too. Under
+    the line, rainy hours have bars with figures, and a dry day says
+    **No rain or snow**. In **Dial**, rain and snow arcs carry a figure.
 34. Tap **24 hours**. The button says **Stop**. Log: `weather sky plays the day`.
 35. Tap the sky. It stops. Log: `weather sky stopped`.
 36. Draw a finger left across the empty sky (**Dial**: below the ring). Log:

@@ -3,6 +3,28 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Living sky: a graph under the city, no dotted way (#171)
+
+- Summary: the owner's feedback from the wall iPad. No line for the sun's and
+  the Moon's way; they rise and set behind the city, with no jump or kink. The
+  strip is a graph: temperature line, figures at every third hour, rain and snow
+  bars with figures, "No rain or snow" over a dry day, a mark at the chosen time.
+  Dial's rain and snow arcs have figures. Day line renders as before (51 pictures
+  compared byte for byte).
+- Files changed: app `LivingSky.swift`, `DayLine.swift` (the line and gaps are
+  shared), `HeaderScenery.swift` (`behindCity`), `Localizable.xcstrings`;
+  HestiaKit `LivingSky.swift`, `WeatherTimeline.swift`, `WeatherPeriods.swift`,
+  `WeatherRefresh.swift`; tests; docs.
+- Cost in the simulator, a Frame look at full screen: 0.08 s (0.12 at most), ten
+  looks 84 MB at most, as before. The graph draws once a day in about 0.03 s.
+- Tests run: named in the PR; EN and RU pictures looked at.
+- Risks: not seen or timed on the wall iPad.
+- Next action: on the wall iPad, the regression checklist's Living sky steps;
+  then close #171.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, `docs/testing/regression-checklist.md`, this file,
+  the vault design note.
+
 ## The weather checked end to end, and its documents (#156)
 
 - Summary: the documents describe the weather that shipped; the owner's steps

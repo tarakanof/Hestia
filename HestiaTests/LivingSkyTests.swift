@@ -198,8 +198,7 @@ extension LivingSkyTests {
         return (window, host.view)
     }
 
-    /// The path, the hours and the days stand still under a finger and in the
-    /// day's play, and a look seen before isn't drawn again.
+    /// The graph and the days stand still under a finger and in the day's play, and a look seen before isn't drawn again.
     @Test(arguments: Theme.allCases)
     func neitherADragNorThePlayDrawsASeenPicture(theme: Theme) async throws {
         let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
@@ -287,6 +286,102 @@ extension LivingSkyTests {
         (show.window.rootViewController as? UIHostingController<AnyView>)?.rootView = Self.page(.frame, after, touch)
         try await Task.sleep(nanoseconds: 700_000_000)
         #expect(touch.handles.tile(picture) != nil)
+    }
+
+    // MARK: The graph
+
+    /// The reports the graph has to stay readable with (#171).
+    nonisolated static let graphs = [
+        "dry", "rain", "one-wet-hour", "snow", "frost", "flat", "chance-only", "amount-only", "missing-hours", "steep",
+    ]
+
+    private static func graph(_ name: String) -> WeatherTimeline {
+        var report = SampleWeather.report(now: now, hours: 48)
+        report.hours = report.hours.enumerated().map { index, found in
+            var hour = found
+            (hour.condition, hour.precipitationAmount, hour.precipitationChance) = (.cloudy, 0, 0)
+            func wet(_ condition: WeatherCondition, _ amount: Double?, _ chance: Double?) {
+                (hour.condition, hour.precipitationAmount, hour.precipitationChance) = (condition, amount, chance)
+            }
+            switch name {
+            case "rain": wet(.rain, [2.4, 12.7, 0.4, 0, 8][index % 5], 0.9)
+            case "one-wet-hour": if index == 5 { wet(.rain, 0.6, 0.7) }
+            case "snow":
+                wet(.snow, 1.3, 0.9)
+                hour.temperature -= 12
+            case "frost": hour.temperature -= 20
+            case "flat": hour.temperature = 3
+            case "chance-only": wet(.rain, nil, [1, 0.9, 0.6][index % 3])
+            // What the owner's Home Assistant gives.
+            case "amount-only": wet(index % 7 < 4 ? .rain : .cloudy, index % 7 < 4 ? 0.3 * Double(1 + index % 4) : 0, nil)
+            // Three degrees an hour, up and down.
+            case "steep": hour.temperature = Double(abs(index % 8 - 4)) * 3 - 6
+            default: break
+            }
+            return hour
+        }
+        if name == "missing-hours" { report.hours.removeSubrange(4..<11) }
+        return WeatherTimeline(report, now: now, calendar: .current)
+    }
+
+    /// Every word, bar and band of the strip, and the mark wherever it goes.
+    @Test(arguments: Theme.allCases.filter { $0 != .dial }, graphs)
+    func nothingInTheGraphLiesOverAnother(theme: Theme, name: String) throws {
+        let timeline = Self.graph(name)
+        let day = timeline.days[0]
+        let layout = LivingLayout(size: Self.size, theme: theme)
+        let graph = layout.graph(day, trace: timeline.temperature)
+        let band = WarningDays.Band(hours: DateInterval(start: day.window.start, duration: 6 * 3600), level: .orange)
+        var found: [LivingHours.Placed] = []
+        LivingHours.plan.seen = { found = $0 }
+        defer {
+            LivingHours.plan.seen = nil
+            AppText.use(.system)
+        }
+        for language in [AppLanguage.english, .russian] {
+            AppText.use(language)
+            let strip = LivingHours(
+                look: WeatherLook(theme), layout: layout, day: day, trace: timeline.temperature, dry: timeline.dryStretches(of: day),
+                bands: [band], calendar: .current, locale: .app
+            )
+            found = []
+            let renderer = ImageRenderer(content: strip.appLanguage(language).frame(width: layout.cardWidth, height: LivingLayout.cardHeight))
+            #expect(renderer.uiImage != nil)
+            let note = "\(theme.rawValue) \(name) \(language)"
+            let card = CGRect(x: 0, y: 0, width: layout.cardWidth, height: LivingLayout.cardHeight)
+            let words = found.filter { $0.kind != .bar && $0.kind != .band }
+            #expect(words.contains { $0.kind == .temperature } && words.contains { $0.kind == .hour }, "\(note)")
+            for (index, one) in found.enumerated() {
+                #expect(card.contains(one.rect), "\(note): \(one.kind) \(one.text) \(one.rect)")
+                for other in found.dropFirst(index + 1) where !(one.kind == .bar && other.kind == .bar) {
+                    #expect(!one.rect.intersects(other.rect), "\(note): \(one.kind) \(one.text) over \(other.kind) \(other.text)")
+                }
+            }
+            // The line, and the mark that runs along it.
+            for instant in stride(from: day.window.start, to: day.window.end, by: 300) {
+                guard let value = timeline.temperature.value(at: instant) else { continue }
+                let mark = CGRect(x: graph.x(instant) - 7, y: graph.y(value) - 7, width: 14, height: 14)
+                // A figure's box has its descender's room under the digits.
+                for one in words where one.rect.insetBy(dx: 0, dy: 1).intersects(mark) {
+                    Issue.record("\(note): the mark at \(instant) over \(one.kind) \(one.text)")
+                }
+                for one in found where one.kind == .bar || one.kind == .band {
+                    #expect(!one.rect.intersects(mark), "\(note): the mark over a \(one.kind)")
+                }
+            }
+            let dry = found.filter { $0.kind == .dry }.count
+            let figures = found.filter { $0.kind == .figure }.map(\.text)
+            let units = found.filter { $0.kind == .unit }.map(\.text)
+            // Every bar that has an amount or a chance says it.
+            let named = zip(day.hours, WeatherChart.rainBars(day.hours)).filter { $1 > 0 && WeatherChart.rainFigure($0) != nil }.count
+            #expect(figures.count == named, "\(note): \(figures.count) of \(named)")
+            switch name {
+            case "dry", "frost", "flat", "steep", "missing-hours": #expect(dry == 1 && figures.isEmpty && units.isEmpty, "\(note)")
+            case "one-wet-hour": #expect(dry == 0 && figures.count == 1 && units.count == 1, "\(note): \(figures)")
+            case "chance-only": #expect(dry == 0 && units == ["%"] && figures.count > 12, "\(note): \(figures)")
+            default: #expect(dry == 0 && units == [language == .russian ? "мм" : "mm"] && figures.count > 8, "\(note): \(units) \(figures)")
+            }
+        }
     }
 
     // MARK: Data and words

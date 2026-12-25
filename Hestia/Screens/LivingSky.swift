@@ -5,9 +5,9 @@ import SwiftUI
 /// Moon at night, is the handle that moves the time; in Dial it goes round a
 /// ring of 24 hours. The hours lie under the city, the days on the right.
 ///
-/// Light enough for the wall iPad: a finger moves the handle and, every ten
-/// minutes of forecast, changes the reading and the scene. The path, the hours
-/// and the days are drawn only for another day or report.
+/// Light enough for the wall iPad: a finger moves the handle and the mark on the
+/// graph and, every ten minutes of forecast, changes the reading and the scene.
+/// The graph and the days are drawn only for another day or report.
 struct LivingSky: View {
     /// What it opens at; the pictures for review open elsewhere.
     struct Opening {
@@ -93,18 +93,23 @@ struct LivingSky: View {
                     .offset(x: LivingLayout.margin, y: layout.cardTop)
             }
             LivingHours(
-                look: look, layout: layout, day: day, trace: timeline.temperature, bands: WarningDays.bands(warnings, in: day.window),
-                calendar: calendar, locale: .app
+                look: look, layout: layout, day: day, trace: timeline.temperature, dry: timeline.dryStretches(of: day),
+                bands: WarningDays.bands(warnings, in: day.window), calendar: calendar, locale: .app
             )
             .equatable()
             .frame(width: layout.cardWidth, height: LivingLayout.cardHeight)
             .offset(x: LivingLayout.margin, y: layout.cardTop)
             if !day.hours.isEmpty {
+                LivingMark(chosen: touch.chosen, finger: touch.finger, timeline: timeline, day: day, graph: layout.graph(day, trace: timeline.temperature))
+                    .offset(x: LivingLayout.margin, y: layout.cardTop)
                 finger(day, at: { layout.place($0, in: day, timeline: timeline) }) { point, _ in layout.date(at: point.x, in: day) }
                     .frame(width: layout.edge - 12, height: layout.cardTop + LivingLayout.cardHeight - layout.pathTop)
                     .offset(y: layout.pathTop)
                 // Over the finger's zone: the Moon's words take their own tap.
-                LivingHandle(chosen: touch.chosen, finger: touch.finger, touch: touch, timeline: timeline, day: day) { layout.place($0, in: day, timeline: timeline) }
+                // The sun and the Moon themselves are in the sky, behind the city.
+                LivingHandle(chosen: touch.chosen, finger: touch.finger, touch: touch, timeline: timeline, day: day, layer: .front) {
+                    layout.place($0, in: day, timeline: timeline)
+                }
             }
         }
     }
@@ -331,9 +336,13 @@ struct LivingLayout: Equatable {
     static let panel: CGFloat = 268
     /// The days start under the close button.
     static let top: CGFloat = 94
-    static let cardHeight: CGFloat = 112
+    /// The strip with the graph (#171).
+    static let cardHeight: CGFloat = 204
     /// How high the sun gets over the horizon.
-    static let climb: CGFloat = 160
+    static let climb: CGFloat = 112
+    /// How far over the ground the handle's middle is at the horizon: among
+    /// the roofs, so that the sun goes down behind the city.
+    static let horizon: CGFloat = 10
     static let ringWidth: CGFloat = 26
 
     let size: CGSize
@@ -346,7 +355,7 @@ struct LivingLayout: Equatable {
     /// The city stands here.
     var ground: CGFloat { cardTop - 8 }
     /// Under the words and the warning; a finger from here down moves the time.
-    var pathTop: CGFloat { ground - 20 - Self.climb - 44 }
+    var pathTop: CGFloat { ground - Self.horizon - Self.climb - 30 }
     /// Where the words end.
     var words: CGFloat { 330 }
     var strip: CGRect {
@@ -356,7 +365,8 @@ struct LivingLayout: Equatable {
     }
     var playRoom: CGFloat { cardWidth }
 
-    private var left: CGFloat { 52 }
+    /// The graph's first and last hour; on the left the bars' unit stands.
+    private var left: CGFloat { 62 }
     private var right: CGFloat { edge - 46 }
     /// Of one hour.
     var hourWidth: CGFloat { (right - left) / 24 }
@@ -370,7 +380,15 @@ struct LivingLayout: Equatable {
     }
 
     func place(_ date: Date, in day: WeatherTimeline.Day, timeline: WeatherTimeline) -> CGPoint {
-        CGPoint(x: x(date, in: day.window), y: ground - 20 - Self.climb * timeline.body(at: date).height)
+        CGPoint(x: x(date, in: day.window), y: ground - Self.horizon - Self.climb * timeline.body(at: date).height)
+    }
+
+    /// Day line's graph in the strip's own points, on the same hours as the handle.
+    func graph(_ day: WeatherTimeline.Day, trace: WeatherTrace) -> DayLineLayout {
+        DayLineLayout(
+            size: CGSize(width: cardWidth, height: Self.cardHeight), day: day, trace: trace, measure: .temperature,
+            places: .init(leading: left - Self.margin, trailing: cardWidth - (right - Self.margin), top: 56, bottom: 98, base: 138)
+        )
     }
 
     // MARK: The ring
@@ -408,7 +426,7 @@ struct LivingLayout: Equatable {
 
 // MARK: The sky and its reading
 
-/// The scene of the chosen instant with the path and the words over it.
+/// The scene of the chosen instant, the handle in it and the words over it.
 private struct LivingSkyNow: View {
     @Environment(\.weatherLook) private var look
     @Environment(\.headerMotion) private var motion
@@ -434,23 +452,25 @@ private struct LivingSkyNow: View {
         ZStack(alignment: .topLeading) {
             HeaderScenery(
                 scene: scene, height: stage.size.height, showsCity: look.theme != .dial, theme: look.theme, stage: stage,
-                store: touch.store, name: "weather sky", settle: 0.12
+                store: touch.store, name: "weather sky", settle: 0.12, behindCity: handle
             )
             .ignoresSafeArea()
             if motion != .snapshot {
                 SkyPushStreaks(tile: touch.handles.tile(LivingHandle.streaks(look.theme, isDark: scene.palette.isDark)), push: touch.push).allowsHitTesting(false)
             }
             Color.clear.contentShape(Rectangle()).gesture(gust(scene))
-            if look.theme != .dial, !day.hours.isEmpty {
-                LivingPath(layout: layout, day: day, timeline: timeline)
-                    .equatable()
-                    .foregroundColor(ink.opacity(0.6))
-            }
             words(instant, scene)
                 .foregroundColor(ink)
         }
         .environment(\.skyPush, touch.push)
         .skySigns(moon: nil, wind: timeline.reading(at: instant)?.air, height: nil, moonInset: 0, look: look, isWindBelow: look.theme == .dial)
+    }
+
+    private var handle: AnyView? {
+        guard look.theme != .dial, !day.hours.isEmpty else { return nil }
+        return AnyView(LivingHandle(chosen: chosen, finger: touch.finger, touch: touch, timeline: timeline, day: day, layer: .sky) {
+            layout.place($0, in: day, timeline: timeline)
+        })
     }
 
     /// Once for each time the finger goes across.
@@ -516,7 +536,9 @@ private struct LivingSkyNow: View {
 
     /// One line; round Dial's middle, what falls goes under it.
     @ViewBuilder private func facts(_ reading: WeatherReading, ink: Color) -> some View {
-        let rain = reading.rain == .dry ? nil : DayLineText.rain(reading.rain)
+        // Frame's and Paper's graph names what falls by the hour (#171).
+        let isInGraph = look.theme != .dial && !day.hours.isEmpty
+        let rain = isInGraph || reading.rain == .dry ? nil : DayLineText.rain(reading.rain)
         if look.theme == .dial {
             VStack(spacing: 6) {
                 HStack(spacing: 18) { feels(reading); wind(reading, ink) }
@@ -603,28 +625,14 @@ private struct LivingNoHours: View {
     }
 }
 
-/// The way of the sun and the Moon through the day; its colour is the words'.
-private struct LivingPath: View, Equatable {
-    @Environment(\.weatherLook) private var look
-    let layout: LivingLayout
-    let day: WeatherTimeline.Day
-    let timeline: WeatherTimeline
-
-    nonisolated static func == (old: LivingPath, new: LivingPath) -> Bool {
-        old.layout == new.layout && old.day.window == new.day.window && old.timeline.report == new.timeline.report
-    }
-
-    var body: some View {
-        var path = Path()
-        path.addLines(stride(from: day.window.start, through: day.window.end, by: 900).map { layout.place($0, in: day, timeline: timeline) })
-        return path
-            .stroke(style: look.isRuled ? StrokeStyle(lineWidth: 1.5) : StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: [0.1, 10]))
-            .allowsHitTesting(false)
-    }
-}
-
 /// The sun, the Moon or, while neither is up, a plain knob.
 struct LivingHandle: View {
+    /// Frame's and Paper's sun and Moon are behind the city, so that they rise
+    /// and set there; the knob and the Moon's words stay in front of it.
+    enum Layer {
+        case all, sky, front
+    }
+
     @Environment(\.weatherLook) private var look
     @Environment(\.displayScale) private var scale
     @Environment(\.headerMotion) private var motion
@@ -633,6 +641,7 @@ struct LivingHandle: View {
     @ObservedObject var touch: LivingSkyTouch
     let timeline: WeatherTimeline
     let day: WeatherTimeline.Day
+    var layer = Layer.all
     let place: (Date) -> CGPoint
 
     var body: some View {
@@ -640,6 +649,7 @@ struct LivingHandle: View {
         let kind = timeline.body(at: instant).kind
         let scene = timeline.scene(at: instant, in: day)
         let (at, ink) = (place(instant), look.theme == .frame ? scene.ink.text : look.ink)
+        let isShown = layer == .all || (layer == .sky) == (kind != .none)
         ZStack(alignment: .topLeading) {
             ZStack {
                 if look.theme == .dial { Circle().fill(look.page).frame(width: 58, height: 58) }
@@ -656,8 +666,9 @@ struct LivingHandle: View {
             }
             .frame(width: 220, height: 220)
             .offset(x: at.x - 110, y: at.y - 110)
+            .opacity(isShown ? 1 : 0)
             .allowsHitTesting(false)
-            if touch.tellsMoon, case .moon(let phase) = kind {
+            if layer != .sky, touch.tellsMoon, case .moon(let phase) = kind {
                 SkySignWords(lines: SkySignText.moon(phase), look: look)
                     .alignmentGuide(.leading) { size in
                         // Beside it, on the side with room.
@@ -743,17 +754,36 @@ private struct LivingPlayButton: View {
     }
 }
 
-// MARK: The hours
+// MARK: The graph
 
-/// Temperatures, rain and the hours under the city, drawn once a day.
+/// The day under the city (#171): the temperature's line with a figure at every
+/// third hour, what falls with its figures, and the hours. Drawn once a day.
 struct LivingHours: View, Equatable {
     /// Counts the drawings, for tests.
     static let draws = ScaleDayStrip.Draws()
+    /// Between the two rows of figures.
+    static let row: CGFloat = 18
+
+    /// Where each thing went, for the test that nothing lies over another.
+    struct Placed {
+        enum Kind: Equatable {
+            case temperature, figure, unit, hour, dry, gap, bar, band
+        }
+
+        let kind: Kind
+        let text: String
+        let rect: CGRect
+    }
+
+    @MainActor final class Plan { var seen: (([Placed]) -> Void)? }
+    static let plan = Plan()
 
     let look: WeatherLook
     let layout: LivingLayout
     let day: WeatherTimeline.Day
     let trace: WeatherTrace
+    /// The stretches known to be dry.
+    let dry: [DateInterval]
     let bands: [WarningDays.Band]
     let calendar: Calendar
     /// For the words; another language draws it again.
@@ -765,43 +795,156 @@ struct LivingHours: View, Equatable {
         } else {
             Canvas { context, size in
                 Self.draws.seen?(day.date)
-                draw(in: context, size)
+                let placed = draw(in: context, layout.graph(day, trace: trace))
+                Self.plan.seen?(placed)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
     }
 
-    /// In the card's own points.
-    private func x(_ date: Date) -> CGFloat { layout.x(date, in: day.window) - LivingLayout.margin }
-
-    private func draw(in context: GraphicsContext, _ size: CGSize) {
-        for band in bands {
-            let (from, to) = (x(band.hours.start), x(band.hours.end))
-            context.fill(Path(roundedRect: CGRect(x: from, y: 5, width: to - from, height: 6), cornerRadius: 3), with: .color(band.level.color))
+    private func draw(in context: GraphicsContext, _ graph: DayLineLayout) -> [Placed] {
+        var placed: [Placed] = []
+        /// Its middle at `middle`, kept inside the card.
+        func rect(_ words: GraphicsContext.ResolvedText, _ middle: CGPoint) -> CGRect {
+            let size = words.measure(in: graph.size)
+            let x = min(max(middle.x, size.width / 2 + 2), graph.size.width - size.width / 2 - 2)
+            return CGRect(x: x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)
         }
-        let base = size.height - 28
-        for (index, bar) in WeatherChart.rainBars(day.hours).enumerated() where bar > 0 {
-            let (from, to) = (x(day.spans[index].start), x(day.spans[index].end))
-            let height = max(bar * 25, 5)
+        func put(_ words: GraphicsContext.ResolvedText, _ kind: Placed.Kind, _ text: String, at rect: CGRect) {
+            context.draw(words, at: CGPoint(x: rect.midX, y: rect.midY))
+            placed.append(Placed(kind: kind, text: text, rect: rect))
+        }
+
+        for band in bands {
+            let (from, to) = (graph.x(band.hours.start), graph.x(band.hours.end))
+            let mark = CGRect(x: from, y: 5, width: to - from, height: 6)
+            context.fill(Path(roundedRect: mark, cornerRadius: 3), with: .color(band.level.color))
+            placed.append(Placed(kind: .band, text: "", rect: mark))
+        }
+
+        DayLineGraph.drawLine(in: context, layout: graph, trace: trace, look: look)
+        placed += DayLineGraph.drawGaps(in: context, layout: graph, trace: trace, look: look)
+            .map { Placed(kind: .gap, text: ForecastText.unavailable, rect: $0) }
+
+        let names = LivingLayout.names(day.window, calendar: calendar)
+        for date in names {
+            guard let value = trace.value(at: date) else { continue }
+            let text = degrees(value)
+            let words = context.resolve(Text(verbatim: text).font(look.number(25)).foregroundColor(look.ink))
+            var box = rect(words, CGPoint(x: graph.x(date), y: 0))
+            // Over the highest the line gets under the figure.
+            // Room for the mark as well, wherever it stands.
+            let under = stride(from: box.minX - 8, through: box.maxX + 8, by: 2)
+                .compactMap { trace.value(at: graph.date(at: $0)).map(graph.y) }
+            box.origin.y = (under.min() ?? graph.y(value)) - 7 - box.height
+            put(words, .temperature, text, at: box)
+        }
+
+        context.fill(
+            Path(CGRect(x: graph.leading, y: graph.base - 0.5, width: graph.size.width - graph.leading - graph.trailing, height: 1)),
+            with: .color(look.hairline)
+        )
+        drawRain(in: context, graph, rect: rect, put: put) { placed.append(Placed(kind: .bar, text: "", rect: $0)) }
+
+        for date in names {
+            let isMidnight = date > day.window.start && calendar.startOfDay(for: date) == date
+            let text = isMidnight ? DayLineText.shortDay(date) : date.formatted(.appDateTime.hour(.defaultDigits(amPM: .narrow)))
+            let words = context.resolve(
+                Text(verbatim: text).font(look.text(16, weight: isMidnight ? .bold : .medium)).foregroundColor(isMidnight ? look.ink : look.mute)
+            )
+            put(words, .hour, text, at: rect(words, CGPoint(x: graph.x(date), y: graph.size.height - 13)))
+        }
+        return placed
+    }
+
+    /// The bars with their figures under them, the unit named once; or, over a
+    /// day without any, the words that it is dry.
+    private func drawRain(
+        in context: GraphicsContext, _ graph: DayLineLayout,
+        rect: (GraphicsContext.ResolvedText, CGPoint) -> CGRect,
+        put: (GraphicsContext.ResolvedText, Placed.Kind, String, CGRect) -> Void,
+        bar mark: (CGRect) -> Void
+    ) {
+        let bars = WeatherChart.rainBars(day.hours)
+        let isWet = day.hours.map { hour in if case .wet = WeatherTimeline.rain(hour) { true } else { false } }
+        guard isWet.contains(true) || bars.contains(where: { $0 > 0 }) else {
+            // Over the longest dry stretch: hours nobody speaks of aren't in it.
+            guard let longest = dry.max(by: { $0.duration < $1.duration }) else { return }
+            let text = String(localized: "No rain or snow", bundle: .app, locale: .app)
+            let words = context.resolve(Text(verbatim: text).font(look.text(17, weight: .medium)).foregroundColor(look.mute))
+            let (from, to) = (graph.x(longest.start), graph.x(longest.end))
+            let box = rect(words, CGPoint(x: (from + to) / 2, y: graph.base - 16))
+            if box.width <= to - from { put(words, .dry, text, box) }
+            return
+        }
+        for (index, bar) in bars.enumerated() where bar > 0 || isWet[index] {
+            let (from, to) = (graph.x(day.spans[index].start), graph.x(day.spans[index].end))
+            // Rain under the sky's word alone, or too little to measure, is a stub.
+            let height = bar > 0 ? max(bar * 28, 5) : 3
+            let shape = CGRect(x: from + 2, y: graph.base - height, width: max(to - from - 4, 3), height: height)
             context.fill(
-                Path(roundedRect: CGRect(x: from + 2, y: base - height, width: max(to - from - 4, 3), height: height), cornerRadius: min(3, height / 2)),
+                Path(roundedRect: shape, cornerRadius: min(3, height / 2)),
                 with: .color(day.hours[index].expected == .snow ? look.snow : look.rain)
             )
+            mark(shape)
         }
-        for date in LivingLayout.names(day.window, calendar: calendar) {
-            let isMidnight = date > day.window.start && calendar.startOfDay(for: date) == date
-            // Clear of the card's edge.
-            let x = max(x(date), 36)
-            if let value = trace.value(at: date) {
-                context.draw(Text(verbatim: degrees(value)).font(look.number(25)).foregroundColor(look.ink), at: CGPoint(x: x, y: 32))
+        let figures = day.hours.map(WeatherChart.rainFigure)
+        let amounts = day.hours.indices.compactMap { index -> Double? in
+            if bars[index] > 0, case .millimetres(let amount) = figures[index] { amount } else { nil }
+        }
+        let unit = amounts.first.map { WeatherText.rainParts($0, locale: .app).unit } ?? "%"
+        func words(_ text: String, _ color: Color) -> GraphicsContext.ResolvedText {
+            context.resolve(Text(verbatim: text).font(look.text(15, weight: .medium)).foregroundColor(color))
+        }
+        let y = graph.base + 12
+        var taken: [CGRect] = []
+        // In the hours' order, so that a wet spell steps down and up again.
+        for index in bars.indices where bars[index] > 0 {
+            let text: String
+            switch figures[index] {
+            case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: .app).figure
+            // Among millimetres a chance says what it is.
+            case .chance(let chance): text = amounts.isEmpty ? "\(Int((chance * 100).rounded()))" : DayLineText.percent(chance)
+            case nil: continue
             }
-            context.draw(
-                Text(verbatim: isMidnight ? DayLineText.shortDay(date) : date.formatted(.appDateTime.hour(.defaultDigits(amPM: .narrow))))
-                    .font(look.text(16, weight: isMidnight ? .bold : .medium)).foregroundColor(isMidnight ? look.ink : look.mute),
-                at: CGPoint(x: x, y: size.height - 13)
-            )
+            let figure = words(text, look.ink)
+            let middle = (graph.x(day.spans[index].start) + graph.x(day.spans[index].end)) / 2
+            // One that would stand close to its neighbour goes a row lower.
+            var box = rect(figure, CGPoint(x: middle, y: y))
+            if taken.contains(where: { $0.insetBy(dx: -6, dy: 0).intersects(box) }) { box.origin.y += Self.row }
+            if taken.contains(where: { $0.intersects(box) }) { continue }
+            taken.append(box)
+            put(figure, .figure, text, box)
         }
+        guard !taken.isEmpty else { return }
+        let name = words(unit, look.mute)
+        let box = rect(name, CGPoint(x: graph.leading / 2 - 2, y: y))
+        put(name, .unit, unit, box)
+    }
+}
+
+/// The chosen time on the graph's line: it ties the sky to the graph.
+private struct LivingMark: View {
+    @Environment(\.weatherLook) private var look
+    @ObservedObject var chosen: Live<Date?>
+    @ObservedObject var finger: Live<Date?>
+    let timeline: WeatherTimeline
+    let day: WeatherTimeline.Day
+    let graph: DayLineLayout
+
+    var body: some View {
+        let instant = finger.value ?? timeline.shown(chosen.value, in: day)
+        ZStack(alignment: .topLeading) {
+            if let value = timeline.temperature.value(at: instant) {
+                Circle().fill(look.ink)
+                    .overlay(Circle().strokeBorder(look.card, lineWidth: 2))
+                    .frame(width: 14, height: 14)
+                    .offset(x: graph.x(instant) - 7, y: graph.y(value) - 7)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -855,6 +998,7 @@ struct LivingRing: View, Equatable {
         context.stroke(arc(DateInterval(start: day.window.start, duration: 90_000)), with: .color(look.hairline), style: track)
         for light in daylight { context.stroke(arc(light), with: .color(look.line.opacity(0.72)), style: track) }
         for (falls, hours) in wet { context.stroke(arc(hours), with: .color(falls == .snow ? look.snow : look.rain), style: track) }
+        for (_, hours) in wet { name(hours, in: context) }
         for band in bands {
             context.stroke(arc(band.hours, radius: layout.radius + 21), with: .color(band.level.color), style: StrokeStyle(lineWidth: 7, lineCap: .round))
         }
@@ -869,6 +1013,25 @@ struct LivingRing: View, Equatable {
                 context.draw(Text(verbatim: degrees(value)).font(look.number(21)).foregroundColor(look.ink), at: CGPoint(x: place.x, y: place.y + 10))
             }
         }
+    }
+
+    /// The wettest hour's figure on its arc, as Day line names it, along the
+    /// ring and never on its head.
+    private func name(_ hours: DateInterval, in context: GraphicsContext) {
+        let inside = day.spans.indices.filter { hours.start <= day.spans[$0].start && day.spans[$0].start < hours.end }
+        let bars = WeatherChart.rainBars(day.hours)
+        guard let peak = DayLineText.peak(inside.map { day.hours[$0] }, inside.map { bars[$0] }) else { return }
+        let words = context.resolve(Text(verbatim: peak.text).font(look.text(15, weight: .semibold)).foregroundColor(look.page))
+        let sweep = min(ring.sweep(hours), 1)
+        let width = words.measure(in: layout.size).width
+        guard width + 6 <= sweep * 2 * .pi * layout.radius else { return }
+        var turn = ring.turn(hours.start) + sweep / 2
+        turn -= turn.rounded(.down)
+        var spot = context
+        let place = layout.ringPlace(turn)
+        spot.translateBy(x: place.x, y: place.y)
+        spot.rotate(by: .degrees(turn * 360 + (turn > 0.25 && turn < 0.75 ? 180 : 0)))
+        spot.draw(words, at: .zero)
     }
 
     /// Hours of the same rain or snow as one arc, without seams.

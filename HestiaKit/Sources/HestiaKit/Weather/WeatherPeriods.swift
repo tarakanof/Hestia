@@ -267,8 +267,21 @@ extension WeatherTimeline {
     }
 }
 
+/// What names a wet hour's bar.
+public enum RainFigure: Equatable, Sendable {
+    case millimetres(Double)
+    /// 0 to 1.
+    case chance(Double)
+}
+
 /// The shapes drawn under the line, each value 0 (bottom) to 1.
 public enum WeatherChart {
+    /// The amount where the source gives it, else the chance.
+    public static func rainFigure(_ hour: HourForecast) -> RainFigure? {
+        if let amount = hour.precipitationAmount { return amount >= RainOutlook.trace ? .millimetres(amount) : nil }
+        return hour.precipitationChance.map(RainFigure.chance)
+    }
+
     /// Rain bars: by amount (full height at the strip's wettest hour, at least
     /// 2 mm), or by chance for wet hours when the source gives no amounts.
     public static func rainBars(_ hours: [HourForecast]) -> [Double] {

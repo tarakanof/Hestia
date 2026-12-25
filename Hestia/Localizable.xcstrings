@@ -2785,6 +2785,16 @@
         }
       }
     },
+    "No rain or snow" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без осадков"
+          }
+        }
+      }
+    },
     "No hourly forecast for this day from this source." : {
       "localizations" : {
         "ru" : {
