@@ -41,9 +41,9 @@ struct ThemeSnapshotTests {
         "frame-glance-busy", "rail-frame-today-busy", "rail-frame-today-over", "frame-night", "paper-ambient", "paper-glance", "paper-night",
         "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
-        "frame-event-card", "frame-event-card-all-day", "paper-agenda", "paper-week", "paper-month",
-        "dial-agenda", "dial-week", "dial-month", "frame-calendar-off", "paper-calendar-off", "dial-calendar-off",
-        "frame-week-family", "frame-three-days-filtered", "paper-week-filtered", "dial-agenda-filtered",
+        "frame-event-card", "frame-event-card-all-day", "paper-day", "paper-week", "paper-month",
+        "dial-three-days", "dial-week", "dial-month", "frame-calendar-off", "paper-calendar-off", "dial-calendar-off",
+        "frame-week-family", "frame-three-days-filtered", "paper-week-filtered", "dial-three-days-filtered",
         "frame-month-filtered", "frame-person", "frame-person-big", "paper-person", "paper-person-big",
         "dial-person", "dial-person-big", "paper-person-big-all-done", "dial-person-big-chores",
         "frame-person-big-long-list",
@@ -67,7 +67,7 @@ struct ThemeSnapshotTests {
         "frame-ambient", "frame-page-bare", "frame-page-bare-wide", "frame-page-long", "rail-frame-page-long", "frame-page-long-wide",
         "frame-glance-members-4-wide", "rail-frame-today-members-8-wide",
         "frame-glance-empty-missing", "frame-glance-empty-offline", "rail-frame-today-old", "rail-frame-week-missing",
-        "rail-frame-month-checking", "frame-calendar-offline", "paper-agenda-missing", "dial-week-old",
+        "rail-frame-month-checking", "frame-calendar-offline", "paper-day-missing", "dial-week-old",
         "frame-person-no-calendars", "frame-glance-no-calendars",
         "frame-person-missing", "frame-person-big-missing", "paper-glance-missing", "dial-glance-old",
         "frame-day-tomorrow", "rail-frame-day-yesterday", "rail-frame-day-new-year", "frame-day-empty", "frame-day-checking",
@@ -75,7 +75,7 @@ struct ThemeSnapshotTests {
     ] + ["paper", "dial"].flatMap { theme in
         ["house", "house-long-names", "house-empty"].map { "\(theme)-\($0)" }
             + ["rail-\(theme)-house", "rail-\(theme)-house-signed-out"]
-    } + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
+    } + themedNames + homeStates.flatMap { state in ["paper", "dial"].flatMap { ["\($0)-home-\(state)", "rail-\($0)-home-\(state)"] } }
 
     /// Paper's and Dial's Home (#80): the family with chores left or all done,
     /// none, eight, a countdown, one on its day, no Home Assistant, no cards,
@@ -84,17 +84,54 @@ struct ThemeSnapshotTests {
         "full", "chores-done", "members-0", "members-8", "no-home-assistant", "countdown-today", "no-cards", "busy",
     ]
 
+    /// More of what the page can hold, in Paper and Dial.
+    nonisolated static let themedStates = [
+        "lessons", "lessons-chores", "lessons-evening", "lessons-two", "lessons-week", "lanes-eight", "scale-moved", "scale-off", "page-long",
+        "open", "event-card", "day", "three-days", "week-now", "month-filtered",
+    ]
+    nonisolated static let themedNames = ["paper", "dial"].flatMap { theme in themedStates.map { "rail-\(theme)-\($0)" } }
+
+    private static var themed: [(String, AnyView)] {
+        let mila = FamilySample.mila
+        let holiday = [("Summer holiday", 17)]
+        return [Theme.paper, .dial].flatMap { theme in
+            let today: [(String, AnyView)] = [
+                ("lessons", school(nil, 10, 10, countdowns: holiday, theme: theme)),
+                ("lessons-chores", school(
+                    mila, messages: messages, chores: true, stars: ChoreStars(banked: 11, today: 1, goal: 20, reward: "Cinema"), theme: theme
+                )),
+                ("lessons-evening", school(nil, 20, countdowns: holiday, messages: messages, theme: theme)),
+                ("lessons-two", school(family: FamilySample.school([FamilySample.dad]), countdowns: holiday, theme: theme)),
+                ("lessons-week", school(mila, week: true, theme: theme)),
+                ("lanes-eight", school(family: eight, at: (10, 40), theme: theme)),
+                ("scale-moved", school(at: (10, 40), selected: "Work", theme: theme)),
+                ("scale-off", school(mila, at: (12, 30), scale: false, theme: theme)),
+                ("page-long", longPage(theme)),
+            ]
+            let days: [(String, AnyView)] = [
+                ("event-card", card(.week, "Swimming", theme: theme)), ("day", family(theme, .day)), ("three-days", family(theme, .threeDays)),
+                ("week-now", family(theme, .week)), ("month-filtered", family(theme, .month, filter: mila)),
+            ]
+            let open = rail(.today, home(at: now, members: MemberSample.tiles(4), theme: theme), theme: theme, actions: [
+                .timeScale(isOpen: true) {}, .schoolWeek(isOpen: false) {},
+            ])
+            return today.map { ("rail-\(theme.rawValue)-\($0.0)", rail(.today, $0.1, theme: theme)) }
+                + days.map { ("rail-\(theme.rawValue)-\($0.0)", rail(.calendar, $0.1, theme: theme)) }
+                + [("rail-\(theme.rawValue)-open", open)]
+        }
+    }
+
     /// Belgrade in Frame's header (#115), in every light and weather.
     nonisolated static let headerStates = [
         "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "west", "crescent", "fog", "partial", "stale", "night-rain", "night-snow", "night-many",
         // The seasons in the wind (#151).
         "petals", "leaves", "leaves-dusk", "lying-snow", "night-lying-snow",
     ]
-    nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide"] }
+    nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide", "paper-header-\($0)", "dial-header-\($0)"] }
         + ["rail-frame-header-night"]
 
     /// Home with the header's state: the sample sunrise is 7:21, the sunset 16:02.
-    private static func header(_ state: String) -> AnyView {
+    private static func header(_ state: String, theme: Theme = .frame) -> AnyView {
         func at(_ hour: Int, _ minute: Int = 0) -> Date {
             Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: now)!
         }
@@ -156,7 +193,7 @@ struct ThemeSnapshotTests {
             age = .hours(3)
         default: break
         }
-        return home(at: time, members: MemberSample.tiles(state == "night-many" ? 8 : 4), report: report, weatherAge: age)
+        return home(at: time, members: MemberSample.tiles(state == "night-many" ? 8 : 4), report: report, weatherAge: age, theme: theme)
     }
 
     /// An Active screen as `RootView` lays it out.
@@ -165,7 +202,7 @@ struct ThemeSnapshotTests {
         actions: [RailAction] = []
     ) -> AnyView {
         AnyView(RailLayout(
-            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, fixedNow: now, theme: theme, actions: actions),
+            rail: PanelRail(selected: selected, show: { _ in }, openSettings: {}, theme: theme, actions: actions),
             menuOpen: open || !actions.isEmpty
         ) { screen })
     }
@@ -178,7 +215,8 @@ struct ThemeSnapshotTests {
         at time: Date, events: Bool = true, access: CalendarAccess = .granted, weather: Bool = true,
         coverage: ScheduleCoverage = .confirmed, countdowns: [Countdown] = [], members: [MemberTile] = [],
         sample: [CalendarEvent]? = nil, messages: [PanelMessage] = [], filter: UUID? = nil, chores: PersonToDo? = nil,
-        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil, day offset: Int = 0, scale: Bool = true
+        report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil, day offset: Int = 0, scale: Bool = true,
+        theme: Theme = .frame
     ) -> AnyView {
         let shown = FamilySample.family.events(events ? sample ?? GlanceSample.events : [], for: filter, shared: .hidden)
         let day = Calendar.current.date(byAdding: .day, value: offset, to: time)!
@@ -189,11 +227,11 @@ struct ThemeSnapshotTests {
             weather: weather ? report ?? SampleWeather.report(now: time) : nil, weatherAge: weatherAge,
             family: FamilySample.family, members: members, countdowns: countdowns, filter: filter, chores: chores,
             openWeather: {}, timeline: scale ? HomeTimeline(
-                events ? sample ?? GlanceSample.events : [], family: FamilySample.family, member: filter, theme: .frame,
+                events ? sample ?? GlanceSample.events : [], family: FamilySample.family, member: filter,
                 around: day, calendar: .current
             ) { _, _ in access == .granted ? coverage : .off } : nil,
             messages: messages
-        ).environment(\.calendarScrolls, false))
+        ).environment(\.pageLook, PageLook(theme)).environment(\.calendarScrolls, false))
     }
 
     /// Frame's Home for a student (#109) on Friday 11 September 2026, before
@@ -206,7 +244,7 @@ struct ThemeSnapshotTests {
         at cursor: (hour: Int, minute: Int)? = nil, selected: String? = nil, missing: Int? = nil, scale: Bool = true,
         items: [HAToDoItem] = Array(FamilySample.items.prefix(3)), stars: ChoreStars? = nil,
         // A member whose calendar couldn't be read (#113).
-        unread: FamilyMember? = nil,
+        unread: FamilyMember? = nil, theme: Theme = .frame,
         forecast: ((inout WeatherReport, _ lastBell: Date) -> Void)? = nil
     ) -> AnyView {
         let calendar = Calendar.current
@@ -234,10 +272,9 @@ struct ThemeSnapshotTests {
         forecast?(&report, lessons.map(\.end).max() ?? now)
         return AnyView(GlanceContent(
             now: now, access: access,
-            coverage: coverage.joined(with: family.schoolCoverage(for: member, theme: .frame)),
+            coverage: coverage.joined(with: family.schoolCoverage(for: member)),
             days: HomeLayout.days(
-                events, family: family, member: member, theme: .frame, browsed: offset == 0 && moment == nil ? nil : day,
-                count: CalendarModel.dayCount, now: now, calendar: calendar
+                events, family: family, member: member, browsed: offset == 0 && moment == nil ? nil : day, now: now, calendar: calendar
             ),
             calendar: calendar, weather: report, family: family,
             members: family.members.map { MemberTile(member: $0) },
@@ -249,7 +286,7 @@ struct ThemeSnapshotTests {
             openWeather: {}, showsSchoolWeek: week,
             // `missing`: a day whose plans aren't all known.
             timeline: !scale || week ? nil : HomeTimeline(
-                events, family: family, member: member, theme: .frame, around: day, calendar: calendar
+                events, family: family, member: member, around: day, calendar: calendar
             ) { owner, range in
                 if access == .denied { return .off }
                 if missing.map({ at($0, 0) }) == range.start { return .checking }
@@ -259,7 +296,7 @@ struct ThemeSnapshotTests {
                 return .confirmed
             },
             moment: moment, selected: selected, messages: messages
-        ).environment(\.calendarScrolls, false))
+        ).environment(\.pageLook, PageLook(theme)).environment(\.calendarScrolls, false))
     }
 
     /// Mila's page on the same Friday.
@@ -488,14 +525,14 @@ struct ThemeSnapshotTests {
 
     /// Eight people with a long name, long titles and places, a countdown and
     /// messages: the most the page holds.
-    private static var longPage: AnyView {
+    private static func longPage(_ theme: Theme = .frame) -> AnyView {
         var tiles = MemberSample.tiles(8)
         var member = tiles[0].member
         member.name = "Александра-Константина"
         tiles[0] = MemberTile(member: member, place: tiles[0].place, chores: tiles[0].chores)
         return home(
             at: now, countdowns: [countdown("A very long summer holiday at the sea with the grandparents", in: 170, emoji: "🏖")],
-            members: tiles, sample: busy, messages: messages
+            members: tiles, sample: busy, messages: messages, theme: theme
         )
     }
 
@@ -830,17 +867,9 @@ struct ThemeSnapshotTests {
             }
         default: break
         }
-        let days = Agenda.days(events, now: now, count: 2, calendar: .current)
-        if theme == .paper {
-            return AnyView(PaperGlance(
-                now: now, access: .granted, days: days, weather: report, members: tiles,
-                countdowns: countdowns, openWeather: {}
-            ))
-        }
-        return AnyView(DialGlance(
-            now: now, access: .granted, days: days, calendar: .current, weather: report, members: tiles,
-            countdowns: countdowns, openWeather: {}
-        ))
+        return home(
+            at: now, weather: report != nil, countdowns: countdowns, members: tiles, sample: events, report: report, theme: theme
+        )
     }
 
     /// The Calendar with the sample family's chips, filtered to `member`.
@@ -848,7 +877,7 @@ struct ThemeSnapshotTests {
         let sample = CalendarSample.shown(mode, now: now, calendar: .current)
         let shown = CalendarShown(
             page: sample.page, now: now,
-            events: FamilySample.family.events(sample.events, for: member?.id, shared: theme.sharedInPersonalView),
+            events: FamilySample.family.events(sample.events, for: member?.id, shared: .hidden),
             access: .granted, calendar: .current,
             family: FamilySample.family, filter: member?.id
         )
@@ -866,11 +895,11 @@ struct ThemeSnapshotTests {
     }
 
     /// Frame's Calendar with the card of the sample event called `title` open.
-    private static func card(_ mode: CalendarMode, _ title: String) -> AnyView {
+    private static func card(_ mode: CalendarMode, _ title: String, theme: Theme = .frame) -> AnyView {
         var shown = CalendarSample.shown(mode, now: now, calendar: .current)
         shown.family = FamilySample.family
         shown.opened = shown.events.first { $0.title == title }.map { .event($0) }
-        return AnyView(ThemedCalendar(theme: .frame, shown: shown))
+        return AnyView(ThemedCalendar(theme: theme, shown: shown))
     }
 
     /// The page's first days with 2, 3 and 5 overlapping events (#86), the
@@ -1032,7 +1061,10 @@ struct ThemeSnapshotTests {
     }
 
     private static var headers: [(String, AnyView)] {
-        headerStates.flatMap { [("frame-header-\($0)", header($0)), ("frame-header-\($0)-wide", header($0))] }
+        headerStates.flatMap { state in
+            [("frame-header-\(state)", header(state)), ("frame-header-\(state)-wide", header(state))]
+                + [Theme.paper, .dial].map { ("\($0.rawValue)-header-\(state)", header(state, theme: $0)) }
+        }
             + [("rail-frame-header-night", rail(.today, header("night")))]
     }
 
@@ -1043,7 +1075,7 @@ struct ThemeSnapshotTests {
                 ("rail-\(theme.rawValue)-home-\(state)", rail(.today, homeScreen(theme, state), theme: theme)),
             ]
         }
-    } + themedHouses + headers + schoolScreens + [
+    } + themed + themedHouses + headers + schoolScreens + [
         ("frame-glance", home(at: now)),
         ("frame-glance-now", home(at: duringSwimming)),
         ("frame-glance-tomorrow", home(at: lateEvening)),
@@ -1085,17 +1117,17 @@ struct ThemeSnapshotTests {
         ("rail-frame-today-over", rail(.today, home(at: lateEvening))),
         ("frame-night", AnyView(NightScreen())),
         ("paper-ambient", AnyView(PaperAmbient(now: now, next: Agenda.next(GlanceSample.events, now: now), calendar: .current))),
-        ("paper-glance", AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {}))),
-        ("paper-glance-stale", AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), weatherAge: .hours(5), openWeather: {}))),
-        ("dial-glance-stale", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), weatherAge: .hours(5), openWeather: {}))),
-        ("paper-glance-no-weather", AnyView(PaperGlance(now: now, access: .granted, days: days(2)))),
+        ("paper-glance", home(at: now, theme: .paper)),
+        ("paper-glance-stale", home(at: now, weatherAge: .hours(5), theme: .paper)),
+        ("dial-glance-stale", home(at: now, weatherAge: .hours(5), theme: .dial)),
+        ("paper-glance-no-weather", home(at: now, weather: false, theme: .paper)),
         ("paper-night", AnyView(PaperNight(now: now))),
         ("dial-ambient", AnyView(DialAmbient(now: now, today: days(1).first, calendar: .current))),
-        ("dial-glance", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {}))),
-        ("dial-glance-no-weather", AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current))),
+        ("dial-glance", home(at: now, theme: .dial)),
+        ("dial-glance-no-weather", home(at: now, weather: false, theme: .dial)),
         ("dial-night", AnyView(DialNight(now: now))),
-        ("paper-glance-calendars-off", AnyView(PaperGlance(now: now, access: .denied, days: days(2)))),
-        ("dial-glance-calendars-off", AnyView(DialGlance(now: now, access: .denied, days: days(2), calendar: .current))),
+        ("paper-glance-calendars-off", home(at: now, events: false, access: .denied, theme: .paper)),
+        ("dial-glance-calendars-off", home(at: now, events: false, access: .denied, theme: .dial)),
         ("frame-day", calendar(.frame, .day)),
         ("frame-three-days", calendar(.frame, .threeDays)),
         ("frame-week", calendar(.frame, .week)),
@@ -1115,10 +1147,10 @@ struct ThemeSnapshotTests {
         ("frame-month", calendar(.frame, .month)),
         ("frame-event-card", card(.week, "Swimming")),
         ("frame-event-card-all-day", card(.month, "Dad in Berlin")),
-        ("paper-agenda", calendar(.paper, .agenda)),
+        ("paper-day", calendar(.paper, .day)),
         ("paper-week", calendar(.paper, .week)),
         ("paper-month", calendar(.paper, .month)),
-        ("dial-agenda", calendar(.dial, .agenda)),
+        ("dial-three-days", calendar(.dial, .threeDays)),
         ("dial-week", calendar(.dial, .week)),
         ("dial-month", calendar(.dial, .month)),
         ("frame-calendar-off", calendar(.frame, .week, access: .denied)),
@@ -1127,7 +1159,7 @@ struct ThemeSnapshotTests {
         ("frame-week-family", family(.frame, .week)),
         ("frame-three-days-filtered", family(.frame, .threeDays, filter: FamilySample.mila)),
         ("paper-week-filtered", family(.paper, .week, filter: FamilySample.mum)),
-        ("dial-agenda-filtered", family(.dial, .agenda, filter: FamilySample.dad)),
+        ("dial-three-days-filtered", family(.dial, .threeDays, filter: FamilySample.dad)),
         ("frame-month-filtered", family(.frame, .month, filter: FamilySample.mila)),
         ("frame-person", person(.frame, FamilySample.dad)),
         ("frame-person-big", person(.frame, FamilySample.mila)),
@@ -1164,9 +1196,9 @@ struct ThemeSnapshotTests {
         ))),
         ("frame-page-bare", home(at: now, events: false, weather: false)),
         ("frame-page-bare-wide", home(at: now, events: false, weather: false)),
-        ("frame-page-long", longPage),
-        ("rail-frame-page-long", rail(.today, longPage)),
-        ("frame-page-long-wide", longPage),
+        ("frame-page-long", longPage()),
+        ("rail-frame-page-long", rail(.today, longPage())),
+        ("frame-page-long-wide", longPage()),
         ("frame-glance-members-4-wide", members(4)),
         ("rail-frame-today-members-8-wide", rail(.today, members(8))),
         ("frame-glance-empty-missing", home(at: now, events: false, coverage: missing)),
@@ -1175,14 +1207,14 @@ struct ThemeSnapshotTests {
         ("rail-frame-week-missing", rail(.calendar, calendar(.frame, .week, coverage: missing))),
         ("rail-frame-month-checking", rail(.calendar, calendar(.frame, .month, coverage: .checking, events: false))),
         ("frame-calendar-offline", calendar(.frame, .day, coverage: offline)),
-        ("paper-agenda-missing", calendar(.paper, .agenda, coverage: missing, events: false)),
+        ("paper-day-missing", calendar(.paper, .day, coverage: missing, events: false)),
         ("dial-week-old", calendar(.dial, .week, coverage: offline)),
         ("frame-person-no-calendars", person(FamilySample.mila, coverage: ScheduleCoverage(parts: []))),
         ("frame-glance-no-calendars", home(at: now, events: false, coverage: ScheduleCoverage(parts: []))),
         ("frame-person-missing", person(FamilySample.dad, coverage: offline)),
         ("frame-person-big-missing", person(FamilySample.mila, coverage: missing)),
-        ("paper-glance-missing", AnyView(PaperGlance(now: now, access: .granted, coverage: missing, days: Agenda.days([], now: now, count: 2, calendar: .current)))),
-        ("dial-glance-old", AnyView(DialGlance(now: now, access: .granted, coverage: offline, days: days(2), calendar: .current))),
+        ("paper-glance-missing", home(at: now, events: false, coverage: missing, theme: .paper)),
+        ("dial-glance-old", home(at: now, coverage: offline, theme: .dial)),
         ("frame-day-tomorrow", home(at: now, countdowns: [countdown("Summer holiday", in: 17, emoji: "🏖")], members: MemberSample.tiles(4), day: 1)),
         ("rail-frame-day-yesterday", rail(.today, home(at: now, members: MemberSample.tiles(3), sample: yesterday, day: -1))),
         ("rail-frame-day-new-year", rail(.today, home(at: newYearsEve, events: false, members: MemberSample.tiles(8), day: 1))),
@@ -1205,7 +1237,7 @@ struct ThemeSnapshotTests {
         ))),
         ("rail-frame-today", rail(.today, today)),
         ("rail-frame-open-today", rail(.today, today, open: true)),
-        ("rail-frame-open-page-long", rail(.today, longPage, open: true)),
+        ("rail-frame-open-page-long", rail(.today, longPage(), open: true)),
         ("rail-frame-open-week", rail(.calendar, family(.frame, .week), open: true)),
         ("rail-frame-open-house", rail(.dashboard, house(houseEntities, houseAreas, theme: .frame), open: true)),
         ("rail-frame-today-now", rail(.today, home(at: duringSwimming))),
@@ -1225,10 +1257,10 @@ struct ThemeSnapshotTests {
         ]))),
         ("rail-frame-house-signed-out", rail(.dashboard, signedOutHouse())),
         ("rail-frame-person-big-long-list", rail(.calendar, person(.frame, FamilySample.mila, items: FamilySample.longList))),
-        ("rail-paper-today", rail(.today, AnyView(PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})), theme: .paper)),
+        ("rail-paper-today", rail(.today, home(at: now, theme: .paper), theme: .paper)),
         ("rail-paper-week", rail(.calendar, family(.paper, .week), theme: .paper)),
         ("rail-paper-month", rail(.calendar, calendar(.paper, .month), theme: .paper)),
-        ("rail-dial-today", rail(.today, AnyView(DialGlance(now: now, access: .granted, days: days(2), calendar: .current, weather: SampleWeather.report(now: now), openWeather: {})), theme: .dial)),
+        ("rail-dial-today", rail(.today, home(at: now, theme: .dial), theme: .dial)),
         ("rail-dial-week", rail(.calendar, family(.dial, .week), theme: .dial)),
         ("rail-dial-month", rail(.calendar, calendar(.dial, .month), theme: .dial)),
         ("rail-paper-week-across-months", rail(.calendar, AnyView(

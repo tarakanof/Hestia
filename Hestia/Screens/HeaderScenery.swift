@@ -217,6 +217,13 @@ struct HeaderScenery: View {
         )
     }
 
+    /// Where the sun's middle is on Paper's Home: in the Moon's room, all its
+    /// rays clear of what is on the right.
+    static func paperSun(along: Double, width: CGFloat, height: CGFloat, inset: CGFloat) -> CGFloat {
+        let unit = height / HeaderArt.designHeight
+        return width - inset - (PaperHomeArt.sunRadius + PaperHomeArt.sunTravel * (1 - along)) * unit
+    }
+
     /// How far it goes across in a night, at `designHeight`.
     private static let moonTravel: CGFloat = 44
     /// The room it needs in a header so high.
@@ -456,7 +463,7 @@ struct HeaderScenery: View {
         let along = sun.progress ?? 0.5
         // Paper's Home has it where its Moon goes; the others in a fixed place.
         let x = isPaperHome
-            ? (width - moonInset - Self.moonRoom(height: height) / 2) / unit + PaperHomeArt.sunTravel * (along - 0.5)
+            ? Self.paperSun(along: along, width: width, height: height, inset: moonInset) / unit
             : 560 + 150 * along
         return still(part)
             .opacity(0.35 + 0.65 * sun.strength)

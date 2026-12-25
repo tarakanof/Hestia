@@ -6,6 +6,7 @@ import SwiftUI
 /// whole. The one lane of a picked person, or of a household without members,
 /// needs none: the agenda's heading says whose it is.
 struct ScaleLaneLabels: View {
+    @Environment(\.pageLook) private var look
     let lanes: [HomeTimeline.Lane]
     /// The day read, among the timeline's.
     let day: Int
@@ -37,18 +38,18 @@ struct ScaleLaneLabels: View {
                 Image(systemName: "star.fill").font(.system(size: size - 3))
             }
             Text(verbatim: ScaleLaneText.name(lane.owner, family: family))
-                .font(Frame.text(size, weight: .semibold))
+                .font(look.text(size, weight: .semibold))
                 .lineLimit(1)
                 .frame(maxWidth: 90, alignment: .leading)
                 .fixedSize(horizontal: true, vertical: false)
             if !coverage.isConfirmed {
                 Image(systemName: CoverageLine.symbol(coverage)).font(.system(size: size - 2, weight: .semibold))
-                    .foregroundColor(Frame.alert)
+                    .foregroundColor(look.alert)
             }
         }
         .padding(.horizontal, 5)
         .frame(maxHeight: .infinity)
-        .background(Frame.paper.opacity(0.9), in: Capsule())
+        .background(look.page.opacity(0.9), in: look.pill)
     }
 
     private func member(_ lane: HomeTimeline.Lane) -> FamilyMember? {

@@ -77,13 +77,13 @@ struct HomeScaleTests {
                     step: { page.reading.step($0, now: page.now, calendar: utc) },
                     returnToToday: { page.reading.returnToToday() },
                     timeline: page.showsScale ? HomeTimeline(
-                        HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
+                        HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member,
                         around: page.day, calendar: utc
                     ) { _, _ in .confirmed } : nil,
                     around: { day in
                         page.built.append(day)
                         return HomeTimeline(
-                            HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member, theme: .frame,
+                            HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member,
                             around: day, calendar: utc, margin: 0
                         ) { _, _ in .confirmed }
                     },
@@ -187,7 +187,7 @@ struct HomeScaleTests {
     func everyPlanInSightIsDrawn(center: Date) throws {
         let width: CGFloat = 988
         let timeline = HomeTimeline(
-            Self.events, family: Family(), member: nil, theme: .frame, around: utc.startOfDay(for: center), calendar: utc
+            Self.events, family: Family(), member: nil, around: utc.startOfDay(for: center), calendar: utc
         ) { _, _ in .confirmed }
         let day = Agenda.days(Self.events, from: center, count: 1, now: center, calendar: utc)[0]
         let renderer = ImageRenderer(content: HomeScale(
@@ -343,7 +343,7 @@ struct HomeScaleTests {
             let around = { (day: Date) -> HomeTimeline? in
                 built.append(day)
                 return HomeTimeline(
-                    Self.events, family: Family(), member: nil, theme: .frame, around: day, calendar: utc, margin: 0
+                    Self.events, family: Family(), member: nil, around: day, calendar: utc, margin: 0
                 ) { _, _ in .confirmed }
             }
             scale.show(ScaleStrip(
@@ -362,7 +362,7 @@ struct HomeScaleTests {
         let events = [Self.event("evening", on(11, 22), on(12, 0))]
         func strip(margin: Int) -> ScaleStrip {
             let timeline = HomeTimeline(
-                events, family: Family(), member: nil, theme: .frame, around: on(12, 0), calendar: utc, margin: margin
+                events, family: Family(), member: nil, around: on(12, 0), calendar: utc, margin: margin
             ) { _, _ in .confirmed }
             return ScaleStrip(
                 timeline: timeline, day: on(12, 0), axis: TimeAxis(origin: timeline.span.start, hourWidth: 20),
@@ -441,7 +441,7 @@ struct HomeScaleTests {
         let coverage = standing == .confirmed
             ? ScheduleCoverage.confirmed : ScheduleCoverage(parts: [.init(name: "", standing: standing)])
         let timeline = HomeTimeline(
-            [], family: Family(), member: nil, theme: .frame, around: day, calendar: utc
+            [], family: Family(), member: nil, around: day, calendar: utc
         ) { _, _ in coverage }
         let strip = ScaleStrip(
             timeline: timeline, day: day, axis: TimeAxis(origin: timeline.span.start, hourWidth: 20),
@@ -534,7 +534,7 @@ struct HomeScaleTests {
     @Test func aSoleMembersLaneUnderEveryoneIsNamed() {
         let family = Self.members(1)
         let timeline = HomeTimeline(
-            [], family: family, member: nil, theme: .frame, around: on(11), calendar: utc
+            [], family: family, member: nil, around: on(11), calendar: utc
         ) { owner, _ in owner == .household ? ScheduleCoverage(parts: []) : .confirmed }
         #expect(timeline.lanes.count == 1)
         let said = ScaleLaneText.spoken(
@@ -552,7 +552,7 @@ struct HomeScaleTests {
             color: EventColor(red: 0, green: 0, blue: 0)
         )
         let timeline = HomeTimeline(
-            [trip, Self.event("bell", on(11, 12), on(11, 12))], family: family, member: nil, theme: .frame,
+            [trip, Self.event("bell", on(11, 12), on(11, 12))], family: family, member: nil,
             around: on(11), calendar: utc
         ) { owner, _ in owner == .household ? ScheduleCoverage(parts: []) : .confirmed }
         let locale = Locale(identifier: "en")
@@ -577,7 +577,7 @@ struct HomeScaleTests {
             calendarID: mila.calendars[0], color: EventColor(red: 0, green: 0, blue: 0)
         )
         let timeline = HomeTimeline(
-            [party], family: family, member: nil, theme: .frame, around: day, calendar: .current
+            [party], family: family, member: nil, around: day, calendar: .current
         ) { _, _ in .confirmed }
         let lessons = family.lessons(on: day, for: mila.id, calendar: .current)
         let locale = Locale(identifier: "en")
@@ -610,7 +610,7 @@ struct HomeScaleTests {
     @Test func anUnreadLaneSaysWhoseInsteadOfNothing() throws {
         let family = Self.members(2)
         let timeline = HomeTimeline(
-            [], family: family, member: nil, theme: .frame, around: on(11), calendar: utc
+            [], family: family, member: nil, around: on(11), calendar: utc
         ) { owner, _ in
             owner == .member(family.members[1].id)
                 ? ScheduleCoverage(parts: [.init(name: "Person 2", standing: .missing)])

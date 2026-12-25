@@ -34,13 +34,13 @@ final class DisplayModel: ObservableObject {
     /// tap on their button, closed by its ✕, any rail tap, and when Active
     /// ends, so the panel never sits on a child's page.
     @Published private(set) var member: UUID?
-    /// Whose plans and which day Frame's Home and Calendar show (#107).
+    /// Whose plans and which day Home and Calendar show (#107).
     /// Everyone and today again whenever Active ends.
     @Published var reading = ReadingContext()
-    /// Frame's rail on the right (#106): shut until asked for, and again
+    /// The rail on the right (#106): shut until asked for, and again
     /// whenever Active ends.
     @Published private(set) var menuOpen = false
-    /// Frame's Home has its time scale (#112): until it is put away, and then
+    /// Home has its time scale (#112): until it is put away, and then
     /// until it is asked for, across launches.
     @Published private(set) var showsScale: Bool {
         didSet { defaults?.set(showsScale, forKey: Self.scaleKey) }

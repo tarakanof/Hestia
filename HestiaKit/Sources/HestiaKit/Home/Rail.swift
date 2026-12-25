@@ -1,6 +1,6 @@
 import Foundation
 
-/// Frame's rail on the right (#106), hidden until asked for.
+/// The rail on the right (#106), hidden until asked for.
 public enum RailMetrics {
     /// The strip along the right edge where an opening swipe starts.
     public static let edge = 16.0

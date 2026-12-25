@@ -10,37 +10,24 @@ struct FamilyLook {
     let line: Color
     let title: (CGFloat) -> Font
     let text: (CGFloat, Font.Weight) -> Font
-    /// How Home's member buttons are drawn.
-    let button: ButtonShape
-
-    enum ButtonShape {
-        /// Frame: a rounded card edged in the member's colour.
-        case card
-        /// Paper: a hairline box with a thin bar of their colour, serif name.
-        case ruled
-        /// Dial: a pill, their picture in a ring that fills with their chores.
-        case pill
-    }
 
     static func of(_ theme: Theme) -> FamilyLook {
         switch theme {
         case .frame:
             FamilyLook(
                 background: Frame.paper, ink: Frame.ink, mute: Frame.mute, fill: Frame.fill,
-                line: Frame.ink, title: { Frame.serif($0) }, text: { Frame.text($0, weight: $1) }, button: .card
+                line: Frame.ink, title: { Frame.serif($0) }, text: { Frame.text($0, weight: $1) }
             )
         case .paper:
             FamilyLook(
                 background: Paper.paper, ink: Paper.ink, mute: Paper.mute, fill: Paper.hairline,
-                line: Paper.rule, title: { Paper.serif($0, weight: .regular) }, text: { Paper.text($0, weight: $1) },
-                button: .ruled
+                line: Paper.rule, title: { Paper.serif($0, weight: .regular) }, text: { Paper.text($0, weight: $1) }
             )
         case .dial:
             FamilyLook(
                 background: DialPalette.day.background, ink: DialPalette.day.ink, mute: DialPalette.day.dim,
                 fill: DialPalette.day.track, line: DialPalette.day.tick,
-                title: { DialPalette.font($0, weight: .regular) }, text: { DialPalette.font($0, weight: $1) },
-                button: .pill
+                title: { DialPalette.font($0, weight: .regular) }, text: { DialPalette.font($0, weight: $1) }
             )
         }
     }
@@ -112,6 +99,7 @@ struct FamilyChips: View {
 }
 
 private struct FamilyChip: View {
+    @Environment(\.pageLook) private var page
     let member: FamilyMember
     let selected: Bool
     let named: Bool
@@ -131,10 +119,10 @@ private struct FamilyChip: View {
         }
         .padding(4)
         .foregroundColor(selected ? .white : look.ink)
-        .background(selected ? member.swatch : look.fill, in: Capsule())
-        .overlay(Capsule().stroke(member.swatch, lineWidth: selected ? 0 : 1.5))
+        .background(selected ? member.swatch : look.fill, in: page.pill)
+        .overlay(page.pill.stroke(member.swatch, lineWidth: selected ? 0 : 1.5))
         .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Capsule())
+        .contentShape(page.pill)
         .onTapGesture(perform: tap)
         .onLongPressGesture(minimumDuration: 0.5, perform: open)
         .accessibilityElement(children: .ignore)
@@ -150,8 +138,8 @@ private struct FamilyChip: View {
 /// the right; the legend gives way when both don't fit.
 struct CalendarBottomRow<Legend: View>: View {
     let shown: CalendarShown
-    let theme: Theme
     @ViewBuilder let legend: Legend
+    @Environment(\.pageLook) private var look
     @Environment(\.menuButtonShown) private var menuButtonShown
 
     /// Past the screen's own margin, the row stops short of the menu button.
@@ -159,7 +147,7 @@ struct CalendarBottomRow<Legend: View>: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            FamilyChips(shown: shown, look: .of(theme))
+            FamilyChips(shown: shown, look: .of(look.theme))
             ViewThatFits(in: .horizontal) {
                 legend
                 Color.clear.frame(height: 1)
@@ -373,6 +361,7 @@ struct PersonToDoList: View {
     var fills = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardFoot) private var cardFoot
+    @Environment(\.pageLook) private var page
     /// What is being celebrated, for a few seconds.
     @State private var celebrating: Celebration.Kind?
     @State private var celebration = ChoreCelebration()
@@ -407,7 +396,7 @@ struct PersonToDoList: View {
         .padding(compact ? 14 : big ? 24 : 18)
         .padding(.bottom, cardFoot)
         .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
-        .background(compact ? Frame.lit.opacity(0.5) : look.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+        .background(compact ? page.lit.opacity(0.5) : look.fill.opacity(0.6), in: compact ? page.shape(16) : RoundedRectangle(cornerRadius: 16))
         .background(GeometryReader { box in
             Color.clear.preference(key: ChoreCardFrame.self, value: compact ? box.frame(in: .global) : .zero)
         })
@@ -694,14 +683,14 @@ struct PersonScreen: View {
             PersonPage(shown: PersonShown(
                 member: member,
                 days: PersonAgenda.days(
-                    calendar.events, member: member, family: family, shared: theme.sharedInPersonalView,
-                    school: theme.showsSchool, now: context.date, calendar: calendar.calendar
+                    calendar.events, member: member, family: family, shared: .hidden,
+                    school: true, now: context.date, calendar: calendar.calendar
                 ),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
                 coverage: calendar.coverage(
                     of: PersonAgenda.range(for: member.layout, now: context.date, calendar: calendar.calendar),
-                    only: PersonAgenda.calendars(of: member, family: family, shared: theme.sharedInPersonalView), family: family, now: context.date
-                ).joined(with: family.schoolCoverage(for: member.id, theme: theme)),
+                    only: PersonAgenda.calendars(of: member, family: family, shared: .hidden), family: family, now: context.date
+                ).joined(with: family.schoolCoverage(for: member.id)),
                 toDo: member.toDoList.map { toDo.personToDo($0, now: context.date) },
                 close: close
             ), look: .of(theme))

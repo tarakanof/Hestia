@@ -38,9 +38,8 @@ struct ThemedAmbient: View {
 struct ThemedGlance: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
-    /// Frame shows the weather; Paper and Dial show the temperature.
     let weather: WeatherModel
-    /// Whose each event is, and Home's member buttons.
+    /// Whose each event is, and the names on Home.
     var family = Family()
     /// Who's home, on the members' buttons.
     let people: PeopleModel
@@ -48,16 +47,16 @@ struct ThemedGlance: View {
     let toDo: ToDoModel
     /// What Home counts down to.
     var countdowns: [Countdown] = []
-    /// Whose plans and which day Frame shows, shared with the Calendar screen.
+    /// Whose plans and which day it shows, shared with the Calendar screen.
     var reading: Binding<ReadingContext> = .constant(ReadingContext())
-    /// Frame's time scale, and whether a finger can move it.
+    /// The time scale, and whether a finger can move it.
     var showsScale = false
     var scaleMoves = true
     /// Set on Active's Today, where a tap on the weather opens its screen.
     var openWeather: (() -> Void)?
     /// One tap on a member's button on Home.
     var openMember: (UUID) -> Void = { _ in }
-    /// Home Assistant's messages, newest first, on Frame's Home (#90).
+    /// Home Assistant's messages, newest first, on Home (#90).
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
     /// The instant drawn instead of the clock's, for tests with a fixed day.
@@ -91,13 +90,6 @@ struct ThemedNight: View {
     PaperAmbient(now: Date.now, next: Agenda.next(GlanceSample.events, now: Date.now), calendar: .current)
 }
 
-#Preview("Paper Glance") {
-    PaperGlance(
-        now: Date.now, access: .granted,
-        days: Agenda.days(GlanceSample.events, now: Date.now, count: 2, calendar: .current)
-    )
-}
-
 #Preview("Paper Night") {
     PaperNight(now: Date.now)
 }
@@ -106,14 +98,6 @@ struct ThemedNight: View {
     DialAmbient(
         now: Date.now,
         today: Agenda.days(GlanceSample.events, now: Date.now, count: 1, calendar: .current).first,
-        calendar: .current
-    )
-}
-
-#Preview("Dial Glance") {
-    DialGlance(
-        now: Date.now, access: .granted,
-        days: Agenda.days(GlanceSample.events, now: Date.now, count: 2, calendar: .current),
         calendar: .current
     )
 }

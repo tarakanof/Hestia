@@ -41,7 +41,7 @@ private func timeline(
     _ events: [CalendarEvent], family: Family = household(), member: UUID? = nil,
     coverage: (HomeTimeline.LaneOwner, DateInterval) -> ScheduleCoverage = { _, _ in .confirmed }
 ) -> HomeTimeline {
-    HomeTimeline(events, family: family, member: member, theme: .frame, around: on(12), calendar: gmt, coverage: coverage)
+    HomeTimeline(events, family: family, member: member, around: on(12), calendar: gmt, coverage: coverage)
 }
 
 private func ids(_ lane: HomeTimeline.Lane) -> [String] {

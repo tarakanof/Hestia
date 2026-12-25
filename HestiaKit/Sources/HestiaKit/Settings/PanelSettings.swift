@@ -15,7 +15,7 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public var theme: Theme
     /// The household's members and shared calendars (Settings › Family).
     public var family: Family
-    /// What Frame's Home counts down to (Settings › Calendar).
+    /// What Home counts down to (Settings › Calendar).
     public var countdowns: [Countdown]
 
     public static let defaults = PanelSettings(

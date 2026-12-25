@@ -2,8 +2,7 @@ import HestiaKit
 import SwiftUI
 
 /// Home (Glance, and Active's Today) with its live data, in the chosen theme.
-/// Frame filters it by the people on its top right (#91); Paper and Dial show the family's
-/// buttons, the countdown and the next days.
+/// The page is the same in each; `PageLook` gives its colours, type and shapes.
 struct GlanceScreen: View {
     var theme: Theme = .frame
     @ObservedObject var calendar: CalendarModel
@@ -14,16 +13,16 @@ struct GlanceScreen: View {
     /// The members' lists, for a child's chores (`RootView` follows them).
     @ObservedObject var toDo: ToDoModel
     var countdowns: [Countdown] = []
-    /// Whose plans and which day Frame shows, shared with the Calendar screen.
+    /// Whose plans and which day it shows, shared with the Calendar screen.
     var reading: Binding<ReadingContext> = .constant(ReadingContext())
-    /// Frame's time scale is open (#112).
+    /// The time scale is open (#112).
     var showsScale = false
     /// It can be dragged: on Glance the first touch only wakes the panel.
     var scaleMoves = true
     var openWeather: (() -> Void)?
-    /// One tap on a member's button (Paper, Dial), a long press on a chip (Frame).
+    /// A long press on a member's name.
     var openMember: (UUID) -> Void = { _ in }
-    /// Home Assistant's messages, newest first: cards on Frame's Home (#90).
+    /// Home Assistant's messages, newest first: cards on Home (#90).
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
     /// Whose request for another day's events it is (`CalendarModel.browse`).
@@ -34,18 +33,16 @@ struct GlanceScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = fixedNow ?? context.date
-            let picked = theme == .frame ? reading.wrappedValue.filter.member : nil
+            let picked = reading.wrappedValue.filter.member
             // Another day than today, or another hour, on its own.
             let browsed = browsedDay(now: now)
             // The lessons join here, on the way to the screen: the calendar
             // model, and what it keeps, never has them.
             let days = HomeLayout.days(
-                calendar.events, family: family, member: picked, theme: theme, browsed: browsed,
-                count: CalendarModel.dayCount, now: now, calendar: calendar.calendar
+                calendar.events, family: family, member: picked, browsed: browsed, now: now, calendar: calendar.calendar
             )
-            let shownDays = theme == .frame ? days.count : 2
             let coverage = coverage(
-                of: Agenda.range(now: browsed ?? now, count: shownDays, calendar: calendar.calendar),
+                of: Agenda.range(now: browsed ?? now, count: days.count, calendar: calendar.calendar),
                 for: picked, now: now
             )
             let report = weather.shown(at: now)
@@ -55,55 +52,39 @@ struct GlanceScreen: View {
                 people: people.rows(for: family, at: now),
                 chores: toDo.liveItems(in:)
             )
-            Group {
-                switch theme {
-                case .frame:
-                    GlanceContent(
-                        now: now, access: calendar.access, coverage: coverage, days: days,
-                        calendar: calendar.calendar,
-                        weather: report, weatherAge: age, warning: warning, family: family, members: members,
-                        countdowns: countdowns, filter: picked, chores: chores(of: picked),
-                        openWeather: openWeather,
-                        tapMember: { id in
-                            change { $0.tap(id, in: family) }
-                        },
-                        openMember: openMember,
-                        step: { count in
-                            change { $0.stepHome(count, now: now, calendar: calendar.calendar) }
-                        },
-                        returnToToday: { change { $0.returnToToday() } },
-                        showsSchoolWeek: reading.wrappedValue.showsSchoolWeek,
-                        openDay: { day in
-                            change { $0.open(day, now: now, calendar: calendar.calendar) }
-                        },
-                        timeline: timeline(around: browsed ?? now, for: picked, now: now),
-                        // One day: what overlaps it shares out its rows all the same.
-                        around: { timeline(around: $0, for: picked, now: now, margin: 0) },
-                        crossed: { log(day: $0, now: now) },
-                        moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
-                        scaleMoves: scaleMoves,
-                        scrub: { instant in
-                            move(now: now) { $0.scrub(to: instant, calendar: calendar.calendar) }
-                        },
-                        choose: { event, instant in
-                            move(now: now) { $0.select(event, at: instant, calendar: calendar.calendar) }
-                        },
-                        messages: messages, dismissMessage: dismissMessage
-                    )
-                case .paper:
-                    PaperGlance(
-                        now: now, access: calendar.access, coverage: coverage, days: days,
-                        calendar: calendar.calendar, weather: report, weatherAge: age, warning: warning, members: members,
-                        countdowns: countdowns, openWeather: openWeather, openMember: openMember
-                    )
-                case .dial:
-                    DialGlance(
-                        now: now, access: calendar.access, coverage: coverage, days: days,
-                        calendar: calendar.calendar, weather: report, weatherAge: age, warning: warning, members: members,
-                        countdowns: countdowns, openWeather: openWeather, openMember: openMember
-                    )
-                }
-            }
+            GlanceContent(
+                now: now, access: calendar.access, coverage: coverage, days: days,
+                calendar: calendar.calendar,
+                weather: report, weatherAge: age, warning: warning, family: family, members: members,
+                countdowns: countdowns, filter: picked, chores: chores(of: picked),
+                openWeather: openWeather,
+                tapMember: { id in
+                    change { $0.tap(id, in: family) }
+                },
+                openMember: openMember,
+                step: { count in
+                    change { $0.stepHome(count, now: now, calendar: calendar.calendar) }
+                },
+                returnToToday: { change { $0.returnToToday() } },
+                showsSchoolWeek: reading.wrappedValue.showsSchoolWeek,
+                openDay: { day in
+                    change { $0.open(day, now: now, calendar: calendar.calendar) }
+                },
+                timeline: timeline(around: browsed ?? now, for: picked, now: now),
+                // One day: what overlaps it shares out its rows all the same.
+                around: { timeline(around: $0, for: picked, now: now, margin: 0) },
+                crossed: { log(day: $0, now: now) },
+                moment: reading.wrappedValue.moment, selected: reading.wrappedValue.selected,
+                scaleMoves: scaleMoves,
+                scrub: { instant in
+                    move(now: now) { $0.scrub(to: instant, calendar: calendar.calendar) }
+                },
+                choose: { event, instant in
+                    move(now: now) { $0.select(event, at: instant, calendar: calendar.calendar) }
+                },
+                messages: messages, dismissMessage: dismissMessage
+            )
+            .environment(\.pageLook, PageLook(theme))
             // Keyed on today too, so a page left open past midnight lets go
             // of a day that has become today; and not on the day itself, or
             // each one dragged across would start its own read.
@@ -126,25 +107,25 @@ struct GlanceScreen: View {
         let today: Date
     }
 
-    /// The day read in Frame, today too once the time scale has left now; nil
-    /// while Home follows the clock, and in the other themes.
+    /// The day read, today too once the time scale has left now; nil while
+    /// Home follows the clock.
     private func browsedDay(now: Date) -> Date? {
-        guard theme == .frame, !reading.wrappedValue.isLive(now: now, calendar: calendar.calendar) else { return nil }
+        guard !reading.wrappedValue.isLive(now: now, calendar: calendar.calendar) else { return nil }
         return reading.wrappedValue.day(now: now, calendar: calendar.calendar)
     }
 
     private func coverage(of range: DateInterval, for member: UUID?, now: Date) -> ScheduleCoverage {
         calendar.coverage(
-            of: range, only: family.calendars(for: member, shared: theme.sharedInPersonalView), family: family, now: now
-        ).joined(with: family.schoolCoverage(for: member, theme: theme))
+            of: range, only: family.calendars(for: member, shared: .hidden), family: family, now: now
+        ).joined(with: family.schoolCoverage(for: member))
     }
 
     /// The scale's days, unless it is put away or the school week is in the
     /// day's place.
     private func timeline(around day: Date, for member: UUID?, now: Date, margin: Int? = nil) -> HomeTimeline? {
-        guard theme == .frame, showsScale, !reading.wrappedValue.showsSchoolWeek else { return nil }
+        guard showsScale, !reading.wrappedValue.showsSchoolWeek else { return nil }
         return HomeTimeline(
-            calendar.events, family: family, member: member, theme: theme, around: day, calendar: calendar.calendar,
+            calendar.events, family: family, member: member, around: day, calendar: calendar.calendar,
             margin: margin
         ) { owner, range in
             switch owner {
@@ -197,12 +178,13 @@ struct GlanceScreen: View {
     }
 }
 
-/// Frame's Home for given data, so previews and tests can feed it directly: a
-/// newspaper page (#105). Across the top the clock, the weather and the people
-/// over a soft fade, the date on its lower edge, the time scale (#112), the
-/// forecast, then the agenda and beside it the countdown, Home Assistant's messages (#90), a picked
+/// Home for given data, so previews and tests can feed it directly: a
+/// newspaper page (#105), the same in every theme. Across the top the clock,
+/// the weather and the people over a soft fade, the date on its lower edge, the
+/// time scale (#112), the forecast, then the agenda and beside it the countdown, Home Assistant's messages (#90), a picked
 /// child's chores and the next school day (#109), when there are any.
 struct GlanceContent: View {
+    @Environment(\.pageLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The menu button floats over the page's bottom right corner (#106).
     @Environment(\.menuButtonShown) private var menuButtonShown
@@ -258,6 +240,9 @@ struct GlanceContent: View {
     /// Home Assistant's messages, newest first, until Done.
     var messages: [PanelMessage] = []
     var dismissMessage: (UUID) -> Void = { _ in }
+    /// The header's scene and no words over it, for a test of what is behind.
+    var fixedScene: HeaderScene?
+    var showsWords = true
 
     private static let margin: CGFloat = 18
     private static let spacing: CGFloat = 14
@@ -288,12 +273,14 @@ struct GlanceContent: View {
         let hasSide = choresShown || countdownShown || !messages.isEmpty || !school.next.isEmpty
         GeometryReader { page in
             let headerHeight = HomeLayout.headerHeight(screen: page.size.height)
-            let scene = HeaderScene(weather, now: now)
+            // Paper's city stands on a rule, with the date under it.
+            let skyHeight = look.isRuled ? headerHeight - Self.dateRow / 2 : headerHeight
+            let scene = fixedScene ?? HeaderScene(weather, now: now)
             let columns = HomeLayout.columnWidths(
                 total: page.size.width - 2 * Self.margin, spacing: Self.spacing, hasSide: hasSide
             )
             VStack(alignment: .leading, spacing: 0) {
-                header(height: headerHeight, scene: scene)
+                header(height: headerHeight, skyHeight: skyHeight, scene: scene)
                 date(isWeek: !school.weeks.isEmpty)
                     .frame(height: Self.dateRow)
                     .padding(.top, -Self.dateRow / 2)
@@ -337,13 +324,13 @@ struct GlanceContent: View {
             }
             // On Glance the first touch only wakes the panel.
             .skySigns(
-                moon: scene.moon, wind: scene.wind, height: headerHeight, moonInset: moonInset,
-                look: WeatherLook(.frame), isOn: openWeather != nil
+                moon: scene.moon, wind: scene.wind, height: skyHeight, moonInset: moonInset,
+                look: WeatherLook(look.theme), isOn: openWeather != nil
             )
         }
-        .background(Frame.paper.ignoresSafeArea())
-        .foregroundColor(Frame.ink)
-        .tint(Frame.teal)
+        .background(look.page.ignoresSafeArea())
+        .foregroundColor(look.ink)
+        .tint(look.accent)
         // The filter swaps the days and the right side: a glide, or a fade
         // under Reduce Motion.
         .animation(reduceMotion ? .linear(duration: 0.15) : .spring(response: 0.45, dampingFraction: 0.9), value: filter)
@@ -354,16 +341,21 @@ struct GlanceContent: View {
 
     /// The clock on the left, the weather in the middle and the people on the
     /// right, over Belgrade in the weather and the light of now (#115).
-    private func header(height: CGFloat, scene: HeaderScene) -> some View {
-        HStack(alignment: .top, spacing: Self.spacing) {
+    private func header(height: CGFloat, skyHeight: CGFloat, scene: HeaderScene) -> some View {
+        let ink = scene.ink(in: look.theme)
+        return HStack(alignment: .top, spacing: Self.spacing) {
             let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
             // A 12-hour time is half as wide again.
             FrameClock(time: time, size: time.count > 5 ? 56 : 74)
                 .fixedSize()
+                .opacity(showsWords ? 1 : 0)
+                .background { if look.isRuled { PaperWash() } }
             // There without weather too, so the people stay on the right.
             ZStack {
                 if let weather {
-                    HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink, wind: scene.wind, warning: warning)
+                    HomeWeather(report: weather, now: now, age: weatherAge, ink: ink, wind: scene.wind, warning: warning)
+                        .opacity(showsWords ? 1 : 0)
+                        .background { if look.isRuled { PaperWash() } }
                         .opensWeather(openWeather)
                 } else if let warning {
                     WarningSign(level: warning, size: 44).opensWeather(openWeather)
@@ -371,23 +363,37 @@ struct GlanceContent: View {
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Words don't lie over the Moon or a bolt.
-            if scene.moon != nil || scene.lightning { Color.clear.frame(width: HeaderScenery.moonRoom(height: height)) }
+            // Words don't lie over the Moon or a bolt, nor Paper's clear
+            // ground over its sun.
+            if scene.moon != nil || scene.lightning || look.isRuled && scene.sun != nil { Color.clear.frame(width: HeaderScenery.moonRoom(height: skyHeight)) }
             if !members.isEmpty {
                 HomePeople(
                     tiles: members, selected: filter, tap: switchReader, open: openMember,
                     // Clear of the date row and the padding above.
                     height: height - Self.dateRow / 2 - 12
                 )
-                .foregroundColor(Frame.ink)
+                .foregroundColor(look.ink)
                 .padding(.top, 4)
             }
         }
         .padding(.horizontal, Self.margin)
         .padding(.top, 8)
         .frame(height: height, alignment: .top)
-        .foregroundColor(scene.ink.text)
-        .background(HeaderScenery(scene: scene, height: height, moonInset: moonInset).ignoresSafeArea())
+        .foregroundColor(ink.text)
+        .background {
+            Group {
+                if look.theme == .dial {
+                    DialHomeSky(scene: scene, height: skyHeight, moonInset: moonInset)
+                } else {
+                    HeaderScenery(scene: scene, height: skyHeight, moonInset: moonInset, theme: look.theme)
+                }
+            }
+            .ignoresSafeArea()
+            .overlay(alignment: .bottom) {
+                if look.isRuled { Rectangle().fill(look.ink.opacity(0.7)).frame(height: 1) }
+            }
+            .padding(.bottom, height - skyHeight)
+        }
     }
 
     /// The Moon's room is beside the people, who are on the right.
@@ -443,12 +449,12 @@ struct GlanceContent: View {
         ) {
             agendaLead(school)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, look.inset)
         // With no side column this card is the one under the menu button: it
         // keeps its width and its rows stop short of it.
         .padding(.trailing, menuButtonShown && !hasSide ? FrameMenuButton.clearance - 14 : 0)
         .padding(.top, 8)
-        .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
+        .homeCard(look)
     }
 
     /// Whose plans these are and the day's school; then calendars off, or a day
@@ -467,12 +473,12 @@ struct GlanceContent: View {
             VStack(alignment: .leading, spacing: 6) {
                 if let empty {
                     Text(CoverageText.empty(coverage, free: empty))
-                        .font(Frame.text(19, weight: .semibold))
+                        .font(look.text(19, weight: .semibold))
                         .padding(.top, 10)
                 }
                 // Without calendars the headline says so.
                 if !coverage.hasNoCalendars {
-                    CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(.frame))
+                    CoverageLine(coverage: coverage, now: now, calendar: calendar, look: .of(look.theme))
                 }
             }
             .padding(.top, coverage.isConfirmed ? 0 : 6)
@@ -540,7 +546,7 @@ struct GlanceContent: View {
             if choresShown, let chores, let member = family.member(filter) {
                 PersonToDoList(
                     toDo: chores, big: true, compact: true, anotherWeek: isAnotherWeek,
-                    tint: member.swatch, look: .of(.frame), fills: true
+                    tint: member.swatch, look: .of(look.theme), fills: true
                 )
                 .environment(\.cardFoot, above)
                 // The next person's card is a new one: nothing of the earlier
@@ -594,50 +600,23 @@ private struct GlidingDateRow: View {
     }
 }
 
-/// Paper's and Dial's right column, top to bottom: Countdown (#52), then the
-/// next days' weather. Each theme draws its own.
-struct HomeCardColumn: View {
-    let theme: Theme
-    let countdowns: [Countdown]
-    let weather: WeatherReport?
-    let now: Date
-    let calendar: Calendar
-    var openWeather: (() -> Void)?
-
-    /// Whether there is anything to draw: Paper and Dial give the whole width
-    /// to the days when there isn't.
-    static func hasCards(countdowns: [Countdown], weather: WeatherReport?, now: Date, calendar: Calendar) -> Bool {
-        !Countdowns.upcoming(countdowns, now: now, calendar: calendar).isEmpty
-            || (weather.map { $0.days(from: now, calendar: .autoupdatingCurrent).count > 1 } ?? false)
-    }
-
-    var body: some View {
-        VStack(spacing: 14) {
-            CountdownCard(theme: theme, countdowns: countdowns, now: now, calendar: calendar)
-            if let weather {
-                NextDaysCard(theme: theme, report: weather, now: now)
-                    .opensWeather(openWeather)
-            }
-        }
-    }
-}
-
 /// Shown instead of the next event when calendar access is off.
 struct AccessOffCard: View {
+    @Environment(\.pageLook) private var look
     /// The text's side inset: none where it sits inside another card.
     var sides: CGFloat = 22
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Calendars are off").font(Frame.heading(25))
+            Text("Calendars are off").font(look.heading(25))
             Text("Allow Hestia in Settings › Privacy & Security › Calendars.")
-                .font(Frame.text(17, weight: .medium))
-                .foregroundColor(Frame.mute)
+                .font(look.text(17, weight: .medium))
+                .foregroundColor(look.mute)
         }
         .padding(.vertical, 14)
         .padding(.horizontal, sides)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Frame.card, in: RoundedRectangle(cornerRadius: 22))
+        .background(look.card, in: look.shape(22))
     }
 }
 

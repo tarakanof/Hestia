@@ -72,7 +72,7 @@ private func home(
     browsed: Date? = nil, now: Date, calendar: Calendar = zulu
 ) -> [AgendaDay] {
     HomeLayout.days(
-        events, family: family, member: member, theme: .frame, browsed: browsed, count: 7, now: now, calendar: calendar
+        events, family: family, member: member, browsed: browsed, now: now, calendar: calendar
     )
 }
 
@@ -143,11 +143,7 @@ struct SchoolAgendaTests {
         #expect(!days[0].timed.contains { $0.event.title == "Dentist" })
     }
 
-    @Test func otherThemesAndTurnedOffTimetablesHaveNoLessons() {
-        let paper = HomeLayout.days(
-            [], family: family(), member: nil, theme: .paper, browsed: nil, count: 2, now: moment(7, 7), calendar: zulu
-        )
-        #expect(paper.allSatisfy { $0.timed.isEmpty })
+    @Test func aTurnedOffTimetableHasNoLessons() {
         var off = timetable
         off.isOn = false
         #expect(home(of: family([(mila, off)]), now: moment(7, 7)).allSatisfy { $0.timed.isEmpty })
@@ -168,28 +164,26 @@ struct SchoolAgendaTests {
         var child = mila
         child.layout = .bigAndSimple
         let family = family()
-        func page(_ member: FamilyMember, theme: Theme = .frame) -> [AgendaDay] {
-            PersonAgenda.days([], member: member, family: family, school: theme.showsSchool, now: moment(8, 11, 10), calendar: zulu)
+        func page(_ member: FamilyMember) -> [AgendaDay] {
+            PersonAgenda.days([], member: member, family: family, school: true, now: moment(8, 11, 10), calendar: zulu)
         }
         // A child's drops what is over, a standard one doesn't.
         #expect(page(child).map { rows($0) } == [["11:00 Drama"], ["09:00 Botany", "09:50 Chess"]])
         #expect(page(mila)[0].timed.count == 2)
-        #expect(page(mila, theme: .paper).allSatisfy { $0.timed.isEmpty })
         #expect(page(dad).allSatisfy { $0.timed.isEmpty })
     }
 }
 
 struct SchoolCoverageTests {
-    private func coverage(_ calendars: ScheduleCoverage, _ member: UUID?, theme: Theme = .frame) -> ScheduleCoverage {
+    private func coverage(_ calendars: ScheduleCoverage, _ member: UUID?) -> ScheduleCoverage {
         let family = family([(mila, timetable), (leo, timetable)])
-        return calendars.joined(with: family.schoolCoverage(for: member, theme: theme))
+        return calendars.joined(with: family.schoolCoverage(for: member))
     }
 
     @Test func aStudentWithoutACalendarIsKnownByTheTimetable() {
         let none = ScheduleCoverage(parts: [])
         #expect(coverage(none, leo.id).isConfirmed)
         #expect(coverage(none, dad.id).hasNoCalendars)
-        #expect(coverage(none, leo.id, theme: .paper).hasNoCalendars)
     }
 
     @Test func theTimetableNeverVouchesForTheCalendars() {

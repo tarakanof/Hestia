@@ -101,7 +101,7 @@ public struct HomeTimeline: Equatable, Sendable {
     /// lessons as the agenda. `coverage` answers for one lane and one day's
     /// range.
     public init(
-        _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, around day: Date,
+        _ events: [CalendarEvent], family: Family, member: UUID?, around day: Date,
         calendar: Calendar, margin: Int? = nil, coverage: (LaneOwner, DateInterval) -> ScheduleCoverage
     ) {
         let margin = margin ?? Self.margin
@@ -117,7 +117,7 @@ public struct HomeTimeline: Equatable, Sendable {
         }
         self.days = days
         let span = DateInterval(start: days.first!.start, end: days.last!.end)
-        let theirs = family.events(events, for: member, shared: theme.sharedInPersonalView)
+        let theirs = family.events(events, for: member, shared: .hidden)
         let shown = theirs.filter { $0.overlaps(span) }
         // Rows are shared out among all that overlaps, however far it reaches
         // past these days: a bar over a midnight keeps its height on each.
@@ -135,7 +135,7 @@ public struct HomeTimeline: Equatable, Sendable {
             let allDay = shown.filter { $0.isAllDay && holds($0) }
             var lessons: [CalendarEvent] = []
             var schooldays: [CalendarEvent] = []
-            if theme.showsSchool, student != nil || ofAll {
+            if student != nil || ofAll {
                 for day in reached {
                     lessons += family.lessons(on: day, for: student, calendar: calendar)
                     schooldays += family.schoolDays(on: day, for: student, calendar: calendar)

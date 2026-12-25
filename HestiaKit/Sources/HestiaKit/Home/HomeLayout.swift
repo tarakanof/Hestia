@@ -36,7 +36,7 @@ public struct HomeColumnWidths: Equatable, Sendable {
     }
 }
 
-/// Layout logic for Frame's Home page (Active's Today and Glance).
+/// Layout logic for Home page (Active's Today and Glance).
 public enum HomeLayout {
     // MARK: The page
 

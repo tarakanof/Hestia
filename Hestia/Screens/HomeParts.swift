@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-// The parts of Frame's Home page (`GlanceContent`). Their layout logic is
+// The parts of the Home page (`GlanceContent`), in every theme's look. Their layout logic is
 // `HomeLayout` in HestiaKit.
 
 // MARK: Weather
@@ -9,6 +9,7 @@ import SwiftUI
 /// The header's middle: the temperature, then the advice big with the
 /// condition, "High · Low", "Feels" and the age once stale under it.
 struct HomeWeather: View {
+    @Environment(\.pageLook) private var look
     let report: WeatherReport
     let now: Date
     let age: WeatherRefresh.Age?
@@ -33,13 +34,13 @@ struct HomeWeather: View {
             // Toned by the weather, so it doesn't read as a second clock (#84).
             VStack(alignment: .leading, spacing: 4) {
                 Text(degrees(report.now.temperature))
-                    .font(Frame.number(46))
+                    .font(look.number(46))
                     .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
                         ? ink.warm : ink.cold)
                 if let wind, let strongest = wind.gust ?? wind.speed {
                     HStack(spacing: 5) {
-                        WindsockView(wind: wind, stripe: Frame.warm, line: ink.text, height: 28)
-                        Text(verbatim: WeatherText.wind(strongest, locale: .app)).font(Frame.text(14)).monospacedDigit()
+                        WindsockView(wind: wind, stripe: look.warm, line: ink.text, height: 28, isFine: look.isRuled)
+                        Text(verbatim: WeatherText.wind(strongest, locale: .app)).font(look.text(14)).monospacedDigit()
                     }
                     .windSign()
                 }
@@ -74,13 +75,14 @@ struct HomeWeather: View {
         Text(highLowText(
             today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
         ))
-        .font(Frame.text(13 * scale, weight: .regular))
+        .font(look.text(13 * scale, weight: .regular))
     }
 }
 
 /// The selected day's forecast across the page, while the time scale is put
 /// away: today the next twelve hours, another day every other of its own.
 struct HomeForecast: View {
+    @Environment(\.pageLook) private var look
     let report: WeatherReport
     let day: Date
     let now: Date
@@ -94,8 +96,8 @@ struct HomeForecast: View {
                 .opacity(slots.contains { $0.hour != nil } ? 1 : 0)
             if !slots.contains(where: { $0.hour != nil }) {
                 Text(verbatim: ForecastText.unavailable)
-                    .font(Frame.text(15, weight: .medium))
-                    .foregroundColor(Frame.mute)
+                    .font(look.text(15, weight: .medium))
+                    .foregroundColor(look.mute)
             }
         }
     }
@@ -105,6 +107,7 @@ struct HomeForecast: View {
 /// their chance, and a thin temperature curve over a faint fill behind. A
 /// column without a forecast keeps only its hour.
 struct HomeHourStrip: View {
+    @Environment(\.pageLook) private var look
     let slots: [HomeForecastTrack.Slot]
     let calendar: Calendar
 
@@ -115,20 +118,20 @@ struct HomeHourStrip: View {
                 let isWet = hour?.wet != nil
                 VStack(spacing: 1) {
                     Text(hourText(slot.date, timeZone: calendar.timeZone))
-                        .font(Frame.caps(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
+                        .font(look.caps(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.7)
                     ForecastSymbol(
                         condition: hour?.condition ?? .unknown, isDaylight: hour?.isDaylight,
-                        date: hour?.date ?? slot.date, size: 14
+                        date: hour?.date ?? slot.date, size: 14, tones: look.tones
                     )
                         .frame(height: 18)
-                    Text(verbatim: hour.map { degrees($0.temperature) } ?? " ").font(Frame.number(19)).lineLimit(1)
+                    Text(verbatim: hour.map { degrees($0.temperature) } ?? " ").font(look.number(19)).lineLimit(1)
                     Text(verbatim: isWet ? hour?.precipitationChance.map(percent) ?? " " : " ")
-                        .font(Frame.text(9.5, weight: .bold))
-                        .foregroundColor(Frame.rain)
+                        .font(look.text(9.5, weight: .bold))
+                        .foregroundColor(look.rain)
                 }
                 .padding(.vertical, 3)
                 .frame(maxWidth: .infinity)
-                .background(isWet ? Frame.rainFill.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(isWet ? look.rainFill.opacity(0.85) : Color.clear, in: look.shape(6))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: [
                     hourText(slot.date, timeZone: calendar.timeZone), ForecastText.spoken(hour),
@@ -146,6 +149,7 @@ struct HomeHourStrip: View {
 /// The curve through each covered column's middle, flat out to the edges of
 /// its run of columns and never across an empty one.
 private struct TemperatureCurve: View {
+    @Environment(\.pageLook) private var look
     let temperatures: [Double?]
 
     var body: some View {
@@ -181,9 +185,9 @@ private struct TemperatureCurve: View {
                         CGPoint(x: step * CGFloat(run[0].index), y: size.height),
                     ])
                     fill.fill(LinearGradient(
-                        colors: [Frame.warm.opacity(0.14), Frame.warm.opacity(0)], startPoint: .top, endPoint: .bottom
+                        colors: [look.warm.opacity(0.14), look.warm.opacity(0)], startPoint: .top, endPoint: .bottom
                     ))
-                    line.stroke(Frame.warm.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                    line.stroke(look.warm.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
                 }
             }
         }
@@ -233,6 +237,7 @@ struct PersonDisc: View {
 /// Whose plans the agenda holds (#107): the person picked, or Everyone, over a
 /// rule. Only "Plans" for a panel without members.
 struct HomeWhose: View {
+    @Environment(\.pageLook) private var look
     let member: FamilyMember?
     let hasMembers: Bool
 
@@ -249,11 +254,11 @@ struct HomeWhose: View {
                         Text("Plans")
                     }
                 }
-                .font(Frame.heading(25))
+                .font(look.heading(25))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             }
-            Rectangle().fill(Frame.ink).frame(height: 1.5)
+            Rectangle().fill(look.isRuled ? look.rule : look.ink).frame(height: look.isRuled ? 1 : 1.5)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -267,6 +272,7 @@ struct HomeWhose: View {
 /// the next one, is lit and kept in view. Fills its card and scrolls when it
 /// runs over.
 struct HomeDayList<Lead: View>: View {
+    @Environment(\.pageLook) private var look
     @Environment(\.calendarScrolls) private var scrolls
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The one day listed: today, or the one being read.
@@ -386,8 +392,8 @@ struct HomeDayList<Lead: View>: View {
             }
             if focus?.place == .after, let text = HomeFocusText.place(.after, coverage: coverage) {
                 Text(verbatim: text)
-                    .font(Frame.text(15, weight: .medium))
-                    .foregroundColor(Frame.mute)
+                    .font(look.text(15, weight: .medium))
+                    .foregroundColor(look.mute)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 10)
                     .id(HomeRowID.end)
@@ -432,6 +438,7 @@ private enum HomeRowID: Hashable {
 /// which it is. The featured one is lit and says how long is left or
 /// how soon it starts. With a time scale over the agenda a tap shows it there.
 struct HomeDayRow: View {
+    @Environment(\.pageLook) private var look
     enum Time {
         case allDay, now
         case at(String)
@@ -450,10 +457,10 @@ struct HomeDayRow: View {
             }
         }
 
-        var text: Text {
+        func text(_ look: PageLook) -> Text {
             switch self {
             case .allDay: Text("ALL DAY")
-            case .now: Text("NOW").foregroundColor(Frame.alert)
+            case .now: Text("NOW").foregroundColor(look.alert)
             case .at(let text): Text(verbatim: text)
             }
         }
@@ -473,7 +480,7 @@ struct HomeDayRow: View {
 
     private var title: some View {
         Text(event.schoolTitle)
-            .font(Frame.text(19, weight: .semibold))
+            .font(look.text(19, weight: .semibold))
             .lineLimit(1)
     }
 
@@ -487,8 +494,8 @@ struct HomeDayRow: View {
 
     private func detail(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Frame.text(14, weight: .regular))
-            .foregroundColor(Frame.mute)
+            .font(look.text(14, weight: .regular))
+            .foregroundColor(look.mute)
             .lineLimit(1)
             .fixedSize()
     }
@@ -515,13 +522,13 @@ struct HomeDayRow: View {
     }
 
     private var light: Color {
-        lead != nil ? Frame.lit.opacity(0.55) : isAlongside ? Frame.lit.opacity(0.25) : .clear
+        lead != nil ? look.lit.opacity(0.55) : isAlongside ? look.lit.opacity(0.25) : .clear
     }
 
     private var row: some View {
         HStack(spacing: 10) {
-            time.text
-                .font(Frame.text(15, weight: .semibold))
+            time.text(look)
+                .font(look.text(15, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -555,16 +562,16 @@ struct HomeDayRow: View {
             Spacer(minLength: 0)
             if let lead {
                 Text(lead)
-                    .font(Frame.text(14, weight: .semibold))
-                    .foregroundColor(Frame.teal)
+                    .font(look.text(14, weight: .semibold))
+                    .foregroundColor(look.accent)
                     .lineLimit(1)
                     .fixedSize()
             }
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 40)
-        .background(light, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(alignment: .bottom) { Rectangle().fill(Frame.rule).frame(height: 1) }
+        .background(light, in: look.shape(8))
+        .overlay(alignment: .bottom) { Rectangle().fill(look.rule).frame(height: 1) }
         .opacity(event.shade)
         .background(GeometryReader { box in
             Color.clear.preference(key: HomeRowFrames.self, value: [event.id: box.frame(in: .global)])

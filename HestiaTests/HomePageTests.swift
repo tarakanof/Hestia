@@ -72,7 +72,7 @@ struct HomePageTests {
             countdowns: withCards ? [Countdown(title: "Holiday", day: CountdownDay(day, calendar: .current))] : [],
             // With the time scale (#112), the most the page has over its rows.
             timeline: HomeTimeline(
-                seven, family: Family(), member: nil, theme: .frame, around: Self.now, calendar: .current
+                seven, family: Family(), member: nil, around: Self.now, calendar: .current
             ) { _, _ in .confirmed }
         )
         .frame(width: size.width, height: size.height)

@@ -31,12 +31,12 @@ fail, a seven-hour forecast).
 | Official warnings: reading, updates and cancellations, no answer, expiry; strip, sheet, signs, Settings | `MeteoAlarmTests`, `WeatherWarningTests`, `WarningsModelTests`, `MeteoAlarmFetchTests`, `WarningViewsTests`, `SettingsSnapshotTests` |
 | Lightning and its flash, hail, sleet, fog's banks | `HeaderSceneTests`, `WeatherStrikesTests`, `HeaderSceneryTests`, `DayLineTests` |
 | Trees, smoke, leaves, petals, lying snow, past hours, Effects | `LandscapeTests`, `SeasonTests`, `WeatherModelTests`, `ThemeSnapshotTests` |
-| Dial's Home sky: words readable, nothing over the timelines, no ground, warning sign | `DialHomeSkyTests` |
-| Paper's Home: the engraved scene, clear paper behind the words, Today and Tomorrow still fit | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
+| Dial's Home sky: words readable, nothing below the header, no ground, warning sign | `DialHomeSkyTests` |
+| Paper's Home: the engraved scene, clear paper behind the words, the sun clear of the people | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | Every button named for VoiceOver | `HouseholdTests` |
-| Paper and Dial | `ThemeSnapshotTests`, `ThemedHomeTests` |
+| Paper and Dial have Frame's layout on Home, the rail and the Calendar, each in its own look | `ThemeSnapshotTests` (`rail-paper-*`, `rail-dial-*`), `ThemedHomeTests`, `CalendarHeaderTests` |
 
 By hand, after a change to Frame's layout or text.
 
@@ -86,7 +86,7 @@ are the English ones (**Settings › General › Language**).
 
 1. On the iPad, tap the **Hestia** icon.
 2. Tap the screen.
-3. If there is a round menu button at the bottom right (Frame), tap it.
+3. If there is a round menu button at the bottom right, tap it.
 4. Tap the sliders icon.
 5. Enter the Settings PIN.
 6. Tap **Screen**.

@@ -113,12 +113,6 @@ struct OwnedOnlyTests {
         #expect(family.calendars(for: nil, shared: .hidden) == nil)
     }
 
-    @Test func onlyFrameHidesThem() {
-        #expect(Theme.frame.sharedInPersonalView == .hidden)
-        #expect(Theme.paper.sharedInPersonalView == .dimmed)
-        #expect(Theme.dial.sharedInPersonalView == .dimmed)
-    }
-
     @Test func thePersonPageFollows() {
         var standard = dasha
         standard.layout = .standard

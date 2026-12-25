@@ -66,8 +66,9 @@ enum Frame {
     }
 }
 
-/// A big clock that keeps one width, whatever its digits.
+/// A big clock that keeps one width, whatever its digits, in the page's face.
 struct FrameClock: View {
+    @Environment(\.pageLook) private var look
     let time: String
     let size: CGFloat
 
@@ -75,7 +76,7 @@ struct FrameClock: View {
         Text(verbatim: Frame.clockTemplate(time))
             .hidden()
             .overlay(alignment: .leading) { Text(verbatim: time).rollingDigits(time) }
-            .font(Frame.number(size))
+            .font(look.clock(size))
             .monospacedDigit()
             .lineLimit(1)
             .accessibilityElement(children: .ignore)
@@ -85,10 +86,11 @@ struct FrameClock: View {
 
 /// A full-width ink rule.
 struct FrameRule: View {
+    @Environment(\.pageLook) private var look
     var height: CGFloat = 3
 
     var body: some View {
-        Rectangle().fill(Frame.ink).frame(height: height)
+        Rectangle().fill(look.ink).frame(height: height)
     }
 }
 

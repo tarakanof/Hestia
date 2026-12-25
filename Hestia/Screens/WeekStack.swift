@@ -5,9 +5,9 @@ import SwiftUI
 /// title first, the start time beside or under it when there is room, and a
 /// "+N" for those that don't fit. The whole box is one tap target.
 struct WeekStackView: View {
+    @Environment(\.pageLook) private var look
     let stack: WeekStack
     let height: CGFloat
-    let theme: Theme
     let open: () -> Void
 
     /// The least a row takes: a title at the grid's size.
@@ -32,8 +32,8 @@ struct WeekStackView: View {
                         .padding(.horizontal, 5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: each)
-                        .foregroundColor(theme == .paper ? Paper.ink : Frame.ink)
-                        .background(theme == .paper ? Paper.hairline : Frame.fill, in: shape)
+                        .foregroundColor(look.ink)
+                        .background(look.fill, in: shape)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -43,18 +43,16 @@ struct WeekStackView: View {
         .accessibilityLabel(Text(verbatim: stack.blocks.map(\.event.title).joined(separator: ", ")))
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: theme == .paper ? 2 : 4) }
+    private var shape: RoundedRectangle { look.shape(4) }
 
     private func font(_ size: CGFloat, strong: Bool) -> Font {
-        theme == .paper
-            ? Paper.text(size, weight: strong ? .medium : .regular)
-            : Frame.text(size, weight: strong ? .heavy : .bold)
+        look.text(size, weight: look.isRuled ? strong ? .medium : .regular : .bold)
     }
 
     @ViewBuilder
     private func row(_ block: WeekBlock, height: CGFloat, more: Int) -> some View {
         let color = block.event.color.color
-        let title = Text(block.event.title).font(font(12, strong: theme == .frame))
+        let title = Text(block.event.title).font(font(12, strong: !look.isRuled))
         let time = Text(block.startsBeforeDay ? "…" : block.event.start.formatted(.appDateTime.hour().minute()))
             .font(font(10, strong: true).monospacedDigit())
         HStack(spacing: 4) {
@@ -79,19 +77,17 @@ struct WeekStackView: View {
                 Text(verbatim: "+\(more)").font(font(11, strong: true)).fixedSize()
             }
         }
-        .padding(.leading, theme == .paper ? 7 : 5)
+        .padding(.leading, look.isRuled ? 7 : 5)
         .padding(.trailing, 4)
         .frame(height: height)
-        .foregroundColor(theme == .paper ? Paper.ink : .white)
-        .background(theme == .paper ? color.opacity(0.16) : color, in: shape)
-        .overlay(alignment: .leading) {
-            if theme == .paper { Rectangle().fill(color).frame(width: 3) }
-        }
+        .foregroundColor(look.onBlock)
+        .background(look.block(color), in: shape)
+        .blockMark(look, color)
         .opacity(block.isOver ? 0.5 : block.event.shade)
     }
 }
 
-/// A tapped stack: every event in it with its hours, in full. In Frame a row
+/// A tapped stack: every event in it with its hours, in full. A row
 /// opens that event's card.
 struct EventGroupCard: View {
     let day: Date

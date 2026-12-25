@@ -28,8 +28,9 @@ enum PaperHomeArt {
     static let ground = HeaderArt.designHeight
     /// Where the header's words end.
     static let words: CGFloat = 134
-    /// How far the sun goes from sunrise to sunset, about the free sky's middle.
-    static let sunTravel: CGFloat = 104
+    /// How far the sun goes from sunrise to sunset, and its rays reach.
+    static let sunTravel: CGFloat = 20
+    static let sunRadius: CGFloat = 41
 
     /// Clear of the church, the bridge and the fortress.
     static let bank = SeasonWays.Bank(

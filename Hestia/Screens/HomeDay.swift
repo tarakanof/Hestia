@@ -35,6 +35,7 @@ enum HomeDayText {
 /// Home's date row: a day back, the day, a day on, and the way back to now.
 /// Over the school week, the week and the ones beside it.
 struct HomeDateRow: View {
+    @Environment(\.pageLook) private var look
     let day: Date
     let now: Date
     let calendar: Calendar
@@ -52,7 +53,7 @@ struct HomeDateRow: View {
         HStack(spacing: 10) {
             arrow("chevron.left", label: showsWeek ? "Previous week" : "Previous day", step: -1, heading: heading)
             Text(verbatim: heading)
-                .font(Frame.heading(25))
+                .font(look.heading(25))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
@@ -68,9 +69,9 @@ struct HomeDateRow: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .bold))
                 .frame(width: Self.height, height: Self.height)
-                .background(Frame.card, in: Circle())
-                .overlay(Circle().strokeBorder(Frame.rule, lineWidth: 1))
-                .contentShape(Circle())
+                .background(look.card, in: look.pill)
+                .overlay(look.pill.strokeBorder(look.rule, lineWidth: 1))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         // On Glance `RootView` steps for the touch that wakes the panel.
@@ -92,13 +93,13 @@ struct HomeDateRow: View {
                 Text("Now").opacity(isToday ? 1 : 0)
                 Label("Today", systemImage: "arrow.uturn.backward").opacity(isToday ? 0 : 1)
             }
-            .font(Frame.text(16, weight: .bold))
+            .font(look.text(16, weight: .bold))
             .lineLimit(1)
             .fixedSize()
-            .foregroundColor(.white)
+            .foregroundColor(look.onChosen)
             .padding(.horizontal, 16)
             .frame(height: Self.height)
-            .background(Frame.teal, in: Capsule())
+            .background(look.chosen, in: look.pill)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

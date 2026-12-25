@@ -1,8 +1,8 @@
 import HestiaKit
 import SwiftUI
 
-/// The Calendar screen (#6): the theme's views (Frame: Day, 3 days, Week and
-/// Month; Paper and Dial: Agenda, Week and Month). Read only: a tapped event
+/// The Calendar screen (#6): Day, 3 days, Week and Month, in the theme's look.
+/// Read only: a tapped event
 /// opens a card (#53). Pages with the arrows or a swipe; Today comes back to
 /// the page with today on it. The view last used is remembered.
 struct CalendarScreen: View {
@@ -10,12 +10,10 @@ struct CalendarScreen: View {
     @ObservedObject var toDo: ToDoModel
     let theme: Theme
     let family: Family
-    /// The member whose chip is on, and in Frame the day its page holds
+    /// The member whose chip is on, and the day the page holds
     /// (#107), both shared with Home; they end when Active ends.
     @Binding var reading: ReadingContext
-    @AppStorage("calendar.mode") private var modeName = CalendarMode.agenda.rawValue
-    /// The page last turned to; what Paper and Dial show.
-    @State private var page: CalendarPage?
+    @AppStorage("calendar.mode") private var modeName = CalendarMode.week.rawValue
     @State private var direction = PageDirection()
     @State private var screenID = UUID()
     /// The member whose person page is open.
@@ -28,8 +26,8 @@ struct CalendarScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = context.date
-            let shown = shownPage(now: now)
-            let events = family.events(calendar.events, for: reading.filter.member, shared: theme.sharedInPersonalView)
+            let shown = page(mode, now: now)
+            let events = family.events(calendar.events, for: reading.filter.member, shared: .hidden)
             let card = opened.flatMap { CalendarCard($0, events: events) }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
@@ -40,19 +38,15 @@ struct CalendarScreen: View {
                 filter: reading.filter.member,
                 coverage: calendar.coverage(
                     of: shown.range(calendar: calendar.calendar),
-                    only: family.calendars(for: reading.filter.member, shared: theme.sharedInPersonalView), family: family, now: now
+                    only: family.calendars(for: reading.filter.member, shared: .hidden), family: family, now: now
                 ),
                 select: { mode in
-                    // Frame's other view holds the same day.
-                    show(theme == .frame ? page(mode, now: now) : shown.switched(to: mode, now: now, calendar: calendar.calendar), from: shown)
+                    // The other view holds the same day.
+                    show(page(mode, now: now), from: shown)
                 },
                 move: { step in
-                    if theme == .frame {
-                        reading.step(step, by: shown.mode, now: now, calendar: calendar.calendar)
-                        return show(page(shown.mode, now: now), from: shown)
-                    }
-                    let next = step > 0 ? shown.next(calendar: calendar.calendar) : shown.previous(calendar: calendar.calendar)
-                    show(next, from: shown)
+                    reading.step(step, by: shown.mode, now: now, calendar: calendar.calendar)
+                    show(page(shown.mode, now: now), from: shown)
                 },
                 today: {
                     reading.returnToToday()
@@ -97,10 +91,7 @@ struct CalendarScreen: View {
             }
         }
         .animation(.easeInOut(duration: Motion.tab), value: person)
-        .onChange(of: theme) { [theme] new in
-            opened = nil
-            carryDay(from: theme, to: new, now: Date())
-        }
+        .onChange(of: theme) { _ in opened = nil }
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
@@ -117,60 +108,32 @@ struct CalendarScreen: View {
         if let layout = family.member(person)?.layout {
             return PersonAgenda.range(for: layout, now: now, calendar: calendar.calendar)
         }
-        return shownPage(now: now).range(calendar: calendar.calendar)
+        return page(mode, now: now).range(calendar: calendar.calendar)
     }
 
     /// The page on show with the one before and after it, loaded ahead so
     /// paging waits for nothing; nil for a person page.
     private func neighbours(now: Date) -> DateInterval? {
         guard family.member(person) == nil else { return nil }
-        let page = shownPage(now: now)
+        let page = page(mode, now: now)
         return DateInterval(
             start: page.previous(calendar: calendar.calendar).range(calendar: calendar.calendar).start,
             end: page.next(calendar: calendar.calendar).range(calendar: calendar.calendar).end
         )
     }
 
-    /// The page on show: in Frame the one that holds the day being read;
-    /// elsewhere the one browsed to, or today's, in a view this theme offers.
-    /// A page browsed in another theme moves to this theme's view (#53
-    /// review), so no theme is handed a view it lacks.
-    private func shownPage(now: Date) -> CalendarPage {
-        if theme == .frame { return page(mode, now: now) }
-        return (page ?? CalendarPage.current(mode, now: now, calendar: calendar.calendar))
-            .shown(in: theme, now: now, calendar: calendar.calendar)
-    }
-
-    /// Frame's page in a view: the one with the day being read.
+    /// The page in a view: the one with the day being read.
     private func page(_ mode: CalendarMode, now: Date) -> CalendarPage {
         CalendarPage.current(mode, now: reading.day(now: now, calendar: calendar.calendar), calendar: calendar.calendar)
     }
 
-    /// Another theme shows the same days: Frame reads a day, the others a page.
-    private func carryDay(from old: Theme, to new: Theme, now: Date) {
-        let days = calendar.calendar
-        if old == .frame, new != .frame {
-            let chosen = Theme.frame.calendarMode(CalendarMode(rawValue: modeName) ?? .agenda)
-            page = reading.isToday(now: now, calendar: days) ? nil : page(chosen, now: now)
-        } else if new == .frame, let page {
-            // The day Frame left is still on the page: it goes on with it.
-            if page.contains(reading.day(now: now, calendar: days), calendar: days) { return }
-            if page.contains(now, calendar: days) {
-                reading.returnToToday()
-            } else {
-                reading.show(page.anchor, now: now, calendar: days)
-            }
-        }
-    }
-
-    /// The view last chosen, as this theme shows it (`Theme.calendarMode`).
-    private var mode: CalendarMode { theme.calendarMode(CalendarMode(rawValue: modeName) ?? .agenda) }
+    /// The view last chosen.
+    private var mode: CalendarMode { (CalendarMode(rawValue: modeName) ?? .week).shown }
 
     private func show(_ next: CalendarPage, from current: CalendarPage) {
         opened = nil
         direction.turn(from: current, to: next)
         modeName = next.mode.rawValue
-        page = next
         Log.calendar.notice("page \(next.mode.rawValue, privacy: .public)")
     }
 }
@@ -208,7 +171,7 @@ enum CalendarCard: Equatable {
     }
 }
 
-/// What every theme's Calendar page shows, and what its controls do, so
+/// What the Calendar page shows, and what its controls do, so
 /// previews and snapshots feed the pages directly.
 struct CalendarShown {
     let page: CalendarPage
@@ -231,7 +194,7 @@ struct CalendarShown {
     var today: () -> Void = {}
     var tapMember: (UUID) -> Void = { _ in }
     var openMember: (UUID) -> Void = { _ in }
-    /// The card that is open: an event's (Frame), or a stack's (#86).
+    /// The card that is open: an event's, or a stack's (#86).
     var opened: CalendarCard?
     /// Opens a card; nil closes it.
     var open: (CalendarSelection?) -> Void = { _ in }
@@ -312,11 +275,7 @@ struct ThemedCalendar: View {
     let shown: CalendarShown
 
     var body: some View {
-        switch theme {
-        case .frame: CalendarContent(shown: shown)
-        case .paper: PaperCalendar(shown: shown)
-        case .dial: DialCalendar(shown: shown)
-        }
+        CalendarContent(shown: shown).environment(\.pageLook, PageLook(theme))
     }
 }
 
@@ -325,8 +284,8 @@ struct ThemedCalendar: View {
 /// plans may be missing or old; while a page is first read it lies on the
 /// page instead, so the days don't jump when it goes.
 struct CalendarPages<Content: View>: View {
+    @Environment(\.pageLook) private var look
     let shown: CalendarShown
-    let theme: Theme
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -341,8 +300,8 @@ struct CalendarPages<Content: View>: View {
                         notice
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(FamilyLook.of(theme).background, in: Capsule())
-                            .overlay(Capsule().stroke(FamilyLook.of(theme).mute.opacity(0.4)))
+                            .background(FamilyLook.of(look.theme).background, in: Capsule())
+                            .overlay(Capsule().stroke(FamilyLook.of(look.theme).mute.opacity(0.4)))
                             .allowsHitTesting(false)
                     }
                 }
@@ -350,7 +309,7 @@ struct CalendarPages<Content: View>: View {
     }
 
     private var notice: some View {
-        CoverageLine(coverage: shown.coverage, now: shown.now, calendar: shown.calendar, look: .of(theme), size: 15)
+        CoverageLine(coverage: shown.coverage, now: shown.now, calendar: shown.calendar, look: .of(look.theme), size: 15)
     }
 
     private var pages: some View {
@@ -405,7 +364,7 @@ extension View {
 
 private struct CalendarSwipe: ViewModifier {
     let move: (Int) -> Void
-    /// Frame's rail is shut: a drag from the right edge opens it (#106).
+    /// The rail is shut: a drag from the right edge opens it (#106).
     @Environment(\.menuButtonShown) private var menuButtonShown
 
     func body(content: Content) -> some View {
@@ -425,9 +384,10 @@ private struct CalendarSwipe: ViewModifier {
     }
 }
 
-/// The Calendar page in the Frame theme, after ha-frame-starter (#53): Day,
+/// The Calendar page, after ha-frame-starter (#53): Day,
 /// 3 days, Week and Month, and a card for a tapped event.
 struct CalendarContent: View {
+    @Environment(\.pageLook) private var look
     let shown: CalendarShown
 
     var body: some View {
@@ -436,29 +396,29 @@ struct CalendarContent: View {
             // whichever way the title is laid out.
             CalendarHeader(shown: shown).frame(height: 76)
             FrameRule().padding(.top, 12)
-            CalendarPages(shown: shown, theme: .frame) {
+            CalendarPages(shown: shown) {
                 if shown.showsOff {
                     AccessOffCard().frame(maxWidth: 560).padding(.top, 24)
                     Spacer(minLength: 0)
                 } else {
                     switch shown.page.mode {
                     case .month: MonthPage(shown: shown)
-                    // Agenda is Paper's and Dial's; `CalendarPage.shown(in:)`
+                    // Agenda is no view of the Calendar; `CalendarMode.shown`
                     // never hands it here.
                     case .agenda, .day, .threeDays, .week: TimeGridPage(shown: shown)
                     }
                 }
             }
-            CalendarBottomRow(shown: shown, theme: .frame) { FrameLegend(entries: shown.legend) }
+            CalendarBottomRow(shown: shown) { FrameLegend(entries: shown.legend) }
         }
         .padding(.horizontal, 32)
         .padding(.top, 16)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Frame.paper.ignoresSafeArea())
-        .foregroundColor(Frame.ink)
+        .background(look.page.ignoresSafeArea())
+        .foregroundColor(look.ink)
         .calendarSwipe(shown.move)
-        .calendarCard(shown, theme: .frame)
+        .calendarCard(shown, theme: look.theme)
     }
 }
 
@@ -484,8 +444,7 @@ extension View {
                     case .group(let day, let events):
                         EventGroupCard(
                             day: day, events: events, calendar: shown.calendar, look: .of(theme),
-                            // Only Frame has event cards.
-                            open: theme == .frame ? { shown.open(.event($0)) } : nil,
+                            open: { shown.open(.event($0)) },
                             close: { shown.open(nil) }
                         )
                     }
@@ -503,6 +462,7 @@ extension View {
 /// ‹ Today ›. The buttons keep their size; the title gives way (#44). Laid
 /// out for the width it is given: on a narrow page the buttons tighten.
 struct CalendarHeader: View {
+    @Environment(\.pageLook) private var look
     let shown: CalendarShown
     /// Below this width the buttons tighten: beside the rail (about 865 pt),
     /// so the longest Russian week title fits unclipped.
@@ -535,14 +495,14 @@ struct CalendarHeader: View {
 
     private var title: some View {
         Text(shown.title)
-            .font(Frame.serif(50))
+            .font(look.serif(50))
             .lineLimit(1)
     }
 
     private var subtitle: some View {
         Text(shown.subtitle.uppercased())
-            .font(Frame.caps(13)).tracking(1)
-            .foregroundColor(Frame.mute)
+            .font(look.caps(13)).tracking(1)
+            .foregroundColor(look.mute)
             .lineLimit(1)
     }
 }
@@ -555,7 +515,7 @@ struct CalendarHeaderControls: View {
     var body: some View {
         HStack(spacing: compact ? 10 : 16) {
             HStack(spacing: compact ? 4 : 6) {
-                ForEach(Theme.frame.calendarModes, id: \.self) { mode in
+                ForEach(CalendarMode.offered, id: \.self) { mode in
                     CapsuleButton(title: mode.title, selected: mode == shown.page.mode, compact: compact) {
                         shown.select(mode)
                     }
@@ -576,6 +536,7 @@ struct CalendarHeaderControls: View {
 }
 
 private struct CapsuleButton: View {
+    @Environment(\.pageLook) private var look
     let title: LocalizedStringKey
     var selected = false
     /// Drawn in ink without being the selected view (Today).
@@ -588,14 +549,14 @@ private struct CapsuleButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Frame.caps(14)).tracking(0.8)
+                .font(look.caps(14)).tracking(0.8)
                 .textCase(.uppercase)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, compact ? 12 : 18)
                 .frame(minHeight: 44)
-                .foregroundColor(inked ? Frame.paper : Frame.ink)
-                .background(inked ? Frame.ink : Frame.fill, in: Capsule())
+                .foregroundColor(inked ? look.page : look.ink)
+                .background(inked ? look.ink : look.fill, in: look.pill)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -604,6 +565,7 @@ private struct CapsuleButton: View {
 }
 
 private struct RoundButton: View {
+    @Environment(\.pageLook) private var look
     let symbol: String
     let label: LocalizedStringKey
     let action: () -> Void
@@ -613,7 +575,7 @@ private struct RoundButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .heavy))
                 .frame(width: 44, height: 44)
-                .background(Frame.fill, in: Circle())
+                .background(look.fill, in: look.pill)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -639,6 +601,7 @@ extension CalendarMode {
 /// top, timed ones as blocks (overlapping ones side by side, or stacked where
 /// that is too narrow to read), today shaded, a red line for now. Columns share the width the page is given.
 private struct TimeGridPage: View {
+    @Environment(\.pageLook) private var look
     let shown: CalendarShown
 
     private let gutter: CGFloat = 40
@@ -666,7 +629,7 @@ private struct TimeGridPage: View {
                 // Today's column, shaded.
                 ForEach(Array(layout.days.enumerated()), id: \.offset) { index, day in
                     if day.isToday && count > 1 {
-                        Rectangle().fill(Frame.fill.opacity(0.7))
+                        Rectangle().fill(look.fill.opacity(0.7))
                             .frame(width: width, height: geometry.size.height)
                             .offset(x: gutter + CGFloat(index) * width)
                     }
@@ -674,19 +637,19 @@ private struct TimeGridPage: View {
                 // Hour lines and labels.
                 ForEach(Array(hours), id: \.self) { hour in
                     let top = gridTop + CGFloat(hour - hours.lowerBound) * hourHeight
-                    Rectangle().fill(Frame.line).frame(height: 1)
+                    Rectangle().fill(look.grid).frame(height: 1)
                         .frame(width: geometry.size.width - gutter)
                         .offset(x: gutter, y: top)
                     // The first hour starts at the rule, so its label would sit on it.
                     if hour > hours.lowerBound && hour < hours.upperBound {
                         Text(String(format: "%02d", hour))
-                            .font(Frame.caps(11)).foregroundColor(Frame.mute)
+                            .font(look.caps(11)).foregroundColor(look.mute)
                             .offset(x: 4, y: top - 7)
                     }
                 }
                 // Day separators.
                 ForEach(0...count, id: \.self) { index in
-                    Rectangle().fill(Frame.line)
+                    Rectangle().fill(look.grid)
                         .frame(width: 1, height: geometry.size.height)
                         .offset(x: gutter + CGFloat(index) * width)
                 }
@@ -698,12 +661,13 @@ private struct TimeGridPage: View {
                         let isLast = row == maxAllDayRows - 1 && more > 0
                         Button { shown.open(.event(event.id)) } label: {
                             Text(isLast ? String(localized: "+ \(more + 1) more", bundle: .app, locale: .app) : event.title)
-                                .font(Frame.text(11, weight: .heavy))
-                                .foregroundColor(isLast ? Frame.ink : .white)
+                                .font(look.text(11, weight: .heavy))
+                                .foregroundColor(isLast ? look.ink : look.onBlock)
                                 .lineLimit(1)
                                 .padding(.horizontal, 6)
                                 .frame(width: width - 6, height: allDayRow - 3, alignment: .leading)
-                                .background(isLast ? Frame.fill : event.color.color, in: RoundedRectangle(cornerRadius: 5))
+                                .background(isLast ? look.fill : look.block(event.color.color), in: look.shape(5))
+                                .blockMark(look, isLast ? .clear : event.color.color)
                                 .opacity(isLast ? 1 : event.shade)
                         }
                         .buttonStyle(.plain)
@@ -725,7 +689,7 @@ private struct TimeGridPage: View {
                         case .stack(let stack):
                             let top = y(stack.start, day.day)
                             let height = max(16, y(stack.end, day.day) - top)
-                            WeekStackView(stack: stack, height: height - 2, theme: .frame) {
+                            WeekStackView(stack: stack, height: height - 2) {
                                 shown.open(.group(day: day.day, ids: stack.blocks.map(\.id)))
                             }
                             .frame(width: width - 8, height: height - 2)
@@ -739,15 +703,15 @@ private struct TimeGridPage: View {
                     let top = y(shown.now, day)
                     if top >= gridTop && top <= geometry.size.height {
                         let left = gutter + CGFloat(todayIndex) * width
-                        Rectangle().fill(Frame.alert).frame(width: width, height: 2).offset(x: left, y: top - 1)
+                        Rectangle().fill(look.alert).frame(width: width, height: 2).offset(x: left, y: top - 1)
                             .liveAnimation(shown.now)
                             .allowsHitTesting(false)
-                        Circle().fill(Frame.alert).frame(width: 9, height: 9).offset(x: left - 4.5, y: top - 4.5)
+                        Circle().fill(look.alert).frame(width: 9, height: 9).offset(x: left - 4.5, y: top - 4.5)
                             .liveAnimation(shown.now)
                             .allowsHitTesting(false)
                     }
                 }
-                Rectangle().fill(Frame.ink).frame(height: 2)
+                Rectangle().fill(look.ink).frame(height: 2)
                     .frame(width: geometry.size.width)
                     .offset(y: gridTop - 2)
                     .opacity(0.9)
@@ -760,18 +724,19 @@ private struct TimeGridPage: View {
 
     private func dayLabel(_ day: WeekDay) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(day.day.formatted(.appDateTime.weekday(.abbreviated)).uppercased()).font(Frame.caps(12))
-            Text(day.day.formatted(.appDateTime.day())).font(Frame.number(22))
+            Text(day.day.formatted(.appDateTime.weekday(.abbreviated)).uppercased()).font(look.caps(12))
+            Text(day.day.formatted(.appDateTime.day())).font(look.number(22))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 7)
         .frame(maxHeight: .infinity)
-        .foregroundColor(day.isToday ? Frame.paper : Frame.ink)
-        .background(day.isToday ? Frame.ink : Color.clear)
+        .foregroundColor(day.isToday ? look.page : look.ink)
+        .background(day.isToday ? look.ink : Color.clear, in: RoundedRectangle(cornerRadius: look.theme == .dial ? 10 : 0))
     }
 }
 
 private struct WeekBlockView: View {
+    @Environment(\.pageLook) private var look
     let block: WeekBlock
     let height: CGFloat
     /// The Day view's blocks are wide enough for the place.
@@ -781,7 +746,7 @@ private struct WeekBlockView: View {
         VStack(alignment: .leading, spacing: 1) {
             if height > 36 {
                 title.lineLimit(height > 44 ? 2 : 1)
-                Text(details).font(Frame.text(10, weight: .bold)).opacity(0.85).lineLimit(1)
+                Text(details).font(look.text(10, weight: .bold)).opacity(0.85).lineLimit(1)
             } else {
                 // A short block: the start time beside the title when it fits.
                 ViewThatFits(in: .horizontal) {
@@ -793,23 +758,24 @@ private struct WeekBlockView: View {
                 }
             }
         }
-        .foregroundColor(.white)
-        .padding(.horizontal, 6)
+        .foregroundColor(look.onBlock)
+        .padding(.horizontal, look.isRuled ? 8 : 6)
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(block.event.color.color, in: RoundedRectangle(cornerRadius: 6))
+        .background(look.block(block.event.color.color), in: look.shape(6))
+        .blockMark(look, block.event.color.color)
         .opacity(block.isOver ? 0.5 : block.event.shade)
         .contentShape(RoundedRectangle(cornerRadius: 6))
     }
 
     private var title: some View {
-        Text(block.event.title).font(Frame.text(12, weight: .heavy))
+        Text(block.event.title).font(look.text(12, weight: .heavy))
     }
 
     private func beside(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             title.lineLimit(1).fixedSize()
-            Text(text).font(Frame.text(10, weight: .bold)).opacity(0.85).lineLimit(1).fixedSize()
+            Text(text).font(look.text(10, weight: .bold)).opacity(0.85).lineLimit(1).fixedSize()
         }
     }
 
@@ -831,6 +797,7 @@ private struct WeekBlockView: View {
 /// filled labels, then timed ones as dot, time and title. Today's number
 /// sits in an ink box; days outside the month are shaded.
 private struct MonthPage: View {
+    @Environment(\.pageLook) private var look
     let shown: CalendarShown
 
     var body: some View {
@@ -839,7 +806,7 @@ private struct MonthPage: View {
             HStack(spacing: 0) {
                 ForEach(layout.weeks.first ?? [], id: \.day) { cell in
                     Text(cell.day.formatted(.appDateTime.weekday(.abbreviated)).uppercased())
-                        .font(Frame.caps(12)).tracking(0.8).foregroundColor(Frame.mute)
+                        .font(look.caps(12)).tracking(0.8).foregroundColor(look.mute)
                         .padding(.leading, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -865,6 +832,7 @@ private struct MonthPage: View {
 }
 
 private struct MonthCellView: View {
+    @Environment(\.pageLook) private var look
     let cell: MonthCell
     let height: CGFloat
     let calendar: Calendar
@@ -877,46 +845,47 @@ private struct MonthCellView: View {
         let shown = cell.events.count > room ? max(0, room - 1) : cell.events.count
         VStack(alignment: .leading, spacing: 2) {
             Text(cell.day.formatted(.appDateTime.day()))
-                .font(Frame.number(22))
-                .foregroundColor(cell.isToday ? Frame.paper : (cell.inMonth ? Frame.ink : Frame.mute))
+                .font(look.number(22))
+                .foregroundColor(cell.isToday ? look.page : (cell.inMonth ? look.ink : look.mute))
                 .padding(.horizontal, cell.isToday ? 6 : 0)
                 .padding(.vertical, cell.isToday ? 1 : 0)
-                .background(cell.isToday ? Frame.ink : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                .background(cell.isToday ? look.ink : Color.clear, in: look.theme == .dial ? RoundedRectangle(cornerRadius: 500) : look.shape(7))
             ForEach(cell.events.prefix(shown)) { event in
                 Button { open(.event(event.id)) } label: { row(event) }
                     .buttonStyle(.plain)
             }
             if cell.events.count > shown {
                 Text("+ \(cell.events.count - shown) more")
-                    .font(Frame.caps(10)).foregroundColor(Frame.mute)
+                    .font(look.caps(10)).foregroundColor(look.mute)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 6)
         .padding(.top, 5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(cell.inMonth ? Color.clear : Frame.fill.opacity(0.6))
-        .overlay(alignment: .trailing) { Rectangle().fill(Frame.line).frame(width: 1) }
-        .overlay(alignment: .bottom) { Rectangle().fill(Frame.line).frame(height: 1) }
+        .background(cell.inMonth ? Color.clear : look.fill.opacity(0.6))
+        .overlay(alignment: .trailing) { Rectangle().fill(look.grid).frame(width: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(look.grid).frame(height: 1) }
         .opacity(cell.inMonth ? 1 : 0.75)
     }
 
     @ViewBuilder private func row(_ event: CalendarEvent) -> some View {
         if event.isAllDay {
             Text(event.title)
-                .font(Frame.text(11, weight: .heavy))
-                .foregroundColor(.white)
+                .font(look.text(11, weight: .heavy))
+                .foregroundColor(look.onBlock)
                 .lineLimit(1)
-                .padding(.horizontal, 5)
+                .padding(.horizontal, look.isRuled ? 7 : 5)
                 .frame(maxWidth: .infinity, minHeight: lineHeight - 2, alignment: .leading)
-                .background(event.color.color, in: RoundedRectangle(cornerRadius: 4))
+                .background(look.block(event.color.color), in: look.shape(4))
+                .blockMark(look, event.color.color)
                 .opacity(event.shade)
         } else {
             HStack(spacing: 4) {
                 Circle().fill(event.color.color).frame(width: 7, height: 7)
                 Text(time(of: event))
-                    .font(Frame.text(11, weight: .heavy))
-                Text(event.title).font(Frame.text(11, weight: .medium)).lineLimit(1)
+                    .font(look.text(11, weight: .heavy))
+                Text(event.title).font(look.text(11, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .frame(height: lineHeight - 2)
@@ -941,6 +910,7 @@ private struct MonthCellView: View {
 /// is, the serif title, the date and times, the place, and Close. The page
 /// behind is dimmed; a tap there closes it too.
 struct EventCard: View {
+    @Environment(\.pageLook) private var look
     let event: CalendarEvent
     let owner: String
     let calendar: Calendar
@@ -951,31 +921,31 @@ struct EventCard: View {
             if !owner.isEmpty {
                 HStack(spacing: 8) {
                     Circle().fill(event.color.color).frame(width: 11, height: 11)
-                    Text(owner.uppercased()).font(Frame.caps(14)).tracking(1.2).foregroundColor(Frame.mute)
+                    Text(owner.uppercased()).font(look.caps(14)).tracking(1.2).foregroundColor(look.mute)
                 }
             }
             Text(event.title)
-                .font(Frame.serif(44))
+                .font(look.serif(44))
                 .lineLimit(3)
                 .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
             Text(EventCardText.when(event, calendar: calendar))
-                .font(Frame.text(19, weight: .heavy))
+                .font(look.text(19, weight: .heavy))
                 .fixedSize(horizontal: false, vertical: true)
             if let place = event.location {
                 Text(place)
-                    .font(Frame.text(17, weight: .regular)).foregroundColor(Frame.mute)
+                    .font(look.text(17, weight: .regular)).foregroundColor(look.mute)
                     .lineLimit(2)
             }
             HStack {
                 Spacer()
                 Button(action: close) {
                     Text("Close")
-                        .font(Frame.text(18, weight: .heavy))
+                        .font(look.text(18, weight: .heavy))
                         .padding(.horizontal, 24)
                         .frame(minHeight: 52)
-                        .foregroundColor(Frame.paper)
-                        .background(Frame.ink, in: Capsule())
+                        .foregroundColor(look.page)
+                        .background(look.ink, in: look.pill)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -985,10 +955,10 @@ struct EventCard: View {
         .padding(.top, 30)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundColor(Frame.ink)
-        .background(Frame.card)
+        .foregroundColor(look.ink)
+        .background(look.card)
         .overlay(alignment: .top) { Rectangle().fill(event.color.color).frame(height: 8) }
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .clipShape(look.shape(22))
         .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -1036,6 +1006,7 @@ enum EventCardText {
 
 /// One swatch per calendar on the page: whose colour is whose.
 private struct FrameLegend: View {
+    @Environment(\.pageLook) private var look
     let entries: [CalendarLegend.Entry]
 
     var body: some View {
@@ -1043,8 +1014,8 @@ private struct FrameLegend: View {
             Spacer(minLength: 0)
             ForEach(entries, id: \.title) { entry in
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3).fill(entry.color.color).frame(width: 11, height: 11)
-                    Text(entry.title.uppercased()).font(Frame.caps(12)).lineLimit(1)
+                    look.shape(3).fill(entry.color.color).frame(width: 11, height: 11)
+                    Text(entry.title.uppercased()).font(look.caps(12)).lineLimit(1)
                 }
             }
         }
@@ -1070,9 +1041,4 @@ enum CalendarSample {
             access: access, calendar: calendar
         )
     }
-}
-
-private extension Frame {
-    /// Thin grid lines between hours and days.
-    static let line = Frame.ink.opacity(0.12)
 }

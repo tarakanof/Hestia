@@ -3,7 +3,7 @@ import Foundation
 /// A command Home Assistant sends the panel as a notification to
 /// `notify.mobile_app_hestia`: the `message` names the command, `data` holds
 /// its options. Any other message is a message for Home (#90): a banner, and
-/// a card on Frame's Home until someone taps Done. As in the companion apps,
+/// a card on Home until someone taps Done. As in the companion apps,
 /// `data.tag` names it, so a later message with the tag replaces it, and
 /// `clear_notification` with the tag takes it away.
 ///
@@ -30,7 +30,7 @@ public enum PanelCommand: Equatable, Sendable {
     case brightness(Double)
     /// Reload the dashboard (nothing yet: #10).
     case reload
-    /// A message: a banner for 30 s, and a card on Frame's Home.
+    /// A message: a banner for 30 s, and a card on Home.
     case banner(title: String?, message: String, tag: String? = nil)
     /// Takes the message with this tag away.
     case clear(tag: String)

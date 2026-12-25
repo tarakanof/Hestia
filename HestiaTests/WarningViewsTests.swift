@@ -38,15 +38,10 @@ struct WarningViewsTests {
             let tiles = MemberSample.tiles(state == "home" ? 4 : 8)
             let days = Agenda.days(GlanceSample.events, now: now, count: 2, calendar: .current)
             let level: WeatherWarning.Level = state == "home" ? .yellow : .red
-            switch theme {
-            case .frame:
-                return AnyView(GlanceContent(
-                    now: now, access: .granted, days: Array(days.prefix(1)), calendar: .current, weather: report,
-                    weatherAge: state == "home" ? .fresh : .hours(5), warning: level, members: tiles, openWeather: {}
-                ))
-            case .paper: return AnyView(PaperGlance(now: now, access: .granted, days: days, weather: report, weatherAge: .hours(5), warning: level, members: tiles, openWeather: {}))
-            case .dial: return AnyView(DialGlance(now: now, access: .granted, days: days, calendar: .current, weather: state == "home" ? report : nil, warning: level, members: tiles, openWeather: {}))
-            }
+            return AnyView(GlanceContent(
+                now: now, access: .granted, days: Array(days.prefix(1)), calendar: .current, weather: report,
+                weatherAge: state == "home" ? .fresh : .hours(5), warning: level, members: tiles, openWeather: {}
+            ).environment(\.pageLook, PageLook(theme)))
         }
         return AnyView(
             WeatherScreenContent(

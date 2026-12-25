@@ -101,8 +101,13 @@ struct HeaderPalette: Equatable, Sendable {
 /// are deeper than on paper: the sky is darker.
 struct HeaderInk: Equatable {
     let isLight: Bool
+    /// Paper's and Dial's sky is drawn on their own page, day and night.
+    var theme = Theme.frame
 
-    var text: Color { isLight ? Color(red: 1.000, green: 0.976, blue: 0.918) : Frame.ink }  // #FFF9EA
+    var text: Color {
+        guard theme == .frame else { return WeatherLook(theme).ink }
+        return isLight ? Color(red: 1.000, green: 0.976, blue: 0.918) : Frame.ink  // #FFF9EA
+    }
     var warm: Color { isLight ? Color(red: 1.000, green: 0.780, blue: 0.541) : Color(red: 0.478, green: 0.204, blue: 0.024) }  // #FFC78A, #7A3406
     var cold: Color { isLight ? Color(red: 0.722, green: 0.835, blue: 1.000) : Color(red: 0.094, green: 0.231, blue: 0.502) }  // #B8D5FF, #183B80
 }
@@ -112,6 +117,9 @@ extension HeaderScene {
     var isGrey: Bool { clouds > 0.75 || fall != nil || fog }
     var palette: HeaderPalette { HeaderPalette(light, isGrey: isGrey) }
     var ink: HeaderInk { HeaderInk(isLight: palette.isDark) }
+    func ink(in theme: Theme) -> HeaderInk {
+        theme == .frame ? ink : HeaderInk(isLight: theme == .dial, theme: theme)
+    }
 
     /// 0 (a clear sky) to 4 (overcast): each has its own drawing.
     var cloudLevel: Int {

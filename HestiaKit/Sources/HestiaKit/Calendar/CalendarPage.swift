@@ -1,9 +1,15 @@
 import Foundation
 
-/// The Calendar screen's views. Each theme offers some of them
-/// (`Theme.calendarModes`).
+/// The Calendar screen's views. Agenda is no longer one of them; an iPad may
+/// still have it saved as the last chosen.
 public enum CalendarMode: String, CaseIterable, Sendable {
     case agenda, day, threeDays, week, month
+
+    /// The views to choose from, in the order of their buttons (#53).
+    public static let offered: [CalendarMode] = [.day, .threeDays, .week, .month]
+
+    /// The view on screen for the one last chosen.
+    public var shown: CalendarMode { Self.offered.contains(self) ? self : .week }
 
     /// The days a time-grid view shows side by side; nil for the agenda and
     /// the month.

@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-// School on Frame's Home (#109): the day's shift and times over the agenda,
+// School on Home (#109): the day's shift and times over the agenda,
 // the card of the next school day, and the school week. What they show is
 // `HomeSchool` in HestiaKit.
 
@@ -22,6 +22,7 @@ extension SchoolDay {
 /// The shown day's shift and first-to-last times, a line a student; named in
 /// everyone's view.
 struct SchoolSummary: View {
+    @Environment(\.pageLook) private var look
     let students: [StudentDay]
     let named: Bool
 
@@ -31,12 +32,12 @@ struct SchoolSummary: View {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Image(systemName: SchoolText.symbol).font(.system(size: 12, weight: .semibold))
                     Text(verbatim: named ? "\(student.member.name) · \(student.day.summary)" : student.day.summary)
-                        .font(Frame.text(15, weight: .semibold))
+                        .font(look.text(15, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                .foregroundColor(Frame.mute)
+                .foregroundColor(look.mute)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -46,6 +47,7 @@ struct SchoolSummary: View {
 /// The next school day to pack for: its date, shift, times and every subject
 /// in order. The whole card opens that day.
 struct NextSchoolDayCard: View {
+    @Environment(\.pageLook) private var look
     /// The menu button may float over the card's lower corner (#106).
     @Environment(\.menuButtonShown) private var menuButtonShown
     let student: StudentDay
@@ -61,35 +63,35 @@ struct NextSchoolDayCard: View {
                 HStack(spacing: 6) {
                     if named { MemberPicture(member: student.member, size: 18) }
                     Text(verbatim: named ? "\(student.member.name) · \(title)" : title)
-                        .font(Frame.text(13, weight: .semibold))
+                        .font(look.text(13, weight: .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
                 }
-                .foregroundColor(Frame.mute)
+                .foregroundColor(look.mute)
                 Text(verbatim: SchoolText.heading(student.day.day))
-                    .font(Frame.heading(20))
+                    .font(look.heading(20))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Group {
                     Text(verbatim: student.day.summary)
-                        .font(Frame.text(14, weight: .semibold))
-                        .foregroundColor(Frame.teal)
+                        .font(look.text(14, weight: .semibold))
+                        .foregroundColor(look.accent)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(verbatim: student.day.lessons.map(\.subject).joined(separator: " · "))
-                        .font(Frame.text(15, weight: .medium))
+                        .font(look.text(15, weight: .medium))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.trailing, menuButtonShown ? FrameMenuButton.clearance - 14 : 0)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, look.inset)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
-            .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
+            .homeCard(look)
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
@@ -169,6 +171,7 @@ struct NextSchoolDays: View {
 /// The school week in place of the day: a table a student, with the lessons'
 /// times on the left. A weekday, wherever it is touched, opens that day.
 struct SchoolWeekView: View {
+    @Environment(\.pageLook) private var look
     @Environment(\.menuButtonShown) private var menuButtonShown
     let weeks: [StudentWeek]
     let named: Bool
@@ -185,9 +188,9 @@ struct SchoolWeekView: View {
             // The last rows scroll clear of the menu button.
             .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance : 0)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, look.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Frame.card, in: RoundedRectangle(cornerRadius: 16))
+        .homeCard(look)
     }
 
     private static let row: CGFloat = 44
@@ -198,13 +201,13 @@ struct SchoolWeekView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 if named {
-                    Text(verbatim: student.member.name).font(Frame.heading(23)).lineLimit(1)
+                    Text(verbatim: student.member.name).font(look.heading(23)).lineLimit(1)
                 } else {
-                    Text("Lessons").font(Frame.heading(23)).lineLimit(1)
+                    Text("Lessons").font(look.heading(23)).lineLimit(1)
                 }
                 Text(verbatim: student.week.shift.title)
-                    .font(Frame.text(17, weight: .semibold))
-                    .foregroundColor(Frame.teal)
+                    .font(look.text(17, weight: .semibold))
+                    .foregroundColor(look.accent)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -213,9 +216,9 @@ struct SchoolWeekView: View {
                     Color.clear.frame(height: Self.row)
                     ForEach(periods) { period in
                         Text(verbatim: SchoolText.range(period))
-                            .font(Frame.text(14, weight: .semibold))
+                            .font(look.text(14, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundColor(Frame.mute)
+                            .foregroundColor(look.mute)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .frame(width: Self.times, height: Self.row, alignment: .leading)
@@ -234,19 +237,19 @@ struct SchoolWeekView: View {
         return Button { open(school.day) } label: {
             VStack(spacing: 0) {
                 Text(verbatim: SchoolText.column(school.day))
-                    .font(Frame.heading(17))
-                    .foregroundColor(isRead ? .white : Frame.ink)
+                    .font(look.heading(17))
+                    .foregroundColor(isRead ? look.onChosen : look.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .frame(height: Self.row - 6)
-                    .background(isRead ? Frame.teal : Frame.fill, in: RoundedRectangle(cornerRadius: 8))
+                    .background(isRead ? look.chosen : look.fill, in: look.shape(8))
                     .padding(.bottom, 6)
                 if let holiday = school.holiday {
                     // In a whole week off there are no lessons to line up with.
                     Text(verbatim: holiday.title)
-                        .font(Frame.text(15, weight: .medium))
-                        .foregroundColor(Frame.mute)
+                        .font(look.text(15, weight: .medium))
+                        .foregroundColor(look.mute)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 6)
@@ -261,10 +264,10 @@ struct SchoolWeekView: View {
                         if let subject = school.lessons.first(where: { $0.id == period.id })?.subject {
                             Image(systemName: SchoolText.symbol(of: subject))
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(Frame.teal)
+                                .foregroundColor(look.accent)
                                 .frame(width: 20)
                             Text(verbatim: subject)
-                                .font(Frame.text(15, weight: .medium))
+                                .font(look.text(15, weight: .medium))
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.7)
                                 .multilineTextAlignment(.leading)
@@ -276,7 +279,7 @@ struct SchoolWeekView: View {
                         .overlay(alignment: .top) { rule }
                 }
             }
-            .background(isRead ? Frame.lit.opacity(0.35) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(isRead ? look.lit.opacity(0.35) : Color.clear, in: look.shape(8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -290,7 +293,7 @@ struct SchoolWeekView: View {
         .accessibilityAction(.default) { open(school.day) }
     }
 
-    private var rule: some View { Rectangle().fill(Frame.rule).frame(height: 1) }
+    private var rule: some View { Rectangle().fill(look.rule).frame(height: 1) }
 }
 
 extension CalendarEvent {
