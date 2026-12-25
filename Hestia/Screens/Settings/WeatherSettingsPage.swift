@@ -52,6 +52,7 @@ struct WeatherSettingsPage: View {
         if let report = weather.shown(at: now) {
             LabeledContent("Showing", value: [report.provider.title, ageText(weather.age(at: now))]
                 .compactMap { $0 }.joined(separator: " · "))
+            WeatherAttributionView(report: report)
         } else if weather.isLoading {
             LabeledContent("Fetching the weather…") { ProgressView() }
         }

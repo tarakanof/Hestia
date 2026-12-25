@@ -7,7 +7,7 @@ import SwiftUI
 // MARK: Weather
 
 /// The header's middle: the temperature, then the advice big with the
-/// condition, "High · Low", "Feels" and the source's credit under it.
+/// condition, "High · Low", "Feels" and the age once stale under it.
 struct HomeWeather: View {
     let report: WeatherReport
     let now: Date
@@ -47,11 +47,7 @@ struct HomeWeather: View {
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                HStack(spacing: 10) {
-                    WeatherAgeMark(age: age, size: 11, tint: ink.text)
-                    // The source's credit goes wherever its data shows.
-                    WeatherAttributionView(report: report, tint: ink.text, onDark: ink.isLight, size: 10)
-                }
+                WeatherAgeMark(age: age, size: 11, tint: ink.text)
             }
         }
     }

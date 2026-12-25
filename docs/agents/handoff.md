@@ -13,11 +13,26 @@
   `PanelSettingsModel.swift`, `RootView.swift`, `ScreenSettingsPage.swift`,
   `Localizable.xcstrings`; tests; `CONTEXT.md`.
 - Tests run: `./scripts/check.sh`.
-- Risks: not seen on the wall iPad: whether 15% is right in a dark room.
-- Next action: the owner's steps in the PR.
+- Wall iPad (2026-12-25, from its log): woke at 0.15 on a person seen, stayed
+  there on touch, and kept the 5% the owner then chose.
+- Risks: none known.
+- Next action: #143, the in-use level from the room's light.
 - Follow-ups: after an install Hestia stays closed, and the screen at iPadOS's
   own brightness, until someone taps its icon.
 - Docs updated: `CONTEXT.md` (Settings), this file.
+
+## No weather source on the screens
+
+- Summary: Ambient, Home (all themes) and the Weather window no longer name the
+  weather's source; its credit and Apple's legal link are in Settings › Weather.
+- Files changed: `Hestia/Screens/WeatherParts.swift`, `HomeParts.swift`,
+  `WeatherWindow.swift`, `WeatherOnScreens.swift`, `Paper/PaperScreens.swift`,
+  `Dial/DialScreens.swift`, `Settings/WeatherSettingsPage.swift`.
+- Tests run: `./scripts/check.sh`; snapshots of the changed screens.
+- Risks: WeatherKit's terms ask for the credit wherever its data shows (ADR 0005).
+- Next action: install on the wall iPad.
+- Follow-ups: none.
+- Docs updated: ADR 0005, this file.
 
 ## Frame Home end to end (#118)
 
