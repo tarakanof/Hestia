@@ -27,6 +27,8 @@ enum HeaderSketch {
         case banks(Theme, isNear: Bool)
         /// Dial: the light of the hour and of what falls.
         case glow(HeaderScene.Light, level: Int, fall: HeaderScene.Fall?)
+        /// The same behind Dial's Home (#153), stretched across it.
+        case homeGlow(HeaderScene.Light, level: Int, fall: HeaderScene.Fall?)
     }
 
     /// The engraved lines' wave; the tile is one of them long.
@@ -35,6 +37,7 @@ enum HeaderSketch {
     static func size(of part: Part) -> CGSize {
         switch part {
         case .lines: CGSize(width: wave, height: HeaderArt.designHeight)
+        case .homeGlow: CGSize(width: 1024, height: HeaderArt.designHeight)
         case .stars, .glow: CGSize(width: HeaderArt.designWidth, height: HeaderArt.designHeight)
         case .sun, .moon: HeaderArt.sunSize
         case .clouds(_, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
@@ -50,7 +53,7 @@ enum HeaderSketch {
     /// memory: both themes' clouds are.
     static func isSoft(_ part: Part) -> Bool {
         switch part {
-        case .glow, .sun(.dial), .clouds, .banks: true
+        case .glow, .homeGlow, .sun(.dial), .clouds, .banks: true
         default: false
         }
     }
@@ -84,6 +87,7 @@ enum HeaderSketch {
                 HeaderArt.banks(HeaderColor(0x96A0AE), alpha: 0.2, isNear: isNear, width: size(of: part).width, in: context)
             }
         case .glow(let light, let level, let falls): glow(light, level: level, fall: falls, in: context)
+        case .homeGlow(let light, let level, let falls): DialHomeSky.glow(light, level: level, fall: falls, in: context)
         }
     }
 

@@ -179,6 +179,8 @@ struct HeaderScenery: View {
     var theme = Theme.frame
     /// It runs out into the look's card instead of its page (#148).
     var isOnCard = false
+    /// Dial's Home has its own light and no ground (`DialHomeSky`, #153).
+    var isDialHome = false
     var store = HeaderArtStore.shared
     /// What the log calls it.
     var name = "header"
@@ -213,8 +215,12 @@ struct HeaderScenery: View {
     }
 
     private func parts(of scene: HeaderScene) -> [HeaderArt.Part] {
-        theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
+        if isDialHome { return scene.dialHomeParts }
+        return theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
     }
+
+    /// Where the words end, for what is faint behind them.
+    private var words: CGFloat { isDialHome ? DialHomeSky.words : Hailstone.words(showsCity: showsCity) }
 
     private var page: Color { isOnCard ? WeatherLook(theme).card : WeatherLook(theme).page }
 
@@ -338,6 +344,10 @@ struct HeaderScenery: View {
                 stream(shown.sketchLines, left: false, step: (1, 0), speed: 0, rate: 10)
                     .opacity(shown.sketchLinesOpacity)
                 if shown.light == .night, !shown.isGrey { still(.sketch(.stars)) }
+            } else if isDialHome {
+                stretched(.sketch(.homeGlow(shown.light, level: shown.cloudLevel, fall: shown.fall)), width: width)
+                // Repeated: a low header's stars don't reach across.
+                stream(shown.starsPart, left: false, step: (1, 0), speed: 0, rate: 10)
             } else {
                 still(.sketch(.glow(shown.light, level: shown.cloudLevel, fall: shown.fall)))
                 if let part = shown.starsPart { still(part) }
@@ -360,7 +370,10 @@ struct HeaderScenery: View {
             }
             banks(shown, unit: unit)
             stream(shown.isWindy ? theme == .paper ? .sketch(.gusts) : .gusts(onDark: true) : nil, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
+                // Dial's Home: between its lines of words, not through the clock.
+                .offset(y: isDialHome ? DialHomeSky.gustDrop : 0)
             falls(shown.sketchFalls(theme), of: shown, unit: unit)
+                .opacity(isDialHome ? DialHomeSky.fallStrength : 1)
             hail(shown, width: width, unit: unit)
             flying(shown, width: width, unit: unit)
         }
@@ -479,7 +492,7 @@ struct HeaderScenery: View {
             if !tiles.isEmpty {
                 sprites(Life(parts: parts, landscape: land, left: shown.blowsLeft, width: width, height: height), rate: 20, mirrors: true) {
                     SeasonWays.flyers(
-                        land, flight: flight, words: Hailstone.words(showsCity: showsCity), width: width, unit: unit, tiles: tiles
+                        land, flight: flight, words: words, width: width, unit: unit, tiles: tiles
                     )
                 }
             }
@@ -503,14 +516,14 @@ struct HeaderScenery: View {
                             Image(decorative: tile.image, scale: 1)
                                 .resizable()
                                 .frame(width: size, height: size)
-                                .opacity(Double(stone.opacity(at: stone.phase, words: Hailstone.words(showsCity: showsCity) * unit)))
+                                .opacity(Double(stone.opacity(at: stone.phase, words: words * unit)))
                                 .offset(x: place.x - size / 2, y: place.y - size / 2)
                         }
                     }
                     .frame(width: width, height: height, alignment: .topLeading)
                 } else {
                     Hail(
-                        tile: tile, ground: theme.hailGround, words: Hailstone.words(showsCity: showsCity),
+                        tile: tile, ground: theme.hailGround, words: words,
                         isWindy: shown.isWindy, left: shown.blowsLeft, moves: moves
                     )
                 }
@@ -539,6 +552,17 @@ struct HeaderScenery: View {
             }
             .id(parts)
             .transition(.opacity)
+        }
+    }
+
+    /// A soft picture over the whole width.
+    @ViewBuilder private func stretched(_ part: HeaderArt.Part, width: CGFloat) -> some View {
+        if let tile = tile(part) {
+            Image(decorative: tile.image, scale: 1)
+                .resizable()
+                .frame(width: width, height: height)
+                .id(part)
+                .transition(.opacity)
         }
     }
 
