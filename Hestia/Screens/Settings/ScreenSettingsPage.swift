@@ -16,9 +16,10 @@ struct ScreenSettingsPage: View {
     var body: some View {
         SettingsForm(steps: 5) { step in
             Section("Brightness") {
-                BrightnessRow(title: "In use", state: .active, panel: panel)
-                BrightnessRow(title: "Screensaver", state: .ambient, panel: panel)
-                BrightnessRow(title: "At night", state: .night, panel: panel)
+                BrightnessRow(title: "In use", setting: .active, panel: panel)
+                BrightnessRow(title: "In use at night", setting: .activeAtNight, panel: panel)
+                BrightnessRow(title: "Screensaver", setting: .ambient, panel: panel)
+                BrightnessRow(title: "Screensaver at night", setting: .night, panel: panel)
             }
             if step > 1 {
                 Section {
@@ -89,14 +90,14 @@ struct ScreenSettingsPage: View {
 
 private struct BrightnessRow: View {
     let title: LocalizedStringKey
-    let state: DisplayState
+    let setting: BrightnessLevel
     let panel: PanelSettingsModel
     /// While it is dragged; the panel model keeps the level it is let go at.
     @State private var dragged: Double?
 
     var body: some View {
         HStack(spacing: 16) {
-            Text(title).frame(width: 130, alignment: .leading)
+            Text(title).frame(width: 180, alignment: .leading)
             Slider(value: value, in: 0...1) { editing in
                 if !editing { release() }
             }
@@ -108,12 +109,12 @@ private struct BrightnessRow: View {
         .onDisappear(perform: release)
     }
 
-    private var level: Double { dragged ?? panel.settings.brightness[state] }
+    private var level: Double { dragged ?? panel.settings.brightness[setting] }
 
     private var value: Binding<Double> {
         Binding { level } set: { new in
             dragged = new
-            panel.preview(state, at: new)
+            panel.preview(setting, at: new)
         }
     }
 

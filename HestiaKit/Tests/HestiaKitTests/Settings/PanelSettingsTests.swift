@@ -61,7 +61,7 @@ struct PanelSettingsStoreTests {
     @Test func roundTripsEverySetting() {
         let scratch = ScratchDefaults()
         var settings = PanelSettings.defaults
-        settings.brightness = DisplayBrightness(active: 0.9, ambient: 0.3, night: 0.02)
+        settings.brightness = DisplayBrightness(active: 0.9, activeAtNight: 0.2, ambient: 0.3, night: 0.02)
         settings.nightHours = NightHours(start: .init(hour: 22, minute: 15), end: .init(hour: 6, minute: 45))
         settings.lockTimeout = 300
         settings.theme = .dial
@@ -89,10 +89,18 @@ struct PanelSettingsStoreTests {
         #expect(settings.lockTimeout == 300)
         #expect(settings.brightness.active == 0.5)
         // Glance had its own level before it shared Active's.
-        #expect(settings.brightness[.glance] == 0.5)
+        #expect(settings.brightness.level(for: .glance) == 0.5)
+        #expect(settings.brightness.activeAtNight == DisplayBrightness.defaults.activeAtNight)
         #expect(settings.brightness.night == DisplayBrightness.defaults.night)
         #expect(settings.theme == PanelSettings.defaults.theme)
         #expect(settings.nightHours == .default)
+    }
+
+    /// A panel already set dimmer than the new level's default stays as dim.
+    @Test func theNightLevelInUseNeverStartsBrighterThanTheDayOne() {
+        let scratch = ScratchDefaults()
+        scratch.defaults.set(Data(#"{"brightness": {"active": 0.1}}"#.utf8), forKey: PanelSettingsStore.key)
+        #expect(PanelSettingsStore(defaults: scratch.defaults).load().brightness.activeAtNight == 0.1)
     }
 
     @Test func correctsOutOfRangeValuesWhenLoading() {

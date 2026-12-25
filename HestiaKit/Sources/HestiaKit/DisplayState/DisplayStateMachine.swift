@@ -10,8 +10,9 @@ public struct DisplayStateMachine: Sendable {
 
     private let calendar: Calendar
     private var personPresent = false
-    /// Whether Night was due at the previous input, overrides included.
-    private var wasNight: Bool
+    /// Whether it was night (night hours, HA's overrides included) at the latest
+    /// input. The panel may be in use all the same.
+    public private(set) var isNight: Bool
     /// Night started by HA (`startNight`) until `overridesEnd`.
     private var forcedNight = false
     /// Night hours ended early by HA (`endNight`) until `overridesEnd`.
@@ -25,8 +26,8 @@ public struct DisplayStateMachine: Sendable {
     public init(settings: DisplaySettings, calendar: Calendar, now: Date) {
         self.settings = settings
         self.calendar = calendar
-        wasNight = settings.nightHours.contains(now, calendar: calendar)
-        state = wasNight ? .night : .ambient
+        isNight = settings.nightHours.contains(now, calendar: calendar)
+        state = isNight ? .night : .ambient
         countdownStart = now
     }
 
@@ -41,13 +42,13 @@ public struct DisplayStateMachine: Sendable {
             countdownStart = now
             personPresent = false
         case .sleep:
-            state = wasNight ? .night : .ambient
+            state = isNight ? .night : .ambient
             advance(to: now)
         case .startNight:
             forcedNight = true
             dayOverride = false
             overridesEnd = settings.nightHours.nextEnd(after: now, calendar: calendar)
-            wasNight = true
+            isNight = true
             state = .night
         case .endNight:
             forcedNight = false
@@ -77,7 +78,7 @@ public struct DisplayStateMachine: Sendable {
         overridesEnd = forcedNight || dayOverride
             ? settings.nightHours.nextEnd(after: now, calendar: calendar) : nil
         let isNight = (isNightHours && !dayOverride) || forcedNight
-        wasNight = isNight
+        self.isNight = isNight
         if isNight, state != .active {
             state = .night
         }
@@ -97,10 +98,10 @@ public struct DisplayStateMachine: Sendable {
         }
         let isNight = (isNightHours && !dayOverride) || forcedNight
         // Only the start of Night forces it, so a touch can still wake it.
-        if isNight, !wasNight {
+        if isNight, !self.isNight {
             state = .night
         }
-        wasNight = isNight
+        self.isNight = isNight
 
         let presence = settings.presence
         // A person seen counts only while presence is on.

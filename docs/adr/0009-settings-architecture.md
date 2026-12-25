@@ -144,7 +144,7 @@ Development switches (#136) go at the end of General.
 | Setting | Now |
 |---|---|
 | Language, Change PIN | kept: General |
-| Brightness, four levels | three: Glance and Active are the same page, so **In use** is one |
+| Brightness, four levels | four: Glance and Active are the same page, so **In use** is one, with a dim level of its own at night (#140) |
 | Night hours, screensaver time, camera, camera at night | kept: Screen |
 | Theme with descriptions | kept as one row in Screen while Paper and Dial exist |
 | Family members, their order | kept; order with **Reorder**, or by holding and dragging |
