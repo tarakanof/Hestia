@@ -226,9 +226,10 @@ public struct WeatherReport: Codable, Equatable, Sendable {
     public var attribution: WeatherAttribution?
     /// Nil when the days say it, or nobody does.
     public var sun: WeatherSun?
-    /// Where the weather is, for the Moon's place in the sky; nil when nobody
-    /// knows. Personal: never logged.
-    public var location: WeatherLocation?
+    /// Roughly where the weather is, for the Moon's place in the sky; nil when
+    /// nobody knows. The report is kept in a file, so it has whole degrees only,
+    /// never the home's own place. Still never logged.
+    public private(set) var location: WeatherLocation?
 
     public init(
         now: WeatherNow, hours: [HourForecast], days: [DayForecast],
@@ -242,7 +243,7 @@ public struct WeatherReport: Codable, Equatable, Sendable {
         self.fetchedAt = fetchedAt
         self.attribution = attribution
         self.sun = sun
-        self.location = location
+        self.location = location?.rough
     }
 
     /// Up to `count` hours, from the one underway at `now`.
@@ -280,6 +281,11 @@ public struct WeatherLocation: Codable, Equatable, Hashable, Sendable {
         else { return nil }
         self.latitude = latitude
         self.longitude = longitude
+    }
+
+    /// To the whole degree, some 100 km: the Moon rises within minutes of its time.
+    var rough: WeatherLocation? {
+        WeatherLocation(latitude: latitude.rounded(), longitude: longitude.rounded())
     }
 
     public init(from decoder: Decoder) throws {

@@ -71,7 +71,10 @@ struct WeatherReportTests {
         var weather = report(hours: hours([.cloudy]))
         weather.now.cloudCover = 0.4
         weather.now.wind = WeatherWind(speed: 5, gust: 9, direction: 240)
-        weather.location = WeatherLocation(latitude: 51.48, longitude: 0)
+        weather = WeatherReport(
+            now: weather.now, hours: weather.hours, days: weather.days, provider: weather.provider,
+            fetchedAt: weather.fetchedAt, location: WeatherLocation(latitude: 51.48, longitude: 0)
+        )
         weather.hours[0].cloudCover = 0.9
         weather.hours[0].wind = WeatherWind(speed: 6, gust: nil)
         weather.hours[0].feelsLike = 3

@@ -283,7 +283,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   alone doesn't say it is up: now the report carries its place and `MoonPosition`
   works out the height and the bearing (rise and set times checked against JPL
   Horizons). Without a place (a report kept by an older Hestia, or a source that
-  gives none) there is no Moon in the sky. The place is personal: never logged.
+  gives none) there is no Moon in the sky. The report
+  keeps the place in whole degrees only, never the home's own, and never logs it.
   Each night hour of the forecast, above the time scale's lanes and in the
   compact strip, has the phase of its own date behind its clouds or rain; day hours have none, and nor does an
   unknown sky, which draws nothing. An hour whose source

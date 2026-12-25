@@ -370,6 +370,7 @@ struct HAWeatherOptionalFieldTests {
         #expect(weather.location == nil)
     }
 
+    /// Roughly: the report is kept in a file.
     @Test func knowsTheHomesPlaceForTheMoon() async throws {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.home", """
@@ -377,7 +378,7 @@ struct HAWeatherOptionalFieldTests {
             """)
         transport.answer("/api/config", #"{"latitude":51.48,"longitude":0}"#)
         let weather = try await source(transport, entity: "weather.home").report()
-        #expect(weather.location == WeatherLocation(latitude: 51.48, longitude: 0))
+        #expect(weather.location == WeatherLocation(latitude: 51, longitude: 0))
     }
 
     @Test(arguments: ["-10", "400", #""SW""#, "null", "true"])

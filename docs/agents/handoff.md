@@ -20,7 +20,7 @@
   the header's width from `pictures(_:width:)`: a `GeometryReader` inside that
   stack is as wide as the clouds' strips. `WindsockView` takes its colours.
 - Home Assistant is asked for `/api/config` with each weather refresh, for its
-  home's place; the kept report now holds the place, in the app's cache.
+  home's place; the kept report holds it in whole degrees only.
 - Tests run: `swift test`, the app suites named in the PR, RU and EN pictures.
 - Risks: not timed on the wall iPad.
 - Next action: on the wall iPad compare `stall`, `frames late` and memory on

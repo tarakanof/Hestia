@@ -47,20 +47,30 @@ struct HomeWeather: View {
             .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
                 WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
-                HStack(spacing: 10) {
-                    ConditionLabel(
-                        condition: report.now.condition, daylight: report.now.isDaylight, size: 11, symbol: nightSymbol
-                    )
-                    Text(highLowText(
-                        today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
-                    ))
-                    .font(Frame.text(13, weight: .regular))
+                // Between many people and the Moon it takes two lines, never "…".
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { condition(); figures() }
+                    HStack(spacing: 8) { condition(0.85); figures(0.85) }
+                    VStack(alignment: .leading, spacing: 1) { condition(); figures() }
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 WeatherAgeMark(age: age, size: 11, tint: ink.text)
             }
         }
+    }
+
+    private func condition(_ scale: CGFloat = 1) -> some View {
+        ConditionLabel(
+            condition: report.now.condition, daylight: report.now.isDaylight, size: 11 * scale, symbol: nightSymbol
+        )
+    }
+
+    private func figures(_ scale: CGFloat = 1) -> some View {
+        Text(highLowText(
+            today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike
+        ))
+        .font(Frame.text(13 * scale, weight: .regular))
     }
 }
 

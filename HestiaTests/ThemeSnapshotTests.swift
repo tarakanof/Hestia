@@ -87,7 +87,7 @@ struct ThemeSnapshotTests {
 
     /// Belgrade in Frame's header (#115), in every light and weather.
     nonisolated static let headerStates = [
-        "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "west", "crescent", "fog", "partial", "stale", "night-rain", "night-snow",
+        "dawn", "day", "dusk", "night", "overcast", "rain", "snow", "wind", "west", "crescent", "fog", "partial", "stale", "night-rain", "night-snow", "night-many",
     ]
     nonisolated static let headerNames = headerStates.flatMap { ["frame-header-\($0)", "frame-header-\($0)-wide"] }
         + ["rail-frame-header-night"]
@@ -116,7 +116,7 @@ struct ThemeSnapshotTests {
         switch state {
         case "dawn", "dusk": turn(.partlyCloudy, 0.35)
         case "day": turn(.clear, 0.1, 21)
-        case "night": turn(.partlyCloudy, 0.25, 17)
+        case "night", "night-many": turn(.partlyCloudy, 0.25, 17)
         case "overcast": turn(.cloudy, 1)
         case "rain", "night-rain": turn(.rain, 0.95)
         case "snow", "night-snow": turn(.snow, 0.95, -3)
@@ -140,7 +140,7 @@ struct ThemeSnapshotTests {
             age = .hours(3)
         default: break
         }
-        return home(at: time, members: MemberSample.tiles(4), report: report, weatherAge: age)
+        return home(at: time, members: MemberSample.tiles(state == "night-many" ? 8 : 4), report: report, weatherAge: age)
     }
 
     /// An Active screen as `RootView` lays it out.
