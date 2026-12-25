@@ -62,7 +62,12 @@ struct DialHomeSky: View {
 
     /// The light of the hour and of what falls, from over the words: warm by
     /// day, blue at night and in rain. Stretched to the header's width.
-    nonisolated static func glow(_ light: HeaderScene.Light, level: Int, fall: HeaderScene.Fall?, in context: CGContext) {
+    /// `squeeze`: round on the page, though the picture is stretched to it.
+    nonisolated static func glow(
+        _ light: HeaderScene.Light, level: Int, fall: HeaderScene.Fall?,
+        center: CGPoint = CGPoint(x: 620, y: 40 * HeaderArt.designHeight / height), radius: CGFloat = 600,
+        squeeze: CGFloat = HeaderArt.designHeight / height, in context: CGContext
+    ) {
         let cover = Double(level) / 4
         let (hex, strength): (UInt32, Double) = switch light {
         case .dawn: (0xFF8F6B, 0.22)
@@ -76,10 +81,9 @@ struct DialHomeSky: View {
             guard let gradient = CGGradient(colorsSpace: nil, colors: [color.cg(alpha), color.cg(0)] as CFArray, locations: nil)
             else { return }
             context.saveGState()
-            // Round on the page, though the picture is stretched to the header.
-            context.translateBy(x: 620, y: 40 * HeaderArt.designHeight / height)
-            context.scaleBy(x: 1, y: HeaderArt.designHeight / height)
-            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 600, options: [])
+            context.translateBy(x: center.x, y: center.y)
+            context.scaleBy(x: 1, y: squeeze)
+            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius, options: [])
             context.restoreGState()
         }
         spot(hex, strength)

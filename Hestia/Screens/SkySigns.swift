@@ -79,7 +79,7 @@ private struct SkySigns: ViewModifier {
             .frame(width: area.width, height: area.height)
             .offset(x: area.minX, y: area.minY)
         if open == sign {
-            words(lines)
+            SkySignWords(lines: lines, look: look)
                 // Beside the sign, inside the sky: the Moon is on the right, or
                 // by the clock on the left (Paper's Home).
                 .alignmentGuide(.leading) { size in
@@ -94,8 +94,14 @@ private struct SkySigns: ViewModifier {
                 .zIndex(1)
         }
     }
+}
 
-    private func words(_ lines: [String]) -> some View {
+/// What a tap on a sign says, on a card of its own.
+struct SkySignWords: View {
+    let lines: [String]
+    let look: WeatherLook
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(verbatim: line).font(look.text(index == 0 ? 17 : 16, weight: index == 0 ? .semibold : .medium))

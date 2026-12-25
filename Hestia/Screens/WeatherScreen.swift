@@ -50,6 +50,7 @@ struct WeatherScreenContent: View {
     var style = WeatherScreenStyle.dayLine
     var opensAt = DayLine.Opening()
     var columnsOpenAt = WeatherColumns.Opening()
+    var skyOpensAt = LivingSky.Opening()
     /// Those not over, the worst first (#155).
     var warnings: [WeatherWarning] = []
     @State var showsWarnings = false
@@ -62,6 +63,7 @@ struct WeatherScreenContent: View {
                 let timeline = WeatherTimeline(report, now: now, calendar: calendar)
                 switch style {
                 case .dayLine: DayLine(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: opensAt)
+                case .livingSky: LivingSky(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: skyOpensAt)
                 case .columns: WeatherColumns(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: columnsOpenAt)
                 }
             } else {

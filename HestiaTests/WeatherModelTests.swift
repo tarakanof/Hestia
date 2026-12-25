@@ -199,7 +199,7 @@ struct WeatherModelTests {
 
     /// A screen or a source of a later build costs only itself.
     @Test func anUnknownValueFallsBackAloneToItsDefault() throws {
-        try Self.stored(#"{"choice":"apple","entity":"weather.home","screen":"livingSky"}"#) {
+        try Self.stored(#"{"choice":"apple","entity":"weather.home","screen":"somethingNew"}"#) {
             #expect($0.load() == WeatherSettings(choice: .apple, entity: "weather.home", screen: .dayLine))
         }
         try Self.stored(#"{"choice":"smoke","entity":5,"city":{"name":"Nowhere"},"screen":"columns"}"#) {
@@ -215,6 +215,8 @@ struct WeatherModelTests {
         model.show(as: .columns)
         #expect(model.settings.screen == .columns)
         #expect(harness.model().settings.screen == .columns)
+        model.show(as: .livingSky)
+        #expect(harness.model().settings.screen == .livingSky)
         #expect(harness.apple.calls == calls && model.report == report && !model.isLoading)
     }
 

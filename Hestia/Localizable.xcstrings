@@ -344,6 +344,16 @@
         }
       }
     },
+    "24 hours" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 часа"
+          }
+        }
+      }
+    },
     "3 days" : {
       "localizations" : {
         "ru" : {
@@ -2485,6 +2495,16 @@
         }
       }
     },
+    "Living sky" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Живое небо"
+          }
+        }
+      }
+    },
     "Location" : {
       "localizations" : {
         "ru" : {
@@ -4203,6 +4223,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неподвижные"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стоп"
           }
         }
       }

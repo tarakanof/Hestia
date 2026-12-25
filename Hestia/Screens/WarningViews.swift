@@ -65,7 +65,7 @@ struct WarningSign: View {
 /// One line a tap opens the sheet from: the worst warning, its hours, and how
 /// many more there are.
 struct WarningStrip: View {
-    static let height: CGFloat = 54
+    nonisolated static let height: CGFloat = 54
 
     @Environment(\.weatherLook) private var look
     let warning: WeatherWarning

@@ -25,7 +25,8 @@ fail, a seven-hour forecast).
 | Friday to Monday, next school day, school week | `HouseholdTests`, `SchoolHomeTests`, `HomeScaleTests` |
 | Lanes and household lane | `HomeLaneTests`, `HomeScaleTests` |
 | Chore tick, rollback, recurrence | `HouseholdTests`, `HomeChoresTests`, `ToDoModelTests` |
-| Weather screen (Day line, Columns, the choice in Settings), the night hours' Moon | `WeatherTimelineTests`, `WeatherPeriodTests`, `DayLineTests`, `WeatherColumnsTests`, `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
+| Weather screen (Day line, Living sky, Columns, the choice in Settings), the night hours' Moon | `WeatherTimelineTests`, `WeatherPeriodTests`, `DayLineTests`, `WeatherColumnsTests`, `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
+| Living sky: handle and ring, the day's play, gust, readable words, pictures kept and let go | `LivingSkyTests` (HestiaKit and app), `ThemeSnapshotTests`, `WarningViewsTests` |
 | The Moon in the sky, the wind's way, the windsock and what a tap says | `MoonPositionTests`, `HeaderSceneTests`, `WindsockTests`, `SkySignTests`, `HeaderSceneryTests` |
 | Official warnings: reading, updates and cancellations, no answer, expiry; strip, sheet, signs, Settings | `MeteoAlarmTests`, `WeatherWarningTests`, `WarningsModelTests`, `MeteoAlarmFetchTests`, `WarningViewsTests`, `SettingsSnapshotTests` |
 | Lightning and its flash, hail, sleet, fog's banks | `HeaderSceneTests`, `WeatherStrikesTests`, `HeaderSceneryTests`, `DayLineTests` |

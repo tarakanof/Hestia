@@ -120,6 +120,28 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Columns (#148): choosing it logs `weather screen columns`; a day tapped logs
   `weather day 0` to `5`, a part `weather part open` or `closed`. A day opened
   for the second time should draw no pictures. The same `grep` shows them.
+- Living sky (#154): choosing it logs `weather screen livingSky`. Its sky logs
+  `weather sky …`; the pictures log `header drew … pictures in … s, … MB
+  kept`. In each theme, Frame above all:
+
+  1. On the Mac, run `scripts/device.sh logs --out .device/logs/living-sky.log`
+     and leave it running.
+  2. In a second terminal, run `scripts/device.sh run`.
+  3. On the iPad, tap the Hestia icon.
+  4. Open Settings › Weather and set Weather screen to Living sky, Effects to All.
+  5. Go back to Home and tap the temperature.
+  6. Drag the sun slowly to the right end and back, twice.
+  7. Tap 24 hours and wait until the button says 24 hours again (ten seconds).
+  8. Tap 24 hours again and touch the sky after three seconds: it stops.
+  9. Draw a finger across the empty sky, left and right.
+  10. Leave the screen alone for ten minutes, then tap ×.
+  11. On the Mac, stop the first command with Control-C and run
+      `grep -E "weather|stall|frames late|drew|memory|thermal" .device/logs/living-sky.log`.
+
+  Expected: a Frame look drawn in about 0.3 s or less (blown-up header pictures
+  took 1.4 s, 2.5 s at most), no `drew` on the second drag or play, no `stall …
+  on weather`, up to some 85 MB kept in Frame at worst (45 MB on an ordinary
+  day), and memory back down after ×.
 - Warnings (#155): choosing them logs `warnings all, an area` (never which), and
   every 20 minutes a reading logs its counts. `dropped` are entries that made no
   sense, `missed` files that couldn't be had; after `warnings failed` the next

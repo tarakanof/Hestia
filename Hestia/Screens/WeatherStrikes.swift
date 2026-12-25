@@ -71,7 +71,7 @@ enum Lightning {
 final class StrikeView: UIView {
     let flash = CALayer()
     let bolts = [CALayer(), CALayer()]
-    private var left: CGFloat = 0
+    private var place = CGPoint.zero
     private var tiles: [HeaderArt.Tile] = []
 
     var show = Lightning.Show.hidden {
@@ -96,13 +96,13 @@ final class StrikeView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    func show(_ tiles: [HeaderArt.Tile], left: CGFloat, color: CGColor) {
+    func show(_ tiles: [HeaderArt.Tile], at place: CGPoint, color: CGColor) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         flash.backgroundColor = color
         for (bolt, tile) in zip(bolts, tiles) { bolt.contents = tile.image }
         CATransaction.commit()
-        (self.tiles, self.left) = (tiles, left)
+        (self.tiles, self.place) = (tiles, place)
         setNeedsLayout()
     }
 
@@ -111,7 +111,7 @@ final class StrikeView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         flash.frame = CGRect(x: 0, y: -Self.above, width: bounds.width, height: bounds.height + Self.above)
-        for (bolt, tile) in zip(bolts, tiles) { bolt.frame = CGRect(origin: CGPoint(x: left, y: 0), size: tile.size) }
+        for (bolt, tile) in zip(bolts, tiles) { bolt.frame = CGRect(origin: place, size: tile.size) }
         CATransaction.commit()
     }
 
@@ -151,14 +151,14 @@ final class StrikeView: UIView {
 
 struct Strikes: UIViewRepresentable {
     let tiles: [HeaderArt.Tile]
-    let left: CGFloat
+    let place: CGPoint
     let color: CGColor
     let show: Lightning.Show
 
     func makeUIView(context: Context) -> StrikeView { StrikeView() }
 
     func updateUIView(_ view: StrikeView, context: Context) {
-        view.show(tiles, left: left, color: color)
+        view.show(tiles, at: place, color: color)
         view.show = show
     }
 }
@@ -221,8 +221,8 @@ struct Hailstone: Equatable {
 
     /// The stones of a sky so large; the same every time. `ground` is the
     /// line they bounce off, nil where there is none.
-    static func stones(width: CGFloat, height: CGFloat, ground: CGFloat?, isWindy: Bool, left: Bool) -> [Hailstone] {
-        let unit = height / HeaderArt.designHeight
+    static func stones(width: CGFloat, height: CGFloat, unit: CGFloat? = nil, ground: CGFloat?, isWindy: Bool, left: Bool) -> [Hailstone] {
+        let unit = unit ?? height / HeaderArt.designHeight
         let count = count(width: width, unit: unit)
         let lean: CGFloat = (left ? -1 : 1) * (isWindy ? 44 : 14) * unit
         return (0..<count).map { index in
@@ -260,6 +260,9 @@ final class HailView: UIView {
     private var tile: HeaderArt.Tile?
     private var ground: CGFloat?
     private var words: CGFloat = 0
+    private var fixedUnit: CGFloat?
+    /// Points for a design point: by the height, unless told.
+    private var unit: CGFloat { fixedUnit ?? bounds.height / HeaderArt.designHeight }
     private var isWindy = false
     private var left = false
     private var laid: CGSize = .zero
@@ -284,11 +287,12 @@ final class HailView: UIView {
     required init?(coder: NSCoder) { fatalError("not from a nib") }
 
     /// `ground` and `words` in the header's design points.
-    func show(_ tile: HeaderArt.Tile, ground: CGFloat?, words: CGFloat, isWindy: Bool, left: Bool) {
-        guard self.tile?.image !== tile.image || self.ground != ground || self.words != words
+    func show(_ tile: HeaderArt.Tile, unit: CGFloat? = nil, ground: CGFloat?, words: CGFloat, isWindy: Bool, left: Bool) {
+        guard self.tile?.image !== tile.image || self.ground != ground || self.words != words || fixedUnit != unit
             || self.isWindy != isWindy || self.left != left
         else { return }
         (self.tile, self.ground, self.words, self.isWindy, self.left) = (tile, ground, words, isWindy, left)
+        fixedUnit = unit
         laid = .zero
         setNeedsLayout()
     }
@@ -297,9 +301,9 @@ final class HailView: UIView {
         super.layoutSubviews()
         guard let tile, bounds.width > 0, bounds.size != laid else { return }
         laid = bounds.size
-        let unit = bounds.height / HeaderArt.designHeight
+        let unit = unit
         stones = Hailstone.stones(
-            width: bounds.width, height: bounds.height, ground: ground.map { $0 * unit }, isWindy: isWindy, left: left
+            width: bounds.width, height: bounds.height, unit: unit, ground: ground.map { $0 * unit }, isWindy: isWindy, left: left
         )
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -326,7 +330,7 @@ final class HailView: UIView {
             belt.holdStill()
             return
         }
-        let words = words * bounds.height / HeaderArt.designHeight
+        let words = words * unit
         for (layer, stone) in zip(belt.sublayers ?? [], stones) where layer.animation(forKey: Self.key) == nil {
             layer.add(Self.fall(stone, words: words), forKey: Self.key)
         }
@@ -361,6 +365,7 @@ final class HailView: UIView {
 
 struct Hail: UIViewRepresentable {
     let tile: HeaderArt.Tile
+    var unit: CGFloat?
     let ground: CGFloat?
     let words: CGFloat
     let isWindy: Bool
@@ -370,7 +375,7 @@ struct Hail: UIViewRepresentable {
     func makeUIView(context: Context) -> HailView { HailView() }
 
     func updateUIView(_ view: HailView, context: Context) {
-        view.show(tile, ground: ground, words: words, isWindy: isWindy, left: left)
+        view.show(tile, unit: unit, ground: ground, words: words, isWindy: isWindy, left: left)
         view.moves = moves
     }
 }

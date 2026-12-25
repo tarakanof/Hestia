@@ -157,7 +157,7 @@ Development switches (#136) go at the end of General.
 | School timetable | kept, under Family; the two-week preview is two lines (Home shows the school week) |
 | Countdowns | kept: Calendar |
 | Weather source, entity, city | kept: Weather |
-| **Weather screen**: Day line (default) or Columns | new (#148): first in Weather, a menu; #154 adds Living sky |
+| **Weather screen**: Day line (default), Living sky or Columns | new (#148, #154): first in Weather, a menu |
 | **Warnings**: All levels (default), Orange and red, or Off; **Area** of Serbia, none at first | new (#155): in Weather, after the source. Hestia doesn't guess the area: no home place is needed for the weather, and a wrong one would hide a warning |
 | **Effects**: All (default), Calm or Still | new (#151): second in Weather, a menu. How much should move all day is a matter of taste, and nothing tells Hestia |
 | Home Assistant sign-in, buttons, dashboard | kept; the buttons are listed and ordered on the area's page |

@@ -1,0 +1,307 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+/// Living sky under a finger (#154): what it chooses, what the day's play does,
+/// and that neither draws a picture twice. The wall iPad is ten years old.
+@MainActor
+@Suite(.serialized)
+struct LivingSkyTests {
+    private static let size = CGSize(width: 1024, height: 768)
+
+    /// Every look at a windy hour: the most pictures a scene has.
+    private static func scenes(wind: Double = 12) -> [HeaderScene] {
+        HeaderSceneryTests.looks.map { HeaderSceneryTests.scene($0.0, $0.1, wind: wind) }
+    }
+
+    private static func stage(_ theme: Theme) -> LivingStage {
+        LivingLayout(size: size, theme: theme).stage(insets: EdgeInsets())
+    }
+
+    private static func seconds(_ work: () -> Void) -> Double {
+        let start = CACurrentMediaTime()
+        work()
+        return CACurrentMediaTime() - start
+    }
+
+    /// The header's pictures blown up to the screen took Frame 0.6 s a look in
+    /// the simulator and 1.4 s on the wall iPad; the screen's own, a seventh.
+    @Test(arguments: [HeaderScene.Light.day, .night])
+    func aFullScreenOfFramesSkyIsQuickToDraw(light: HeaderScene.Light) {
+        let (scene, stage) = (HeaderSceneryTests.scene(light, .rain, wind: 12), Self.stage(.frame))
+        let before = Self.seconds { for part in scene.parts { _ = HeaderArt.draw(part, height: 768, scale: 2) } }
+        let after = Self.seconds { for part in scene.livingParts(.frame) { _ = HeaderArt.draw(stage.picture(part, scale: 2)) } }
+        #expect(after < before / 2.5, "\(before) s, \(after) s")
+    }
+
+    /// What the store keeps can't fill the wall iPad's 2 GB, whatever the day:
+    /// the looks that share the least, as many as it keeps.
+    @Test(arguments: Theme.allCases)
+    func theKeptPicturesStaySmall(theme: Theme) {
+        let stage = Self.stage(theme)
+        var bytes: [HeaderArt.Part: Int] = [:]
+        var looks = Self.scenes().map { Set((theme == .dial ? DialHomeSky.shown($0) : $0).livingParts(theme)) }
+        for part in looks.reduce(into: Set<HeaderArt.Part>(), { $0.formUnion($1) }) {
+            let tile = HeaderArt.draw(stage.picture(part, scale: 2))
+            bytes[part] = tile.map { $0.image.bytesPerRow * $0.image.height } ?? 0
+        }
+        func size(_ parts: Set<HeaderArt.Part>) -> Int { parts.reduce(0) { $0 + bytes[$1]! } }
+        var kept: Set<HeaderArt.Part> = []
+        for _ in 0..<LivingSkyTouch.keeps where !looks.isEmpty {
+            let next = looks.indices.max { size(looks[$0].subtracting(kept)) < size(looks[$1].subtracting(kept)) }!
+            kept.formUnion(looks.remove(at: next))
+        }
+        #expect(size(kept) < 90 * 1_048_576, "\(theme.rawValue): \(size(kept) / 1_048_576) MB")
+        print("MEASURE \(theme.rawValue) \(LivingSkyTouch.keeps) worst looks \(size(kept) / 1_048_576) MB")
+    }
+}
+
+// MARK: The finger and the play
+
+extension LivingSkyTests {
+    private static var now: Date { Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)! }
+
+    private static func timeline(hours: Int = 150) -> WeatherTimeline {
+        WeatherTimeline(SampleWeather.report(now: now, hours: hours), now: now, calendar: .current)
+    }
+
+    /// Moves the time as the screen does.
+    private static func move(_ touch: LivingSkyTouch, _ point: CGPoint, from start: CGPoint, _ timeline: WeatherTimeline, _ day: WeatherTimeline.Day, _ theme: Theme) {
+        let layout = LivingLayout(size: size, theme: theme)
+        let ring = DayRing(window: day.window, calendar: .current)
+        if theme == .dial {
+            touch.move(point, from: start, timeline: timeline, day: day, place: { layout.ringPlace(ring.turn($0)) }, date: { ring.date(turn: layout.turn(at: $0), from: $1) })
+        } else {
+            touch.move(point, from: start, timeline: timeline, day: day, place: { layout.place($0, in: day, timeline: timeline) }, date: { point, _ in layout.date(at: point.x, in: day) })
+        }
+    }
+
+    private static func place(_ date: Date, _ timeline: WeatherTimeline, _ day: WeatherTimeline.Day, _ theme: Theme) -> CGPoint {
+        let layout = LivingLayout(size: size, theme: theme)
+        return theme == .dial ? layout.ringPlace(DayRing(window: day.window, calendar: .current).turn(date)) : layout.place(date, in: day, timeline: timeline)
+    }
+
+    /// The handle keeps under the finger that took it, and the reading changes
+    /// in steps of ten minutes.
+    @Test(arguments: Theme.allCases)
+    func theHandleIsDraggedAndTheReadingFollowsInSteps(theme: Theme) {
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
+        let day = timeline.days[0]
+        var steps = 0
+        let watch = touch.chosen.objectWillChange.sink { steps += 1 }
+        defer { watch.cancel() }
+        let from = Self.place(timeline.now, timeline, day, theme)
+        let start = CGPoint(x: from.x + 12, y: from.y)
+        // Taking hold beside its middle moves nothing.
+        Self.move(touch, start, from: start, timeline, day, theme)
+        #expect(touch.chosen.value == nil && touch.finger.value == nil)
+        let slip = 12.0
+        for minute in stride(from: 10, through: 180, by: 2) {
+            let place = Self.place(timeline.now.addingTimeInterval(Double(minute) * 60), timeline, day, theme)
+            Self.move(touch, CGPoint(x: place.x + slip, y: place.y), from: start, timeline, day, theme)
+        }
+        let chosen = touch.chosen.value?.timeIntervalSince(timeline.now) ?? 0
+        #expect(abs(chosen - 3 * 3600) < 2400, "\(chosen / 60) min")
+        #expect(steps <= 24)
+    }
+
+    /// The end of the ring is not its start: a finger can't jump over it.
+    @Test func theRingStopsAtTheEndOfTheDay() {
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch(chosen: Self.now.addingTimeInterval(23 * 3600)))
+        let day = timeline.days[0]
+        let start = Self.place(Self.now.addingTimeInterval(23 * 3600), timeline, day, .dial)
+        for minutes in stride(from: 0, through: 180, by: 10) {
+            Self.move(touch, Self.place(Self.now.addingTimeInterval(23 * 3600 + Double(minutes) * 60), timeline, day, .dial), from: start, timeline, day, .dial)
+        }
+        #expect(touch.chosen.value == timeline.instant(near: day.window.end, in: day))
+    }
+
+    @Test func aTapOnTheMoonTellsAboutItAndOnTheSunDoesNot() {
+        for (hour, isMoon) in [(14, false), (21, true)] {
+            let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: hour, minute: 40))!
+            var report = SampleWeather.report(now: now, hours: 150)
+            report.now.isDaylight = !isMoon
+            let timeline = WeatherTimeline(report, now: now, calendar: .current)
+            let (day, touch) = (timeline.days[0], LivingSkyTouch())
+            let handle = Self.place(now, timeline, day, .frame)
+            Self.move(touch, handle, from: handle, timeline, day, .frame)
+            touch.end(timeline: timeline, day: day)
+            #expect(touch.tellsMoon == isMoon && touch.chosen.value == nil)
+        }
+    }
+
+    @Test func theDaysPlayEndsAtItsEnd() async {
+        let (timeline, touch) = (Self.timeline(hours: 3), LivingSkyTouch())
+        let day = timeline.days[0]
+        touch.play()
+        await touch.run(timeline, day: day)
+        #expect(!touch.isPlaying && touch.finger.value == nil)
+        #expect(touch.chosen.value == timeline.instant(near: day.window.end, in: day))
+    }
+
+    @Test func aTouchOrAnotherDayStopsThePlay() async throws {
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
+        let day = timeline.days[0]
+        touch.play()
+        let run = Task { await touch.run(timeline, day: day) }
+        try await Task.sleep(nanoseconds: 700_000_000)
+        #expect(touch.isPlaying && touch.chosen.value != nil)
+        let point = Self.place(Self.now.addingTimeInterval(12 * 3600), timeline, day, .frame)
+        Self.move(touch, point, from: point, timeline, day, .frame)
+        #expect(!touch.isPlaying)
+        await run.value
+        let stopped = touch.chosen.value
+        #expect(stopped.map { abs($0.timeIntervalSince(Self.now) - 12 * 3600) < 900 } == true)
+        touch.play()
+        touch.choose(timeline.days[1])
+        #expect(!touch.isPlaying && touch.open(in: timeline).index == 1)
+    }
+
+    /// Closing the screen ends the play and lets its pictures go.
+    @Test func closingStopsThePlayAndFreesThePictures() async throws {
+        weak var store: HeaderArtStore?
+        weak var held: LivingSkyTouch?
+        do {
+            let touch = LivingSkyTouch()
+            (store, held) = (touch.store, touch)
+            let show = try Self.show(.frame, Self.timeline(), touch)
+            try await Task.sleep(nanoseconds: 800_000_000)
+            #expect(touch.store.count > 0)
+            touch.play()
+            try await Task.sleep(nanoseconds: 300_000_000)
+            #expect(touch.isPlaying)
+            show.window.rootViewController = UIViewController()
+            try await Task.sleep(nanoseconds: 300_000_000)
+            #expect(!touch.isPlaying)
+            show.window.isHidden = true
+        }
+        for _ in 0..<20 where store != nil { try await Task.sleep(nanoseconds: 200_000_000) }
+        #expect(store == nil && held == nil)
+    }
+
+    private static func show(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) throws -> (window: UIWindow, view: UIView) {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        let host = UIHostingController(
+            rootView: LivingSky(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
+                .environment(\.weatherLook, WeatherLook(theme))
+                .frame(width: size.width, height: size.height).ignoresSafeArea()
+        )
+        window.rootViewController = host
+        window.isHidden = false
+        return (window, host.view)
+    }
+
+    /// The path, the hours and the days stand still under a finger and in the
+    /// day's play, and a look seen before isn't drawn again.
+    @Test(arguments: Theme.allCases)
+    func neitherADragNorThePlayDrawsASeenPicture(theme: Theme) async throws {
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
+        let day = timeline.days[0]
+        let show = try Self.show(theme, timeline, touch)
+        defer { show.window.isHidden = true }
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        // Rest on every look of the day.
+        var rested: [[HeaderArt.Part]] = []
+        for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {
+            let scene = timeline.scene(at: instant, in: day)
+            let parts = (theme == .dial ? DialHomeSky.shown(scene) : scene).livingParts(theme)
+            guard !rested.contains(parts) else { continue }
+            rested.append(parts)
+            touch.chosen.set(instant)
+            try await Task.sleep(nanoseconds: 450_000_000)
+        }
+        // As the screen shows it, layers and all.
+        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+            touch.blow(left: false, y: 260, with: timeline.scene(at: timeline.now, in: day))
+            try await Task.sleep(nanoseconds: 500_000_000)
+            let image = UIGraphicsImageRenderer(size: Self.size).image { _ in show.window.drawHierarchy(in: show.window.bounds, afterScreenUpdates: false) }
+            try image.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(theme.rawValue)-sky-live.png"))
+        }
+        var graphs = 0
+        for draws in [LivingHours.draws, LivingRing.draws, LivingDays.draws] { draws.seen = { _ in graphs += 1 } }
+        defer { for draws in [LivingHours.draws, LivingRing.draws, LivingDays.draws] { draws.seen = nil } }
+        let seen = touch.store.drawn
+        #expect(rested.count <= LivingSkyTouch.keeps)
+        #expect(seen > 0)
+        for minutes in (stride(from: 0.0, to: 1430, by: 11).map { $0 }).reversed() {
+            let point = Self.place(day.window.start.addingTimeInterval(minutes * 60), timeline, day, theme)
+            Self.move(touch, point, from: point, timeline, day, theme)
+            show.view.setNeedsLayout()
+            show.view.layoutIfNeeded()
+            try await Task.sleep(nanoseconds: 6_000_000)
+        }
+        touch.end(timeline: timeline, day: day)
+        #expect(touch.store.drawn == seen)
+        touch.play()
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        #expect(touch.isPlaying)
+        touch.stop()
+        try await Task.sleep(nanoseconds: 400_000_000)
+        #expect(touch.store.drawn == seen)
+        #expect(graphs == 0)
+    }
+
+    // MARK: Data and words
+
+    /// Without hours there is nothing to drag or to play.
+    @Test(arguments: Theme.allCases)
+    func aDayWithoutHoursOffersNoHandleAndNoPlay(theme: Theme) throws {
+        func words(_ hours: Int) throws -> Set<String> {
+            var report = SampleWeather.report(now: Self.now, hours: 150)
+            report.hours = Array(report.hours.prefix(hours))
+            let timeline = WeatherTimeline(report, now: Self.now, calendar: .current)
+            let show = try Self.show(theme, timeline, LivingSkyTouch())
+            defer { show.window.isHidden = true }
+            show.view.layoutIfNeeded()
+            RunLoop.main.run(until: .now + 0.3)
+            return Set(AccessibilityTree.elements(in: show.view).compactMap(\.accessibilityLabel))
+        }
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let (without, with) = (try words(0), try words(150))
+        let new = with.subtracting(without)
+        #expect(new.contains(String(localized: "24 hours", bundle: .app, locale: .app)))
+        #expect(new.contains(String(localized: "Time of the forecast", bundle: .app, locale: .app)))
+    }
+
+    /// The words keep 4.5:1 over every sky, by the same measure as Home's.
+    @Test(arguments: Theme.allCases)
+    func theReadingStandsOutFromEverySky(theme: Theme) throws {
+        let layout = LivingLayout(size: Self.size, theme: theme)
+        let words = theme == .dial
+            ? CGRect(x: layout.center.x - 170, y: layout.center.y - 130, width: 340, height: 250)
+            : CGRect(x: 38, y: 26, width: 520, height: 296)
+        for (index, found) in Self.scenes().enumerated() {
+            let scene = theme == .dial ? DialHomeSky.shown(found) : found
+            let renderer = ImageRenderer(content: HeaderScenery(
+                scene: scene, height: Self.size.height, showsCity: theme != .dial, theme: theme, stage: layout.stage(insets: EdgeInsets())
+            ).environment(\.headerMotion, .snapshot).frame(width: Self.size.width, height: Self.size.height))
+            let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: words)
+            let ink = theme == .frame ? scene.ink.text : WeatherLook(theme).ink
+            let (light, condition) = HeaderSceneryTests.looks[index]
+            let worst = HeaderSceneryTests.worst(ink, over: shades)
+            #expect(worst >= 4.5, "\(theme.rawValue) \(light.rawValue) \(condition): \(worst)")
+        }
+    }
+
+    @Test func aFingersGustIsFeltOnceAndCrossesOnce() async throws {
+        let (touch, view) = (LivingSkyTouch(), SkyPushView(frame: CGRect(origin: .zero, size: Self.size)))
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.addSubview(view)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        touch.blow(left: true, y: 200, with: HeaderSceneryTests.scene(.day, .clear))
+        let tile = touch.tile(.gusts(onDark: false), unit: 1.7, pixels: 1)
+        #expect(tile != nil && touch.push?.count == 1)
+        view.show(touch.push, tile: tile)
+        view.show(touch.push, tile: tile)
+        #expect(view.crossing == 1)
+        try await Task.sleep(nanoseconds: UInt64((SkyPushView.duration + 0.6) * 1_000_000_000))
+        #expect(view.crossing == 0)
+    }
+}

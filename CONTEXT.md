@@ -204,8 +204,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
   closed with × or a rail item, and whenever Active ends. Settings › Weather ›
   **Weather screen** chooses its form (`WeatherScreenStyle`): **Day line** (the
-  default) or **Columns**; a value this build doesn't know gives Day line. Both
-  are in every theme (Paper and Dial open it from their temperature or next
+  default), **Living sky** or **Columns**; a value this build doesn't know gives
+  Day line. All are in every theme (Paper and Dial open it from their temperature or next
   days), each in its own look: a theme changed in Settings shows the next time
   it opens.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
@@ -243,6 +243,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   its hours. A day with fewer than six hours known shows its summary.
   A source without daily forecasts gets its bars from the hours, for the days
   whose hours are all known (`Day.outline`).
+- **Living sky** (#154, `LivingSky.swift` in HestiaKit and the app): the whole
+  screen is the header scene over the city, at the instant shown. The sun, or the
+  Moon while it is up at night, is the **handle** on its path over the day
+  (`SkyBody`); while neither is up it is a plain knob. Under the city are the
+  temperatures and the rain by the hour, on the right six days with bars on one
+  scale. Dial has no city: the handle goes round a ring of 24 hours by the clock
+  (`DayRing`, midnight on top) with arcs for daylight, rain, snow and warnings,
+  and the reading stands inside. **24 hours** plays the day once, in ten seconds;
+  a touch, the end of the day or closing the screen stops it. A finger across the
+  empty sky makes a gust, unless Effects are Still. A tap on the Moon tells about it. A day without
+  hours shows its summary, with no handle and nothing to play. Its pictures have
+  their own scales (`LivingStage`): soft clouds and fog have fewer pixels than
+  points, and rain and lines repeat downwards.
 - **Warning** (#155, ADR 0010, `WeatherWarning` in HestiaKit): an official
   warning of Serbia's weather service for the chosen **area**, read from
   MeteoAlarm. It has a **level** (yellow, orange or red), a **kind** (wind,
