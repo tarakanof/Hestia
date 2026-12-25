@@ -256,6 +256,7 @@ struct RootView: View {
                 haDashboard.tick(now: Date())
                 control.tick()
                 Task { await weather.tick() }
+                Task { await weather.warnings.tick() }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }

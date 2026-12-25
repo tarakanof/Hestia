@@ -17,7 +17,7 @@ struct WeatherSettingsPage: View {
     }
 
     var body: some View {
-        SettingsForm(steps: 3) { step in
+        SettingsForm(steps: 4) { step in
             Section {
                 Picker("Weather screen", selection: Binding { weather.settings.screen } set: { weather.show(as: $0) }) {
                     ForEach(WeatherScreenStyle.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -43,7 +43,8 @@ struct WeatherSettingsPage: View {
                     Text("Automatic uses Home Assistant's weather when Hestia is signed in, otherwise Apple Weather.")
                 }
             }
-            if step > 2, weather.settings.choice != .homeAssistant {
+            if step > 2 { WarningSettingsSection(weather: weather) }
+            if step > 3, weather.settings.choice != .homeAssistant {
                 Section {
                     city
                 } header: {
@@ -144,6 +145,51 @@ struct WeatherSettingsPage: View {
         case .hours(let n): String(localized: "updated \(n) h ago", bundle: .app, locale: .app)
         case .days(let n): String(localized: "updated \(n) d ago", bundle: .app, locale: .app)
         case nil: nil
+        }
+    }
+}
+
+/// Official warnings (#155): which, for where, and who said them when.
+private struct WarningSettingsSection: View {
+    @ObservedObject var weather: WeatherModel
+    @ObservedObject private var warnings: WarningsModel
+
+    init(weather: WeatherModel) {
+        self.weather = weather
+        warnings = weather.warnings
+    }
+
+    var body: some View {
+        let settings = weather.settings
+        Section {
+            Picker("Warnings", selection: Binding { settings.warnings } set: { new in
+                Task { await weather.warn(new, area: weather.settings.area) }
+            }) {
+                ForEach(WarningChoice.allCases, id: \.self) { Text(verbatim: WarningText.choice($0)).tag($0) }
+            }
+            if settings.warnings != .off {
+                Picker("Area", selection: Binding { settings.area } set: { new in
+                    Task { await weather.warn(weather.settings.warnings, area: new) }
+                }) {
+                    Text("Not chosen").tag(WarningArea?.none)
+                    ForEach(WarningArea.allCases, id: \.self) { Text(verbatim: WarningText.area($0)).tag(Optional($0)) }
+                }
+                if settings.area != nil {
+                    LabeledContent("Issued by", value: String(localized: "RHMZ Serbia, through MeteoAlarm", bundle: .app, locale: .app))
+                    if let readAt = warnings.readAt {
+                        LabeledContent("Last read", value: "\(readAt.formatted(.appDateTime.day().month(.wide))), \(hourText(readAt))")
+                    } else if warnings.isLoading {
+                        LabeledContent("Reading the warnings…") { ProgressView() }
+                    }
+                    if let problem = warnings.problem { SettingsProblem(problem.message) }
+                }
+            }
+        } footer: {
+            if settings.warnings != .off, settings.area == nil {
+                Text("Choose your area in Serbia: until then no warnings are read.")
+            } else {
+                Text("Official warnings of Serbia's weather service.")
+            }
         }
     }
 }

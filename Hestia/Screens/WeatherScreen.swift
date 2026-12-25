@@ -32,7 +32,7 @@ struct WeatherScreen: View {
             WeatherScreenContent(
                 now: now, report: weather.shown(at: now), age: weather.age(at: now),
                 isLoading: weather.isLoading, problems: weather.problemLines, calendar: calendar,
-                style: weather.settings.screen, close: close
+                style: weather.settings.screen, warnings: weather.warnings.warnings.upcoming(at: now), close: close
             )
         }
     }
@@ -50,6 +50,9 @@ struct WeatherScreenContent: View {
     var style = WeatherScreenStyle.dayLine
     var opensAt = DayLine.Opening()
     var columnsOpenAt = WeatherColumns.Opening()
+    /// Those not over, the worst first (#155).
+    var warnings: [WeatherWarning] = []
+    @State var showsWarnings = false
     let close: () -> Void
 
     var body: some View {
@@ -58,16 +61,29 @@ struct WeatherScreenContent: View {
             if let report {
                 let timeline = WeatherTimeline(report, now: now, calendar: calendar)
                 switch style {
-                case .dayLine: DayLine(timeline: timeline, age: age, calendar: calendar, opensAt: opensAt)
-                case .columns: WeatherColumns(timeline: timeline, age: age, calendar: calendar, opensAt: columnsOpenAt)
+                case .dayLine: DayLine(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: opensAt)
+                case .columns: WeatherColumns(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: columnsOpenAt)
                 }
             } else {
                 empty
             }
         }
         .overlay(alignment: .topTrailing) { closeButton }
+        .overlay {
+            if showsWarnings, !warnings.isEmpty {
+                WarningSheet(warnings: warnings, now: now, calendar: calendar) { showsWarnings = false }.transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: Motion.tab), value: showsWarnings)
+        // The last one ran out: another mustn't open the sheet by itself.
+        .onChange(of: warnings.isEmpty) { if $0 { showsWarnings = false } }
         .foregroundColor(look.ink)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func openWarnings() {
+        showsWarnings = true
+        Log.display.notice("weather warnings opened: \(warnings.count, privacy: .public)")
     }
 
     private var closeButton: some View {
@@ -100,6 +116,13 @@ struct WeatherScreenContent: View {
                 ForEach(problems, id: \.self) { Text($0).font(look.serif(28)) }
                 Text("Choose where the weather comes from in Settings › Weather.")
                     .font(look.text(18, weight: .regular)).foregroundColor(look.mute)
+            }
+            if let worst = warnings.first {
+                WarningStrip(
+                    warning: worst, others: Array(warnings.dropFirst()), when: WarningText.when(worst, now: now, calendar: calendar),
+                    open: openWarnings
+                )
+                .padding(.top, 10)
             }
         }
         .padding(.horizontal, 34)

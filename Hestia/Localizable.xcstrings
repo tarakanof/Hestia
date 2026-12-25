@@ -21,12 +21,32 @@
         }
       }
     },
+    "%@, all day" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, весь день"
+          }
+        }
+      }
+    },
     "%@, feels like %@" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, ощущается как %2$@"
+          }
+        }
+      }
+    },
+    "%@, issued %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, выпущено %2$@."
           }
         }
       }
@@ -258,6 +278,16 @@
         }
       }
     },
+    "%lld more" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё %lld"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "ru" : {
@@ -474,6 +504,16 @@
         }
       }
     },
+    "All levels" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все уровни"
+          }
+        }
+      }
+    },
     "Allow Hestia in Settings › Privacy & Security › Calendars." : {
       "localizations" : {
         "ru" : {
@@ -506,6 +546,16 @@
     },
     "Apple Weather" : {
       "shouldTranslate" : false
+    },
+    "Area" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Район"
+          }
+        }
+      }
     },
     "At this time" : {
       "localizations" : {
@@ -554,6 +604,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не дома"
+          }
+        }
+      }
+    },
+    "Banat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Банат"
+          }
+        }
+      }
+    },
+    "Bačka" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бачка"
+          }
+        }
+      }
+    },
+    "Belgrade" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белград"
           }
         }
       }
@@ -775,6 +855,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Источник погоды выбирается в Настройках › Погода."
+          }
+        }
+      }
+    },
+    "Choose your area in Serbia: until then no warnings are read." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите свой район Сербии: до этого предупреждения не загружаются."
           }
         }
       }
@@ -1062,6 +1152,16 @@
         }
       }
     },
+    "Couldn't reach MeteoAlarm." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось связаться с MeteoAlarm."
+          }
+        }
+      }
+    },
     "Couldn't reach the weather service." : {
       "localizations" : {
         "ru" : {
@@ -1258,6 +1358,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Осушение"
+          }
+        }
+      }
+    },
+    "Eastern Serbia" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восточная Сербия"
           }
         }
       }
@@ -1481,6 +1591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Рамка"
+          }
+        }
+      }
+    },
+    "From %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С %@"
           }
         }
       }
@@ -2155,6 +2275,16 @@
         }
       }
     },
+    "In Serbian, as issued." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текст службы, на сербском."
+          }
+        }
+      }
+    },
     "In use" : {
       "localizations" : {
         "ru" : {
@@ -2171,6 +2301,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В работе ночью"
+          }
+        }
+      }
+    },
+    "Issued by" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кто выпускает"
           }
         }
       }
@@ -2205,6 +2345,16 @@
         }
       }
     },
+    "Kosovo and Metohija" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Косово и Метохия"
+          }
+        }
+      }
+    },
     "Last Day" : {
       "localizations" : {
         "ru" : {
@@ -2231,6 +2381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Последняя четверть"
+          }
+        }
+      }
+    },
+    "Last read" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя проверка"
           }
         }
       }
@@ -2361,6 +2521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Меню"
+          }
+        }
+      }
+    },
+    "MeteoAlarm answered with something unexpected." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MeteoAlarm ответил что-то непонятное."
           }
         }
       }
@@ -2675,6 +2845,16 @@
         }
       }
     },
+    "Not chosen" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не выбран"
+          }
+        }
+      }
+    },
     "Not in Home Assistant" : {
       "localizations" : {
         "ru" : {
@@ -2866,6 +3046,16 @@
         }
       }
     },
+    "Official warnings of Serbia's weather service." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Официальные предупреждения метеослужбы Сербии."
+          }
+        }
+      }
+    },
     "Offline" : {
       "localizations" : {
         "ru" : {
@@ -2996,6 +3186,26 @@
         }
       }
     },
+    "Orange and red" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оранжевый и красный"
+          }
+        }
+      }
+    },
+    "Orange level" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оранжевый уровень"
+          }
+        }
+      }
+    },
     "Other" : {
       "localizations" : {
         "ru" : {
@@ -3113,6 +3323,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Планы могли не загрузиться"
+          }
+        }
+      }
+    },
+    "Pomoravlje" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поморавье"
           }
         }
       }
@@ -3267,6 +3487,26 @@
         }
       }
     },
+    "Reading the warnings…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читаю предупреждения…"
+          }
+        }
+      }
+    },
+    "Red level" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Красный уровень"
+          }
+        }
+      }
+    },
     "Registering…" : {
       "localizations" : {
         "ru" : {
@@ -3353,6 +3593,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Изменить порядок"
+          }
+        }
+      }
+    },
+    "RHMZ Serbia, through MeteoAlarm" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "РГМЗ Сербии, через MeteoAlarm"
           }
         }
       }
@@ -3827,12 +4077,52 @@
         }
       }
     },
+    "Some warnings couldn't be read." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Часть предупреждений не удалось прочитать."
+          }
+        }
+      }
+    },
     "Source" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Источник"
+          }
+        }
+      }
+    },
+    "Southeastern Serbia" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Юго-Восточная Сербия"
+          }
+        }
+      }
+    },
+    "Southwestern Serbia" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Юго-Западная Сербия"
+          }
+        }
+      }
+    },
+    "Srem" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Срем"
           }
         }
       }
@@ -4144,6 +4434,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В расписании есть время или дата, которых не существует."
+          }
+        }
+      }
+    },
+    "Through EUMETNET – MeteoAlarm. Time delays between Hestia and www.meteoalarm.org are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через EUMETNET – MeteoAlarm. Между Hestia и www.meteoalarm.org возможны задержки. Самые свежие предупреждения национальных метеослужб смотрите на www.meteoalarm.org."
           }
         }
       }
@@ -4463,6 +4763,46 @@
         }
       }
     },
+    "Until %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До %@"
+          }
+        }
+      }
+    },
+    "Until %@, %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Until midnight" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До полуночи"
+          }
+        }
+      }
+    },
+    "Until the end of %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До конца %@"
+          }
+        }
+      }
+    },
     "Up next" : {
       "localizations" : {
         "ru" : {
@@ -4731,6 +5071,240 @@
         }
       }
     },
+    "warning.avalanche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avalanches"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лавины"
+          }
+        }
+      }
+    },
+    "warning.coast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danger on the coast"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Опасно на побережье"
+          }
+        }
+      }
+    },
+    "warning.drought" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drought"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Засуха"
+          }
+        }
+      }
+    },
+    "warning.flood" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flooding"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наводнение"
+          }
+        }
+      }
+    },
+    "warning.fog" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fog"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Туман"
+          }
+        }
+      }
+    },
+    "warning.forestFire" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forest fire danger"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Угроза лесных пожаров"
+          }
+        }
+      }
+    },
+    "warning.highTemperature" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High temperature"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Высокая температура"
+          }
+        }
+      }
+    },
+    "warning.lowTemperature" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low temperature"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Низкая температура"
+          }
+        }
+      }
+    },
+    "warning.rain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heavy rain"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сильный дождь"
+          }
+        }
+      }
+    },
+    "warning.rainFlood" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flooding from rain"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Паводок из-за дождей"
+          }
+        }
+      }
+    },
+    "warning.sea" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danger at sea"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Опасно на море"
+          }
+        }
+      }
+    },
+    "warning.snowIce" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snow and ice"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег и гололёд"
+          }
+        }
+      }
+    },
+    "warning.thunderstorm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderstorms"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Гроза"
+          }
+        }
+      }
+    },
+    "warning.wind" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strong wind"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сильный ветер"
+          }
+        }
+      }
+    },
+    "Warnings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждения"
+          }
+        }
+      }
+    },
     "Waxing crescent" : {
       "localizations" : {
         "ru" : {
@@ -4777,6 +5351,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Экран погоды"
+          }
+        }
+      }
+    },
+    "Weather warning" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Погодное предупреждение"
+          }
+        }
+      }
+    },
+    "Weather warnings" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждения о погоде"
           }
         }
       }
@@ -4853,12 +5447,32 @@
         }
       }
     },
+    "Western Serbia" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Западная Сербия"
+          }
+        }
+      }
+    },
     "What opens when you tap the weather on Home." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открывается касанием погоды на главном экране."
+          }
+        }
+      }
+    },
+    "What to do" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что делать"
           }
         }
       }
@@ -4973,6 +5587,16 @@
         }
       }
     },
+    "Yellow level" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жёлтый уровень"
+          }
+        }
+      }
+    },
     "Yesterday" : {
       "localizations" : {
         "ru" : {
@@ -4989,6 +5613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вчера, %@"
+          }
+        }
+      }
+    },
+    "Šumadija" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шумадия"
           }
         }
       }

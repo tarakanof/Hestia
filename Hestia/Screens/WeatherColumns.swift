@@ -20,16 +20,20 @@ struct WeatherColumns: View {
     let timeline: WeatherTimeline
     let age: WeatherRefresh.Age?
     let calendar: Calendar
+    let warnings: [WeatherWarning]
+    let openWarnings: () -> Void
     @StateObject private var choice: WeatherColumnsChoice
 
     /// `choice`: a test's own finger.
     init(
-        timeline: WeatherTimeline, age: WeatherRefresh.Age?, calendar: Calendar, opensAt: Opening = Opening(),
+        timeline: WeatherTimeline, age: WeatherRefresh.Age?, calendar: Calendar, warnings: [WeatherWarning] = [],
+        openWarnings: @escaping () -> Void = {}, opensAt: Opening = Opening(),
         choice: WeatherColumnsChoice? = nil
     ) {
         self.timeline = timeline
         self.age = age
         self.calendar = calendar
+        (self.warnings, self.openWarnings) = (warnings, openWarnings)
         let day = timeline.days.first { $0.index == opensAt.day }
         _choice = StateObject(wrappedValue: choice ?? WeatherColumnsChoice(
             day: opensAt.day == 0 ? nil : day?.date,
@@ -39,6 +43,7 @@ struct WeatherColumns: View {
 
     var body: some View {
         let open = choice.open(in: timeline)
+        let signs = WarningDays.levels(warnings, timeline: timeline, calendar: calendar)
         ZStack(alignment: .topLeading) {
             WeatherColumnsNow(reading: timeline.reading(at: timeline.now), isGusts: timeline.windIsGusts, age: age)
                 .frame(height: 54)
@@ -51,7 +56,9 @@ struct WeatherColumns: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(timeline.days) { day in
                         let isOpen = day.index == open.index
-                        WeatherColumn(look: look, day: day, layout: layout.scale, today: timeline.days[0].date, calendar: calendar) {
+                        WeatherColumn(
+                            look: look, day: day, warning: signs[day.index], layout: layout.scale, today: timeline.days[0].date, calendar: calendar
+                        ) {
                             choice.choose(day)
                         }
                         .equatable()
@@ -61,7 +68,11 @@ struct WeatherColumns: View {
                         .accessibilityHidden(isOpen)
                         .offset(x: layout.x(day.index))
                     }
-                    WeatherOpenDay(timeline: timeline, day: open, calendar: calendar, choice: choice, width: layout.wide)
+                    WeatherOpenDay(
+                        timeline: timeline, day: open, calendar: calendar,
+                        warnings: warnings.on(open.date, now: timeline.now, calendar: calendar), openWarnings: openWarnings,
+                        choice: choice, width: layout.wide
+                    )
                         .frame(width: layout.wide, height: page.size.height)
                         .id(open.date)
                         .transition(.opacity)
@@ -117,7 +128,7 @@ final class WeatherColumnsChoice: ObservableObject {
 struct WeatherColumnsLayout: Equatable {
     /// What a closed column needs to draw its bar; the same whichever day is open.
     struct Scale: Equatable {
-        /// Below the name, the sky and the room for a warning's sign (#155).
+        /// Below the name, the sky and a warning's sign (#155).
         static let top: CGFloat = 196
         static let bottom: CGFloat = 84
 
@@ -206,6 +217,8 @@ struct WeatherColumn: View, Equatable {
 
     let look: WeatherLook
     let day: WeatherTimeline.Day
+    /// The worst level that day.
+    let warning: WeatherWarning.Level?
     let layout: WeatherColumnsLayout.Scale
     let today: Date
     let calendar: Calendar
@@ -213,17 +226,18 @@ struct WeatherColumn: View, Equatable {
     let choose: () -> Void
 
     init(
-        look: WeatherLook, day: WeatherTimeline.Day, layout: WeatherColumnsLayout.Scale, today: Date, calendar: Calendar,
+        look: WeatherLook, day: WeatherTimeline.Day, warning: WeatherWarning.Level?, layout: WeatherColumnsLayout.Scale, today: Date, calendar: Calendar,
         choose: @escaping () -> Void
     ) {
         (self.look, self.day, self.layout, self.today, self.calendar) = (look, day, layout, today, calendar)
+        self.warning = warning
         self.choose = choose
     }
 
     /// By what it shows: a day's hours change with every minute's timeline.
     nonisolated static func == (old: WeatherColumn, new: WeatherColumn) -> Bool {
         old.look == new.look && old.day.index == new.day.index && old.day.date == new.day.date
-            && old.day.outline == new.day.outline && old.layout == new.layout && old.today == new.today
+            && old.day.outline == new.day.outline && old.warning == new.warning && old.layout == new.layout && old.today == new.today
             && old.calendar == new.calendar && old.locale == new.locale
     }
 
@@ -255,6 +269,7 @@ struct WeatherColumn: View, Equatable {
             } else {
                 Text(verbatim: "—").font(look.number(25)).foregroundColor(look.mute).padding(.top, 8)
             }
+            if let warning { WarningSign(level: warning, size: 28).padding(.top, 3) }
         }
         .padding(.horizontal, 3)
         .padding(.top, 14)
@@ -292,14 +307,24 @@ private struct WeatherOpenDay: View {
     let timeline: WeatherTimeline
     let day: WeatherTimeline.Day
     let calendar: Calendar
+    /// The day's own, the worst first.
+    let warnings: [WeatherWarning]
+    let openWarnings: () -> Void
     @ObservedObject var choice: WeatherColumnsChoice
     let width: CGFloat
 
     var body: some View {
         let parts = timeline.parts(of: day, calendar: calendar)
         VStack(spacing: 0) {
-            // A warning's strip (#155) goes between the sky and the parts.
             sky
+            if let worst = warnings.first {
+                WarningStrip(
+                    warning: worst, others: Array(warnings.dropFirst()),
+                    when: WarningText.hours(worst, on: day.date, now: timeline.now, calendar: calendar), open: openWarnings
+                )
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+            }
             if parts.isEmpty {
                 WeatherDaySummary(summary: day.summary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
