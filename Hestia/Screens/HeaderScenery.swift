@@ -28,11 +28,7 @@ extension EnvironmentValues {
 final class HeaderArtStore {
     static let shared = HeaderArtStore()
 
-    private struct Key: Hashable {
-        let part: HeaderArt.Part
-        let height: CGFloat
-        let scale: CGFloat
-    }
+    private typealias Key = HeaderArt.Picture
 
     private var tiles: [Key: HeaderArt.Tile] = [:]
     /// The last scenes' parts: two for the fade from one to the other; older
@@ -46,31 +42,39 @@ final class HeaderArtStore {
     private(set) var drawn = 0
 
     var count: Int { tiles.count }
+    /// What they take, for the log.
+    var bytes: Int { tiles.values.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height } }
 
     /// `keeps`: how many scenes' pictures stay, at least two.
     init(keeps: Int = 2) { self.keeps = keeps }
 
     func tile(_ part: HeaderArt.Part, height: CGFloat, scale: CGFloat) -> HeaderArt.Tile? {
-        tiles[Key(part: part, height: height, scale: scale)]
+        tile(HeaderArt.picture(part, height: height, scale: scale))
     }
 
-    /// Draws what is missing of `parts`, after `settle` seconds in which
-    /// nobody asked for other ones; false when cancelled meanwhile.
+    func tile(_ picture: HeaderArt.Picture) -> HeaderArt.Tile? { tiles[picture] }
+
     func prepare(_ parts: [HeaderArt.Part], height: CGFloat, scale: CGFloat, settle: Double = 0) async -> Bool {
-        let missing = parts.filter { tile($0, height: height, scale: scale) == nil }
+        await prepare(parts.map { HeaderArt.picture($0, height: height, scale: scale) }, settle: settle)
+    }
+
+    /// Draws what is missing of `pictures`, after `settle` seconds in which
+    /// nobody asked for other ones; false when cancelled meanwhile.
+    func prepare(_ pictures: [HeaderArt.Picture], settle: Double = 0) async -> Bool {
+        let missing = pictures.filter { tiles[$0] == nil }
         if !missing.isEmpty {
             if settle > 0 { try? await Task.sleep(nanoseconds: UInt64(settle * 1e9)) }
             guard !Task.isCancelled else { return false }
             let started = Date()
             let made = await Task.detached(priority: .userInitiated) {
-                missing.map { ($0, HeaderArt.draw($0, height: height, scale: scale)) }
+                missing.map { ($0, HeaderArt.draw($0)) }
             }.value
             guard !Task.isCancelled else { return false }
-            for (part, tile) in made { tiles[Key(part: part, height: height, scale: scale)] = tile }
+            for (picture, tile) in made { tiles[picture] = tile }
             drawn += made.count
-            Log.performance.notice("header drew \(made.count, privacy: .public) pictures in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s")
+            Log.performance.notice("header drew \(made.count, privacy: .public) pictures in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s, \(Double(self.bytes) / 1e6, format: .fixed(precision: 1), privacy: .public) MB kept")
         }
-        keep(Set(parts.map { Key(part: $0, height: height, scale: scale) }))
+        keep(Set(pictures))
         return true
     }
 
@@ -182,6 +186,8 @@ struct HeaderScenery: View {
     var isOnCard = false
     /// Dial's Home has its own light and no ground (`DialHomeSky`, #153).
     var isDialHome = false
+    /// Over a whole screen, `height` high, instead of a header (#154).
+    var stage: LivingStage?
     var store = HeaderArtStore.shared
     /// What the log calls it.
     var name = "header"
@@ -216,6 +222,7 @@ struct HeaderScenery: View {
     }
 
     private func parts(of scene: HeaderScene) -> [HeaderArt.Part] {
+        if stage != nil { return scene.livingParts(theme) }
         if isDialHome { return scene.dialHomeParts }
         return isPaperHome ? scene.paperHomeParts : theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
     }
@@ -224,10 +231,25 @@ struct HeaderScenery: View {
     /// their own clear paper.
     private var isPaperHome: Bool { theme == .paper && showsCity }
     /// In design points: where the words end and what hail bounces off.
-    private var words: CGFloat { isDialHome ? DialHomeSky.words : isPaperHome ? PaperHomeArt.words : Hailstone.words(showsCity: showsCity) }
-    private var hailGround: CGFloat? { isPaperHome ? PaperHomeArt.ground - 2 : theme.hailGround }
+    private var words: CGFloat { if let stage { return stage.words / stage.air }
+        return isDialHome ? DialHomeSky.words : isPaperHome ? PaperHomeArt.words : Hailstone.words(showsCity: showsCity) }
+    private var hailGround: CGFloat? { if let stage { return stage.hailGround.map { $0 / stage.air } }
+        return isPaperHome ? PaperHomeArt.ground - 2 : theme.hailGround }
 
-    private func forHome(_ part: HeaderArt.Part?) -> HeaderArt.Part? { isPaperHome ? part?.sharp : part }
+    private func forHome(_ part: HeaderArt.Part?) -> HeaderArt.Part? { isPaperHome && stage == nil ? part?.sharp : part }
+
+    private func picture(_ part: HeaderArt.Part) -> HeaderArt.Picture {
+        stage?.picture(part, scale: scale) ?? HeaderArt.picture(part, height: height, scale: scale)
+    }
+    private func pictures(of scene: HeaderScene) -> [HeaderArt.Picture] { parts(of: scene).map(picture) }
+    /// Points for one of the part's design points, and how far down it is.
+    private func unit(_ part: HeaderArt.Part?) -> CGFloat {
+        guard let part, let stage else { return height / HeaderArt.designHeight }
+        return stage.unit(part)
+    }
+    private func drop(_ part: HeaderArt.Part?) -> CGFloat { part.flatMap { stage?.offset($0) } ?? 0 }
+    /// How much of the city lies off the page's left edge, in points.
+    private var cityShift: CGFloat { stage.map { $0.cityStart * $0.city } ?? 0 }
 
     private var page: Color { isOnCard ? WeatherLook(theme).card : WeatherLook(theme).page }
 
@@ -246,13 +268,6 @@ struct HeaderScenery: View {
             .init(color: page.opacity(0.82), location: 0.9),
             .init(color: page, location: 0.94),
         ]
-    }
-
-    /// What to draw next: a new look, not a new minute.
-    private struct Look: Equatable {
-        let parts: [HeaderArt.Part]
-        let height: CGFloat
-        let scale: CGFloat
     }
 
     /// What fades from one look to another.
@@ -277,16 +292,22 @@ struct HeaderScenery: View {
                     if let shown = isSnapshot ? scene : drawn { pictures(shown, width: sky.size.width) }
                     // Paper's lines and clouds stay faint behind the words, and so
                     // does Dial's downpour where the words stand close to its light.
-                    if (theme == .paper && !isPaperHome) || (theme == .dial && isOnCard) {
+                    if let stage, theme == .paper {
+                        RadialGradient(
+                            stops: [.init(color: page.opacity(0.92), location: 0), .init(color: page.opacity(0.84), location: 0.6), .init(color: page.opacity(0), location: 1)],
+                            center: UnitPoint(x: 240 / sky.size.width, y: 190 / height), startRadius: 0, endRadius: stage.words * 1.2
+                        )
+                    } else if (theme == .paper && !isPaperHome) || (theme == .dial && isOnCard) {
                         LinearGradient(
                             stops: [.init(color: page.opacity(theme == .paper ? 0.72 : 0.4), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
-                    if !isPaperHome { LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom) }
+                    if !isPaperHome, stage == nil { LinearGradient(stops: fade, startPoint: .top, endPoint: .bottom) }
                 }
                 .frame(width: sky.size.width, height: height, alignment: .topLeading)
-                .frame(height: sky.size.height, alignment: .bottom)
+                .offset(y: stage?.top ?? 0)
+                .frame(height: sky.size.height, alignment: stage == nil ? .bottom : .top)
                 .onChange(of: movers(scene, width: sky.size.width)) { log($0) }
                 .onAppear { log(movers(scene, width: sky.size.width)) }
             }
@@ -295,10 +316,9 @@ struct HeaderScenery: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 1), value: shown(scene))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: Look(parts: parts(of: scene), height: height, scale: scale)) {
-            guard !isSnapshot, await store.prepare(
-                parts(of: scene), height: height, scale: scale, settle: drawn == nil ? 0 : settle
-            ) else { return }
+        // What to draw next: a new look, not a new minute.
+        .task(id: pictures(of: scene)) {
+            guard !isSnapshot, await store.prepare(pictures(of: scene), settle: drawn == nil ? 0 : settle) else { return }
             // The same pictures, but where the Moon and the wind are by now.
             let now = latest.flatMap { parts(of: $0) == parts(of: scene) ? $0 : nil } ?? scene
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = now }
@@ -318,7 +338,7 @@ struct HeaderScenery: View {
 
     /// "moves 34 layers: clouds 2, trees 17, …" for the log.
     private func movers(_ scene: HeaderScene, width: CGFloat) -> String {
-        let kinds = moves ? scene.movers(theme, showsCity: showsCity, strikes: strikes, width: width, height: height) : []
+        let kinds = moves ? scene.movers(theme, showsCity: showsCity, strikes: strikes, width: width, height: height, stage: stage) : []
         let list = kinds.map { "\($0.kind) \($0.layers)" }.joined(separator: ", ")
         return "moves \(kinds.reduce(0) { $0 + $1.layers }) layers\(list.isEmpty ? "" : ": \(list)"), effects \(effects.rawValue)"
     }
@@ -329,9 +349,7 @@ struct HeaderScenery: View {
 
     private func tile(_ part: HeaderArt.Part?) -> HeaderArt.Tile? {
         guard let part else { return nil }
-        return isSnapshot
-            ? HeaderArt.draw(part, height: height, scale: scale)
-            : store.tile(part, height: height, scale: scale)
+        return isSnapshot ? HeaderArt.draw(picture(part)) : store.tile(picture(part))
     }
 
     @ViewBuilder private func pictures(_ shown: HeaderScene, width: CGFloat) -> some View {
@@ -346,7 +364,17 @@ struct HeaderScenery: View {
     /// Paper's and Dial's sky, in the same places and at the same paces.
     @ViewBuilder private func sketch(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
         Group {
-            if theme == .paper {
+            if let stage {
+                if theme == .paper {
+                    stream(.sketch(.skyLines(dark: shown.sketchDark)), left: false, step: (0, 1), speed: 0, rate: 10)
+                        .opacity(shown.sketchLinesOpacity)
+                    LinearGradient(colors: [page.opacity(0), page.opacity(0.7)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: stage.ground / height))
+                    if shown.light == .night, !shown.isGrey { stars(.sketch(.stars), stage) }
+                } else {
+                    stretched(.sketch(.skyGlow(shown.light, level: shown.cloudLevel, fall: shown.fall)), width: width)
+                    if let part = shown.starsPart { stars(part, stage) }
+                }
+            } else if theme == .paper {
                 // One picture repeated: it stands.
                 stream(shown.sketchLines, left: false, step: (1, 0), speed: 0, rate: 10)
                     .opacity(shown.sketchLinesOpacity)
@@ -363,12 +391,12 @@ struct HeaderScenery: View {
                 if let part = shown.starsPart { still(part) }
             }
             // Lower than Frame's: Paper's rays reach the top at noon.
-            if let sun = shown.sun { placed(.sketch(.sun(theme)), sun: sun, width: width, unit: unit).offset(y: 10 * unit) }
-            if let moon = shown.moon, let part = shown.sketchMoon(theme) { placed(part, moon: moon, width: width, unit: unit) }
-            stream(forHome(shown.sketchCloud(theme, isNear: false)), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
-            stream(forHome(shown.sketchCloud(theme, isNear: true)), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
+            if stage == nil, let sun = shown.sun { placed(.sketch(.sun(theme)), sun: sun, width: width, unit: unit).offset(y: 10 * unit) }
+            if stage == nil, let moon = shown.moon, let part = shown.sketchMoon(theme) { placed(part, moon: moon, width: width, unit: unit) }
+            stream(forHome(shown.sketchCloud(theme, isNear: false)), left: shown.blowsLeft, step: (1, 0), speed: 1.5 + shown.drift * 0.6, rate: 10)
+            stream(forHome(shown.sketchCloud(theme, isNear: true)), left: shown.blowsLeft, step: (1, 0), speed: 2.5 + shown.drift * 1.2, rate: 12)
             if isPaperHome {
-                still(shown.paperCity).offset(y: PaperHomeArt.cityTop * unit)
+                still(shown.paperCity).offset(y: stage == nil ? PaperHomeArt.cityTop * unit : 0)
                 smoke(shown, width: width, unit: unit)
                 trees(shown, width: width, unit: unit)
             }
@@ -377,7 +405,7 @@ struct HeaderScenery: View {
                 // The city fades into the paper; the lines of the banks lie over it.
                 LinearGradient(
                     stops: [.init(color: page.opacity(0), location: 0.3), .init(color: page.opacity(0.68), location: 0.8), .init(color: page.opacity(0.5), location: 1)],
-                    startPoint: .top, endPoint: .bottom
+                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: (stage?.ground ?? height) / height)
                 )
             } else if shown.fog {
                 LinearGradient(
@@ -389,14 +417,23 @@ struct HeaderScenery: View {
                     startPoint: .top, endPoint: .bottom
                 )
             }
-            banks(shown, unit: unit)
-            stream(shown.isWindy ? theme == .paper ? .sketch(.gusts) : .gusts(onDark: true) : nil, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
+            banks(shown)
+            stream(shown.isWindy ? theme == .paper ? .sketch(.gusts) : .gusts(onDark: true) : nil, left: shown.blowsLeft, step: (1, 0), speed: 95, rate: 24)
                 // Dial's Home: between its lines of words, not through the clock.
                 .offset(y: isDialHome ? DialHomeSky.gustDrop : 0)
-            falls(shown.sketchFalls(theme), of: shown, unit: unit)
-                .opacity(isDialHome ? DialHomeSky.fallStrength : 1)
+            falls(shown.sketchFalls(theme), of: shown)
+                .opacity(isDialHome || (stage != nil && theme == .dial) ? DialHomeSky.fallStrength : 1)
             hail(shown, width: width, unit: unit)
             flying(shown, width: width, unit: unit)
+            // Paper's days and hours stand on clear paper under the city.
+            if let stage, theme == .paper { page.frame(height: max(height - stage.ground, 0)).offset(y: stage.ground) }
+        }
+    }
+
+    /// Two bands of one picture: a header's stars are too few for a whole sky.
+    private func stars(_ part: HeaderArt.Part, _ stage: LivingStage) -> some View {
+        ForEach(Array(stage.starBands.enumerated()), id: \.offset) { index, band in
+            still(part).scaleEffect(x: index % 2 == 0 ? 1 : -1).offset(y: band)
         }
     }
 
@@ -425,12 +462,18 @@ struct HeaderScenery: View {
 
     @ViewBuilder private func drawing(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
         Group {
-            if let part = shown.starsPart { still(part) }
-            if let sun = shown.sun { placed(.sun(shown.light), sun: sun, width: width, unit: unit) }
-            if let moon = shown.moon, let part = shown.moonPart { placed(part, moon: moon, width: width, unit: unit) }
-            stream(shown.cloudPart(isNear: false), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
-            stream(shown.cloudPart(isNear: true), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
+            if let part = shown.starsPart { if let stage { stars(part, stage) } else { still(part) } }
+            if stage == nil, let sun = shown.sun { placed(.sun(shown.light), sun: sun, width: width, unit: unit) }
+            if stage == nil, let moon = shown.moon, let part = shown.moonPart { placed(part, moon: moon, width: width, unit: unit) }
+            stream(shown.cloudPart(isNear: false), left: shown.blowsLeft, step: (1, 0), speed: 1.5 + shown.drift * 0.6, rate: 10)
+            stream(shown.cloudPart(isNear: true), left: shown.blowsLeft, step: (1, 0), speed: 2.5 + shown.drift * 1.2, rate: 12)
             if showsCity {
+                if let stage {
+                    // The river goes on to the foot of the screen.
+                    shown.palette.deep.color
+                        .frame(height: max(height - stage.ground, 0))
+                        .offset(y: stage.ground + 1)
+                }
                 still(shown.cityPart)
                 smoke(shown, width: width, unit: unit)
                 trees(shown, width: width, unit: unit)
@@ -446,9 +489,9 @@ struct HeaderScenery: View {
                     startPoint: .top, endPoint: .bottom
                 )
             }
-            banks(shown, unit: unit)
-            stream(shown.gustPart, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
-            falls(shown.fallParts, of: shown, unit: unit)
+            banks(shown)
+            stream(shown.gustPart, left: shown.blowsLeft, step: (1, 0), speed: 95, rate: 24)
+            falls(shown.fallParts, of: shown)
             hail(shown, width: width, unit: unit)
             flying(shown, width: width, unit: unit)
         }
@@ -456,19 +499,19 @@ struct HeaderScenery: View {
     }
 
     /// Sleet is two streams: its rain and its snow, each at its own pace.
-    @ViewBuilder private func falls(_ parts: [HeaderArt.Part], of shown: HeaderScene, unit: CGFloat) -> some View {
+    @ViewBuilder private func falls(_ parts: [HeaderArt.Part], of shown: HeaderScene) -> some View {
         let kinds = shown.fall?.streams ?? []
         let lean = HeaderArt.lean(isWindy: shown.isWindy)
         ForEach(Array(zip(parts, kinds)), id: \.0) { part, kind in
-            stream(part, left: shown.blowsLeft, step: lean, speed: kind.speed * unit, rate: kind == .snow ? 20 : 30)
+            stream(part, left: shown.blowsLeft, step: lean, speed: kind.speed, rate: kind == .snow ? 20 : 30)
         }
     }
 
     /// Fog's banks drift slowly with the wind, the near ones faster.
-    @ViewBuilder private func banks(_ shown: HeaderScene, unit: CGFloat) -> some View {
+    @ViewBuilder private func banks(_ shown: HeaderScene) -> some View {
         ForEach(shown.bankParts(theme), id: \.self) { part in
             let pace = part == shown.bankParts(theme).last ? 1.6 : 1
-            stream(forHome(part), left: shown.blowsLeft, step: (1, 0), speed: (3 + shown.drift * 1.4) * pace * unit, rate: 10)
+            stream(forHome(part), left: shown.blowsLeft, step: (1, 0), speed: (3 + shown.drift * 1.4) * pace, rate: 10)
         }
     }
 
@@ -496,17 +539,21 @@ struct HeaderScenery: View {
         let parts = isPaperHome ? shown.paperTrees : shown.treeParts
         let tiles = parts.compactMap { tile($0) }
         if let land = shown.landscape, !tiles.isEmpty {
+            let (unit, width) = (self.unit(parts.first), width + cityShift)
             sprites(Life(parts: parts, landscape: land, left: shown.blowsLeft, width: width, height: height)) {
                 SeasonWays.trees(land, bank: .of(theme), left: shown.blowsLeft, width: width, unit: unit, tiles: tiles)
             }
+            .offset(x: -cityShift, y: drop(parts.first))
         }
     }
 
     @ViewBuilder private func smoke(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
         if let land = shown.landscape, let part = isPaperHome ? shown.paperCurl : shown.puffPart, let tile = tile(part) {
+            let (unit, width) = (self.unit(part), width + cityShift)
             sprites(Life(parts: [part], landscape: land, left: shown.blowsLeft, width: width, height: height)) {
                 SeasonWays.smoke(land, bank: .of(theme), left: shown.blowsLeft, onDark: shown.palette.isDark, width: width, unit: unit, tile: tile)
             }
+            .offset(x: -cityShift, y: drop(part))
         }
     }
 
@@ -516,27 +563,29 @@ struct HeaderScenery: View {
         let tiles = parts.compactMap { tile($0) }
         if let land = shown.landscape, let flight = land.flight {
             if !tiles.isEmpty {
+                let unit = self.unit(parts.first)
                 sprites(Life(parts: parts, landscape: land, left: shown.blowsLeft, width: width, height: height), rate: 20, mirrors: true) {
                     SeasonWays.flyers(
-                        land, flight: flight, words: words, width: width, unit: unit, tiles: tiles
+                        land, flight: flight, words: words, low: stage.map { max($0.ground / $0.air - words - 30, 14) } ?? 14, width: width, unit: unit, tiles: tiles
                     )
                 }
             }
-            stream(shown.driftPart(theme), left: shown.blowsLeft, step: (1, 0), speed: (30 + land.wind * 13) * unit, rate: 24)
-                .frame(height: SeasonArt.size(of: .drift(theme, onDark: true)).height * unit, alignment: .top)
+            stream(shown.driftPart(theme), left: shown.blowsLeft, step: (1, 0), speed: 30 + land.wind * 13, rate: 24)
+                .frame(height: SeasonArt.size(of: .drift(theme, onDark: true)).height * self.unit(shown.driftPart(theme)), alignment: .top)
                 .opacity(0.35 + 0.65 * flight.strength)
-                .offset(y: (isPaperHome ? PaperHomeArt.ground - SeasonArt.size(of: .drift(theme, onDark: true)).height : SeasonArt.driftTop) * unit)
+                .offset(y: stage != nil ? 0 : (isPaperHome ? PaperHomeArt.ground - SeasonArt.size(of: .drift(theme, onDark: true)).height : SeasonArt.driftTop) * unit)
         }
     }
 
     @ViewBuilder private func hail(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
         if let part = shown.stonePart(theme), let tile = tile(part) {
+            let unit = self.unit(part)
             Group {
                 if isSnapshot {
                     let ground = hailGround.map { $0 * unit }
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(Hailstone.stones(
-                            width: width, height: height, ground: ground, isWindy: shown.isWindy, left: shown.blowsLeft
+                            width: width, height: height, unit: unit, ground: ground, isWindy: shown.isWindy, left: shown.blowsLeft
                         ).enumerated()), id: \.offset) { _, stone in
                             let (place, size) = (stone.place(at: stone.phase), tile.size.width * stone.size)
                             Image(decorative: tile.image, scale: 1)
@@ -549,7 +598,7 @@ struct HeaderScenery: View {
                     .frame(width: width, height: height, alignment: .topLeading)
                 } else {
                     Hail(
-                        tile: tile, ground: hailGround, words: words,
+                        tile: tile, unit: stage?.air, ground: hailGround, words: words,
                         isWindy: shown.isWindy, left: shown.blowsLeft, moves: moves
                     )
                 }
@@ -563,15 +612,15 @@ struct HeaderScenery: View {
         let parts = strikes ? shown.boltParts(theme) : []
         let tiles = parts.compactMap { tile($0) }
         if let first = tiles.first {
-            let left = Lightning.left(width: width, height: height, inset: moonInset)
+            let place = CGPoint(x: stage?.boltLeft ?? Lightning.left(width: width, height: height, inset: moonInset), y: drop(parts.first))
             Group {
                 if isSnapshot {
                     Image(decorative: first.image, scale: CGFloat(first.image.width) / first.size.width)
-                        .offset(x: left)
+                        .offset(x: place.x, y: place.y)
                         .frame(width: width, height: height, alignment: .topLeading)
                 } else {
                     Strikes(
-                        tiles: tiles, left: left, color: (theme == .dial ? HeaderColor(0xC8D7FF) : HeaderColor(0xFFFAE1)).cg(),
+                        tiles: tiles, place: place, color: (theme == .dial ? HeaderColor(0xC8D7FF) : HeaderColor(0xFFFAE1)).cg(),
                         show: Lightning.show(motion, reduceMotion: reduceMotion || effects == .still, savesPower: savesPower)
                     )
                 }
@@ -595,31 +644,39 @@ struct HeaderScenery: View {
     @ViewBuilder private func still(_ part: HeaderArt.Part) -> some View {
         if let tile = tile(part) {
             Image(decorative: tile.image, scale: CGFloat(tile.image.width) / tile.size.width)
+                .offset(y: drop(part))
                 .id(part)
                 .transition(.opacity)
         }
     }
 
     /// Everything is drawn and moves to the right; `left` turns it round, the
-    /// lean of the rain and the curl of a gust too.
+    /// lean of the rain and the curl of a gust too. `speed` in design points a
+    /// second.
     @ViewBuilder private func stream(
         _ part: HeaderArt.Part?, left: Bool, step: (across: Int, down: Int), speed: CGFloat, rate: Float
     ) -> some View {
         if let part, let tile = tile(part) {
             Group {
                 if isSnapshot {
-                    HStack(spacing: 0) {
-                        ForEach(0..<8, id: \.self) { _ in
-                            Image(decorative: tile.image, scale: CGFloat(tile.image.width) / tile.size.width)
+                    VStack(spacing: 0) {
+                        ForEach(0..<(step.down == 0 ? 1 : Int((height / tile.size.height).rounded(.up))), id: \.self) { _ in
+                            HStack(spacing: 0) {
+                                ForEach(0..<8, id: \.self) { _ in
+                                    Image(decorative: tile.image, scale: CGFloat(tile.image.width) / tile.size.width)
+                                }
+                            }
                         }
                     }
                     .fixedSize()
-                    // As wide as the header, like the moving one: what lies over it keeps its place.
+                    // As large as the header, like the moving one: what lies over it keeps its place.
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .frame(maxHeight: stage == nil ? nil : height, alignment: .top)
                 } else {
-                    TileStream(tile: tile, step: step, speed: speed, rate: rate, moves: moves)
+                    TileStream(tile: tile, step: step, speed: speed * unit(part), rate: rate, moves: moves)
                 }
             }
+            .offset(y: drop(part))
             .scaleEffect(x: left ? -1 : 1)
             .id(Stream(part: part, left: left))
             .transition(.opacity)
@@ -656,11 +713,18 @@ private struct TileStream: UIViewRepresentable {
     let rate: Float
     let moves: Bool
 
-    func makeUIView(context: Context) -> TileStreamView { TileStreamView() }
+    func makeUIView(context: Context) -> TileStreamView {
+        let view = TileStreamView()
+        // A gust from before it was there isn't felt.
+        view.push = context.environment.skyPush
+        return view
+    }
 
     func updateUIView(_ view: TileStreamView, context: Context) {
         view.show(tile, step: step, speed: speed, rate: rate)
         view.moves = moves
+        // Rain falls as it did: only what the wind carries hurries.
+        if step.down == 0 { view.hurry(context.environment.skyPush) }
     }
 }
 
@@ -676,6 +740,15 @@ final class TileStreamView: UIView {
 
     var moves = false {
         didSet { if moves != oldValue { applyMotion() } }
+    }
+
+    fileprivate(set) var push: SkyPush?
+
+    /// A finger's gust, once each.
+    func hurry(_ push: SkyPush?) {
+        guard push != self.push else { return }
+        self.push = push
+        if push?.helps == true { belt.hurry() }
     }
 
     /// Whether the tiles are gliding now.

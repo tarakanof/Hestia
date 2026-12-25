@@ -29,6 +29,10 @@ enum HeaderSketch {
         case glow(HeaderScene.Light, level: Int, fall: HeaderScene.Fall?)
         /// The same behind Dial's Home (#153), stretched across it.
         case homeGlow(HeaderScene.Light, level: Int, fall: HeaderScene.Fall?)
+        /// Over a whole screen (#154): Paper's lines repeat downwards, and
+        /// Dial's light is stretched over the page.
+        case skyLines(dark: Int)
+        case skyGlow(HeaderScene.Light, level: Int, fall: HeaderScene.Fall?)
     }
 
     /// The engraved lines' wave; the tile is one of them long.
@@ -37,6 +41,8 @@ enum HeaderSketch {
     static func size(of part: Part) -> CGSize {
         switch part {
         case .lines: CGSize(width: wave, height: HeaderArt.designHeight)
+        case .skyLines: CGSize(width: wave, height: 120)
+        case .skyGlow: CGSize(width: 256, height: HeaderArt.designHeight)
         case .homeGlow: CGSize(width: 1024, height: HeaderArt.designHeight)
         case .stars, .glow: CGSize(width: HeaderArt.designWidth, height: HeaderArt.designHeight)
         case .sun, .moon: HeaderArt.sunSize
@@ -53,7 +59,7 @@ enum HeaderSketch {
     /// memory: both themes' clouds are.
     static func isSoft(_ part: Part) -> Bool {
         switch part {
-        case .glow, .homeGlow, .sun(.dial), .clouds, .banks: true
+        case .glow, .homeGlow, .skyGlow, .sun(.dial), .clouds, .banks: true
         default: false
         }
     }
@@ -62,6 +68,7 @@ enum HeaderSketch {
     static func draw(_ part: Part, in context: CGContext) {
         switch part {
         case .lines(let dark): lines(dark: dark, in: context)
+        case .skyLines(let dark): skyLines(dark: dark, in: context)
         case .stars: stars(in: context)
         case .sun(let theme): sun(theme, in: context)
         case .moon(let theme, let step): moon(theme, MoonPhase(elongation: Double(step) * HeaderArt.moonStep), in: context)
@@ -88,6 +95,9 @@ enum HeaderSketch {
             }
         case .glow(let light, let level, let falls): glow(light, level: level, fall: falls, in: context)
         case .homeGlow(let light, let level, let falls): DialHomeSky.glow(light, level: level, fall: falls, in: context)
+        case .skyGlow(let light, let level, let falls):
+            // About the ring's middle.
+            DialHomeSky.glow(light, level: level, fall: falls, center: CGPoint(x: 0.35 * 256, y: 0.46 * 192), radius: 172, squeeze: 1, in: context)
         }
     }
 
@@ -111,6 +121,23 @@ enum HeaderSketch {
             context.move(to: CGPoint(x: 0, y: y + sin(y / 23) * 1.4))
             for x in stride(from: CGFloat(12), through: wave, by: 12) {
                 context.addLine(to: CGPoint(x: x, y: y + sin(x / wave * 2 * .pi + y / 23) * 1.4))
+            }
+            context.strokePath()
+        }
+    }
+
+    /// The same all the way down: the view fades them towards the ground.
+    private static func skyLines(dark: Int, in context: CGContext) {
+        let high = size(of: .skyLines(dark: dark)).height
+        context.setLineWidth(1)
+        for (index, y) in stride(from: CGFloat(2.5), to: high, by: 5).enumerated() {
+            let alpha = strength(dark: dark, level: 4) * 1.15 * (index % 2 == 1 ? Double(dark) / 2 : 1)
+            guard alpha >= 0.012 else { continue }
+            context.setStrokeColor(ink.cg(alpha))
+            let turn = y / high * 2 * .pi
+            context.move(to: CGPoint(x: 0, y: y + sin(turn) * 1.4))
+            for x in stride(from: CGFloat(12), through: wave, by: 12) {
+                context.addLine(to: CGPoint(x: x, y: y + sin(x / wave * 2 * .pi + turn) * 1.4))
             }
             context.strokePath()
         }
@@ -406,7 +433,7 @@ extension HeaderScene {
         HeaderSketch.strength(dark: sketchDark, level: cloudLevel) / HeaderSketch.strength(dark: sketchDark, level: 4)
     }
 
-    private var sketchDark: Int {
+    var sketchDark: Int {
         switch light {
         case .night: 2
         case .dawn, .dusk: 1

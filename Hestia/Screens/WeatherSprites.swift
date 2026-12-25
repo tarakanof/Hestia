@@ -52,6 +52,15 @@ final class SpritesView: UIView {
         didSet { if moves != oldValue { applyMotion() } }
     }
 
+    fileprivate(set) var push: SkyPush?
+
+    /// A finger's gust, once each.
+    func hurry(_ push: SkyPush?) {
+        guard push != self.push else { return }
+        self.push = push
+        if push?.helps == true { belt.hurry() }
+    }
+
     /// How many layers move now.
     var moving: Int {
         belt.speed == 0 ? 0 : (belt.sublayers ?? []).filter { $0.animation(forKey: Self.name) != nil }.count
@@ -141,11 +150,16 @@ struct Sprites: View {
         let moves: Bool
         let make: () -> [Sprite]
 
-        func makeUIView(context: Context) -> SpritesView { SpritesView() }
+        func makeUIView(context: Context) -> SpritesView {
+            let view = SpritesView()
+            view.push = context.environment.skyPush
+            return view
+        }
 
         func updateUIView(_ view: SpritesView, context: Context) {
             view.show(key, rate: rate, make)
             view.moves = moves
+            view.hurry(context.environment.skyPush)
         }
     }
 }
@@ -262,13 +276,14 @@ enum SeasonWays {
     }
 
     /// Leaves and petals, all going right; every other one low, under the
-    /// words. Behind the words, which end at `words`, they are faint.
-    static func flyers(_ land: Landscape, flight: Flight, words: CGFloat, width: CGFloat, unit: CGFloat, tiles: [HeaderArt.Tile]) -> [Sprite] {
+    /// words, which end at `words`; behind them they are faint. `low`: how far
+    /// down the lower ones spread.
+    static func flyers(_ land: Landscape, flight: Flight, words: CGFloat, low: CGFloat = 14, width: CGFloat, unit: CGFloat, tiles: [HeaderArt.Tile]) -> [Sprite] {
         guard !tiles.isEmpty else { return [] }
         return (0..<flyerCount(flight, width: width, unit: unit)).map { index in
             let (a, b, c) = (mix(index, 0.618_034), mix(index, 0.754_878), mix(index, 0.569_840))
             let size = 0.5 + 0.3 * a
-            let lane = index.isMultiple(of: 2) ? words + 6 + 14 * b : 12 + (words - 24) * b
+            let lane = index.isMultiple(of: 2) ? words + 6 + low * b : 12 + (words - 24) * b
             let swing = index.isMultiple(of: 2) ? 5.0 : 11
             func place(_ share: Double) -> CGPoint {
                 let bob = sin(share * 2 * .pi * 3 + a * 6) + 0.4 * sin(share * 2 * .pi * 7 + b * 6)
@@ -324,8 +339,12 @@ extension View {
 extension HeaderScene {
     /// The layers Core Animation moves for this scene, by kind, for the log:
     /// what each picture costs all day (#151).
-    func movers(_ theme: Theme, showsCity: Bool, strikes: Bool, width: CGFloat, height: CGFloat) -> [(kind: String, layers: Int)] {
-        let unit = height / HeaderArt.designHeight
+    func movers(
+        _ theme: Theme, showsCity: Bool, strikes: Bool, width: CGFloat, height: CGFloat, stage: LivingStage? = nil
+    ) -> [(kind: String, layers: Int)] {
+        let unit = stage?.air ?? height / HeaderArt.designHeight
+        let city = stage?.city ?? unit
+        let cityWidth = width + (stage?.cityStart ?? 0) * city
         let flight = landscape?.flight
         return [
             ("clouds", cloudLevel == 0 ? 0 : 2),
@@ -334,8 +353,8 @@ extension HeaderScene {
             ("gusts", isWindy ? 1 : 0),
             ("falling", fall?.streams.count ?? 0),
             ("hail", hail ? Hailstone.count(width: width, unit: unit) : 0),
-            ("trees", showsCity && landscape != nil ? SeasonWays.treeCount(.of(theme), width: width, unit: unit) : 0),
-            ("smoke", showsCity && puffPart != nil ? SeasonWays.puffCount(.of(theme), width: width, unit: unit) : 0),
+            ("trees", showsCity && landscape != nil ? SeasonWays.treeCount(.of(theme), width: cityWidth, unit: city) : 0),
+            ("smoke", showsCity && puffPart != nil ? SeasonWays.puffCount(.of(theme), width: cityWidth, unit: city) : 0),
             (flight?.kind == .petals ? "petals" : "leaves", flyerParts(theme).isEmpty ? 0 : flight.map { SeasonWays.flyerCount($0, width: width, unit: unit) } ?? 0),
             ("drifting snow", driftPart(theme) == nil ? 0 : 1),
         ].filter { $0.1 > 0 }

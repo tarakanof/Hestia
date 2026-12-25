@@ -10,11 +10,12 @@ struct WeatherCity: Codable, Equatable {
 /// The form of the weather screen (#148). The raw values are saved: another
 /// one is a case, its title and its view in `WeatherScreenContent`.
 enum WeatherScreenStyle: String, Codable, CaseIterable {
-    case dayLine, columns
+    case dayLine, livingSky, columns
 
     var title: String {
         switch self {
         case .dayLine: String(localized: "Day line", bundle: .app, locale: .app)
+        case .livingSky: String(localized: "Living sky", bundle: .app, locale: .app)
         case .columns: String(localized: "Columns", bundle: .app, locale: .app)
         }
     }

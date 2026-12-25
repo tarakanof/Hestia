@@ -47,6 +47,17 @@ enum HeaderArt {
         let size: CGSize
     }
 
+    /// A part at a size: what is drawn once and kept.
+    struct Picture: Hashable, Sendable {
+        let part: Part
+        /// The header's height it is drawn for.
+        let height: CGFloat
+        /// To a point.
+        let pixels: CGFloat
+        /// Only this much of its width, in design points.
+        var cut: ClosedRange<CGFloat>?
+    }
+
     static let designHeight: CGFloat = 192
     /// Wide enough for every iPad's landscape, so that Glance and Active,
     /// beside the rail, share one picture, cut on the right.
@@ -78,9 +89,9 @@ enum HeaderArt {
     }
 
     /// Draws `part` for a header `height` points high. Safe on any thread.
-    static func draw(_ part: Part, height: CGFloat, scale: CGFloat) -> Tile? {
-        let factor = height / designHeight
-        let design = size(of: part)
+    static func draw(_ part: Part, height: CGFloat, scale: CGFloat) -> Tile? { draw(picture(part, height: height, scale: scale)) }
+
+    static func picture(_ part: Part, height: CGFloat, scale: CGFloat) -> Picture {
         // Clouds and fog are soft: one pixel a point is enough, and a quarter of the memory.
         let isSoft = switch part {
         case .clouds, .banks: true
@@ -88,7 +99,14 @@ enum HeaderArt {
         case .season(let part): SeasonArt.isSoft(part)
         default: false
         }
-        let pixels: CGFloat = isSoft ? 1 : scale
+        return Picture(part: part, height: height, pixels: isSoft ? 1 : scale)
+    }
+
+    static func draw(_ picture: Picture) -> Tile? {
+        let (part, pixels) = (picture.part, picture.pixels)
+        let factor = picture.height / designHeight
+        var design = size(of: part)
+        if let cut = picture.cut { design.width = cut.upperBound - cut.lowerBound }
         // Whole pixels, so a tile meets its copy without a seam.
         let (width, rows) = ((design.width * factor * pixels).rounded(), (design.height * factor * pixels).rounded())
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -99,6 +117,7 @@ enum HeaderArt {
         else { return nil }
         context.translateBy(x: 0, y: rows)
         context.scaleBy(x: width / design.width, y: -rows / design.height)
+        if let cut = picture.cut { context.translateBy(x: -cut.lowerBound, y: 0) }
         switch part {
         case .stars: stars(in: context)
         case .sun(let light): sun(light, in: context)

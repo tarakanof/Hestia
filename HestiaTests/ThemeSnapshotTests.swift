@@ -625,6 +625,64 @@ struct ThemeSnapshotTests {
         }
     }
 
+    /// Living sky (#154) in each theme: its skies, and what a day can lack.
+    nonisolated static let livingSkyStates = [
+        "now", "clear", "dusk", "night", "rain", "rain-night", "storm", "hail", "fog", "snow", "leaves", "summary", "no-hours", "old", "warnings", "rail",
+    ]
+    nonisolated static let livingSkyNames = Theme.allCases.flatMap { theme in
+        livingSkyStates.map { "\(theme.rawValue)-sky-\($0)" } + ["now", "rain-night"].map { "\(theme.rawValue)-sky-\($0)-wide" }
+    }
+
+    private static func livingSky(_ state: String, theme: Theme) -> AnyView {
+        let night = ["night", "rain-night"].contains(state)
+        // A full Moon high at night; leaves fall in October.
+        let now = switch state {
+        case "night", "rain-night": Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
+        case "leaves": Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 13, minute: 10))!
+        default: now
+        }
+        var report = SampleWeather.report(now: now, hours: state == "summary" ? 48 : 150)
+        var opening = LivingSky.Opening()
+        func all(_ condition: WeatherCondition, degrees: Double = 0, wind: WeatherWind? = WeatherWind(speed: 6, gust: 12, direction: 280)) {
+            report.now.condition = condition
+            report.now.temperature += degrees
+            report.now.feelsLike = report.now.temperature - 4
+            report.now.wind = wind
+            report.now.isDaylight = !night
+            report.now.cloudCover = condition == .clear ? 0.05 : 0.8
+            report.hours = report.hours.map { hour in
+                var hour = hour
+                (hour.condition, hour.wind) = (condition, wind)
+                hour.temperature += degrees
+                hour.feelsLike = hour.temperature - 4
+                let isWet = ![.clear, .fog, .cloudy].contains(condition)
+                (hour.precipitationAmount, hour.precipitationChance) = isWet ? (2.4, 0.9) : (0, 0)
+                return hour
+            }
+        }
+        switch state {
+        case "clear", "night", "leaves": all(.clear)
+        case "dusk": opening.hours = 2.4
+        case "rain", "rain-night": all(.rain)
+        case "storm": all(.thunderstorm, wind: WeatherWind(speed: 14, gust: 24, direction: 90))
+        case "hail": all(.hail)
+        case "fog": all(.fog)
+        case "snow": all(.snow, degrees: -16)
+        case "summary": opening.day = 4
+        case "no-hours": report.hours = []
+        case "old": report.fetchedAt = now.addingTimeInterval(-5 * 3600)
+        default: break
+        }
+        let screen = AnyView(WeatherScreenContent(
+            now: now, report: report, age: state == "old" ? .hours(5) : .fresh, isLoading: false, problems: [],
+            calendar: .current, style: .livingSky, skyOpensAt: opening,
+            warnings: state == "warnings" ? SampleWarnings.warnings(now: now).upcoming(at: now) : [], close: {}
+        )
+        .environment(\.weatherLook, WeatherLook(theme))
+        .environment(\.colorScheme, theme == .dial ? .dark : .light))
+        return state == "rail" ? rail(.weather, screen, theme: theme, open: true) : screen
+    }
+
     private static func columns(_ state: String, theme: Theme) -> AnyView {
         let time = state == "small-hours" ? Calendar.current.date(bySettingHour: 2, minute: 20, second: 0, of: now)! : now
         var report = SampleWeather.report(now: time, hours: state == "summary" ? 48 : 150)
@@ -1183,6 +1241,14 @@ struct ThemeSnapshotTests {
 
     @Test(arguments: columnsNames)
     func drawsTheColumns(name: String) throws { try Self.draw(name, from: Self.columns) }
+
+    @Test(arguments: livingSkyNames)
+    func drawsTheLivingSky(name: String) throws {
+        let parts = name.components(separatedBy: "-sky-")
+        let theme = try #require(Theme(rawValue: parts[0]))
+        let screen = Self.livingSky(parts[1].replacingOccurrences(of: "-wide", with: ""), theme: theme)
+        try Self.draw(name, from: [(name, screen)])
+    }
 
     private static func draw(_ name: String, from screens: [(String, AnyView)]) throws {
         // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language

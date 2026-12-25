@@ -3,6 +3,28 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Living sky, the third weather screen (#154)
+
+- Summary: Settings › Weather › Weather screen has Living sky, in all three
+  themes: the screen is the sky over the city, the sun or the Moon is the handle
+  of the time (in Dial, on a ring of 24 hours), and 24 hours plays the day once.
+  A finger across the sky makes a gust.
+- Files changed: HestiaKit `LivingSky.swift` (new); app `LivingSky.swift`,
+  `LivingStage.swift`, `SkyPush.swift` (new), `HeaderScenery.swift` (`stage`,
+  pictures by scale and cut), `HeaderArt.swift` (`Picture`), `HeaderSketch.swift`
+  (`skyLines`, `skyGlow`), `WeatherSprites.swift`, `WeatherStrikes.swift`,
+  `SkySigns.swift`, `WeatherScreen.swift`, `WeatherModel.swift`; tests, docs.
+- Cost in the simulator, a Frame look at full screen: 0.60 s before (0.80 at
+  most), 0.09 s now (0.13 at most). The trial's 1.4 s on the wall iPad would
+  become about 0.2 s. Ten looks are kept: 43 MB on the sample day, 84 MB for
+  the ten that share the least (Paper 46, Dial 24).
+- Tests run: named in the PR; EN and RU pictures looked at.
+- Risks: this version is not timed on the wall iPad, only the trial was.
+- Next action: on the wall iPad, `docs/testing/device-testing.md`, "Living sky";
+  then the end-to-end check (#156).
+- Follow-ups: #156.
+- Docs updated: `CONTEXT.md`, ADR 0009, `docs/testing/`, this file.
+
 ## Light and weather behind Dial's Home (#153)
 
 - Summary: Dial's Home has the header scene as light on dark behind its clock

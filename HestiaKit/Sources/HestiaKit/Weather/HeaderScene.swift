@@ -215,6 +215,9 @@ struct SunTimes: Equatable, Sendable {
         return now.timeIntervalSince(rise) / set.timeIntervalSince(rise)
     }
 
+    /// Seconds to the nearest sunrise or sunset, before or after.
+    func distance(to now: Date) -> TimeInterval? { (rises + sets).map { abs($0.timeIntervalSince(now)) }.min() }
+
     /// By the last sunrise or sunset, or else the next, within a day.
     func isUp(at now: Date) -> Bool? {
         let recent = now.addingTimeInterval(-Self.day)
