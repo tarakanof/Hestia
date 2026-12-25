@@ -120,6 +120,15 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Columns (#148): choosing it logs `weather screen columns`; a day tapped logs
   `weather day 0` to `5`, a part `weather part open` or `closed`. A day opened
   for the second time should draw no pictures. The same `grep` shows them.
+- Warnings (#155): choosing them logs `warnings all, an area` (never which), and
+  every 20 minutes a reading logs its counts. `dropped` are entries that made no
+  sense, `missed` files that couldn't be had; after `warnings failed` the next
+  try comes later each time, up to 20 minutes. A tap on the strip logs `weather
+  warnings opened`. `grep warnings .device/logs/wall.log`.
+
+  ```
+  Hestia[472] <Notice>: warnings read: 1 yellow, 0 orange, 0 red, 0 dropped, 0 missed, in 0.41 s
+  ```
 
 - Windsock and Moon (#149): `windsock drew in` is logged when the wind changes,
   off the main thread, never while the sock moves or for a wind it has. The

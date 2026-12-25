@@ -16,6 +16,7 @@ struct HomeWeather: View {
     var ink = HeaderInk(isLight: false)
     /// The wind of now, for its figure and sock (#149).
     var wind: WeatherWind?
+    var warning: WeatherWarning.Level?
 
     /// Never a fixed crescent: a moon on Home has its date's phase (#117).
     private var nightSymbol: String? {
@@ -46,7 +47,10 @@ struct HomeWeather: View {
             .lineLimit(1)
             .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
-                WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
+                HStack(alignment: .top, spacing: 9) {
+                    WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
+                    if let warning { WarningSign(level: warning, size: 26) }
+                }
                 // Between many people and the Moon it takes two lines, never "…".
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { condition(); figures() }

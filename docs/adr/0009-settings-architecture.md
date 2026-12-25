@@ -158,6 +158,7 @@ Development switches (#136) go at the end of General.
 | Countdowns | kept: Calendar |
 | Weather source, entity, city | kept: Weather |
 | **Weather screen**: Day line (default) or Columns | new (#148): first in Weather, a menu; #154 adds Living sky |
+| **Warnings**: All levels (default), Orange and red, or Off; **Area** of Serbia, none at first | new (#155): in Weather, after the source. Hestia doesn't guess the area: no home place is needed for the weather, and a wrong one would hide a warning |
 | **Effects**: All (default), Calm or Still | new (#151): second in Weather, a menu. How much should move all day is a matter of taste, and nothing tells Hestia |
 | Home Assistant sign-in, buttons, dashboard | kept; the buttons are listed and ordered on the area's page |
 | Browsing to-do lists | removed: members' pages show them. A list nobody has is in Home Assistant's dashboard |

@@ -86,6 +86,8 @@ struct PaperGlance: View {
     /// Nil hides the temperature; a tap on it opens the weather screen.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    /// The level of the warning that holds or is near (#155).
+    var warning: WeatherWarning.Level?
     var members: [MemberTile] = []
     var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
@@ -98,13 +100,16 @@ struct PaperGlance: View {
                 Spacer()
                 if let weather {
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(degrees(weather.now.temperature))
-                            .font(Paper.serif(44, weight: .regular))
-                            .lineLimit(1)
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            if let warning { HomeWarningSign(level: warning) }
+                            Text(degrees(weather.now.temperature)).font(Paper.serif(44, weight: .regular)).lineLimit(1)
+                        }
                         WeatherAgeMark(age: weatherAge, font: Paper.text(14), tint: Paper.mute)
                     }
                     .opensWeather(openWeather)
                         .accessibilityIdentifier("paper-temperature")
+                } else if let warning {
+                    HomeWarningSign(level: warning).opensWeather(openWeather)
                 }
                 Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
             }
