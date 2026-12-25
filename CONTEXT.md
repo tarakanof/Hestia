@@ -54,7 +54,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   a newspaper page (#105). The header, a quarter of the screen, is the
   **header scene**, which runs out into the paper: over it the clock on the
   left; the temperature, warm from 15 °C and cool below, with the weather note,
-  condition, high, low and feels in the middle; Everyone and the members on the
+  condition, high, low and feels in the middle, and under the temperature the
+  **windsock** with the strongest wind; Everyone and the members on the
   right, each on their own light pill (`HomePeople`). The date row, the only
   place that says which day it is, sits on the header's lower edge: ‹, "Today,
   Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it the
@@ -211,7 +212,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   than six hours of shows its summary instead of a line; missing hours are a
   gap that says "No forecast", never a guess, and a sunrise or sunset worked out
   from another day's is drawn without a time. The sky is the header scene's,
-  without the city.
+  without the city. The **windsock** stands by the gusts.
+- **Windsock** (#149, `Windsock` in HestiaKit, `WindsockView`): a small sock that
+  stands by a wind figure, on Frame's Home and the Weather screen, and never in
+  the landscape. Each of its five stripes stands for another 1.5 m/s; from
+  7.7 m/s it is straight. It swings between the wind and the gusts, and streams
+  the way the wind blows as seen looking south. A tap on it says the wind, the
+  gusts and where the wind comes from, as far as the source says; on Glance the
+  first touch only wakes the panel. Its frames are drawn once per wind.
 - **Weather note**: the serif lines on Frame's Ambient and Home: what to wear
   and take, when rain or snow starts, stops or changes, and strong wind or a
   clear change of temperature, over the next 12 hours. It promises nothing
@@ -254,25 +262,35 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **unknown**, a pale sky without sun or stars. Clouds follow the reported cover
   within what the condition's name allows, or the condition's usual cover; the
   wind sets their speed, and strong wind (the weather note's rule) adds gusts.
+  Clouds, gusts, rain and snow go where the wind goes, as seen looking south, the
+  way the sun crosses from the left: an easterly takes them right, a westerly
+  left. Without a direction, or with one along the line of sight, they go right.
   Rain, snow and fog come only from the condition. A reading 40 minutes old
-  gives way to the forecast's hour underway, else the sky is plain. No moon is
-  drawn in the sky: see **Moon**. The text over it is light at night
+  gives way to the forecast's hour underway, else the sky is plain. At night
+  the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
   Its principal phases are within 15 minutes of the US Naval Observatory's,
   which the tests check; no screen shows a phase's date or name. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
-  from north of the equator, not tilted by latitude or hour). Frame only, and
-  only in the forecast: there is no Moon in the header and no window of its own.
-  The sky draws no moon: the phase alone doesn't say it is above the horizon.
+  from north of the equator, not tilted by latitude or hour). Frame only.
+  In the sky of the header scene and the Weather screen (#149) it stands at night
+  while it is above the horizon at the weather's place: higher as it climbs, from
+  left to right, in a room of its own beside the people or the close button. A
+  thin cover dims it; an overcast sky, rain, snow and fog hide it. A tap says the
+  phase and how much is lit. The sky had no Moon until then, because the phase
+  alone doesn't say it is up: now the report carries its place and `MoonPosition`
+  works out the height and the bearing (rise and set times checked against JPL
+  Horizons). Without a place (a report kept by an older Hestia, or a source that
+  gives none) there is no Moon in the sky. The place is personal: never logged.
   Each night hour of the forecast, above the time scale's lanes and in the
   compact strip, has the phase of its own date behind its clouds or rain; day hours have none, and nor does an
   unknown sky, which draws nothing. An hour whose source
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation. Only the header scene's clouds, gusts, rain and snow
-  loop, in the header and on the Weather screen: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
+  and the windsock loop, in the header and on the Weather screen: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
   and they stand still under Reduce Motion, in Low Power Mode, and whenever Home
   is covered, left or not in front. Display states cross-fade (0.6 s, into
   Night 1.5 s); Active's screens and the calendar views cross-fade

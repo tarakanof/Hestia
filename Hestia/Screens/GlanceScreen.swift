@@ -285,11 +285,12 @@ struct GlanceContent: View {
         let hasSide = choresShown || countdownShown || !messages.isEmpty || !school.next.isEmpty
         GeometryReader { page in
             let headerHeight = HomeLayout.headerHeight(screen: page.size.height)
+            let scene = HeaderScene(weather, now: now)
             let columns = HomeLayout.columnWidths(
                 total: page.size.width - 2 * Self.margin, spacing: Self.spacing, hasSide: hasSide
             )
             VStack(alignment: .leading, spacing: 0) {
-                header(height: headerHeight)
+                header(height: headerHeight, scene: scene)
                 date(isWeek: !school.weeks.isEmpty)
                     .frame(height: Self.dateRow)
                     .padding(.top, -Self.dateRow / 2)
@@ -331,6 +332,11 @@ struct GlanceContent: View {
                 .padding(.top, 8)
                 .padding(.bottom, Self.spacing)
             }
+            // On Glance the first touch only wakes the panel.
+            .skySigns(
+                moon: scene.moon, wind: scene.wind, height: headerHeight, moonInset: moonInset,
+                card: Frame.card, ink: Frame.ink, isOn: openWeather != nil
+            )
         }
         .background(Frame.paper.ignoresSafeArea())
         .foregroundColor(Frame.ink)
@@ -345,9 +351,8 @@ struct GlanceContent: View {
 
     /// The clock on the left, the weather in the middle and the people on the
     /// right, over Belgrade in the weather and the light of now (#115).
-    private func header(height: CGFloat) -> some View {
-        let scene = HeaderScene(weather, now: now)
-        return HStack(alignment: .top, spacing: Self.spacing) {
+    private func header(height: CGFloat, scene: HeaderScene) -> some View {
+        HStack(alignment: .top, spacing: Self.spacing) {
             let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
             // A 12-hour time is half as wide again.
             FrameClock(time: time, size: time.count > 5 ? 56 : 74)
@@ -355,12 +360,14 @@ struct GlanceContent: View {
             // There without weather too, so the people stay on the right.
             ZStack {
                 if let weather {
-                    HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink)
+                    HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink, wind: scene.wind)
                         .opensWeather(openWeather)
                 }
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // Words don't lie over the Moon.
+            if scene.moon != nil { Color.clear.frame(width: HeaderScenery.moonRoom(height: height)) }
             if !members.isEmpty {
                 HomePeople(
                     tiles: members, selected: filter, tap: switchReader, open: openMember,
@@ -375,7 +382,12 @@ struct GlanceContent: View {
         .padding(.top, 8)
         .frame(height: height, alignment: .top)
         .foregroundColor(scene.ink.text)
-        .background(HeaderScenery(scene: scene, height: height).ignoresSafeArea())
+        .background(HeaderScenery(scene: scene, height: height, moonInset: moonInset).ignoresSafeArea())
+    }
+
+    /// The Moon's room is beside the people, who are on the right.
+    private var moonInset: CGFloat {
+        Self.margin + (members.isEmpty ? 0 : HomePeople.width(members.count) + Self.spacing)
     }
 
     /// Another person keeps the time the scale stands at. An opened day stands

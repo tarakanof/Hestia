@@ -14,6 +14,8 @@ struct HomeWeather: View {
     let age: WeatherRefresh.Age?
     /// By the sky behind it (#115).
     var ink = HeaderInk(isLight: false)
+    /// The wind of now, for its figure and sock (#149).
+    var wind: WeatherWind?
 
     /// Never a fixed crescent: a moon on Home has its date's phase (#117).
     private var nightSymbol: String? {
@@ -28,12 +30,21 @@ struct HomeWeather: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             // Toned by the weather, so it doesn't read as a second clock (#84).
-            Text(degrees(report.now.temperature))
-                .font(Frame.number(46))
-                .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
-                    ? ink.warm : ink.cold)
-                .lineLimit(1)
-                .fixedSize()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(degrees(report.now.temperature))
+                    .font(Frame.number(46))
+                    .foregroundColor(HomeLayout.tone(celsius: report.now.temperature) == .warm
+                        ? ink.warm : ink.cold)
+                if let wind, let strongest = wind.gust ?? wind.speed {
+                    HStack(spacing: 5) {
+                        WindsockView(wind: wind, stripe: Frame.warm, line: ink.text, height: 28)
+                        Text(verbatim: WeatherText.wind(strongest, locale: .app)).font(Frame.text(14)).monospacedDigit()
+                    }
+                    .windSign()
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
                 WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
                 HStack(spacing: 10) {

@@ -48,16 +48,40 @@ public enum Precipitation: String, Codable, Equatable, Sendable {
 public struct WeatherWind: Codable, Equatable, Sendable {
     public var speed: Double?
     public var gust: Double?
+    /// Where it comes from, in degrees from north through east, 0 to 360; nil
+    /// when the source doesn't say.
+    public var direction: Double?
 
     /// Leaves out a reading that can't be a wind (negative, not a number, or
     /// beyond the strongest gust ever measured, 113 m/s) and a gust slower
-    /// than the wind; nil when nothing is left.
-    public init?(speed: Double?, gust: Double?) {
+    /// than the wind; nil when nothing is left. A direction that can't be one
+    /// is left out, and without a speed or a gust it isn't a wind.
+    public init?(speed: Double?, gust: Double?, direction: Double? = nil) {
         func possible(_ value: Double) -> Bool { value.isFinite && (0...120).contains(value) }
         self.speed = speed.flatMap { possible($0) ? $0 : nil }
         self.gust = gust.flatMap { possible($0) ? $0 : nil }
         if let speed = self.speed, let gust = self.gust, gust < speed { self.gust = nil }
         if self.speed == nil, self.gust == nil { return nil }
+        self.direction = direction.flatMap { (0...360).contains($0) ? $0 : nil }
+    }
+
+    public enum Compass: Int, CaseIterable, Sendable {
+        case north, northEast, east, southEast, south, southWest, west, northWest
+    }
+
+    /// The nearest of eight points it comes from.
+    public var compass: Compass? {
+        direction.flatMap { Compass(rawValue: Int(($0 / 45).rounded()) % 8) }
+    }
+
+    /// Which way it blows across a sky seen looking south, as the sun crosses
+    /// it from the left: an easterly to the right, a westerly to the left. Nil
+    /// when nobody says, or when it blows nearly along the view.
+    public var blowsLeft: Bool? {
+        direction.flatMap { direction in
+            let right = sin(direction * .pi / 180)
+            return abs(right) < 0.1 ? nil : right < 0
+        }
     }
 }
 
@@ -202,10 +226,14 @@ public struct WeatherReport: Codable, Equatable, Sendable {
     public var attribution: WeatherAttribution?
     /// Nil when the days say it, or nobody does.
     public var sun: WeatherSun?
+    /// Where the weather is, for the Moon's place in the sky; nil when nobody
+    /// knows. Personal: never logged.
+    public var location: WeatherLocation?
 
     public init(
         now: WeatherNow, hours: [HourForecast], days: [DayForecast],
-        provider: WeatherProvider, fetchedAt: Date, attribution: WeatherAttribution? = nil, sun: WeatherSun? = nil
+        provider: WeatherProvider, fetchedAt: Date, attribution: WeatherAttribution? = nil, sun: WeatherSun? = nil,
+        location: WeatherLocation? = nil
     ) {
         self.now = now
         self.hours = hours.sorted { $0.date < $1.date }
@@ -214,6 +242,7 @@ public struct WeatherReport: Codable, Equatable, Sendable {
         self.fetchedAt = fetchedAt
         self.attribution = attribution
         self.sun = sun
+        self.location = location
     }
 
     /// Up to `count` hours, from the one underway at `now`.

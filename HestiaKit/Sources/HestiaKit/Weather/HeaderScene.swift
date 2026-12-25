@@ -23,12 +23,30 @@ public struct HeaderScene: Equatable, Sendable {
         public var strength: Double
     }
 
+    /// The Moon over the weather's own place, at night (#149).
+    public struct Moon: Equatable, Sendable {
+        public var phase: MoonPhase
+        /// 0 where things rise, on the left, to 1 where they set.
+        public var across: Double
+        /// 0 at the horizon to 1 overhead.
+        public var height: Double
+        /// 0 to 1, less under clouds.
+        public var strength: Double
+
+        public init(phase: MoonPhase, across: Double, height: Double, strength: Double) {
+            (self.phase, self.across, self.height, self.strength) = (phase, across, height, strength)
+        }
+    }
+
     /// The fastest the clouds go, in m/s: the scene stays calm in a storm.
     public static let fastest = 20.0
 
     public var light: Light
     /// Nil when it is down, unknown, or hidden by the clouds.
     public var sun: Sun?
+    /// Nil by day, when it is down, hidden by the clouds, or when nobody knows
+    /// where the weather is.
+    public var moon: Moon?
     /// 0 (none) to 1 (overcast).
     public var clouds: Double
     /// Nil when nothing falls, or nobody knows.
@@ -38,6 +56,11 @@ public struct HeaderScene: Equatable, Sendable {
     public var isWindy: Bool
     /// The clouds' speed, in m/s of wind.
     public var drift: Double
+    /// Clouds, rain, snow and gusts go to the left, as the wind does; to the
+    /// right when nobody says where it comes from.
+    public var blowsLeft: Bool
+    /// The wind it draws: the reading's, or the hour's underway.
+    public var wind: WeatherWind?
 
     public init(_ report: WeatherReport?, now: Date) {
         let isStale = report.map { now.timeIntervalSince($0.fetchedAt) >= WeatherRefresh().staleAfter } ?? true
@@ -45,7 +68,10 @@ public struct HeaderScene: Equatable, Sendable {
         let underway = report?.hours.last { $0.isUnderway(at: now) }
 
         let condition = reading?.condition ?? underway?.condition ?? .unknown
-        let wind = reading?.wind ?? underway?.wind
+        var wind = reading?.wind ?? underway?.wind
+        if wind?.direction == nil { wind?.direction = underway?.wind?.direction }
+        self.wind = wind
+        blowsLeft = wind?.blowsLeft == true
         clouds = Self.clouds(condition, cover: reading?.cloudCover ?? underway?.cloudCover)
         fall = Self.fall(condition)
         fog = condition == .fog
@@ -60,6 +86,14 @@ public struct HeaderScene: Equatable, Sendable {
         let isUp = progress != nil || (light == .day && !times.isKnown(at: now))
         let isHidden = fall != nil || fog || condition == .unknown || strength <= 0.15
         sun = isUp && !isHidden ? Sun(progress: progress, strength: strength) : nil
+        moon = light == .night && !isHidden ? report?.location.flatMap { place in
+            let position = MoonPosition(at: now, from: place)
+            guard position.isUp else { return nil }
+            return Moon(
+                phase: MoonPhase(at: now), across: position.across, height: min(max(position.altitude, 0) / 90, 1),
+                strength: strength
+            )
+        } : nil
     }
 
     private static func fall(_ condition: WeatherCondition) -> Fall? {

@@ -70,7 +70,8 @@ struct WeatherReportTests {
     @Test func keepsTheWindAndCloudsAcrossTheCache() throws {
         var weather = report(hours: hours([.cloudy]))
         weather.now.cloudCover = 0.4
-        weather.now.wind = WeatherWind(speed: 5, gust: 9)
+        weather.now.wind = WeatherWind(speed: 5, gust: 9, direction: 240)
+        weather.location = WeatherLocation(latitude: 51.48, longitude: 0)
         weather.hours[0].cloudCover = 0.9
         weather.hours[0].wind = WeatherWind(speed: 6, gust: nil)
         weather.hours[0].feelsLike = 3
@@ -97,6 +98,14 @@ struct WeatherReportTests {
         #expect(weather.now.cloudCover == nil)
         #expect(weather.hours.first?.wind == nil)
         #expect(weather.hours.first?.precipitationChance == 0.8)
+        #expect(weather.location == nil)
+    }
+
+    /// And before it knew where the wind comes from (#149).
+    @Test func readsAWindKeptWithoutItsDirection() throws {
+        let kept = Data(#"{"speed":5,"gust":9}"#.utf8)
+        let wind = try JSONDecoder().decode(WeatherWind.self, from: kept)
+        #expect(wind == WeatherWind(speed: 5, gust: 9) && wind.direction == nil)
     }
 }
 
@@ -117,6 +126,19 @@ struct WeatherWindTests {
 
     @Test func dropsAGustSlowerThanTheWind() {
         #expect(WeatherWind(speed: 9, gust: 4) == WeatherWind(speed: 9, gust: nil))
+    }
+
+    @Test(arguments: [-1, 361, .nan, .infinity])
+    func dropsAnImpossibleDirectionAndKeepsTheWind(_ value: Double) {
+        #expect(WeatherWind(speed: 5, gust: 9, direction: value) == WeatherWind(speed: 5, gust: 9))
+        #expect(WeatherWind(speed: nil, gust: nil, direction: 90) == nil)
+    }
+
+    @Test(arguments: [
+        (0.0, WeatherWind.Compass.north), (22, .north), (23, .northEast), (90, .east), (225, .southWest), (338, .north), (360, .north),
+    ])
+    func comesFromTheNearestPoint(direction: Double, point: WeatherWind.Compass) {
+        #expect(WeatherWind(speed: 5, gust: nil, direction: direction)?.compass == point)
     }
 
     @Test func isNothingWithoutAReading() {

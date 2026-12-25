@@ -148,6 +148,67 @@ struct HeaderSceneTests {
         #expect(scene(report(wind: WeatherWind(speed: 100, gust: nil)), at: 12).drift <= HeaderScene.fastest)
     }
 
+    // MARK: Moon and the wind's way
+
+    /// Greenwich on Christmas night of 2026: the Moon rose at 17:40 and stands
+    /// highest at two in the morning (JPL Horizons).
+    private func christmas(_ hour: Double, _ condition: WeatherCondition = .clear, cover: Double? = nil, place: Bool = true) -> HeaderScene {
+        let evening = ISO8601DateFormatter().date(from: "2026-12-25T00:00:00Z")!
+        let now = evening.addingTimeInterval(hour * 3600)
+        return HeaderScene(WeatherReport(
+            now: WeatherNow(temperature: 5, condition: condition, cloudCover: cover), hours: [],
+            days: (0..<2).map { day in
+                let date = evening.addingTimeInterval(Double(day) * 86_400)
+                return DayForecast(
+                    date: date, high: 8, low: 1, condition: condition,
+                    sunrise: date.addingTimeInterval(8.1 * 3600), sunset: date.addingTimeInterval(15.9 * 3600)
+                )
+            },
+            provider: .sample, fetchedAt: now, location: place ? WeatherLocation(latitude: 51.48, longitude: 0) : nil
+        ), now: now)
+    }
+
+    @Test func theMoonStandsInTheNightSkyWhileItIsUp() throws {
+        // Dark, and not up yet.
+        #expect(christmas(17).light == .night && christmas(17).moon == nil)
+        let early = try #require(christmas(18).moon), high = try #require(christmas(26).moon)
+        #expect(early.across < 0.2 && early.height < 0.1)
+        #expect(abs(high.across - 0.5) < 0.2 && high.height > 0.6)
+        #expect(high.phase.name == .waningGibbous || high.phase.name == .full)
+        // Still up after the sunrise, but the day has none.
+        #expect(christmas(9).light == .day && christmas(9).moon == nil)
+    }
+
+    @Test func noPlaceNoMoon() {
+        #expect(christmas(26, place: false).moon == nil)
+        #expect(christmas(26, place: false).light == .night)
+    }
+
+    @Test func cloudsDimTheMoonAndAFullCoverHidesIt() throws {
+        let clear = try #require(christmas(26).moon), hazy = try #require(christmas(26, .partlyCloudy, cover: 0.7).moon)
+        #expect(hazy.strength < clear.strength)
+        #expect(christmas(26, .cloudy, cover: 1).moon == nil)
+        for condition in [WeatherCondition.rain, .snow, .fog, .unknown] { #expect(christmas(26, condition).moon == nil) }
+    }
+
+    /// Looking south, east is on the left.
+    @Test(arguments: [
+        (90.0, false), (45, false), (120, false), (270, true), (225, true), (300, true),
+        // Along the view, or nobody knows: as it always went.
+        (0, false), (180, false), (360, false), (nil, false),
+    ] as [(Double?, Bool)])
+    func theSkyGoesWhereTheWindDoes(direction: Double?, left: Bool) {
+        let wind = WeatherWind(speed: 5, gust: nil, direction: direction)
+        #expect(scene(report(wind: wind), at: 12).blowsLeft == left)
+    }
+
+    @Test func theHourSaysWhereTheWindComesFromWhenTheReadingDoesnt() {
+        let hours = [HourForecast(date: Self.at(12), temperature: 5, condition: .clear, wind: WeatherWind(speed: 9, gust: nil, direction: 270))]
+        let scene = scene(report(wind: WeatherWind(speed: 5, gust: nil), hours: hours), at: 12.2)
+        #expect(scene.wind == WeatherWind(speed: 5, gust: nil, direction: 270))
+        #expect(scene.blowsLeft)
+    }
+
     // MARK: Old and missing reports
 
     @Test func anOldReadingIsNotTheWeatherNow() {

@@ -35,7 +35,7 @@ struct AppleWeather: HestiaWeatherSource {
                 feelsLike: WeatherAmount.celsius(current.apparentTemperature.celsius),
                 isDaylight: current.isDaylight,
                 cloudCover: WeatherAmount.share(current.cloudCover),
-                wind: HestiaWeatherWind(speed: current.wind.speed, gust: current.wind.gust)
+                wind: HestiaWeatherWind(current.wind)
             ),
             hours: hourly.forecast.map {
                 HourForecast(
@@ -45,7 +45,7 @@ struct AppleWeather: HestiaWeatherSource {
                     precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value),
                     feelsLike: WeatherAmount.celsius($0.apparentTemperature.celsius),
                     cloudCover: WeatherAmount.share($0.cloudCover),
-                    wind: HestiaWeatherWind(speed: $0.wind.speed, gust: $0.wind.gust)
+                    wind: HestiaWeatherWind($0.wind)
                 )
             },
             days: daily.forecast.map {
@@ -64,7 +64,8 @@ struct AppleWeather: HestiaWeatherSource {
                 markLight: attribution?.combinedMarkLightURL,
                 markDark: attribution?.combinedMarkDarkURL,
                 legalPage: attribution?.legalPageURL ?? URL(string: "https://weatherkit.apple.com/legal-attribution.html")
-            )
+            ),
+            location: place
         )
     }
 }
@@ -86,10 +87,12 @@ private extension Measurement where UnitType == UnitTemperature {
 }
 
 extension HestiaWeatherWind {
-    init?(speed: Measurement<UnitSpeed>, gust: Measurement<UnitSpeed>?) {
+    init?(_ wind: Wind) {
         self.init(
-            speed: speed.converted(to: .metersPerSecond).value,
-            gust: gust?.converted(to: .metersPerSecond).value
+            speed: wind.speed.converted(to: .metersPerSecond).value,
+            gust: wind.gust?.converted(to: .metersPerSecond).value,
+            // Where it comes from, as Home Assistant's bearing.
+            direction: wind.direction.converted(to: .degrees).value
         )
     }
 }
