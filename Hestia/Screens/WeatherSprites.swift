@@ -160,6 +160,28 @@ enum SeasonWays {
         let height: CGFloat
     }
 
+    /// A theme's city: where its trees and smoke stand, and its tree's picture.
+    struct Bank {
+        let trees: [TreeSpot]
+        let foot: CGFloat
+        /// The chimneys' tops.
+        let chimneys: [CGPoint]
+        let treeSize: CGSize
+        /// Where a tree stands in its picture, and how high it is there.
+        let treeFoot: CGPoint
+        let treeHeight: CGFloat
+        /// How strong the smoke is at most; nil goes by the light.
+        var smoke: Double?
+
+        static let frame = Bank(
+            trees: SeasonWays.trees, foot: SeasonWays.foot, chimneys: SeasonWays.chimneys,
+            treeSize: SeasonArt.treeSize, treeFoot: SeasonArt.treeFoot, treeHeight: SeasonArt.treeHeight
+        )
+
+        /// Dial's Home has no city.
+        static func of(_ theme: Theme) -> Bank { theme == .paper ? PaperHomeArt.bank : .frame }
+    }
+
     /// Along Frame's bank, clear of the church, the bridge and the fortress.
     static let trees: [TreeSpot] = [
         (20, 19), (34, 15), (62, 17), (158, 15), (172, 20), (188, 16), (206, 18), (812, 18), (826, 15),
@@ -172,11 +194,11 @@ enum SeasonWays {
     /// The most leaves or petals over a header 1024 points wide.
     static let mostFlyers = 16
 
-    private static func spots(width: CGFloat, unit: CGFloat) -> [TreeSpot] { trees.filter { $0.x * unit < width } }
-    private static func stacks(width: CGFloat, unit: CGFloat) -> [CGPoint] { chimneys.filter { $0.x * unit < width } }
+    private static func spots(_ bank: Bank, width: CGFloat, unit: CGFloat) -> [TreeSpot] { bank.trees.filter { $0.x * unit < width } }
+    private static func stacks(_ bank: Bank, width: CGFloat, unit: CGFloat) -> [CGPoint] { bank.chimneys.filter { $0.x * unit < width } }
 
-    static func treeCount(width: CGFloat, unit: CGFloat) -> Int { spots(width: width, unit: unit).count }
-    static func puffCount(width: CGFloat, unit: CGFloat) -> Int { stacks(width: width, unit: unit).count * puffs }
+    static func treeCount(_ bank: Bank = .frame, width: CGFloat, unit: CGFloat) -> Int { spots(bank, width: width, unit: unit).count }
+    static func puffCount(_ bank: Bank = .frame, width: CGFloat, unit: CGFloat) -> Int { stacks(bank, width: width, unit: unit).count * puffs }
     static func flyerCount(_ flight: Flight, width: CGFloat, unit: CGFloat) -> Int {
         max(Int((flight.strength * Double(mostFlyers) * width / (1024 * unit)).rounded()), 3)
     }
@@ -184,10 +206,10 @@ enum SeasonWays {
     /// A share of 0 to 1 for each index, spread without a pattern.
     private static func mix(_ index: Int, _ step: Double) -> Double { (Double(index) * step + 0.37).truncatingRemainder(dividingBy: 1) }
 
-    static func trees(_ land: Landscape, left: Bool, width: CGFloat, unit: CGFloat, tiles: [HeaderArt.Tile]) -> [Sprite] {
+    static func trees(_ land: Landscape, bank: Bank = .frame, left: Bool, width: CGFloat, unit: CGFloat, tiles: [HeaderArt.Tile]) -> [Sprite] {
         guard !tiles.isEmpty else { return [] }
-        return spots(width: width, unit: unit).enumerated().map { index, spot in
-            let grow = spot.height / SeasonArt.treeHeight * unit
+        return spots(bank, width: width, unit: unit).enumerated().map { index, spot in
+            let grow = spot.height / bank.treeHeight * unit
             func bent(_ swing: Double) -> CGAffineTransform {
                 let lean = (land.lean + land.sway * swing) * (left ? -1 : 1)
                 // Its foot stays: the higher, the further over.
@@ -196,9 +218,9 @@ enum SeasonWays {
             let swings = (0...12).map { sin(Double($0) / 12 * 2 * .pi) }
             return Sprite(
                 tile: tiles[index % tiles.count],
-                size: CGSize(width: SeasonArt.treeSize.width * grow, height: SeasonArt.treeSize.height * grow),
-                anchor: CGPoint(x: SeasonArt.treeFoot.x / SeasonArt.treeSize.width, y: SeasonArt.treeFoot.y / SeasonArt.treeSize.height),
-                position: CGPoint(x: spot.x * unit, y: foot * unit), transform: bent(0),
+                size: CGSize(width: bank.treeSize.width * grow, height: bank.treeSize.height * grow),
+                anchor: CGPoint(x: bank.treeFoot.x / bank.treeSize.width, y: bank.treeFoot.y / bank.treeSize.height),
+                position: CGPoint(x: spot.x * unit, y: bank.foot * unit), transform: bent(0),
                 motions: [Sprite.motion("transform", swings.map { NSValue(caTransform3D: CATransform3DMakeAffineTransform(bent($0))) })],
                 // Quicker in a strong wind, and no two together.
                 round: (5 - min(land.wind, 15) * 0.18) * (0.85 + 0.3 * mix(index, 0.618_034)), phase: mix(index, 0.381_966)
@@ -206,11 +228,11 @@ enum SeasonWays {
         }
     }
 
-    static func smoke(_ land: Landscape, left: Bool, onDark: Bool, width: CGFloat, unit: CGFloat, tile: HeaderArt.Tile) -> [Sprite] {
+    static func smoke(_ land: Landscape, bank: Bank = .frame, left: Bool, onDark: Bool, width: CGFloat, unit: CGFloat, tile: HeaderArt.Tile) -> [Sprite] {
         let angle = land.smokeTilt * .pi / 2
         let side: Double = left ? -1 : 1
-        let peak = (onDark ? 0.42 : 0.5) * land.smoke
-        return stacks(width: width, unit: unit).enumerated().flatMap { stack, top in
+        let peak = (bank.smoke ?? (onDark ? 0.42 : 0.5)) * land.smoke
+        return stacks(bank, width: width, unit: unit).enumerated().flatMap { stack, top in
             (0..<puffs).map { index -> Sprite in
                 let wander = mix(index + stack * puffs, 0.618_034) - 0.5
                 /// Up out of the chimney, then over with the wind.
@@ -312,8 +334,8 @@ extension HeaderScene {
             ("gusts", isWindy ? 1 : 0),
             ("falling", fall?.streams.count ?? 0),
             ("hail", hail ? Hailstone.count(width: width, unit: unit) : 0),
-            ("trees", showsCity && landscape != nil ? SeasonWays.treeCount(width: width, unit: unit) : 0),
-            ("smoke", showsCity && puffPart != nil ? SeasonWays.puffCount(width: width, unit: unit) : 0),
+            ("trees", showsCity && landscape != nil ? SeasonWays.treeCount(.of(theme), width: width, unit: unit) : 0),
+            ("smoke", showsCity && puffPart != nil ? SeasonWays.puffCount(.of(theme), width: width, unit: unit) : 0),
             (flight?.kind == .petals ? "petals" : "leaves", flyerParts(theme).isEmpty ? 0 : flight.map { SeasonWays.flyerCount($0, width: width, unit: unit) } ?? 0),
             ("drifting snow", driftPart(theme) == nil ? 0 : 1),
         ].filter { $0.1 > 0 }

@@ -160,6 +160,26 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   Compare half an hour each of All, Calm and Still:
   `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`.
 
+- Paper's Home (#152): the same `header …`, `header moves …` and `header drew`
+  lines, with Paper chosen. To compare it with Frame in the same weather:
+
+  1. On the Mac, run `scripts/device.sh logs --out .device/logs/paper-home.log`
+     and leave it running.
+  2. In a second terminal, run `scripts/device.sh run`.
+  3. On the iPad, tap the Hestia icon.
+  4. Open Settings › Weather and set Effects to All.
+  5. Open Settings › Screen and set Theme to Paper.
+  6. Go back to Home. The city stands on the line above Today. Leave the iPad
+     alone for half an hour.
+  7. Open Settings › Screen, set Theme to Frame, go back to Home, and leave it for half
+     an hour again.
+  8. On the Mac, stop the first command with Control-C and run
+     `grep -E "header|stall|frames late|thermal" .device/logs/paper-home.log`.
+     Send back what it prints and the time you chose Frame.
+
+  Paper should add no `stall` that Frame lacks, and one `header drew` for each
+  new light or weather.
+
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at
   launch until the first read replaces them (or while HA can't be reached).

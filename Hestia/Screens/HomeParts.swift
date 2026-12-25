@@ -575,6 +575,8 @@ struct HomeDayRow: View {
 
 /// Where each agenda row is, so tests can hold the page to what it shows.
 struct HomeRowFrames: PreferenceKey {
+    /// The key of the room the rows have, where a page reports it.
+    static let page = "page"
     static let defaultValue: [String: CGRect] = [:]
 
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
