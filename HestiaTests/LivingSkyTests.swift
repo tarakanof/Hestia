@@ -54,7 +54,6 @@ struct LivingSkyTests {
             kept.formUnion(looks.remove(at: next))
         }
         #expect(size(kept) < 90 * 1_048_576, "\(theme.rawValue): \(size(kept) / 1_048_576) MB")
-        print("MEASURE \(theme.rawValue) \(LivingSkyTouch.keeps) worst looks \(size(kept) / 1_048_576) MB")
     }
 }
 
@@ -214,10 +213,10 @@ extension LivingSkyTests {
             touch.chosen.set(instant)
             try await Task.sleep(nanoseconds: 450_000_000)
         }
+        touch.blow(left: false, y: 260, with: timeline.scene(at: timeline.now, in: day))
+        try await Task.sleep(nanoseconds: 500_000_000)
         // As the screen shows it, layers and all.
         if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
-            touch.blow(left: false, y: 260, with: timeline.scene(at: timeline.now, in: day))
-            try await Task.sleep(nanoseconds: 500_000_000)
             let image = UIGraphicsImageRenderer(size: Self.size).image { _ in show.window.drawHierarchy(in: show.window.bounds, afterScreenUpdates: false) }
             try image.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(theme.rawValue)-sky-live.png"))
         }
@@ -225,6 +224,8 @@ extension LivingSkyTests {
         for draws in [LivingHours.draws, LivingRing.draws, LivingDays.draws] { draws.seen = { _ in graphs += 1 } }
         defer { for draws in [LivingHours.draws, LivingRing.draws, LivingDays.draws] { draws.seen = nil } }
         let seen = touch.store.drawn
+        let handles = touch.handles.drawn
+        #expect(touch.hasHandles && handles > 1)
         #expect(rested.count <= LivingSkyTouch.keeps)
         #expect(seen > 0)
         for minutes in (stride(from: 0.0, to: 1430, by: 11).map { $0 }).reversed() {
@@ -243,6 +244,27 @@ extension LivingSkyTests {
         try await Task.sleep(nanoseconds: 400_000_000)
         #expect(touch.store.drawn == seen)
         #expect(graphs == 0)
+        #expect(touch.handles.drawn == handles)
+    }
+
+    /// Whatever the hour, the day's handles were drawn ahead, and stay when
+    /// other days were looked at.
+    @Test(arguments: Theme.allCases)
+    func everyHandleOfTheDayIsDrawnAhead(theme: Theme) async {
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
+        func missing(_ day: WeatherTimeline.Day) -> Int {
+            stride(from: day.window.start, through: day.window.end, by: 60).filter { instant in
+                let kind = timeline.body(at: instant).kind
+                let picture = LivingHandle.picture(kind, light: timeline.scene(at: instant, in: day).light, theme: theme, scale: 2)
+                return picture.map { touch.handles.tile($0) == nil } ?? false
+            }.count
+        }
+        for index in [0, 1, 2, 0] {
+            await touch.prepare(timeline.days[index], of: timeline, theme: theme, scale: 2)
+            #expect(missing(timeline.days[index]) == 0)
+            for isDark in [true, false] { #expect(touch.handles.tile(LivingHandle.streaks(theme, isDark: isDark)) != nil) }
+        }
+        #expect(touch.handles.bytes < 8 * 1_048_576, "\(touch.handles.bytes)")
     }
 
     // MARK: Data and words
@@ -296,7 +318,7 @@ extension LivingSkyTests {
         window.isHidden = false
         defer { window.isHidden = true }
         touch.blow(left: true, y: 200, with: HeaderSceneryTests.scene(.day, .clear))
-        let tile = touch.tile(.gusts(onDark: false), unit: 1.7, pixels: 1)
+        let tile = HeaderArt.draw(LivingHandle.streaks(.frame, isDark: false))
         #expect(tile != nil && touch.push?.count == 1)
         view.show(touch.push, tile: tile)
         view.show(touch.push, tile: tile)

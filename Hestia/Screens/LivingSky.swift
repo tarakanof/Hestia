@@ -17,6 +17,8 @@ struct LivingSky: View {
     }
 
     @Environment(\.weatherLook) private var look
+    @Environment(\.headerMotion) private var motion
+    @Environment(\.displayScale) private var scale
     let timeline: WeatherTimeline
     let age: WeatherRefresh.Age?
     let calendar: Calendar
@@ -76,6 +78,9 @@ struct LivingSky: View {
         }
         // Ends with the screen.
         .task(id: touch.isPlaying) { await touch.run(timeline, day: day) }
+        .task(id: Handles(window: day.window, turns: day.turns, scale: scale)) {
+            if motion != .snapshot { await touch.prepare(day, of: timeline, theme: look.theme, scale: scale) }
+        }
     }
 
     private func landscape(_ day: WeatherTimeline.Day, _ layout: LivingLayout) -> some View {
@@ -137,6 +142,13 @@ struct LivingSky: View {
     }
 
     fileprivate static let space = "living sky"
+
+    /// What the handle's pictures depend on.
+    private struct Handles: Equatable {
+        let window: DateInterval
+        let turns: [SunTurn]
+        let scale: CGFloat
+    }
 }
 
 // MARK: The finger
@@ -160,8 +172,11 @@ final class LivingSkyTouch: ObservableObject {
     let store = HeaderArtStore(keeps: keeps)
     /// The looks of a changeable day; Frame's take some 45 MB on the wall iPad.
     static let keeps = 10
-    /// The handle's own small pictures and the finger's streaks, the last few.
-    private var pictures: [(picture: HeaderArt.Picture, tile: HeaderArt.Tile?)] = []
+    /// The handle's suns and Moons and the finger's streaks, drawn ahead for
+    /// the open day; a few days of them.
+    let handles = HeaderArtStore(keeps: 4)
+    /// Set once the first day's are drawn: until then there is no handle yet.
+    @Published private(set) var hasHandles = false
 
     /// What a finger that is down is doing.
     private struct Grip {
@@ -286,13 +301,25 @@ final class LivingSkyTouch: ObservableObject {
         Log.display.notice("weather sky gust to the \(left ? "left" : "right", privacy: .public)")
     }
 
-    /// Small enough to be drawn at once; a day needs four or five of them.
-    func tile(_ part: HeaderArt.Part, unit: CGFloat, pixels: CGFloat) -> HeaderArt.Tile? {
-        let picture = HeaderArt.Picture(part: part, height: HeaderArt.designHeight * unit, pixels: pixels)
-        if let known = pictures.first(where: { $0.picture == picture }) { return known.tile }
-        let tile = HeaderArt.draw(picture)
-        pictures = pictures.suffix(5) + [(picture, tile)]
-        return tile
+    /// Draws every handle and streak the day can show.
+    func prepare(_ day: WeatherTimeline.Day, of timeline: WeatherTimeline, theme: Theme, scale: CGFloat) async {
+        var (sky, moons) = (Array(Set([true, false].map { LivingHandle.streaks(theme, isDark: $0) })), [HeaderArt.Picture]())
+        for instant in stride(from: day.window.start, through: day.window.end, by: WeatherTimeline.step) {
+            let scene = timeline.scene(at: instant, in: day)
+            guard let picture = LivingHandle.picture(timeline.body(at: instant).kind, light: scene.light, theme: theme, scale: scale) else { continue }
+            if picture.part.isMoon {
+                if !moons.contains(picture) { moons.append(picture) }
+            } else if !sky.contains(picture) {
+                sky.append(picture)
+            }
+        }
+        // The store keeps Moons apart, one of a call.
+        guard await handles.prepare(sky + moons.prefix(1)) else { return }
+        for moon in moons.dropFirst() {
+            guard await handles.prepare(sky + [moon]) else { return }
+        }
+        // Another day's may be new as well: the handle looks again.
+        hasHandles = true
     }
 }
 
@@ -410,7 +437,7 @@ private struct LivingSkyNow: View {
             )
             .ignoresSafeArea()
             if motion != .snapshot {
-                SkyPushStreaks(tile: touch.push == nil ? nil : streaks(scene), push: touch.push).allowsHitTesting(false)
+                SkyPushStreaks(tile: touch.handles.tile(LivingHandle.streaks(look.theme, isDark: scene.palette.isDark)), push: touch.push).allowsHitTesting(false)
             }
             Color.clear.contentShape(Rectangle()).gesture(gust(scene))
             if look.theme != .dial, !day.hours.isEmpty {
@@ -438,10 +465,6 @@ private struct LivingSkyNow: View {
             .onEnded { _ in hasBlown = false }
     }
 
-    private func streaks(_ scene: HeaderScene) -> HeaderArt.Tile? {
-        touch.tile(look.theme == .paper ? .sketch(.gusts) : .gusts(onDark: look.theme == .dial || scene.palette.isDark), unit: 1.7, pixels: 1)
-    }
-
     @ViewBuilder private func words(_ instant: Date, _ scene: HeaderScene) -> some View {
         let reading = timeline.reading(at: instant)
         let isSummary = day.index > 0 && day.hours.isEmpty
@@ -458,7 +481,8 @@ private struct LivingSkyNow: View {
                 } else {
                     Text(verbatim: ForecastText.unavailable).font(look.heading(28)).padding(.top, 14)
                 }
-                if day.hours.isEmpty { LivingNoHours(isToday: day.index == 0).padding(.top, 18) }
+                // The ring is narrow down here: two lines, not one.
+                if day.hours.isEmpty { LivingNoHours(isToday: day.index == 0).frame(width: 250).padding(.top, isSummary ? 18 : -14) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -571,7 +595,8 @@ private struct LivingNoHours: View {
     var body: some View {
         Text(isToday ? "No hourly forecast from this source." : "No hourly forecast for this day from this source.")
             .font(look.text(17, weight: .medium))
-            .foregroundColor(look.mute)
+            // Dial's stands on its light, not on a card.
+            .foregroundColor(look.theme == .dial ? DialHomeSky.mute : look.mute)
             .multilineTextAlignment(.center)
             .lineLimit(3)
     }
@@ -598,9 +623,10 @@ private struct LivingPath: View, Equatable {
 }
 
 /// The sun, the Moon or, while neither is up, a plain knob.
-private struct LivingHandle: View {
+struct LivingHandle: View {
     @Environment(\.weatherLook) private var look
     @Environment(\.displayScale) private var scale
+    @Environment(\.headerMotion) private var motion
     @ObservedObject var chosen: Live<Date?>
     @ObservedObject var finger: Live<Date?>
     @ObservedObject var touch: LivingSkyTouch
@@ -650,32 +676,45 @@ private struct LivingHandle: View {
 
     @ViewBuilder private func disc(_ kind: SkyBody.Kind, _ scene: HeaderScene) -> some View {
         // Clouds dim it, never so far that it can't be found.
-        let strength = 0.7 + 0.3 * (1 - scene.clouds)
-        switch kind {
-        case .sun:
-            switch look.theme {
-            // Its disc hides the path.
-            case .frame: picture(.sun(scene.light), 1.5).opacity(strength).background(Circle().fill(HeaderColor(0xE9D9A6).color).frame(width: 56, height: 56))
-            case .paper: picture(.sketch(.sun(.paper)), 1.5).background(Circle().fill(look.page).frame(width: 60, height: 60))
-            case .dial: Circle().fill(HeaderColor(0xFFD27A).color).frame(width: 44, height: 44)
-            }
-        case .moon(let phase):
-            let step = Int((phase.elongation / HeaderArt.moonStep).rounded())
-            if look.theme == .frame {
-                picture(.moon(step: step), 1.5).opacity(strength)
-            } else {
-                picture(.sketch(.moon(look.theme, step: step)), look.theme == .dial ? 1.1 : 1.5)
-            }
-        case .none:
+        let strength = look.theme == .frame ? 0.7 + 0.3 * (1 - scene.clouds) : 1
+        let picture = Self.picture(kind, light: scene.light, theme: look.theme, scale: scale)
+        if kind == .sun, look.theme == .dial {
+            Circle().fill(HeaderColor(0xFFD27A).color).frame(width: 44, height: 44)
+        } else if let picture, let tile = motion == .snapshot ? HeaderArt.draw(picture) : touch.handles.tile(picture) {
+            Image(decorative: tile.image, scale: CGFloat(tile.image.width) / tile.size.width)
+                .opacity(strength)
+                .background {
+                    // Its disc hides the path.
+                    if kind == .sun {
+                        Circle().fill(look.theme == .frame ? HeaderColor(0xE9D9A6).color : look.page)
+                            .frame(width: look.theme == .frame ? 56 : 60, height: look.theme == .frame ? 56 : 60)
+                    }
+                }
+        } else if picture == nil || touch.hasHandles {
             Circle().fill(look.card).overlay(Circle().strokeBorder(look.ink, lineWidth: 3))
                 .frame(width: look.theme == .dial ? 36 : 44, height: look.theme == .dial ? 36 : 44)
         }
     }
 
-    @ViewBuilder private func picture(_ part: HeaderArt.Part, _ unit: CGFloat) -> some View {
-        if let tile = touch.tile(part, unit: unit, pixels: scale) {
-            Image(decorative: tile.image, scale: CGFloat(tile.image.width) / tile.size.width)
+    /// The handle's picture; none for a plain knob and for Dial's round sun.
+    static func picture(_ kind: SkyBody.Kind, light: HeaderScene.Light, theme: Theme, scale: CGFloat) -> HeaderArt.Picture? {
+        let part: HeaderArt.Part
+        switch kind {
+        case .none: return nil
+        case .sun:
+            guard theme != .dial else { return nil }
+            part = theme == .frame ? .sun(light) : .sketch(.sun(.paper))
+        case .moon(let phase):
+            let step = Int((phase.elongation / HeaderArt.moonStep).rounded())
+            part = theme == .frame ? .moon(step: step) : .sketch(.moon(theme, step: step))
         }
+        return HeaderArt.picture(part, height: HeaderArt.designHeight * (theme == .dial ? 1.1 : 1.5), scale: scale)
+    }
+
+    /// What a finger's gust draws across the sky.
+    static func streaks(_ theme: Theme, isDark: Bool) -> HeaderArt.Picture {
+        let part: HeaderArt.Part = theme == .paper ? .sketch(.gusts) : .gusts(onDark: theme == .dial || isDark)
+        return HeaderArt.picture(part, height: HeaderArt.designHeight * 1.7, scale: 1)
     }
 }
 
