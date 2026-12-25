@@ -132,6 +132,25 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   Hestia[472] <Notice>: windsock drew in 0.03 s
   ```
 
+- Landscape and Effects (#151): choosing in Settings logs `weather effects calm`.
+  `header moves …` (`weather sky moves …` on a weather screen) comes whenever the
+  set of moving layers changes: how many, of which kinds, and the Effects in
+  force; 0 while Home is covered or Still. The windsock is not counted. The
+  header's own line names the season, `snow lies`, `smoke` and what flies, and
+  the weather's `loaded from` line counts the past hours kept (48 at most). The
+  ten-minute `frames late` line ends with the thermal state, and a change of it
+  is logged at once.
+
+  ```
+  Hestia[472] <Notice>: weather effects all
+  Hestia[472] <Notice>: header day, clouds 2 of 4, autumn, smoke, leaves, moving
+  Hestia[472] <Notice>: header moves 40 layers: clouds 2, trees 13, smoke 15, leaves 10, effects all
+  Hestia[472] <Notice>: thermal state fair
+  ```
+
+  Compare half an hour each of All, Calm and Still:
+  `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`.
+
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at
   launch until the first read replaces them (or while HA can't be reached).

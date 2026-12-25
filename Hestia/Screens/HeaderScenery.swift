@@ -88,17 +88,22 @@ final class HeaderArtStore {
 
 extension HeaderScene {
     /// Every picture this scene is made of.
-    var parts: [HeaderArt.Part] { skyParts + [.city(light, isGrey: isGrey)] }
+    var parts: [HeaderArt.Part] {
+        skyParts + [cityPart] + bankLife
+    }
 
-    /// The same without the city.
+    var cityPart: HeaderArt.Part { .city(light, isGrey: isGrey, landscape?.season, snow: landscape?.snowLies == true) }
+
+    /// The same without the city and what grows and smokes in it.
     var skyParts: [HeaderArt.Part] {
         [starsPart, sun.map { _ in .sun(light) }, moonPart, cloudPart(isNear: false), cloudPart(isNear: true),
          gustPart].compactMap { $0 } + extraParts(.frame)
     }
 
-    /// Lightning, fog's banks, what falls and the hailstones.
+    /// Lightning, fog's banks, what falls, the hailstones and what flies.
     func extraParts(_ theme: Theme) -> [HeaderArt.Part] {
         boltParts(theme) + bankParts(theme) + (theme == .frame ? fallParts : sketchFalls(theme)) + [stonePart(theme)].compactMap { $0 }
+            + flyerParts(theme) + [driftPart(theme)].compactMap { $0 }
     }
 
     func boltParts(_ theme: Theme) -> [HeaderArt.Part] {
@@ -141,7 +146,8 @@ extension HeaderScene {
     var summary: String {
         let extra = [
             moon == nil ? nil : "moon", fall?.rawValue, hail ? "hail" : nil, lightning ? "lightning" : nil,
-            fog ? "fog" : nil, isWindy ? "wind" : nil, blowsLeft ? "to the left" : nil,
+            fog ? "fog" : nil, isWindy ? "wind" : nil, landscape?.season.rawValue, landscape?.snowLies == true ? "snow lies" : nil,
+            puffPart == nil ? nil : "smoke", landscape?.flight.map { $0.kind == .driftingSnow ? "drifting snow" : $0.kind.rawValue }, blowsLeft ? "to the left" : nil,
         ].compactMap { $0 }
         return (["\(light.rawValue)", "clouds \(cloudLevel) of 4"] + extra).joined(separator: ", ")
     }
@@ -156,6 +162,7 @@ struct HeaderScenery: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var scale
     @Environment(\.headerStrikes) private var strikes
+    @Environment(\.headerEffects) private var effects
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The scene whose pictures are drawn; the sky's colours don't wait.
     @State private var drawn: HeaderScene?
@@ -180,12 +187,12 @@ struct HeaderScenery: View {
     var settle: Double = 0
 
     /// Whether anything may move, whatever is on screen.
-    static func moves(_ motion: HeaderMotion, reduceMotion: Bool, savesPower: Bool) -> Bool {
-        motion == .live && !reduceMotion && !savesPower
+    static func moves(_ motion: HeaderMotion, reduceMotion: Bool, savesPower: Bool, effects: WeatherEffects = .all) -> Bool {
+        motion == .live && !reduceMotion && !savesPower && effects != .still
     }
 
     private var isSnapshot: Bool { motion == .snapshot }
-    private var moves: Bool { Self.moves(motion, reduceMotion: reduceMotion, savesPower: savesPower) }
+    private var moves: Bool { Self.moves(motion, reduceMotion: reduceMotion, savesPower: savesPower, effects: effects) }
 
     /// Where the Moon's middle is in a header so wide: in a room of its own by
     /// the right edge, up from its left and down on its right.
@@ -239,11 +246,15 @@ struct HeaderScenery: View {
     private struct Shown: Equatable {
         let parts: [HeaderArt.Part]
         let blowsLeft: Bool
+        let landscape: Landscape?
     }
 
-    private func shown(_ scene: HeaderScene) -> Shown { Shown(parts: parts(of: scene), blowsLeft: scene.blowsLeft) }
+    private func shown(_ scene: HeaderScene) -> Shown {
+        Shown(parts: parts(of: scene), blowsLeft: scene.blowsLeft, landscape: scene.landscape)
+    }
 
     var body: some View {
+        let scene = scene.shown(with: effects)
         // The sky also fills what lies above the header's safe area.
         LinearGradient(stops: sky, startPoint: .top, endPoint: .bottom)
         .overlay {
@@ -263,6 +274,8 @@ struct HeaderScenery: View {
                 }
                 .frame(width: sky.size.width, height: height, alignment: .topLeading)
                 .frame(height: sky.size.height, alignment: .bottom)
+                .onChange(of: movers(scene, width: sky.size.width)) { log($0) }
+                .onAppear { log(movers(scene, width: sky.size.width)) }
             }
         }
         .clipped()
@@ -281,13 +294,20 @@ struct HeaderScenery: View {
             latest = new
             // The sun's and the Moon's place and the wind need no new picture.
             guard let old = drawn, parts(of: old) == parts(of: new) else { return }
-            withAnimation(old.blowsLeft == new.blowsLeft || reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = new }
+            withAnimation((old.blowsLeft == new.blowsLeft && old.landscape == new.landscape) || reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = new }
         }
         .onChange(of: "\(scene.summary), \(moves ? "moving" : "still")") { log($0) }
         .onAppear { log("\(scene.summary), \(moves ? "moving" : "still")") }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)
         ) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
+    }
+
+    /// "moves 34 layers: clouds 2, trees 17, …" for the log.
+    private func movers(_ scene: HeaderScene, width: CGFloat) -> String {
+        let kinds = moves ? scene.movers(theme, showsCity: showsCity, strikes: strikes, width: width, height: height) : []
+        let list = kinds.map { "\($0.kind) \($0.layers)" }.joined(separator: ", ")
+        return "moves \(kinds.reduce(0) { $0 + $1.layers }) layers\(list.isEmpty ? "" : ": \(list)"), effects \(effects.rawValue)"
     }
 
     private func log(_ line: String) {
@@ -342,6 +362,7 @@ struct HeaderScenery: View {
             stream(shown.isWindy ? theme == .paper ? .sketch(.gusts) : .gusts(onDark: true) : nil, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
             falls(shown.sketchFalls(theme), of: shown, unit: unit)
             hail(shown, width: width, unit: unit)
+            flying(shown, width: width, unit: unit)
         }
     }
 
@@ -371,7 +392,11 @@ struct HeaderScenery: View {
             if let moon = shown.moon, let part = shown.moonPart { placed(part, moon: moon, width: width, unit: unit) }
             stream(shown.cloudPart(isNear: false), left: shown.blowsLeft, step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
             stream(shown.cloudPart(isNear: true), left: shown.blowsLeft, step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
-            if showsCity { still(.city(shown.light, isGrey: shown.isGrey)) }
+            if showsCity {
+                still(shown.cityPart)
+                smoke(shown, width: width, unit: unit)
+                trees(shown, width: width, unit: unit)
+            }
             strike(shown, width: width)
             if shown.fog {
                 let mist = shown.palette.mist.color
@@ -387,6 +412,7 @@ struct HeaderScenery: View {
             stream(shown.gustPart, left: shown.blowsLeft, step: (1, 0), speed: 95 * unit, rate: 24)
             falls(shown.fallParts, of: shown, unit: unit)
             hail(shown, width: width, unit: unit)
+            flying(shown, width: width, unit: unit)
         }
         .transition(.opacity)
     }
@@ -405,6 +431,62 @@ struct HeaderScenery: View {
         ForEach(shown.bankParts(theme), id: \.self) { part in
             let pace = part == shown.bankParts(theme).last ? 1.6 : 1
             stream(part, left: shown.blowsLeft, step: (1, 0), speed: (3 + shown.drift * 1.4) * pace * unit, rate: 10)
+        }
+    }
+
+    /// What a picture of the landscape is made from, besides its size.
+    private struct Life: Hashable {
+        let parts: [HeaderArt.Part]
+        let landscape: Landscape
+        let left: Bool
+        let width: CGFloat
+        let height: CGFloat
+    }
+
+    /// `mirrors`: drawn for a westerly and turned round for the other wind.
+    private func sprites(_ life: Life, rate: Float = 15, mirrors: Bool = false, _ make: @escaping () -> [Sprite]) -> some View {
+        Sprites(key: life, rate: rate, moves: moves, isSnapshot: isSnapshot, make: make)
+            .frame(width: life.width, height: height)
+            // Inside the identity, or a turning wind would squash them.
+            .scaleEffect(x: mirrors && life.left ? -1 : 1)
+            // Another wind fades over: its sprites start elsewhere.
+            .id(life)
+            .transition(.opacity)
+    }
+
+    @ViewBuilder private func trees(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
+        let tiles = shown.treeParts.compactMap { tile($0) }
+        if let land = shown.landscape, !tiles.isEmpty {
+            sprites(Life(parts: shown.treeParts, landscape: land, left: shown.blowsLeft, width: width, height: height)) {
+                SeasonWays.trees(land, left: shown.blowsLeft, width: width, unit: unit, tiles: tiles)
+            }
+        }
+    }
+
+    @ViewBuilder private func smoke(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
+        if let land = shown.landscape, let part = shown.puffPart, let tile = tile(part) {
+            sprites(Life(parts: [part], landscape: land, left: shown.blowsLeft, width: width, height: height)) {
+                SeasonWays.smoke(land, left: shown.blowsLeft, onDark: shown.palette.isDark, width: width, unit: unit, tile: tile)
+            }
+        }
+    }
+
+    /// Leaves and petals across the sky, or lying snow drifting low.
+    @ViewBuilder private func flying(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
+        let parts = shown.flyerParts(theme)
+        let tiles = parts.compactMap { tile($0) }
+        if let land = shown.landscape, let flight = land.flight {
+            if !tiles.isEmpty {
+                sprites(Life(parts: parts, landscape: land, left: shown.blowsLeft, width: width, height: height), rate: 20, mirrors: true) {
+                    SeasonWays.flyers(
+                        land, flight: flight, words: Hailstone.words(showsCity: showsCity), width: width, unit: unit, tiles: tiles
+                    )
+                }
+            }
+            stream(shown.driftPart(theme), left: shown.blowsLeft, step: (1, 0), speed: (30 + land.wind * 13) * unit, rate: 24)
+                .frame(height: SeasonArt.size(of: .drift(theme, onDark: true)).height * unit, alignment: .top)
+                .opacity(0.35 + 0.65 * flight.strength)
+                .offset(y: SeasonArt.driftTop * unit)
         }
     }
 
@@ -451,7 +533,7 @@ struct HeaderScenery: View {
                 } else {
                     Strikes(
                         tiles: tiles, left: left, color: (theme == .dial ? HeaderColor(0xC8D7FF) : HeaderColor(0xFFFAE1)).cg(),
-                        show: Lightning.show(motion, reduceMotion: reduceMotion, savesPower: savesPower)
+                        show: Lightning.show(motion, reduceMotion: reduceMotion || effects == .still, savesPower: savesPower)
                     )
                 }
             }

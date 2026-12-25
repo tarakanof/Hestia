@@ -25,6 +25,15 @@ final class StallWatch: NSObject {
         link.add(to: .main, forMode: .common)
         self.link = link
         applyRate()
+        // Posted on any thread, and nothing here is touched but the log.
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: nil) { _ in
+            Log.performance.notice("thermal state \(ProcessInfo.processInfo.thermalState.name, privacy: .public)")
+        }
+    }
+
+    /// "71 MB, thermal nominal": what the summary says of the load (#151).
+    private static func load() -> String {
+        "\(MemoryFootprint.describe()), thermal \(ProcessInfo.processInfo.thermalState.name)"
     }
 
     /// Full rate while Active, low otherwise.
@@ -55,7 +64,7 @@ final class StallWatch: NSObject {
             Log.performance.notice("first frame \(Date().timeIntervalSince(LaunchClock.appStarted), format: .fixed(precision: 2), privacy: .public) s after app start")
         }
         let interval = link.targetTimestamp - link.timestamp
-        for line in meter.frame(at: link.timestamp, interval: interval, place: { self.place }, memory: MemoryFootprint.describe) {
+        for line in meter.frame(at: link.timestamp, interval: interval, place: { self.place }, memory: Self.load) {
             Log.performance.notice("\(line, privacy: .public)")
         }
     }
@@ -65,6 +74,18 @@ final class StallWatch: NSObject {
         guard let display else { return "unknown" }
         let screen = settingsOpen ? "settings" : display.member != nil ? "member" : display.screen.rawValue
         return "\(screen) \(display.state.rawValue)"
+    }
+}
+
+private extension ProcessInfo.ThermalState {
+    var name: String {
+        switch self {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious"
+        case .critical: "critical"
+        @unknown default: "unknown"
+        }
     }
 }
 

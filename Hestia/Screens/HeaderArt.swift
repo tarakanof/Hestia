@@ -14,7 +14,9 @@ enum HeaderArt {
         case moon(step: Int)
         /// `level` 1 (a few) to 4 (overcast).
         case clouds(HeaderScene.Light, isGrey: Bool, level: Int, isNear: Bool)
-        case city(HeaderScene.Light, isGrey: Bool)
+        /// The hedges by the season, none under Calm; `snow`: it lies on the
+        /// bank and the roofs (#151).
+        case city(HeaderScene.Light, isGrey: Bool, Season?, snow: Bool)
         case fall(HeaderScene.Fall, onDark: Bool, isWindy: Bool)
         case gusts(onDark: Bool)
         /// One of two shapes (#150).
@@ -24,6 +26,8 @@ enum HeaderArt {
         case banks(HeaderScene.Light, isGrey: Bool, isNear: Bool)
         /// Paper's and Dial's (#147).
         case sketch(HeaderSketch.Part)
+        /// Trees, smoke and what flies (#151).
+        case season(SeasonArt.Part)
 
         /// Any theme's Moon.
         var isMoon: Bool {
@@ -66,6 +70,7 @@ enum HeaderArt {
         case .hailstone: stoneSize
         case .banks(_, _, let isNear): CGSize(width: isNear ? 940 : 780, height: designHeight)
         case .sketch(let part): HeaderSketch.size(of: part)
+        case .season(let part): SeasonArt.size(of: part)
         }
     }
 
@@ -77,6 +82,7 @@ enum HeaderArt {
         let isSoft = switch part {
         case .clouds, .banks: true
         case .sketch(let sketch): HeaderSketch.isSoft(sketch)
+        case .season(let part): SeasonArt.isSoft(part)
         default: false
         }
         let pixels: CGFloat = isSoft ? 1 : scale
@@ -96,7 +102,8 @@ enum HeaderArt {
         case .moon(let step): moon(MoonPhase(elongation: Double(step) * moonStep), in: context)
         case .clouds(let light, let isGrey, let level, let isNear):
             clouds(HeaderPalette(light, isGrey: isGrey), level: level, isNear: isNear, width: design.width, in: context)
-        case .city(let light, let isGrey): city(HeaderPalette(light, isGrey: isGrey), in: context)
+        case .city(let light, let isGrey, let season, let snow):
+            city(HeaderPalette(light, isGrey: isGrey), season, snow: snow, in: context)
         case .fall(let fall, let onDark, let isWindy):
             self.fall(fall, onDark: onDark, isWindy: isWindy, tile: design, in: context)
         case .gusts(let onDark): gusts(onDark: onDark, in: context)
@@ -113,6 +120,7 @@ enum HeaderArt {
             let palette = HeaderPalette(light, isGrey: isGrey)
             banks(palette.mist, alpha: palette.isDark ? 0.7 : 0.85, isNear: isNear, width: design.width, in: context)
         case .sketch(let sketch): HeaderSketch.draw(sketch, in: context)
+        case .season(let part): SeasonArt.draw(part, in: context)
         }
         return context.makeImage().map { Tile(image: $0, size: CGSize(width: width / pixels, height: rows / pixels)) }
     }
@@ -201,17 +209,19 @@ enum HeaderArt {
 
     // MARK: City
 
-    private static func city(_ palette: HeaderPalette, in context: CGContext) {
+    private static func city(_ palette: HeaderPalette, _ season: Season?, snow: Bool, in context: CGContext) {
         // The bank once, then its reflection upside down in the river.
         let bank = { (context: CGContext) in
             context.saveGState()
             context.translateBy(x: 0, y: waterline - ground)
-            hills(palette, in: context)
-            town(palette, in: context)
-            fortress(palette, in: context)
+            hills(palette, snow: snow, in: context)
+            town(palette, snow: snow, in: context)
+            chimneys(palette, snow: snow, in: context)
+            fortress(palette, snow: snow, in: context)
             church(palette, in: context)
             bridge(palette, in: context)
-            trees(palette, in: context)
+            bushes(palette, season, snow: snow, in: context)
+            if snow { snowdrift(palette, in: context) }
             context.restoreGState()
         }
         bank(context)
@@ -230,7 +240,7 @@ enum HeaderArt {
         if palette.lamps > 0 { lamps(palette, in: context) }
     }
 
-    private static func hills(_ palette: HeaderPalette, in context: CGContext) {
+    private static func hills(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 0, y: ground))
         path.addLine(to: CGPoint(x: 0, y: 128))
@@ -239,11 +249,11 @@ enum HeaderArt {
         path.addCurve(to: CGPoint(x: designWidth, y: 118), control1: CGPoint(x: 930, y: 117), control2: CGPoint(x: 1100, y: 126))
         path.addLine(to: CGPoint(x: designWidth, y: ground))
         path.closeSubpath()
-        fill(path, palette.far.cg(0.8), in: context)
+        fill(path, snow ? palette.far.mixed(with: palette.snow, 0.6).cg(0.9) : palette.far.cg(0.8), in: context)
     }
 
     /// Low blocks along the bank, some windows lit after dark.
-    private static func town(_ palette: HeaderPalette, in context: CGContext) {
+    private static func town(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
         var random = Seeded(2026)
         var x: CGFloat = -6
         while x < designWidth {
@@ -254,7 +264,10 @@ enum HeaderArt {
             context.fill([block])
             if random.next() > 0.55 {
                 // A pitched roof.
-                polygon([(x - 1, block.minY), (x + width / 2, block.minY - 3.5), (x + width + 1, block.minY)], palette.roof.cg(), in: context)
+                polygon([(x - 1, block.minY), (x + width / 2, block.minY - 3.5), (x + width + 1, block.minY)], (snow ? palette.snow : palette.roof).cg(), in: context)
+            } else if snow {
+                context.setFillColor(palette.snow.cg())
+                context.fill([CGRect(x: x - 0.3, y: block.minY - 0.6, width: width + 0.6, height: 1.6)])
             }
             for column in stride(from: x + 2.5, to: x + width - 3, by: 3.6) {
                 for row in stride(from: block.minY + 2, to: 137, by: 3.8) {
@@ -266,8 +279,32 @@ enum HeaderArt {
             }
             x += width + random.next() * 5
         }
-        context.setFillColor(palette.land.cg())
+        context.setFillColor((snow ? palette.snow : palette.land).cg())
         context.fill([CGRect(x: 0, y: 139.5, width: designWidth, height: ground - 139.5)])
+    }
+
+    /// Stacks for the smoke to come out of, whether it does or not.
+    private static func chimneys(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
+        for top in SeasonWays.chimneys {
+            let high = top.y - (waterline - ground)
+            context.setFillColor(palette.town.mixed(with: palette.roof, 0.35).cg())
+            context.fill([CGRect(x: top.x - 1.5, y: high, width: 3, height: 140 - high), CGRect(x: top.x - 2.1, y: high + 1, width: 4.2, height: 1.4)])
+        }
+    }
+
+    /// The bank under snow: uneven, over the feet of the houses.
+    private static func snowdrift(_ palette: HeaderPalette, in context: CGContext) {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 0, y: ground))
+        for x in stride(from: CGFloat(0), through: designWidth, by: 8) {
+            path.addLine(to: CGPoint(x: x, y: 139.2 - 1.1 * sin(x / 41) - 0.8 * sin(x / 17 + 1)))
+        }
+        path.addLine(to: CGPoint(x: designWidth, y: ground))
+        path.closeSubpath()
+        fill(path, palette.snow.cg(), in: context)
+        // Its shaded edge by the water, so it isn't a cut-out.
+        context.setFillColor(palette.snow.mixed(with: palette.far, 0.45).cg())
+        context.fill([CGRect(x: 0, y: ground - 0.9, width: designWidth, height: 0.9)])
     }
 
     /// Saint Sava: a white cross-shaped church under one great dome, half-domes
@@ -369,7 +406,7 @@ enum HeaderArt {
     }
 
     /// The fortress on its hill, and Pobednik on his column.
-    private static func fortress(_ palette: HeaderPalette, in context: CGContext) {
+    private static func fortress(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: 88, y: ground * 0.1)
@@ -380,7 +417,7 @@ enum HeaderArt {
         hill.addCurve(to: CGPoint(x: 706, y: 128), control1: CGPoint(x: 640, y: 125), control2: CGPoint(x: 680, y: 125))
         hill.addCurve(to: CGPoint(x: 790, y: 143), control1: CGPoint(x: 738, y: 132), control2: CGPoint(x: 756, y: 142))
         hill.closeSubpath()
-        fill(hill, palette.land.cg(), in: context)
+        fill(hill, (snow ? palette.snow.mixed(with: palette.far, 0.18) : palette.land).cg(), in: context)
         let (brick, shade) = (palette.brick.cg(), palette.brickShade.cg())
         // The lower wall steps down the slope, the upper one stands on the top.
         polygon([(574, 141), (574, 135), (628, 133), (628, 131), (704, 131), (704, 134), (738, 137), (738, 142)], shade, in: context)
@@ -421,14 +458,25 @@ enum HeaderArt {
         ])
     }
 
-    private static func trees(_ palette: HeaderPalette, in context: CGContext) {
+    private static func bushes(_ palette: HeaderPalette, _ season: Season?, snow: Bool, in context: CGContext) {
+        // Dry in autumn, twigs in winter.
+        let hedge = switch season {
+        case .autumn: palette.land.mixed(with: HeaderColor(0x9A6B45), palette.isDark ? 0.15 : 0.5)
+        case .winter: palette.land.mixed(with: HeaderColor(0x857F78), palette.isDark ? 0.12 : 0.62)
+        case .summer, nil: palette.land
+        }
         var random = Seeded(93)
         for (from, to, tall) in [(0.0, 74.0, 6.0), (160.0, 262.0, 4.0), (580.0, 618.0, 4.0), (730.0, 806.0, 5.0), (806.0, 1280.0, 7.0)] {
             var x = from
             while x < to {
                 let radius = tall * (0.55 + random.next() * 0.55)
-                context.setFillColor(palette.land.mixed(with: palette.far, random.next() * 0.22).cg())
+                context.setFillColor(hedge.mixed(with: palette.far, random.next() * 0.22).cg())
                 context.fillEllipse(in: circle(x, 141.5 - radius * 0.9, radius))
+                if snow {
+                    // Over its top, running into the next one's.
+                    context.setFillColor(palette.snow.mixed(with: palette.far, random.next() * 0.2).cg())
+                    context.fillEllipse(in: CGRect(x: x - radius * 1.05, y: 141.5 - radius * 1.98, width: radius * 2.1, height: radius * 1.25))
+                }
                 x += radius * (1 + random.next() * 0.8)
             }
         }

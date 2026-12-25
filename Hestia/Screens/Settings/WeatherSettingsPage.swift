@@ -25,6 +25,13 @@ struct WeatherSettingsPage: View {
             } footer: {
                 Text("What opens when you tap the weather on Home.")
             }
+            Section {
+                Picker("Effects", selection: Binding { weather.settings.effects } set: { weather.show(effects: $0) }) {
+                    ForEach(WeatherEffects.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("Calm leaves out leaves, petals, trees, smoke, lying snow and lightning. Still is a picture that doesn't move.")
+            }
             if step > 1 {
                 Section {
                     Picker("Source", selection: choice) {

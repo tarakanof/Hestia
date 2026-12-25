@@ -217,11 +217,13 @@ struct Hailstone: Equatable {
         return Float((0.4 + 0.5 * under) * left)
     }
 
+    static func count(width: CGFloat, unit: CGFloat) -> Int { max(Int(width / (19 * unit)), 1) }
+
     /// The stones of a sky so large; the same every time. `ground` is the
     /// line they bounce off, nil where there is none.
     static func stones(width: CGFloat, height: CGFloat, ground: CGFloat?, isWindy: Bool, left: Bool) -> [Hailstone] {
         let unit = height / HeaderArt.designHeight
-        let count = max(Int(width / (19 * unit)), 1)
+        let count = count(width: width, unit: unit)
         let lean: CGFloat = (left ? -1 : 1) * (isWindy ? 44 : 14) * unit
         return (0..<count).map { index in
             // Spread by the golden ratio: no two neighbours fall together.
