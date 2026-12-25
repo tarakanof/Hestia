@@ -110,10 +110,38 @@ TestFlight builds are not set up, so Hestia is installed from the Mac.
    If you will use Home Assistant calendars, either answer works.
 5. Hestia asks for the camera. Tap **OK**, so the screen brightens when someone
    walks up. Pictures are checked on the iPad and never stored or sent.
-6. Tap the screen. You see the rail down the left edge.
-7. Tap **SETUP**. You see **Choose a Settings PIN**.
+6. Tap the screen, then the round menu button at the bottom right. A column of
+   icons opens down the right edge.
+7. Tap **SETUP** (the sliders icon). You see **Choose a Settings PIN**.
 8. Tap 4 to 8 digits and **✓**, then the same digits and **✓** again.
    You see **Settings**. Keep the PIN: forgetting it means reinstalling Hestia.
+
+### Weather and warnings
+
+Everything here is in **Settings › Weather** and applies at once.
+
+1. **Settings** is still open from step 8 above: tap **Weather**. (Later: the
+   round menu button, **SETUP**, your PIN.) You see **Weather screen**,
+   **Effects**, **Source**, **Warnings** and **Location**.
+2. Leave **Source** on **Automatic**: Home Assistant's weather once you have
+   signed in (Part 5), Apple Weather until then.
+3. Without Home Assistant, type your city under **Location** and tap **Find**.
+   You see **City** with its name, and **Showing** says **Apple Weather**. Apple
+   Weather also needs **WeatherKit** turned on for your App ID (Apple Developer
+   site, **Identifiers**, both **Capabilities** and **App Services**); without
+   it Hestia says it is not set up for this build.
+4. In Serbia, leave **Warnings** on **All levels** (or choose **Orange and
+   red**) and choose your **Area**. You see **Issued by** and, within a minute,
+   **Last read**. Until an area is chosen no warnings are read, and Hestia never
+   guesses one. Outside Serbia choose **Off**.
+5. Optional: choose **Weather screen** (**Day line**, **Living sky** or
+   **Columns**) and **Effects** (**All**, **Calm** or **Still**).
+6. Tap **Done**, then tap the temperature on Home. The weather screen opens; **×**
+   closes it.
+
+A warning shows as a triangle beside the weather on Home, from three hours
+before it starts, and as a strip on the weather screen. No triangle does not
+mean there is no warning: check Settings for **Last read**.
 
 ## Part 5. Home Assistant (optional)
 

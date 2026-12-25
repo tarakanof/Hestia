@@ -214,7 +214,16 @@ struct DayLineTests {
     // MARK: Paper and Dial (#147)
 
     private static func picture(_ theme: Theme) throws -> CGImage {
-        let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: .preview, fixedNow: now, close: {})
+        // Settings of its own: a hand run of this simulator may have saved
+        // another weather screen in the app's.
+        let scratch = "hestia.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: scratch))
+        defer { defaults.removePersistentDomain(forName: scratch) }
+        let weather = WeatherModel(
+            makeSource: { _, _ in SampleWeather() }, isSignedIn: { false },
+            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: Cached(), plan: { _, _ in [.sample] }
+        )
+        let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: weather, fixedNow: now, close: {})
             .environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height))
         return try #require(renderer.cgImage)
     }
@@ -265,4 +274,11 @@ struct DayLineTests {
         }
         #expect(bytes <= 32_000_000, "\(bytes)")
     }
+}
+
+/// The sample report, at hand before anything is read.
+private struct Cached: WeatherCache {
+    func load() -> WeatherReport? { SampleWeather.report(now: Date(), hours: 150) }
+    func save(_ report: WeatherReport) {}
+    func clear() {}
 }

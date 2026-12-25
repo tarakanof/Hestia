@@ -77,6 +77,75 @@ The wall iPad, plugged into the Mac by USB:
     a small Moon at a night hour of the forecast.
 13. In the log, read the `first frame`, `loaded`, `stall` and `frames late` lines.
 
+## Weather on the wall iPad (#145)
+
+Start with the new build installed: on the Mac, run `scripts/device.sh run` and
+wait for "Installed.". Keep the log (`.device/logs/wall.log` if the log agent
+runs, else `scripts/device.sh logs --out .device/logs/weather.log`). The labels
+are the English ones (**Settings › General › Language**).
+
+1. On the iPad, tap the **Hestia** icon.
+2. Tap the screen.
+3. If there is a round menu button at the bottom right (Frame), tap it.
+4. Tap the sliders icon.
+5. Enter the Settings PIN.
+6. Tap **Screen**.
+7. Scroll down and set **Theme** to **Frame** (second run: **Paper**; third: **Dial**).
+8. Tap **Weather**.
+9. Set **Effects** to **All**. Log: `weather effects all`, unless it was All.
+10. Set **Warnings** to **All levels**. Log: `warnings all, …`, unless it was All
+    levels.
+11. Set **Area** to your own. Log: `warnings all, an area`, then `warnings read:`.
+    If it was set already, take the last `warnings read:` line instead (at most
+    20 minutes old).
+12. Set **Weather screen** to **Day line**. Log: `weather screen dayLine`, unless
+    it was Day line.
+13. Tap **Done**.
+14. Tap the temperature. The day's line opens. Log: `screen weather`.
+15. Drag the handle on the line to the right. The reading above follows.
+16. Tap the **Tomorrow** card. Log: `weather day 1`.
+17. Tap **×**. Home is back. Log: `screen today`.
+18. Tap the sliders icon.
+19. Enter the PIN.
+20. Tap **Weather**.
+21. Set **Weather screen** to **Columns**. Log: `weather screen columns`.
+22. Tap **Done**.
+23. Tap the temperature. Six days show as columns.
+24. Tap the **Tomorrow** column. It opens. Log: `weather day 1`.
+25. Tap **Morning**. Its hours show. Log: `weather part open`.
+26. Tap **×**.
+27. Tap the sliders icon.
+28. Enter the PIN.
+29. Tap **Weather**.
+30. Set **Weather screen** to **Living sky**. Log: `weather screen livingSky`.
+31. Tap **Done**.
+32. Tap the temperature. The sky opens. Log: `weather sky …`.
+33. Drag the sun or the Moon (a plain knob when neither is up) to the right. In
+    **Dial**, drag the point round the ring.
+34. Tap **24 hours**. The button says **Stop**. Log: `weather sky plays the day`.
+35. Tap the sky. It stops. Log: `weather sky stopped`.
+36. Draw a finger left across the empty sky (**Dial**: below the ring). Log:
+    `weather sky gust to the left`.
+37. Tap **Tomorrow** on the right. Log: `weather day 1`.
+38. Tap **×**.
+39. Do steps 4–38 again with **Paper** at step 7, then again with **Dial**. In
+    both, the icons stand down the left edge.
+40. Tap the sliders icon.
+41. Enter the PIN.
+42. Tap **Weather**.
+43. Set **Weather screen** back to what you use.
+44. Set **Effects** back to what you use.
+45. Tap **Screen**.
+46. Scroll down and set **Theme** back to what you use.
+47. Tap **Done**.
+
+Afterwards, in the log since step 1,
+`grep -E "stall|frames late|memory|thermal"`: no `stall` while dragging, and
+note the `memory` of the last `frames late` line.
+
+A warning's triangle and strip show only while the weather service has one for
+the area: then tap the strip (`weather warnings opened: …`) and read the sheet.
+
 ## Camera and lock on the wall iPad (#135)
 
 1. In Terminal, in the repo's folder, run `scripts/device.sh run`; wait for

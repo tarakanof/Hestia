@@ -3,6 +3,23 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## The weather checked end to end, and its documents (#156)
+
+- Summary: the documents describe the weather that shipped; the owner's steps
+  for the wall iPad are one numbered set in the regression checklist. All three
+  weather screens were opened, dragged and closed by touch in Paper and Dial in
+  the simulator. One fix: Paper's and Dial's rail showed a second clock on Home
+  (the rule of #84 was no longer applied to the drawn rail).
+- Files changed: `PanelRail.swift`; `ThemedHomeTests`, `DayLineTests` (no
+  longer depends on the simulator's saved weather screen); `CONTEXT.md`,
+  `docs/setup-guide.md`, `docs/testing/`, this file.
+- Tests run: named in the PR.
+- Risks: the wall iPad part of #156 is not done here.
+- Next action: the coordinator's run on the wall iPad (#156): the checklist's
+  "Weather on the wall iPad", then memory after an hour of Home with all effects.
+- Follow-ups: #166, #167.
+- Docs updated: `CONTEXT.md`, `docs/setup-guide.md`, `docs/testing/`, this file.
+
 ## Living sky, the third weather screen (#154)
 
 - Summary: Settings › Weather › Weather screen has Living sky, in all three
@@ -209,10 +226,10 @@
 - Follow-ups: #150 to #153. #148 (above) shows the sock and the Moon in Columns.
 - Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
 
-## Day line in Paper and Dial, the Weather window gone (#147)
+## Day line in Paper and Dial, the #54 overlay gone (#147)
 
 - Summary: Day line has Paper's and Dial's own looks, with the same content and
-  gestures as Frame's. The old Weather window, its views and its strings are
+  gestures as Frame's. The #54 overlay, its views and its strings are
   removed. Frame's pictures are pixel-identical.
 - Files changed: `WeatherLook.swift` (new: colours, type, symbols and shapes of
   a theme's weather screens, read from `\.weatherLook`; #148 uses it),
@@ -235,7 +252,7 @@
 - Summary: the first of three weather screens (epic #145). A tap on Frame's
   weather opens a day as a line to drag along, under a sky that shows the
   chosen instant, with the six days as cards. Paper and Dial keep the old
-  window until #147. Apple Weather is asked for six days of hours.
+  overlay until #147. Apple Weather is asked for six days of hours.
 - Files changed: `WeatherTimeline.swift` (HestiaKit), `WeatherScreen.swift`,
   `DayLine.swift` (new); `HeaderScenery.swift`, `HeaderScene.swift`,
   `HomeForecastTrack.swift`, `WeatherRefresh.swift`, `AppleWeather.swift`,
@@ -295,7 +312,7 @@
 
 ## No weather source on the screens
 
-- Summary: Ambient, Home (all themes) and the Weather window no longer name the
+- Summary: Ambient, Home (all themes) and the weather screen no longer name the
   weather's source; its credit and Apple's legal link are in Settings › Weather.
 - Files changed: `Hestia/Screens/WeatherParts.swift`, `HomeParts.swift`,
   `WeatherWindow.swift`, `WeatherOnScreens.swift`, `Paper/PaperScreens.swift`,
@@ -461,7 +478,7 @@
   `DisplayWiringTests`, `RailTests`, `ThemeSnapshotTests` (`rail-frame-moon`).
 - Tests run: `./scripts/check.sh`; EN and RU snapshots with made-up reports.
 - Risks: not seen on the wall iPad: the disc's size from across the room, and
-  the night icons at 16 pt. The Weather window keeps the system's crescent for
+  the night icons at 16 pt. The weather screen keeps the system's crescent for
   its night hours.
 - Next action: #118; the owner's wall-iPad steps are in the PR.
 - Follow-ups: none.
@@ -472,7 +489,7 @@
 - Summary: Frame Home's forecast is drawn on the scale's own `TimeAxis`: hour,
   symbol, temperature, a warm trace and blue shading over wet hours, with "No
   forecast" where nothing is covered. With the scale put away the day shown has
-  its own compact strip. A tap on the forecast opens the Weather window. The
+  its own compact strip. A tap on the forecast opens the weather screen. The
   scale's own hour names moved to the odd hours, clear of midnight.
 - Files changed: `HestiaKit/…/Home/HomeForecastTrack.swift` (new),
   `HomeTimeline.swift`, `HomeLayout.swift` (the old column maker removed);
@@ -1040,7 +1057,7 @@ Home Assistant's messages to the right side.
 After the first wall check, Frame's Home shows one clock (the rail's hides on
 HOME) and one date, a smaller toned temperature, today's list scrolling from the
 event on now or next, and Countdown + Tomorrow on the right (all three replaced
-above); the next days' weather is in the Weather window only. Member buttons
+above); the next days' weather is in the weather screen only. Member buttons
 are 64 pt in every theme. Paper's and Dial's Home are otherwise unchanged.
 
 - Tests run: `./scripts/check.sh` green; snapshots en/ru at 1024 × 768;
@@ -1143,10 +1160,10 @@ HestiaKit. `ThemeSnapshotTests` draws each at 1024 × 768
 (`TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` keeps the pictures).
 
 - #60: Paper's and Dial's Today show the current temperature (hidden without
-  weather data); a tap opens the Weather window over Home, as on Frame
+  weather data); a tap opens the weather screen over Home, as on Frame
   (`PaperGlance` / `DialGlance` take `weather` and `openWeather`). Owner check
   on the wall iPad (Paper, then Dial) is still open.
-- Follow-ups: Paper and Dial views for the Weather window; weather on Paper /
+- Follow-ups: Paper and Dial views for the weather screen; weather on Paper /
   Dial Ambient and Glance (#5); the button bar is still Frame-styled in every
   theme.
 
@@ -1323,7 +1340,7 @@ for a shared one, else the calendar's name.
 Slots for the next issues: `GlanceContent.people` (an optional view at the
 right of the top row, for #51) and `HomeCardColumn` (Countdown, #52, goes
 above the weather card). How Home opens Weather is unchanged: it opens #54's
-Weather window.
+weather screen.
 
 **Files changed.** `HestiaKit/Sources/HestiaKit/Home/HomeLayout.swift` (new:
 lead wording, timeline, hour columns, curve) and its tests;
@@ -1355,10 +1372,10 @@ shrink to 75 % before they cut off. Not yet seen on the wall iPad.
 its title and gets no pill. Tests: `HomeCardTimelineTests`, the
 `frame-glance-tomorrow-afternoon` snapshot. Simulator only; no owner step.
 
-## Weather window (#54)
+## Weather over Home (#54)
 
 **Summary.** The Weather screen is gone; a tap on Home's weather opens a
-**window** over Home, right of the rail: now, four day periods (dry, or chance
+**panel** over Home, right of the rail: now, four day periods (dry, or chance
 and amount), the next 24 hours with a temperature line and rain bars, the next
 days and today's rain. × or a rail item closes it, as does leaving Active.
 `PanelScreen.weather` stays, so Home's tap and HA's `wake` are unchanged.
@@ -1368,7 +1385,7 @@ drops the amounts). Sunrise, sunset and the serif note are no longer in it.
 
 **Files changed.** HestiaKit: `Weather/WeatherPeriods.swift` (new),
 `WeatherReport.swift`, `HAWeather.swift`, `WeatherRefresh.swift` (`range`,
-`rain` text), tests. App: `Screens/WeatherWindow.swift` (replaces
+`rain` text), tests. App: `Screens/WeatherWindow.swift` (since deleted; it replaced
 `WeatherScreen.swift`), `RootView.swift`, `Motion.swift`,
 `Platform/AppleWeather.swift`, `App/DebugOptions.swift`,
 `Localizable.xcstrings`, tests; `CONTEXT.md`.
@@ -1382,9 +1399,9 @@ a real HA and WeatherKit.
 
 **Next action.** Owner check on the wall iPad (the #54 PR's steps).
 
-**Follow-ups.** #60 (a way to the window from Paper and Dial).
+**Follow-ups.** #60 (a way to open it from Paper and Dial).
 
-**Docs updated.** `CONTEXT.md` (Weather window, Day period), this file.
+**Docs updated.** `CONTEXT.md` (weather screen, Day period), this file.
 
 ## Frame rail (#49)
 
@@ -1412,7 +1429,7 @@ weather report, Home has nothing to tap (Settings › Weather still shows why).
 **Next action.** Owner check on the wall iPad (the #49 PR's steps), then #50 and
 #54.
 
-**Follow-ups.** #54 replaces the Weather screen with a window over Home.
+**Follow-ups.** #54 replaces the Weather screen with an overlay over Home.
 
 **Docs updated.** `CONTEXT.md`, `THIRD_PARTY_NOTICES.md`, `docs/setup-guide.md`,
 this file.
@@ -2049,7 +2066,7 @@ PR); #80 stays open until it passes.
 
 **Follow-ups.** None new.
 
-**Docs updated.** `CONTEXT.md` (Home, Weather window), this file.
+**Docs updated.** `CONTEXT.md` (Home, weather screen), this file.
 
 ## Overlapping events in the week grid (#86)
 

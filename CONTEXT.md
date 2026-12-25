@@ -223,7 +223,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   thin line and a heavy rule over the chosen day; Dial a thick line. The
   **windsock** stands by the gusts.
 - **Windsock** (#149, `Windsock` in HestiaKit, `WindsockView`): a small sock that
-  stands by a wind figure, on Frame's Home and the Weather screen, and never in
+  stands by a wind figure, on every theme's Home and Weather screen, and never in
   the landscape. Each of its five stripes stands for another 1.5 m/s; from
   7.7 m/s it is straight. It swings between the wind and the gusts, and streams
   the way the wind blows as seen looking south. A tap on it says the wind, the
@@ -370,8 +370,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Its principal phases are within 15 minutes of the US Naval Observatory's,
   which the tests check; no screen shows a phase's date. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
-  from north of the equator, not tilted by latitude or hour). On
-  Frame's Home, and on every theme's Weather screen in its own drawing.
+  from north of the equator, not tilted by latitude or hour). On every
+  theme's Home and Weather screen, in its own drawing.
   In the sky of the header scene and the Weather screen (#149) it stands at night
   while it is above the horizon at the weather's place: higher as it climbs, from
   left to right, in a room of its own beside the people or the close button. A
@@ -388,7 +388,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation. Only the header scene's sky and landscape
-  and the windsock loop, in the header and on the Weather screen: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
+  and the windsock loop, in the header and on the Weather screen (Living sky's
+  24 hours and gust run only while asked for): Core Animation moves pictures drawn once, at 10 to 30 frames a second,
   and they stand still under Reduce Motion, in Low Power Mode, with Effects on Still, and whenever Home
   is covered, left or not in front. Display states cross-fade (0.6 s, into
   Night 1.5 s); Active's screens and the calendar views cross-fade
