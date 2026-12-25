@@ -14,6 +14,8 @@ public struct HeaderScene: Equatable, Sendable {
 
     public enum Fall: String, Sendable, CaseIterable {
         case drizzle, rain, downpour, snow
+        /// Rain and snow together (#150).
+        case sleet
     }
 
     public struct Sun: Equatable, Sendable {
@@ -52,6 +54,10 @@ public struct HeaderScene: Equatable, Sendable {
     /// Nil when nothing falls, or nobody knows.
     public var fall: Fall?
     public var fog: Bool
+    /// A bolt and its flash, with rain or without (#150).
+    public var lightning: Bool
+    /// Hailstones among the rain.
+    public var hail: Bool
     /// Strong wind, by the weather note's rule.
     public var isWindy: Bool
     /// The clouds' speed, in m/s of wind.
@@ -75,6 +81,8 @@ public struct HeaderScene: Equatable, Sendable {
         clouds = Self.clouds(condition, cover: reading?.cloudCover ?? underway?.cloudCover)
         fall = Self.fall(condition)
         fog = condition == .fog
+        lightning = condition == .lightning || condition == .thunderstorm
+        hail = condition == .hail
         isWindy = WeatherNote.isStrong(wind, condition) == true
         // A gust says more than nothing: the wind is a good half of it.
         drift = min(max(wind?.speed ?? wind?.gust.map { $0 * 0.6 } ?? 3, 0.5), Self.fastest)
@@ -101,7 +109,8 @@ public struct HeaderScene: Equatable, Sendable {
         case .drizzle: .drizzle
         case .rain, .hail: .rain
         case .heavyRain, .thunderstorm: .downpour
-        case .snow, .sleet: .snow
+        case .snow: .snow
+        case .sleet: .sleet
         case .clear, .partlyCloudy, .cloudy, .fog, .windy, .lightning, .unknown: nil
         }
     }

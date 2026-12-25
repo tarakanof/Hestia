@@ -270,7 +270,16 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Clouds, gusts, rain and snow go where the wind goes, as seen looking south, the
   way the sun crosses from the left: an easterly takes them right, a westerly
   left. Without a direction, or with one along the line of sight, they go right.
-  Rain, snow and fog come only from the condition. A reading 40 minutes old
+  Rain, snow, hail, lightning and fog come only from the condition, and each
+  kind looks its own (#150). **Sleet** is rain and snow together, each at its
+  pace. **Hail** is stones among the rain that bounce once off the quay (Paper's
+  ground; Dial has none), faint high up behind the words. **Fog** is a veil with
+  banks that drift slowly with the wind. A **thunderstorm**, with rain, and
+  **lightning**, without, have a bolt in the Moon's room, between the weather
+  and the people, and one flash of at most a fifth, about every 10 s and never
+  regular. Under Reduce Motion or Low Power Mode the bolt stands and nothing
+  flashes; while Home is covered there is none. Paper engraves these in ink and
+  Dial shows them as light. A reading 40 minutes old
   gives way to the forecast's hour underway, else the sky is plain. At night
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.

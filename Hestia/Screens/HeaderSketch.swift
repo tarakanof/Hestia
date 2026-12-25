@@ -21,6 +21,10 @@ enum HeaderSketch {
         case fall(Theme, HeaderScene.Fall, isWindy: Bool)
         /// Paper's wind.
         case gusts
+        /// Lightning, hailstones and fog's banks (#150).
+        case bolt(Theme, variant: Int)
+        case hailstone(Theme)
+        case banks(Theme, isNear: Bool)
         /// Dial: the light of the hour and of what falls.
         case glow(HeaderScene.Light, level: Int, fall: HeaderScene.Fall?)
     }
@@ -36,6 +40,9 @@ enum HeaderSketch {
         case .clouds(_, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
         case .fall: CGSize(width: 192, height: HeaderArt.designHeight)
         case .gusts: CGSize(width: 700, height: 140)
+        case .bolt: HeaderArt.boltSize
+        case .hailstone: HeaderArt.stoneSize
+        case .banks(let theme, let isNear): CGSize(width: theme == .paper ? 480 : isNear ? 940 : 780, height: HeaderArt.designHeight)
         }
     }
 
@@ -43,7 +50,7 @@ enum HeaderSketch {
     /// memory: both themes' clouds are.
     static func isSoft(_ part: Part) -> Bool {
         switch part {
-        case .glow, .sun(.dial), .clouds: true
+        case .glow, .sun(.dial), .clouds, .banks: true
         default: false
         }
     }
@@ -59,6 +66,23 @@ enum HeaderSketch {
             clouds(theme, level: level, isNear: isNear, width: size(of: part).width, in: context)
         case .fall(let theme, let kind, let isWindy): fall(theme, kind, isWindy: isWindy, tile: size(of: part), in: context)
         case .gusts: gusts(in: context)
+        case .bolt(let theme, let variant):
+            // Paper's is a line of ink with the page round it; Dial's is light.
+            HeaderArt.bolt(variant, strokes: theme == .paper
+                ? [(7, page.cg()), (2.2, ink.cg(0.92))]
+                : [(12, HeaderColor(0x96B9FF).cg(0.18)), (6, HeaderColor(0x96B9FF).cg(0.36)), (2.4, HeaderColor(0xFFFDF0).cg())],
+                in: context)
+        case .hailstone(let theme):
+            HeaderArt.stone(
+                fill: theme == .paper ? page.cg() : HeaderColor(0xF6FAFF).cg(),
+                line: theme == .paper ? ink.cg(0.85) : HeaderColor(0x6FA8FF).cg(0.7), in: context
+            )
+        case .banks(let theme, let isNear):
+            if theme == .paper {
+                banks(width: size(of: part).width, in: context)
+            } else {
+                HeaderArt.banks(HeaderColor(0x96A0AE), alpha: 0.2, isNear: isNear, width: size(of: part).width, in: context)
+            }
         case .glow(let light, let level, let falls): glow(light, level: level, fall: falls, in: context)
         }
     }
@@ -246,7 +270,7 @@ enum HeaderSketch {
         let (count, length): (Int, CGFloat) = switch kind {
         case .drizzle: (18, 6)
         case .downpour: (58, 17)
-        case .rain, .snow: (34, 13)
+        case .rain, .snow, .sleet: (34, 13)
         }
         context.setLineWidth(isPaper ? 0.9 : 2)
         for _ in 0..<count {
@@ -256,6 +280,23 @@ enum HeaderSketch {
             wrapped { x, y in
                 context.strokeLineSegments(between: [CGPoint(x: x, y: y), CGPoint(x: x + long * across, y: y + long)])
             }
+        }
+    }
+
+    /// Paper's fog: broken lines of ink lying over each other. A wave and its
+    /// dashes are each a whole part of the tile, so copies join.
+    private static func banks(width: CGFloat, in context: CGContext) {
+        context.setLineWidth(1.3)
+        context.setLineCap(.round)
+        for row in 0..<9 {
+            let y = 66 + CGFloat(row) * 13
+            context.setStrokeColor(ink.cg(0.16 + Double(row) * 0.022))
+            context.setLineDash(phase: CGFloat(row * 57), lengths: row % 2 == 0 ? [88, 32] : [62, 18, 22, 18])
+            context.move(to: CGPoint(x: 0, y: y))
+            for x in stride(from: CGFloat(12), through: width, by: 12) {
+                context.addLine(to: CGPoint(x: x, y: y + sin(x / width * 4 * .pi + CGFloat(row)) * 2))
+            }
+            context.strokePath()
         }
     }
 
@@ -296,6 +337,7 @@ enum HeaderSketch {
         switch fall {
         case .drizzle, .rain, .downpour: spot(0x3C82FF, 0.2, x: 430, y: 130, radius: 440)
         case .snow: spot(0xBED7FF, 0.16, x: 430, y: 130, radius: 440)
+        case .sleet: spot(0x7DA8FF, 0.18, x: 430, y: 130, radius: 440)
         case nil: break
         }
     }
@@ -338,8 +380,7 @@ extension HeaderScene {
                 sketchMoon(.paper),
                 sketchCloud(.paper, isNear: false), sketchCloud(.paper, isNear: true),
                 isWindy ? .sketch(.gusts) : nil,
-                sketchFall(.paper),
-            ].compactMap { $0 }
+            ].compactMap { $0 } + extraParts(.paper)
         case .dial:
             [
                 .sketch(.glow(light, level: cloudLevel, fall: fall)),
@@ -348,8 +389,7 @@ extension HeaderScene {
                 sketchMoon(.dial),
                 sketchCloud(.dial, isNear: false), sketchCloud(.dial, isNear: true),
                 isWindy ? .gusts(onDark: true) : nil,
-                sketchFall(.dial),
-            ].compactMap { $0 }
+            ].compactMap { $0 } + extraParts(.dial)
         }
     }
 
@@ -375,7 +415,7 @@ extension HeaderScene {
         cloudLevel == 0 ? nil : .sketch(.clouds(theme, level: cloudLevel, isNear: isNear))
     }
 
-    func sketchFall(_ theme: Theme) -> HeaderArt.Part? {
-        fall.map { .sketch(.fall(theme, $0, isWindy: isWindy)) }
+    func sketchFalls(_ theme: Theme) -> [HeaderArt.Part] {
+        (fall?.streams ?? []).map { .sketch(.fall(theme, $0, isWindy: isWindy)) }
     }
 }

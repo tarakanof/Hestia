@@ -115,24 +115,43 @@ struct HeaderSceneTests {
 
     // MARK: Rain, snow, fog and wind
 
+    /// Every kind of weather is its own scene (#150): what falls, fog,
+    /// lightning and hailstones.
     @Test(arguments: [
-        (WeatherCondition.drizzle, HeaderScene.Fall.drizzle), (.rain, .rain), (.hail, .rain), (.heavyRain, .downpour),
-        (.thunderstorm, .downpour), (.snow, .snow), (.sleet, .snow),
-    ])
-    func whatFallsIsTheConditions(condition: WeatherCondition, fall: HeaderScene.Fall) {
+        (WeatherCondition.clear, nil, false, false, false),
+        (.partlyCloudy, nil, false, false, false),
+        (.cloudy, nil, false, false, false),
+        (.fog, nil, true, false, false),
+        (.windy, nil, false, false, false),
+        (.lightning, nil, false, true, false),
+        (.drizzle, .drizzle, false, false, false),
+        (.rain, .rain, false, false, false),
+        (.heavyRain, .downpour, false, false, false),
+        (.thunderstorm, .downpour, false, true, false),
+        (.snow, .snow, false, false, false),
+        (.sleet, .sleet, false, false, false),
+        (.hail, .rain, false, false, true),
+        (.unknown, nil, false, false, false),
+    ] as [(WeatherCondition, HeaderScene.Fall?, Bool, Bool, Bool)])
+    func everyConditionHasItsScene(
+        condition: WeatherCondition, fall: HeaderScene.Fall?, fog: Bool, lightning: Bool, hail: Bool
+    ) {
         let scene = scene(report(condition), at: 12)
         #expect(scene.fall == fall)
-        #expect(!scene.fog)
+        #expect(scene.fog == fog)
+        #expect(scene.lightning == lightning)
+        #expect(scene.hail == hail)
     }
 
-    @Test(arguments: [WeatherCondition.clear, .partlyCloudy, .cloudy, .windy, .lightning, .unknown])
-    func nothingFallsFromADrySky(condition: WeatherCondition) {
-        #expect(scene(report(condition), at: 12).fall == nil)
-    }
-
-    @Test func fogIsNeitherRainNorSnow() {
-        let foggy = scene(report(.fog), at: 12)
-        #expect(foggy.fog && foggy.fall == nil)
+    /// No two kinds of weather look alike, but for those told apart by the sky
+    /// itself (clouds and wind).
+    @Test func everyKindOfFallAndSkyCanBeToldApart() {
+        let kinds = WeatherCondition.allCases.filter { ![.clear, .partlyCloudy, .cloudy, .windy, .unknown].contains($0) }
+        let looks = kinds.map { condition in
+            let scene = scene(report(condition), at: 12)
+            return "\(scene.fall?.rawValue ?? "-") \(scene.fog) \(scene.lightning) \(scene.hail)"
+        }
+        #expect(Set(looks).count == kinds.count)
     }
 
     @Test func theWindMovesTheCloudsAndIsShownOnlyWhenStrong() {
@@ -216,7 +235,7 @@ struct HeaderSceneTests {
         #expect(scene(rain, at: 10.6).fall == .rain)
         let old = scene(rain, at: 11)
         #expect(old.fall == nil)
-        #expect(!old.isWindy && !old.fog)
+        #expect(!old.isWindy && !old.fog && !old.lightning && !old.hail)
         // The sunrise and sunset still hold.
         #expect(old.light == .day)
         #expect(scene(rain, at: 20).light == .night)
@@ -236,6 +255,7 @@ struct HeaderSceneTests {
         let scene = HeaderScene(nil, now: Self.at(12))
         #expect(scene.light == .unknown)
         #expect(scene.sun == nil && scene.clouds == 0 && scene.fall == nil && !scene.fog && !scene.isWindy)
+        #expect(!scene.lightning && !scene.hail)
         // An old report without hours knows no more, and neither does a sky
         // the source has no word for.
         #expect(self.scene(report(at: 8, .cloudy, cover: 0.9), at: 12).clouds == 0)

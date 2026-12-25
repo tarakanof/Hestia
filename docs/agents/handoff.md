@@ -3,6 +3,28 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Lightning, hail, sleet and drifting fog (#150)
+
+- Summary: every weather condition has its own scene on Frame's Home and on the
+  Day line in all three themes: a bolt with one soft flash, hailstones that
+  bounce, rain and snow together, and fog banks.
+- Files changed: HestiaKit `HeaderScene.swift` (`lightning`, `hail`,
+  `Fall.sleet`); app `WeatherStrikes.swift` (new: `StrikeView`, `HailView`),
+  `HeaderScenery.swift`, `HeaderArt.swift`, `HeaderSketch.swift`,
+  `GlanceScreen.swift` (the Moon's room also holds the bolt); tests, docs.
+- For the next layers (#151 to #153): `\.headerStrikes` set to false takes
+  away the bolt and the flash (for the Calm setting). The bolt's place is
+  `Lightning.left`, the hail's ground `Theme.hailGround`; Paper's and Dial's
+  Home must give both their own values if their headers differ.
+- Tests run: `swift test`, `scripts/l10n-app-language.sh`, the app suites named
+  in the PR; pictures of every condition and the live app (RU) looked at.
+- Risks: not timed on the wall iPad. Hail is up to about 60 small layers.
+- Next action: on the wall iPad, in a thunderstorm, hail or fog (or with sample
+  weather), compare `stall`, `frames late` and memory on `today` with before,
+  and read `header drew` and `header …, lightning, moving`.
+- Follow-ups: #151 to #153.
+- Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
+
 ## The Moon, the wind's direction and a windsock (#149)
 
 - Summary: the sky of Frame's Home and of every theme's Weather screen has the Moon in its phase while it is up at the weather's

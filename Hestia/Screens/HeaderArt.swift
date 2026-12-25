@@ -17,6 +17,11 @@ enum HeaderArt {
         case city(HeaderScene.Light, isGrey: Bool)
         case fall(HeaderScene.Fall, onDark: Bool, isWindy: Bool)
         case gusts(onDark: Bool)
+        /// One of two shapes (#150).
+        case bolt(variant: Int, onDark: Bool)
+        case hailstone
+        /// Fog's banks, the far ones and the near.
+        case banks(HeaderScene.Light, isGrey: Bool, isNear: Bool)
         /// Paper's and Dial's (#147).
         case sketch(HeaderSketch.Part)
 
@@ -47,6 +52,8 @@ enum HeaderArt {
     static let moonRadius: CGFloat = 20
     /// About half a day of the phase: one picture lasts a night.
     static let moonStep = 6.0
+    static let boltSize = CGSize(width: 70, height: 150)
+    static let stoneSize = CGSize(width: 11, height: 11)
 
     static func size(of part: Part) -> CGSize {
         switch part {
@@ -55,6 +62,9 @@ enum HeaderArt {
         case .clouds(_, _, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
         case .fall: CGSize(width: 192, height: designHeight)
         case .gusts: CGSize(width: 700, height: 140)
+        case .bolt: boltSize
+        case .hailstone: stoneSize
+        case .banks(_, _, let isNear): CGSize(width: isNear ? 940 : 780, height: designHeight)
         case .sketch(let part): HeaderSketch.size(of: part)
         }
     }
@@ -63,9 +73,9 @@ enum HeaderArt {
     static func draw(_ part: Part, height: CGFloat, scale: CGFloat) -> Tile? {
         let factor = height / designHeight
         let design = size(of: part)
-        // Clouds are soft: one pixel a point is enough, and a quarter of the memory.
+        // Clouds and fog are soft: one pixel a point is enough, and a quarter of the memory.
         let isSoft = switch part {
-        case .clouds: true
+        case .clouds, .banks: true
         case .sketch(let sketch): HeaderSketch.isSoft(sketch)
         default: false
         }
@@ -90,6 +100,18 @@ enum HeaderArt {
         case .fall(let fall, let onDark, let isWindy):
             self.fall(fall, onDark: onDark, isWindy: isWindy, tile: design, in: context)
         case .gusts(let onDark): gusts(onDark: onDark, in: context)
+        case .bolt(let variant, let onDark):
+            // Yellow on the night; on a day's grey an amber edge holds it.
+            let core = HeaderColor(0xFFFDF0)
+            bolt(variant, strokes: (onDark ? [] : [(6, HeaderColor(0xB97A10).cg(0.85))]) + [
+                (12, HeaderColor(0xFFECAA).cg(0.18)), (6, HeaderColor(0xFFECAA).cg(onDark ? 0.4 : 0.2)),
+                (onDark ? 2.4 : 2.8, core.cg()),
+            ], in: context)
+        case .hailstone:
+            stone(fill: HeaderColor(0xF6FAFF).cg(), line: HeaderColor(0x425C82).cg(0.85), in: context)
+        case .banks(let light, let isGrey, let isNear):
+            let palette = HeaderPalette(light, isGrey: isGrey)
+            banks(palette.mist, alpha: palette.isDark ? 0.7 : 0.85, isNear: isNear, width: design.width, in: context)
         case .sketch(let sketch): HeaderSketch.draw(sketch, in: context)
         }
         return context.makeImage().map { Tile(image: $0, size: CGSize(width: width / pixels, height: rows / pixels)) }
@@ -470,7 +492,7 @@ enum HeaderArt {
         let (count, length, line): (Int, CGFloat, CGFloat) = switch fall {
         case .drizzle: (22, 7, 0.8)
         case .downpour: (74, 19, 1.25)
-        case .rain, .snow: (44, 14, 1.05)
+        case .rain, .snow, .sleet: (44, 14, 1.05)
         }
         context.setLineCap(.round)
         context.setLineWidth(line)
@@ -501,6 +523,58 @@ enum HeaderArt {
                 )
             }
             context.strokePath()
+        }
+    }
+
+    // MARK: Lightning, hail and fog
+
+    /// A forked stroke from the clouds to the roofs, drawn once for each of
+    /// `strokes`, the widest first. It ends above the Day line's switch.
+    static func bolt(_ variant: Int, strokes: [(width: CGFloat, color: CGColor)], in context: CGContext) {
+        let main: [(CGFloat, CGFloat)] = variant == 0
+            ? [(42, 8), (33, 34), (39, 42), (27, 70), (35, 78), (24, 106), (31, 112), (22, 140)]
+            : [(28, 8), (38, 30), (31, 40), (42, 66), (34, 76), (44, 102), (37, 110), (43, 140)]
+        let branches: [[(CGFloat, CGFloat)]] = variant == 0
+            ? [[(27, 70), (43, 88), (47, 104), (58, 116)], [(39, 42), (54, 56), (56, 68)]]
+            : [[(42, 66), (24, 84), (22, 98), (10, 110)], [(31, 40), (16, 54), (15, 66)]]
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        for stroke in strokes {
+            context.setStrokeColor(stroke.color)
+            for (index, points) in ([main] + branches).enumerated() {
+                context.setLineWidth(stroke.width * (index == 0 ? 1 : 0.6))
+                context.addLines(between: points.map { CGPoint(x: $0.0, y: $0.1 * 0.9) })
+                context.strokePath()
+            }
+        }
+    }
+
+    static func stone(fill: CGColor, line: CGColor, in context: CGContext) {
+        let disc = circle(stoneSize.width / 2, stoneSize.height / 2, 4.3)
+        context.setFillColor(fill)
+        context.fillEllipse(in: disc)
+        context.setStrokeColor(line)
+        context.setLineWidth(1.2)
+        context.strokeEllipse(in: disc)
+    }
+
+    /// Long flat patches in the lower part, thicker near the ground. What
+    /// crosses the tile's edge is drawn again on the other side.
+    static func banks(_ color: HeaderColor, alpha: Double, isNear: Bool, width: CGFloat, in context: CGContext) {
+        var random = Seeded(isNear ? 4021 : 1789)
+        let count = isNear ? 5 : 4
+        for index in 0..<count {
+            let x = (CGFloat(index) + random.next() * 0.6) / CGFloat(count) * width
+            let y = isNear ? 132 + random.next() * 34 : 82 + random.next() * 34
+            let half = (isNear ? 130 : 110) + random.next() * 70
+            let flat = (isNear ? 0.15 : 0.11) + random.next() * 0.05
+            for shift in [-width, 0, width] {
+                context.saveGState()
+                context.translateBy(x: x + shift, y: y)
+                context.scaleBy(x: 1, y: flat)
+                radial([color.cg(alpha), color.cg(alpha * 0.6), color.cg(0)], at: .zero, radius: half, in: context)
+                context.restoreGState()
+            }
         }
     }
 
