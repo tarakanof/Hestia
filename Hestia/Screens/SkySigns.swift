@@ -52,7 +52,7 @@ private struct SkySigns: ViewModifier {
                             let place = HeaderScenery.moonPlace(moon, width: page.size.width, height: height, inset: moonInset)
                             let size = max(2 * HeaderArt.moonRadius * height / HeaderArt.designHeight, 44)
                             let area = CGRect(x: place.x - size / 2, y: place.y - size / 2, width: size, height: size)
-                            sign(.moon, SkySignText.moon(moon.phase), area: area)
+                            sign(.moon, SkySignText.moon(moon.phase), area: area, isLeft: place.x < page.size.width / 2)
                         }
                         if let wind, let anchor = places[.wind] {
                             let shown = page[anchor]
@@ -70,7 +70,7 @@ private struct SkySigns: ViewModifier {
         }
     }
 
-    @ViewBuilder private func sign(_ sign: SkySign, _ lines: [String], area: CGRect) -> some View {
+    @ViewBuilder private func sign(_ sign: SkySign, _ lines: [String], area: CGRect, isLeft: Bool = false) -> some View {
         Button { open = open == sign ? nil : sign } label: { Color.clear.contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: lines.joined(separator: ", ")))
@@ -78,10 +78,11 @@ private struct SkySigns: ViewModifier {
             .offset(x: area.minX, y: area.minY)
         if open == sign {
             words(lines)
-                // Beside the sign, inside the sky: the Moon is on the right.
+                // Beside the sign, inside the sky: the Moon is on the right, or
+                // by the clock on the left (Paper's Home).
                 .alignmentGuide(.leading) { size in
-                    if sign == .moon { return size.width + 6 - area.minX }
-                    return isWindBelow ? size.width - area.maxX : -(area.maxX + 6)
+                    if sign == .moon, !isLeft { return size.width + 6 - area.minX }
+                    return sign == .wind && isWindBelow ? size.width - area.maxX : -(area.maxX + 6)
                 }
                 .alignmentGuide(.top) { size in
                     sign == .wind && isWindBelow ? -(area.maxY + 6) : -max(area.midY - size.height / 2, 8)

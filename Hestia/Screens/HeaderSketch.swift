@@ -103,7 +103,8 @@ enum HeaderSketch {
             let alpha = strength * (1.15 - 0.75 * Double(y / HeaderArt.designHeight)) * (isSecond ? Double(dark) / 2 : 1)
             guard alpha >= 0.012 else { continue }
             context.setStrokeColor(ink.cg(alpha))
-            context.move(to: CGPoint(x: 0, y: y))
+            // On the wave from its first point, or copies meet in a seam.
+            context.move(to: CGPoint(x: 0, y: y + sin(y / 23) * 1.4))
             for x in stride(from: CGFloat(12), through: wave, by: 12) {
                 context.addLine(to: CGPoint(x: x, y: y + sin(x / wave * 2 * .pi + y / 23) * 1.4))
             }
@@ -292,7 +293,7 @@ enum HeaderSketch {
             let y = 66 + CGFloat(row) * 13
             context.setStrokeColor(ink.cg(0.16 + Double(row) * 0.022))
             context.setLineDash(phase: CGFloat(row * 57), lengths: row % 2 == 0 ? [88, 32] : [62, 18, 22, 18])
-            context.move(to: CGPoint(x: 0, y: y))
+            context.move(to: CGPoint(x: 0, y: y + sin(CGFloat(row)) * 2))
             for x in stride(from: CGFloat(12), through: width, by: 12) {
                 context.addLine(to: CGPoint(x: x, y: y + sin(x / width * 4 * .pi + CGFloat(row)) * 2))
             }
