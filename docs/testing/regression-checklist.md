@@ -26,6 +26,7 @@ fail, a seven-hour forecast).
 | Lanes and household lane | `HomeLaneTests`, `HomeScaleTests` |
 | Chore tick, rollback, recurrence | `HouseholdTests`, `HomeChoresTests`, `ToDoModelTests` |
 | Weather screen (Day line, Columns, the choice in Settings), the night hours' Moon | `WeatherTimelineTests`, `WeatherPeriodTests`, `DayLineTests`, `WeatherColumnsTests`, `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
+| The Moon in the sky, the wind's way, the windsock and what a tap says | `MoonPositionTests`, `HeaderSceneTests`, `WindsockTests`, `SkySignTests`, `HeaderSceneryTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | Every button named for VoiceOver | `HouseholdTests` |

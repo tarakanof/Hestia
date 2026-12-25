@@ -73,6 +73,9 @@ struct WeatherColumns: View {
             .padding(.top, Self.top)
             .padding(.bottom, DayLine.margin)
         }
+        .skySigns(
+            moon: nil, wind: timeline.reading(at: timeline.now)?.air, height: 0, moonInset: 0, look: look, isWindBelow: true
+        )
     }
 }
 
@@ -182,10 +185,12 @@ private struct WeatherColumnsNow: View {
                 WeatherAgeMark(age: age, font: look.text(15, weight: .medium), tint: look.mute)
             }
             if let wind = reading.wind {
-                // The windsock (#149) goes before this figure.
-                Text(verbatim: WeatherColumnsText.wind(wind, isGusts: isGusts))
-                    .font(look.text(size, weight: .medium))
-                    .padding(.leading, 8)
+                HStack(spacing: 7) {
+                    if let air = reading.air { WindsockView(wind: air, stripe: look.line, line: look.ink, height: 36, isFine: look.isRuled) }
+                    Text(verbatim: WeatherColumnsText.wind(wind, isGusts: isGusts)).font(look.text(size, weight: .medium))
+                }
+                .windSign()
+                .padding(.leading, 8)
             }
         }
         .fixedSize()
@@ -280,6 +285,8 @@ struct WeatherColumn: View, Equatable {
 
 private struct WeatherOpenDay: View {
     static let skyHeight: CGFloat = 150
+    /// Between the Moon's room and the card's edge.
+    static let moonInset: CGFloat = 20
 
     @Environment(\.weatherLook) private var look
     let timeline: WeatherTimeline
@@ -347,7 +354,7 @@ private struct WeatherOpenDay: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(alignment: .topLeading) {
             HeaderScenery(
-                scene: scene, height: Self.skyHeight, showsCity: false, theme: look.theme, isOnCard: true,
+                scene: scene, height: Self.skyHeight, showsCity: false, moonInset: Self.moonInset, theme: look.theme, isOnCard: true,
                 store: choice.store, name: "weather sky"
             )
             .frame(width: width + shift, height: Self.skyHeight)
@@ -355,6 +362,7 @@ private struct WeatherOpenDay: View {
         }
         .frame(height: Self.skyHeight)
         .clipped()
+        .skySigns(moon: scene.moon, wind: nil, height: Self.skyHeight, moonInset: Self.moonInset, look: look)
     }
 }
 

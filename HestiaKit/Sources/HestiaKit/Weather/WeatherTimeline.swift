@@ -108,6 +108,8 @@ public struct WeatherReading: Equatable, Sendable {
     public var feelsLike: Double?
     /// In m/s: gusts or the wind, by `WeatherTimeline.windIsGusts`.
     public var wind: Double?
+    /// The whole wind, its direction too.
+    public var air: WeatherWind?
     /// What falls in its hour; nil when nobody says.
     public var rain: RainOutlook?
 }
@@ -162,6 +164,7 @@ public struct WeatherTimeline: Equatable, Sendable {
     public let wind: WeatherTrace
     /// `wind` holds gusts: the source gives them.
     public let windIsGusts: Bool
+    private let speed: WeatherTrace
     private let feelsLike: WeatherTrace
     let entries: [Entry]
     let report: WeatherReport
@@ -183,7 +186,8 @@ public struct WeatherTimeline: Equatable, Sendable {
         feelsLike = trace(\.feelsLike)
         let gusts = report.hours.isEmpty ? report.now.wind?.gust != nil : report.hours.contains { $0.wind?.gust != nil }
         windIsGusts = gusts
-        wind = trace { gusts ? $0.wind?.gust : $0.wind?.speed }
+        speed = trace { $0.wind?.speed }
+        wind = gusts ? trace { $0.wind?.gust } : speed
 
         let sun = SunTimes(report)
         self.sun = sun
@@ -216,9 +220,19 @@ public struct WeatherTimeline: Equatable, Sendable {
         let date = max(date, now)
         let hour = hour(at: date)
         let wind = wind.value(at: date)
+        /// The same figure as `wind` says, so the two never disagree.
+        func air(_ now: WeatherWind?, shown: Double?) -> WeatherWind? {
+            WeatherWind(
+                speed: windIsGusts ? now?.speed ?? speed.value(at: date) : shown, gust: windIsGusts ? shown : nil,
+                direction: now?.direction ?? hour?.wind?.direction
+            )
+        }
         if isNow, !isStale || hour == nil {
             let current = report.now
-            let measured = windIsGusts ? current.wind?.gust : current.wind?.speed
+            // The forecast's gust can't be weaker than the wind that blows.
+            let measured = windIsGusts
+                ? current.wind?.gust ?? current.wind?.speed.flatMap { speed in wind.map { max($0, speed) } }
+                : current.wind?.speed
             var rain = hour.flatMap(Self.rain)
             // The sky now has the last word on whether anything falls.
             if let kind = current.condition.precipitation, rain == nil || rain == .dry {
@@ -226,13 +240,15 @@ public struct WeatherTimeline: Equatable, Sendable {
             }
             return WeatherReading(
                 date: date, isNow: true, isDaylight: current.isDaylight ?? sun.isUp(at: date), temperature: current.temperature, condition: current.condition,
-                feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: measured ?? wind, rain: rain
+                feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: measured ?? wind,
+                air: air(current.wind, shown: measured ?? wind), rain: rain
             )
         }
         guard let hour, let temperature = temperature.value(at: date) else { return nil }
         return WeatherReading(
             date: date, isNow: isNow, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
-            feelsLike: feelsLike.value(at: date), wind: wind, rain: Self.rain(hour)
+            feelsLike: feelsLike.value(at: date), wind: wind, air: air(nil, shown: wind),
+            rain: Self.rain(hour)
         )
     }
 

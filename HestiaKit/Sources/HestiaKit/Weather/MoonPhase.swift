@@ -1,7 +1,8 @@
 import Foundation
 
 /// The Moon's phase at an instant (#117), from the instant alone: no service,
-/// no place, and nothing about whether the Moon is above the horizon.
+/// no place, and nothing about whether the Moon is above the horizon
+/// (`MoonPosition` says that).
 ///
 /// The phase is the Moon's geocentric ecliptic longitude less the Sun's, by
 /// the largest terms of the low-precision series in J. Meeus, *Astronomical
@@ -82,10 +83,69 @@ public struct MoonPhase: Equatable, Sendable {
     }
 
     private static func elongation(at date: Date) -> Double {
-        // Julian centuries from J2000 in Terrestrial Time, 69 s ahead of UTC.
-        let days = (date.timeIntervalSince1970 + 69) / 86_400 + 2_440_587.5 - 2_451_545
-        let t = days / 36_525
+        let series = MoonSeries(at: date)
+        let turn = (series.longitude - series.sunLongitude).truncatingRemainder(dividingBy: 360)
+        return turn < 0 ? turn + 360 : turn
+    }
+}
+
+/// Where the Moon stands in the sky of a place (#149): what the phase alone
+/// doesn't say.
+///
+/// From the largest terms of the same series, turned to the place and lowered
+/// by the Moon's parallax. Against JPL Horizons rise and set are within three
+/// minutes and the altitude within 0.2 degrees.
+public struct MoonPosition: Equatable, Sendable {
+    /// Degrees of the disc's middle above the horizon, below it negative, without the
+    /// air's refraction.
+    public let altitude: Double
+    /// Degrees from north through east, 0 to 360.
+    public let azimuth: Double
+    /// The upper edge is above the horizon, by the usual 34' of refraction.
+    public let isUp: Bool
+
+    /// From where things rise, 0, to where they set, 1: a sky seen as the sun
+    /// crosses it from the left, on either side of the equator.
+    public var across: Double { (1 - sin(azimuth * .pi / 180)) / 2 }
+
+    public init(at date: Date, from place: WeatherLocation) {
+        func radians(_ degrees: Double) -> Double { degrees.truncatingRemainder(dividingBy: 360) * .pi / 180 }
+        let series = MoonSeries(at: date)
+        let (longitude, latitude) = (radians(series.longitude), radians(series.latitude))
+        let tilt = radians(23.4393 - 0.0130 * series.centuries)
+        // Along the equator, then west of the place's meridian.
+        let ascension = atan2(sin(longitude) * cos(tilt) - tan(latitude) * sin(tilt), cos(longitude))
+        let declination = asin(sin(latitude) * cos(tilt) + cos(latitude) * sin(tilt) * sin(longitude))
+        let days = date.timeIntervalSince1970 / 86_400 + 2_440_587.5 - 2_451_545
+        let hour = radians(280.46061837 + 360.98564736629 * days + place.longitude) - ascension
+        let north = radians(place.latitude)
+        let high = asin(sin(north) * sin(declination) + cos(north) * cos(declination) * cos(hour))
+        let south = atan2(sin(hour) * cos(declination), cos(hour) * cos(declination) * sin(north) - sin(declination) * cos(north))
+        let turn = south * 180 / .pi + 180
+        altitude = (high - radians(series.parallax) * cos(high)) * 180 / .pi
+        azimuth = turn >= 360 ? turn - 360 : turn
+        // The disc's half is 0.2725 of the parallax.
+        isUp = altitude > -(34.0 / 60 + 0.2725 * series.parallax)
+    }
+}
+
+/// The Moon's and the Sun's places among the stars at an instant, seen from
+/// the Earth's middle, in degrees.
+private struct MoonSeries {
+    /// Julian centuries from J2000 in Terrestrial Time.
+    let centuries: Double
+    let longitude: Double
+    let latitude: Double
+    /// How far the Moon at the horizon stands lower for someone on the ground.
+    let parallax: Double
+    let sunLongitude: Double
+
+    init(at date: Date) {
+        // Terrestrial Time is 69 s ahead of UTC.
+        let t = ((date.timeIntervalSince1970 + 69) / 86_400 + 2_440_587.5 - 2_451_545) / 36_525
+        centuries = t
         func sine(_ degrees: Double) -> Double { sin(degrees.truncatingRemainder(dividingBy: 360) * .pi / 180) }
+        func cosine(_ degrees: Double) -> Double { sine(degrees + 90) }
 
         // The Moon's mean longitude, mean elongation, the Sun's and the
         // Moon's mean anomalies and the argument of latitude.
@@ -95,18 +155,22 @@ public struct MoonPhase: Equatable, Sendable {
         let moon = 134.9633964 + 477_198.8675055 * t
         let f = 93.2720950 + 483_202.0175233 * t
 
-        let moonTerms: [(Double, Double)] = [
+        let longitudes: [(Double, Double)] = [
             (6.288774, moon), (1.274027, 2 * d - moon), (0.658314, 2 * d), (0.213618, 2 * moon),
             (-0.185116, sun), (-0.114332, 2 * f), (0.058793, 2 * d - 2 * moon), (0.057066, 2 * d - sun - moon),
             (0.053322, 2 * d + moon), (0.045758, 2 * d - sun), (-0.040923, sun - moon), (-0.034720, d),
             (-0.030383, sun + moon), (0.015327, 2 * d - 2 * f),
         ]
-        let moonLongitude = moonTerms.reduce(mean) { $0 + $1.0 * sine($1.1) }
+        longitude = longitudes.reduce(mean) { $0 + $1.0 * sine($1.1) }
+        let latitudes: [(Double, Double)] = [
+            (5.128122, f), (0.280602, moon + f), (0.277693, moon - f), (0.173237, 2 * d - f),
+            (0.055413, 2 * d - moon + f), (0.046271, 2 * d - moon - f), (0.032573, 2 * d + f), (0.017198, 2 * moon + f),
+        ]
+        latitude = latitudes.reduce(0) { $0 + $1.0 * sine($1.1) }
+        parallax = 0.9508 + 0.0518 * cosine(moon) + 0.0095 * cosine(2 * d - moon)
+            + 0.0078 * cosine(2 * d) + 0.0028 * cosine(2 * moon)
         // Less 0.00569° of aberration.
-        let sunLongitude = 280.46646 + 36_000.76983 * t - 0.00569
+        sunLongitude = 280.46646 + 36_000.76983 * t - 0.00569
             + (1.914602 - 0.004817 * t) * sine(sun) + 0.019993 * sine(2 * sun) + 0.000289 * sine(3 * sun)
-
-        let turn = (moonLongitude - sunLongitude).truncatingRemainder(dividingBy: 360)
-        return turn < 0 ? turn + 360 : turn
     }
 }

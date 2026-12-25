@@ -10,6 +10,8 @@ enum HeaderArt {
     enum Part: Hashable, Sendable {
         case stars
         case sun(HeaderScene.Light)
+        /// By its phase, in steps of `moonStep` degrees.
+        case moon(step: Int)
         /// `level` 1 (a few) to 4 (overcast).
         case clouds(HeaderScene.Light, isGrey: Bool, level: Int, isNear: Bool)
         case city(HeaderScene.Light, isGrey: Bool)
@@ -17,6 +19,14 @@ enum HeaderArt {
         case gusts(onDark: Bool)
         /// Paper's and Dial's (#147).
         case sketch(HeaderSketch.Part)
+
+        /// Any theme's Moon.
+        var isMoon: Bool {
+            switch self {
+            case .moon, .sketch(.moon): true
+            default: false
+            }
+        }
     }
 
     /// A drawn part. The bitmap never changes, so it may cross threads.
@@ -34,11 +44,14 @@ enum HeaderArt {
     /// Where the bank meets the water while the city is drawn.
     private static let ground: CGFloat = 142
     static let sunSize = CGSize(width: 130, height: 130)
+    static let moonRadius: CGFloat = 20
+    /// About half a day of the phase: one picture lasts a night.
+    static let moonStep = 6.0
 
     static func size(of part: Part) -> CGSize {
         switch part {
         case .stars, .city: CGSize(width: designWidth, height: designHeight)
-        case .sun: sunSize
+        case .sun, .moon: sunSize
         case .clouds(_, _, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
         case .fall: CGSize(width: 192, height: designHeight)
         case .gusts: CGSize(width: 700, height: 140)
@@ -70,6 +83,7 @@ enum HeaderArt {
         switch part {
         case .stars: stars(in: context)
         case .sun(let light): sun(light, in: context)
+        case .moon(let step): moon(MoonPhase(elongation: Double(step) * moonStep), in: context)
         case .clouds(let light, let isGrey, let level, let isNear):
             clouds(HeaderPalette(light, isGrey: isGrey), level: level, isNear: isNear, width: design.width, in: context)
         case .city(let light, let isGrey): city(HeaderPalette(light, isGrey: isGrey), in: context)
@@ -101,6 +115,26 @@ enum HeaderArt {
         context.fillEllipse(in: circle(center.x, center.y, 20))
         context.setFillColor(HeaderColor(isLow ? 0xFFCB84 : 0xFFE384).cg())
         context.fillEllipse(in: circle(center.x, center.y, 16))
+    }
+
+    /// Its dark side stands out a little from the night, and glows by how much
+    /// is lit.
+    private static func moon(_ phase: MoonPhase, in context: CGContext) {
+        let center = CGPoint(x: sunSize.width / 2, y: sunSize.height / 2)
+        let disc = circle(center.x, center.y, moonRadius)
+        let glow = HeaderColor(0xFFF0CD)
+        radial([glow.cg(0.34 * phase.illumination), glow.cg(0.1 * phase.illumination), glow.cg(0)], at: center, radius: 62, in: context)
+        context.setFillColor(HeaderColor(0x2E3D63).cg())
+        context.fillEllipse(in: disc)
+        context.addPath(MoonLit(elongation: phase.elongation).path(in: disc).cgPath)
+        context.clip()
+        context.setFillColor(HeaderColor(0xF6EBCB).cg())
+        context.fill([disc])
+        // Hestia's own few seas, so a full disc still reads as the Moon.
+        context.setFillColor(HeaderColor(0x968460).cg(0.24))
+        for (x, y, radius) in [(-0.32, -0.3, 0.3), (0.2, -0.42, 0.2), (0.32, 0.06, 0.24), (-0.12, 0.28, 0.17), (0.14, 0.58, 0.14)] {
+            context.fillEllipse(in: circle(center.x + x * moonRadius, center.y + y * moonRadius, radius * moonRadius))
+        }
     }
 
     /// Flat-bottomed heaps of puffs. What crosses the tile's edge is drawn

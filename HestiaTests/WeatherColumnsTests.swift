@@ -95,7 +95,46 @@ struct WeatherColumnsTests {
 
     // MARK: The setting
 
-    @Test func theChosenScreenShowsAtOnce() async throws {
+/// The wind's figure stands near the close button: its words go under it, on
+    /// the page (#149).
+    @Test func theWindsWordsGoUnderItsFigure() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let screen = WeatherScreenContent(
+            now: Self.now, report: SampleWeather.report(now: Self.now, hours: 150), age: .fresh, isLoading: false, problems: [],
+            calendar: .current, style: .columns, close: {}
+        )
+        let (window, view) = try Self.host(screen.environment(\.headerMotion, .snapshot))
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        func picture() -> UIImage {
+            UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) }
+        }
+        let gusts = String(localized: "Gusts up to \("")", bundle: .app, locale: .app).trimmingCharacters(in: .whitespaces)
+        let figure = try #require(AccessibilityTree.elements(in: view).first {
+            $0.accessibilityLabel?.contains(gusts) == true && $0.accessibilityTraits.contains(.button)
+        })
+        let place = view.convert(figure.accessibilityFrame, from: nil)
+        let before = picture()
+        #expect(figure.accessibilityActivate())
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let after = picture()
+        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+            try after.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("columns-wind-\(Locale.app.identifier).png"))
+        }
+        func shades(_ image: UIImage, _ area: CGRect) throws -> [Double] {
+            try HeaderSceneryTests.luminances(#require(image.cgImage?.cropping(to: area.applying(.init(scaleX: image.scale, y: image.scale)))),
+                                              in: CGRect(origin: .zero, size: CGSize(width: area.width * image.scale, height: area.height * image.scale)))
+        }
+        func changes(_ area: CGRect) throws -> Bool {
+            try zip(shades(before, area), shades(after, area)).contains { abs($0 - $1) > 0.05 }
+        }
+        #expect(try changes(CGRect(x: place.midX.rounded(), y: place.maxY.rounded() + 12, width: 60, height: 40)))
+        // Neither at the close button nor cut by the page's edge.
+        #expect(try !changes(CGRect(x: 944, y: 0, width: 80, height: 200)))
+    }
+
+        @Test func theChosenScreenShowsAtOnce() async throws {
         let scratch = "hestia.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: scratch))
         defer { defaults.removePersistentDomain(forName: scratch) }

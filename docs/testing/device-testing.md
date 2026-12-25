@@ -100,7 +100,7 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   page it was. `grep -E "settings|stall" .device/logs/wall.log`.
 
 - Header scene (#115): what Frame's header shows (the light, clouds from 0 to 4,
-  what falls, fog, wind) and whether it moves, on every change; and each time
+  the Moon, what falls, fog, wind, `to the left` in a westerly) and whether it moves, on every change; and each time
   it draws new pictures, how long that took, off the main thread. It should say
   `still` as soon as something covers Home, and draw nothing while the weather
   and the light stay. More `stall` or `frames late` on `today` than before this
@@ -120,6 +120,17 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Columns (#148): choosing it logs `weather screen columns`; a day tapped logs
   `weather day 0` to `5`, a part `weather part open` or `closed`. A day opened
   for the second time should draw no pictures. The same `grep` shows them.
+
+- Windsock and Moon (#149): `windsock drew in` is logged when the wind changes,
+  off the main thread, never while the sock moves or for a wind it has. The
+  weather's `loaded from` line counts the hours with a wind direction and says
+  whether there is a place for the Moon, never which. A Moon needs that, `night`
+  and `moon` in the header's line.
+
+  ```
+  Hestia[472] <Notice>: header night, clouds 1 of 4, moon, to the left, moving
+  Hestia[472] <Notice>: windsock drew in 0.03 s
+  ```
 
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at

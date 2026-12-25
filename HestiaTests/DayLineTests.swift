@@ -131,8 +131,8 @@ struct DayLineTests {
             touch.move(to: layout.x(instant), layout: layout, timeline: timeline, day: day)
             try await Task.sleep(nanoseconds: 600_000_000)
         }
-        // More than the store keeps would draw some again.
-        #expect(rested.count <= 10)
+        // More than the store keeps would draw some again; it doesn't count the Moon.
+        #expect(Set(rested.map { Set($0.filter { !$0.isMoon }) }).count <= 10)
         let seen = touch.store.drawn
         #expect(seen > looks)
         try await drag(xs.reversed())
@@ -159,6 +159,22 @@ struct DayLineTests {
         passed.cancel()
         #expect(await passed.value == false)
         #expect(store.drawn == 4)
+    }
+
+    /// A Moon that comes up is no new sky, and there are never many (#149).
+    @Test func aMoonPushesNoSkyOut() async {
+        let store = HeaderArtStore(keeps: 2)
+        func prepare(_ parts: [HeaderArt.Part]) async { _ = await store.prepare(parts, height: 246, scale: 1) }
+        await prepare([.sun(.day)])
+        await prepare([.stars])
+        await prepare([.stars, .moon(step: 1)])
+        await prepare([.sun(.day)])
+        #expect(store.drawn == 3)
+        for step in 2..<30 { await prepare([.stars, .moon(step: step)]) }
+        #expect(store.count == 4)
+        let drawn = store.drawn
+        await prepare([.sun(.day)])
+        #expect(store.drawn == drawn)
     }
 
     // MARK: Data and words

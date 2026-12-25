@@ -73,7 +73,7 @@ public enum HAWeather {
                 feelsLike: celsius(entity.attributes["apparent_temperature"]?.number, unit),
                 isDaylight: isDaylight(entity.state),
                 cloudCover: cloudCover(entity.attributes["cloud_coverage"]),
-                wind: wind(entity.attributes["wind_speed"], gust: entity.attributes["wind_gust_speed"], windUnit)
+                wind: wind(entity.attributes["wind_speed"], gust: entity.attributes["wind_gust_speed"], from: entity.attributes["wind_bearing"], windUnit)
             ),
             unit: unit,
             precipitationScale: precipitationScale(entity.attributes["precipitation_unit"]?.string),
@@ -116,6 +116,7 @@ public enum HAWeather {
             var cloud_coverage: LooseJSONValue?
             var wind_speed: LooseJSONValue?
             var wind_gust_speed: LooseJSONValue?
+            var wind_bearing: LooseJSONValue?
         }
         struct Forecast: Decodable { var forecast: [Item] }
         struct Answer: Decodable { var service_response: [String: Forecast] }
@@ -141,7 +142,7 @@ public enum HAWeather {
                 isDaylight: item.condition.flatMap(isDaylight) ?? item.is_daytime,
                 feelsLike: celsius(item.apparent_temperature?.number, unit),
                 cloudCover: cloudCover(item.cloud_coverage),
-                wind: wind(item.wind_speed, gust: item.wind_gust_speed, windUnit)
+                wind: wind(item.wind_speed, gust: item.wind_gust_speed, from: item.wind_bearing, windUnit)
             )
         }
     }
@@ -223,10 +224,13 @@ public enum HAWeather {
         percent?.number.flatMap { WeatherAmount.share($0 / 100) }
     }
 
-    private static func wind(_ speed: LooseJSONValue?, gust: LooseJSONValue?, _ unit: WindUnit?) -> WeatherWind? {
+    private static func wind(
+        _ speed: LooseJSONValue?, gust: LooseJSONValue?, from bearing: LooseJSONValue?, _ unit: WindUnit?
+    ) -> WeatherWind? {
         guard let unit else { return nil }
         return WeatherWind(
-            speed: speed?.number.map(unit.metresPerSecond), gust: gust?.number.map(unit.metresPerSecond)
+            speed: speed?.number.map(unit.metresPerSecond), gust: gust?.number.map(unit.metresPerSecond),
+            direction: bearing?.number
         )
     }
 
@@ -326,9 +330,13 @@ public struct HAWeatherSource: WeatherSource {
         let sun = (try? await get("/api/states/sun.sun", missing: .noEntity))
             .map { HAWeather.sun(fromState: $0, now: fetchedAt) }
         reading.isDaylight = reading.isDaylight ?? sun?.isUp
+        // So is the place: without it there is no moon in the sky. Home
+        // Assistant knows only the home's, not one of the weather entity.
+        let location = try? await homeLocation()
         return WeatherReport(
             now: reading, hours: hours, days: days, provider: .homeAssistant, fetchedAt: fetchedAt,
-            attribution: current.attribution.map { WeatherAttribution(text: $0) }, sun: sun?.next
+            attribution: current.attribution.map { WeatherAttribution(text: $0) }, sun: sun?.next,
+            location: location
         )
     }
 

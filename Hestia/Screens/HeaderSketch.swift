@@ -14,6 +14,8 @@ enum HeaderSketch {
         case stars
         /// Paper's ringed sun; Dial's warm light.
         case sun(Theme)
+        /// Paper's is hatched on its dark side; Dial's is light alone (#149).
+        case moon(Theme, step: Int)
         /// `level` 1 (a few) to 4 (overcast).
         case clouds(Theme, level: Int, isNear: Bool)
         case fall(Theme, HeaderScene.Fall, isWindy: Bool)
@@ -30,7 +32,7 @@ enum HeaderSketch {
         switch part {
         case .lines: CGSize(width: wave, height: HeaderArt.designHeight)
         case .stars, .glow: CGSize(width: HeaderArt.designWidth, height: HeaderArt.designHeight)
-        case .sun: HeaderArt.sunSize
+        case .sun, .moon: HeaderArt.sunSize
         case .clouds(_, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
         case .fall: CGSize(width: 192, height: HeaderArt.designHeight)
         case .gusts: CGSize(width: 700, height: 140)
@@ -52,6 +54,7 @@ enum HeaderSketch {
         case .lines(let dark): lines(dark: dark, in: context)
         case .stars: stars(in: context)
         case .sun(let theme): sun(theme, in: context)
+        case .moon(let theme, let step): moon(theme, MoonPhase(elongation: Double(step) * HeaderArt.moonStep), in: context)
         case .clouds(let theme, let level, let isNear):
             clouds(theme, level: level, isNear: isNear, width: size(of: part).width, in: context)
         case .fall(let theme, let kind, let isWindy): fall(theme, kind, isWindy: isWindy, tile: size(of: part), in: context)
@@ -121,6 +124,40 @@ enum HeaderSketch {
                 CGPoint(x: center.x + x * (24 + length), y: center.y + y * (24 + length)),
             ])
         }
+    }
+
+    private static func moon(_ theme: Theme, _ phase: MoonPhase, in context: CGContext) {
+        let center = CGPoint(x: HeaderArt.sunSize.width / 2, y: HeaderArt.sunSize.height / 2)
+        let disc = circle(center.x, center.y, HeaderArt.moonRadius)
+        let lit = MoonLit(elongation: phase.elongation).path(in: disc).cgPath
+        guard theme == .paper else {
+            let light = HeaderColor(0xF1E9CF)
+            radial([light.cg(0.26 * phase.illumination), light.cg(0.08 * phase.illumination), light.cg(0)], at: center, radius: 62, in: context)
+            context.setFillColor(HeaderColor(0x2A2E34).cg())
+            context.fillEllipse(in: disc)
+            context.addPath(lit)
+            context.setFillColor(light.cg(0.92))
+            context.fillPath()
+            return
+        }
+        // The lines of the night stop short of it.
+        context.setFillColor(page.cg())
+        context.fillEllipse(in: disc.insetBy(dx: -3, dy: -3))
+        context.saveGState()
+        context.addEllipse(in: disc)
+        context.clip()
+        context.setStrokeColor(ink.cg(0.7))
+        context.setLineWidth(1)
+        for y in stride(from: disc.minY + 1, through: disc.maxY, by: 2.2) {
+            context.strokeLineSegments(between: [CGPoint(x: disc.minX, y: y), CGPoint(x: disc.maxX, y: y)])
+        }
+        context.addPath(lit)
+        context.setFillColor(page.cg())
+        context.fillPath()
+        context.restoreGState()
+        context.setStrokeColor(ink.cg(0.75))
+        context.setLineWidth(1)
+        context.strokeEllipse(in: disc)
     }
 
     /// Paper's clouds are outlined and hatched; Dial's are patches of light.
@@ -298,6 +335,7 @@ extension HeaderScene {
                 sketchLines,
                 light == .night && !isGrey ? .sketch(.stars) : nil,
                 sun.map { _ in .sketch(.sun(.paper)) },
+                sketchMoon(.paper),
                 sketchCloud(.paper, isNear: false), sketchCloud(.paper, isNear: true),
                 isWindy ? .sketch(.gusts) : nil,
                 sketchFall(.paper),
@@ -307,6 +345,7 @@ extension HeaderScene {
                 .sketch(.glow(light, level: cloudLevel, fall: fall)),
                 starsPart,
                 sun.map { _ in .sketch(.sun(.dial)) },
+                sketchMoon(.dial),
                 sketchCloud(.dial, isNear: false), sketchCloud(.dial, isNear: true),
                 isWindy ? .gusts(onDark: true) : nil,
                 sketchFall(.dial),
@@ -329,6 +368,8 @@ extension HeaderScene {
         case .day, .unknown: 0
         }
     }
+
+    func sketchMoon(_ theme: Theme) -> HeaderArt.Part? { moonStep.map { .sketch(.moon(theme, step: $0)) } }
 
     func sketchCloud(_ theme: Theme, isNear: Bool) -> HeaderArt.Part? {
         cloudLevel == 0 ? nil : .sketch(.clouds(theme, level: cloudLevel, isNear: isNear))
