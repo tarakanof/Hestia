@@ -233,4 +233,44 @@ struct WeatherTimelineTests {
         let far = line.scene(at: line.start(of: line.days[4]), in: line.days[4])
         #expect(far.fall == .rain && far.light == .day)
     }
+
+    /// Some sources give every third hour: the words and the sky agree all the
+    /// way to the next.
+    @Test func theSkyOfAnEveryThirdHourLastsUntilTheNext() {
+        let line = Self.timeline(report(
+            now: WeatherNow(temperature: 6, condition: .clear), hours: Self.hours(count: 24) { offset, hour in
+                if offset >= 6 { hour.condition = .rain }
+            }.enumerated().filter { $0.offset.isMultiple(of: 3) }.map(\.element), days: Self.week()
+        ))
+        for hours in stride(from: 1.0, to: 20, by: 0.5) {
+            let instant = Self.now.addingTimeInterval(hours * 3600)
+            let isWet = line.reading(at: instant)?.condition == .rain
+            #expect((line.scene(at: instant, in: line.days[0]).fall == .rain) == isWet, "\(hours) h")
+        }
+        #expect(line.scene(at: Self.now.addingTimeInterval(15 * 3600), in: line.days[0]).fall == .rain)
+    }
+
+    @Test func aChosenInstantIsShownOnlyWhileItLiesAheadInItsDay() {
+        let line = Self.timeline(report(hours: Self.hours(count: 72), days: Self.week()))
+        let (today, tomorrow) = (line.days[0], line.days[1])
+        let ahead = Self.now.addingTimeInterval(3 * 3600)
+        #expect(line.shown(ahead, in: today) == ahead)
+        #expect(line.shown(nil, in: today) == Self.now)
+        // The clock has passed it.
+        #expect(line.shown(Self.now.addingTimeInterval(-600), in: today) == Self.now)
+        // Another day's.
+        #expect(line.shown(ahead, in: line.days[2]) == line.start(of: line.days[2]))
+        #expect(line.shown(tomorrow.window.end, in: tomorrow) == line.start(of: tomorrow))
+    }
+
+    /// Rain is drawn only over the hours the source spoke of.
+    @Test func anHourLeftOutIsNobodysSpan() {
+        var hours = Self.hours(count: 24)
+        let missing = hours.remove(at: 4).date
+        let today = Self.timeline(report(hours: hours, days: Self.week())).days[0]
+        #expect(today.spans.count == today.hours.count)
+        #expect(!today.spans.contains { $0.start <= missing && missing < $0.end })
+        #expect(today.spans.allSatisfy { today.window.start <= $0.start && $0.end <= today.window.end })
+        #expect(today.spans[3].duration == 3600)
+    }
 }

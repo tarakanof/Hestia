@@ -58,6 +58,31 @@ struct DayLineTests {
         #expect(layout.names(calendar: .current).count == 8)
     }
 
+    @Test func aTapOnTheOpenDayGoesBackToWhereItOpens() {
+        let (timeline, touch) = (Self.timeline(), DayLineTouch())
+        #expect(touch.open(in: timeline).index == 0)
+        touch.move(to: 500, layout: Self.layout(timeline), timeline: timeline, day: timeline.days[0])
+        #expect(touch.chosen.value != nil)
+        touch.choose(timeline.days[0])
+        #expect(touch.chosen.value == nil && touch.finger.value == nil)
+    }
+
+    @Test func theDayOpenStaysTheSameDayPastMidnight() throws {
+        let midnight = try #require(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Self.now)))
+        func timeline(_ now: Date) -> WeatherTimeline {
+            WeatherTimeline(SampleWeather.report(now: Self.now, hours: 150), now: now, calendar: .current)
+        }
+        let (before, after) = (timeline(midnight.addingTimeInterval(-60)), timeline(midnight.addingTimeInterval(60)))
+        let touch = DayLineTouch()
+        touch.choose(before.days[2])
+        #expect(touch.open(in: before).index == 2)
+        #expect(touch.open(in: after).index == 1)
+        #expect(touch.open(in: after).date == before.days[2].date)
+        // Today is whichever day it is now.
+        touch.choose(before.days[0])
+        #expect(touch.open(in: after).index == 0)
+    }
+
     // MARK: What a drag costs
 
     /// Across the whole day the graph isn't drawn again, and each look of the

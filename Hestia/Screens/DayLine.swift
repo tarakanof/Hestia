@@ -40,7 +40,6 @@ struct DayLine: View {
     let age: WeatherRefresh.Age?
     let calendar: Calendar
     @StateObject private var touch: DayLineTouch
-    @State private var index: Int
     @State private var measure: Measure
 
     /// `touch`: a test's own finger.
@@ -51,16 +50,13 @@ struct DayLine: View {
         self.timeline = timeline
         self.age = age
         self.calendar = calendar
-        _index = State(initialValue: opensAt.day)
         _measure = State(initialValue: opensAt.measure)
-        let chosen = opensAt.hours.flatMap { hours in
-            timeline.days.first { $0.index == opensAt.day }?.window.start.addingTimeInterval(hours * 3600)
-        }
-        _touch = StateObject(wrappedValue: touch ?? DayLineTouch(chosen: chosen))
+        let day = timeline.days.first { $0.index == opensAt.day }
+        let chosen = opensAt.hours.flatMap { day?.window.start.addingTimeInterval($0 * 3600) }
+        _touch = StateObject(wrappedValue: touch ?? DayLineTouch(day: opensAt.day == 0 ? nil : day?.date, chosen: chosen))
     }
 
-    /// Midnight may take away the day that was open.
-    private var day: WeatherTimeline.Day { timeline.days.first { $0.index == index } ?? timeline.days[0] }
+    private var day: WeatherTimeline.Day { touch.open(in: timeline) }
 
     private var hasWind: Bool { timeline.wind.reaches(into: day.window) }
 
@@ -68,7 +64,7 @@ struct DayLine: View {
         let measure = hasWind ? measure : .temperature
         VStack(spacing: 14) {
             graph(measure)
-            DayLineDays(days: timeline.days, chosen: day.index, calendar: calendar, choose: choose)
+            DayLineDays(days: timeline.days, chosen: day.index, calendar: calendar) { touch.choose($0) }
                 .equatable()
                 .frame(height: Self.daysHeight)
         }
@@ -99,13 +95,6 @@ struct DayLine: View {
         return Frame.clockTemplate(ends.max { $0.count < $1.count } ?? "")
     }
 
-    private func choose(_ index: Int) {
-        guard index != self.index else { return }
-        touch.reset()
-        self.index = index
-        Log.display.notice("weather day \(index, privacy: .public)")
-    }
-
     private func graph(_ measure: Measure) -> some View {
         GeometryReader { page in
             let trace = measure == .temperature ? timeline.temperature : timeline.wind
@@ -123,7 +112,7 @@ struct DayLine: View {
                     ZStack(alignment: .topLeading) {
                         DayLineGraph(layout: layout, day: day, trace: trace, calendar: calendar, locale: .app).equatable()
                         let names = layout.names(calendar: calendar)
-                        DayLineCovered(chosen: touch.chosen, start: timeline.start(of: day), names: names) { covered in
+                        DayLineCovered(chosen: touch.chosen, timeline: timeline, day: day, names: names) { covered in
                             DayLineLabels(layout: layout, day: day, trace: trace, names: names, covered: covered, locale: .app)
                             .equatable()
                         }
@@ -132,7 +121,7 @@ struct DayLine: View {
                     .id("\(day.index) \(measure)")
                     .transition(.opacity)
                     DayLineHandle(
-                        chosen: touch.chosen, finger: touch.finger, start: timeline.start(of: day), layout: layout, trace: trace
+                        chosen: touch.chosen, finger: touch.finger, timeline: timeline, day: day, layout: layout, trace: trace
                     )
                 }
             }
@@ -151,9 +140,12 @@ struct DayLine: View {
     }
 }
 
-/// Where the finger is and what it chose.
+/// The day that is open, where the finger is and what it chose.
 @MainActor
 final class DayLineTouch: ObservableObject {
+    /// Its midnight, so the day stays the one opened when the date changes; nil
+    /// is today, whichever day that is.
+    @Published private var date: Date?
     /// In steps of ten minutes; nil is where the day opens (today that is now,
     /// and goes on with the clock).
     let chosen: Live<Date?>
@@ -163,7 +155,25 @@ final class DayLineTouch: ObservableObject {
     /// ten looks, 25 MB at most, so going back and forth draws nothing.
     let store = HeaderArtStore(keeps: 10)
 
-    init(chosen: Date? = nil) { self.chosen = Live(chosen) }
+    init(day: Date? = nil, chosen: Date? = nil) {
+        date = day
+        self.chosen = Live(chosen)
+    }
+
+    /// Midnight may take away the day that was open.
+    func open(in timeline: WeatherTimeline) -> WeatherTimeline.Day {
+        timeline.days.first { $0.date == date } ?? timeline.days[0]
+    }
+
+    /// The day already open goes back to where it opens: today, to now.
+    func choose(_ day: WeatherTimeline.Day) {
+        finger.set(nil)
+        chosen.set(nil)
+        let new = day.index == 0 ? nil : day.date
+        guard new != date else { return }
+        date = new
+        Log.display.notice("weather day \(day.index, privacy: .public)")
+    }
 
     func move(to x: CGFloat, layout: DayLineLayout, timeline: WeatherTimeline, day: WeatherTimeline.Day) {
         let instant = timeline.instant(near: layout.date(at: x), in: day)
@@ -172,11 +182,6 @@ final class DayLineTouch: ObservableObject {
         let place = layout.x(instant)
         finger.set(abs(place - x) <= layout.stepWidth ? x : place)
         chosen.set(day.index == 0 && instant <= timeline.now ? nil : instant)
-    }
-
-    func reset() {
-        finger.set(nil)
-        chosen.set(nil)
     }
 }
 
@@ -303,8 +308,7 @@ struct DayLineGraph: View, Equatable {
         let bars = WeatherChart.rainBars(day.hours)
         for (index, bar) in bars.enumerated() where bar > 0 {
             let hour = day.hours[index]
-            let end = index + 1 < day.hours.count ? day.hours[index + 1].date : hour.date.addingTimeInterval(3600)
-            let (from, to) = (layout.x(max(hour.date, layout.window.start)), layout.x(min(end, layout.window.end)))
+            let (from, to) = (layout.x(day.spans[index].start), layout.x(day.spans[index].end))
             let height = max(bar * (DayLineLayout.rainHeight - 14), 5)
             let rect = CGRect(x: from + 4, y: layout.base - height, width: max(to - from - 8, 3), height: height)
             context.fill(
@@ -342,12 +346,13 @@ struct DayLineGraph: View, Equatable {
 /// Tells which named hour is under the handle, and only when that changes.
 private struct DayLineCovered<Content: View>: View {
     @ObservedObject var chosen: Live<Date?>
-    let start: Date
+    let timeline: WeatherTimeline
+    let day: WeatherTimeline.Day
     let names: [Date]
     @ViewBuilder let content: (Date?) -> Content
 
     var body: some View {
-        let instant = chosen.value ?? start
+        let instant = timeline.shown(chosen.value, in: day)
         // A label is about as wide as an hour either way.
         content(names.first { abs($0.timeIntervalSince(instant)) < 57 * 60 })
     }
@@ -390,12 +395,13 @@ private struct DayLineLabels: View, Equatable {
 private struct DayLineHandle: View {
     @ObservedObject var chosen: Live<Date?>
     @ObservedObject var finger: Live<CGFloat?>
-    let start: Date
+    let timeline: WeatherTimeline
+    let day: WeatherTimeline.Day
     let layout: DayLineLayout
     let trace: WeatherTrace
 
     var body: some View {
-        let x = finger.value ?? layout.x(chosen.value ?? start)
+        let x = finger.value ?? layout.x(timeline.shown(chosen.value, in: day))
         ZStack(alignment: .topLeading) {
             Rectangle().fill(Frame.ink)
                 .frame(width: 2, height: max(layout.base - 8, 0))
@@ -436,7 +442,7 @@ private struct DayLineHeader: View {
     let widest: String
 
     var body: some View {
-        let instant = chosen.value ?? timeline.start(of: day)
+        let instant = timeline.shown(chosen.value, in: day)
         let scene = timeline.scene(at: instant, in: day)
         ZStack(alignment: .topLeading) {
             HeaderScenery(scene: scene, height: height, showsCity: false, store: store, name: "weather sky", settle: 0.12)
@@ -574,7 +580,7 @@ private struct DayLineDays: View, Equatable {
     let days: [WeatherTimeline.Day]
     let chosen: Int
     let calendar: Calendar
-    let choose: (Int) -> Void
+    let choose: (WeatherTimeline.Day) -> Void
     var locale = Locale.app
 
     nonisolated static func == (old: DayLineDays, new: DayLineDays) -> Bool {
@@ -584,7 +590,7 @@ private struct DayLineDays: View, Equatable {
     var body: some View {
         HStack(spacing: 10) {
             ForEach(days) { day in
-                Button { choose(day.index) } label: { card(day, isChosen: day.index == chosen) }
+                Button { choose(day) } label: { card(day, isChosen: day.index == chosen) }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(day.index == chosen ? .isSelected : [])
             }

@@ -135,6 +135,9 @@ public struct WeatherTimeline: Equatable, Sendable {
         /// The window's hours; empty when too few are known to draw the day,
         /// and its summary tells it.
         public var hours: [HourForecast]
+        /// How long each of `hours` speaks for, inside the window: to the next
+        /// one, or less where some are missing between.
+        public var spans: [DateInterval]
         public var nights: [DateInterval]
         public var turns: [SunTurn]
 
@@ -190,12 +193,13 @@ public struct WeatherTimeline: Equatable, Sendable {
                 ? DateInterval(start: thisHour, duration: 24 * 3600)
                 : DateInterval(start: date, end: next)
             let known = entries.filter { $0.end > window.start && $0.hour.date < window.end }
-            let covered = known.compactMap { window.intersection(with: DateInterval(start: $0.hour.date, end: $0.end))?.duration }
-            let isDrawn = index == 0 ? known.count > 1 : covered.reduce(0, +) >= Self.leastCover
+            let spans = known.map { DateInterval(start: max($0.hour.date, window.start), end: min($0.end, window.end)) }
+            let isDrawn = index == 0 ? known.count > 1 : spans.reduce(0) { $0 + $1.duration } >= Self.leastCover
             let summary = report.days.first { calendar.isDate($0.date, inSameDayAs: date) }
             guard index == 0 || summary != nil || isDrawn else { return nil }
             return Day(
                 index: index, date: date, window: window, summary: summary, hours: isDrawn ? known.map(\.hour) : [],
+                spans: isDrawn ? spans : [],
                 nights: sun.nights(in: window), turns: sun.turns(in: window)
             )
         }
@@ -206,7 +210,7 @@ public struct WeatherTimeline: Equatable, Sendable {
     public func reading(at date: Date) -> WeatherReading? {
         let isNow = date <= now
         let date = max(date, now)
-        let hour = entries.last { $0.hour.date <= date && date < $0.end }?.hour
+        let hour = hour(at: date)
         let wind = wind.value(at: date)
         if isNow, !isStale || hour == nil {
             let current = report.now
@@ -228,6 +232,11 @@ public struct WeatherTimeline: Equatable, Sendable {
         )
     }
 
+    /// The source's entry for that instant; it may speak for several hours.
+    private func hour(at date: Date) -> HourForecast? {
+        entries.last { $0.hour.date <= date && date < $0.end }?.hour
+    }
+
     private static func rain(_ hour: HourForecast) -> RainOutlook? {
         guard let kind = hour.expected else {
             let isSaid = hour.condition != .unknown || hour.precipitationAmount != nil || hour.precipitationChance != nil
@@ -243,6 +252,14 @@ public struct WeatherTimeline: Equatable, Sendable {
         // By length, so a day of 23 or 25 hours has its noon at 12 too.
         let noon = day.window.end.addingTimeInterval(-12 * 3600)
         return day.hours.isEmpty ? noon : instant(near: noon, in: day)
+    }
+
+    /// The instant to show of `day`: the chosen one while it lies ahead in that
+    /// day, else where the day opens. The clock may have passed it, or midnight
+    /// moved the days along.
+    public func shown(_ chosen: Date?, in day: Day) -> Date {
+        guard let chosen, chosen > now, day.window.start <= chosen, chosen < day.window.end else { return start(of: day) }
+        return chosen
     }
 
     /// The instant a finger at `date` chooses: in steps, not before now, and
@@ -264,16 +281,23 @@ public struct WeatherTimeline: Equatable, Sendable {
     /// its summary is known.
     public func scene(at date: Date, in day: Day) -> HeaderScene {
         var report = report
+        let date = max(date, now)
         if day.index > 0, day.hours.isEmpty {
             report.hours = []
             report.fetchedAt = date
             report.now = WeatherNow(
                 temperature: day.summary?.high ?? 0, condition: day.summary?.condition ?? .unknown, isDaylight: true
             )
-        } else if date > now {
+        } else {
+            // The entry the reading speaks from, however long it lasts.
+            report.hours = hour(at: date).map { hour in
+                var hour = hour
+                hour.date = date
+                return [hour]
+            } ?? []
             // The words are the forecast's then, and so is the sky.
-            report.fetchedAt = .distantPast
+            if date > now { report.fetchedAt = .distantPast }
         }
-        return HeaderScene(report, now: max(date, now))
+        return HeaderScene(report, now: date)
     }
 }
