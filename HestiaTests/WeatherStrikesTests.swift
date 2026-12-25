@@ -194,4 +194,30 @@ struct WeatherStrikesTests {
         try png.write(to: url)
         print("SHEET \(url.path)")
     }
+
+    /// Columns' open day: the sky on a card, its words on the left (#148).
+    @Test(arguments: Theme.allCases, [HeaderScene.Light.day, .night])
+    func aSheetOfColumnsSkies(theme: Theme, light: HeaderScene.Light) throws {
+        let sheet = VStack(spacing: 4) {
+            ForEach([WeatherCondition.fog, .lightning, .thunderstorm, .sleet, .hail], id: \.self) { condition in
+                HeaderScenery(
+                    scene: Self.scene(condition, light), height: 150, showsCity: false, moonInset: 20, theme: theme,
+                    isOnCard: true
+                )
+                .overlay(alignment: .topLeading) {
+                    Text(verbatim: "Сегодня\n\(condition.rawValue), 25 декабря")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundColor(theme == .frame ? Self.scene(condition, light).ink.text : WeatherLook(theme).ink)
+                        .padding(18)
+                }
+                .frame(width: 620, height: 150)
+            }
+        }
+        .environment(\.headerMotion, .snapshot)
+        let renderer = ImageRenderer(content: sheet)
+        let png = try #require(renderer.uiImage?.pngData())
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sky-columns-\(theme.rawValue)-\(light.rawValue).png")
+        try png.write(to: url)
+        print("SHEET \(url.path)")
+    }
 }

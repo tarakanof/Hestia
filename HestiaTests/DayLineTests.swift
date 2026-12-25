@@ -183,8 +183,15 @@ struct DayLineTests {
         let hours = AppleWeather.hours(from: Self.now, calendar: .current)
         #expect(hours.start <= Self.now && Self.now.timeIntervalSince(hours.start) < 3600)
         #expect(hours.contains(try #require(Self.timeline().days.last).window.end.addingTimeInterval(-1)))
+        // Columns shows the night after the last day (#148).
+        #expect(hours.contains(try #require(Self.timeline().days.last).window.end.addingTimeInterval(6 * 3600 - 1)))
         // Apple gives 240 at most.
         #expect(hours.duration <= 240 * 3600)
+        // To 06:00 by the wall clock, on the night the clocks go back too.
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let autumn = try #require(berlin.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 14)))
+        #expect(AppleWeather.hours(from: autumn, calendar: berlin).end == berlin.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 6)))
     }
 
     @Test func whatFallsIsSaidOnlyWithAFigure() {

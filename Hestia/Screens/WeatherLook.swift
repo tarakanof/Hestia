@@ -26,6 +26,8 @@ struct WeatherLook: Equatable {
     var onChosen: Color { pick(Frame.card, Paper.paper, Color(hex: 0x15171A)) }
     /// The graph's line.
     var line: Color { pick(Frame.warm, Color(hex: 0xC0693F), Color(hex: 0xFFB35C)) }
+    /// A day from its high to its low.
+    var bar: Color { pick(Color(hex: 0x6FAEB3), Color(hex: 0x7D9B9C), Color(hex: 0x6AC4CE)) }
     var lineWidth: CGFloat { pick(4, 2, 6) }
     var rain: Color { pick(Frame.rain, Color(hex: 0x4A7093), Color(hex: 0x6FA8FF)) }
     var snow: Color { pick(Color(hex: 0x7FA6D9), Color(hex: 0x8AA0B4), Color(hex: 0xD5E4FF)) }

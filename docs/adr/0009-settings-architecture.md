@@ -157,6 +157,7 @@ Development switches (#136) go at the end of General.
 | School timetable | kept, under Family; the two-week preview is two lines (Home shows the school week) |
 | Countdowns | kept: Calendar |
 | Weather source, entity, city | kept: Weather |
+| **Weather screen**: Day line (default) or Columns | new (#148): first in Weather, a menu; #154 adds Living sky |
 | Home Assistant sign-in, buttons, dashboard | kept; the buttons are listed and ordered on the area's page |
 | Browsing to-do lists | removed: members' pages show them. A list nobody has is in Home Assistant's dashboard |
 | "Messages to Home" how-to | moved to the setup guide |

@@ -101,6 +101,8 @@ public struct WeatherTrace: Equatable, Sendable {
 public struct WeatherReading: Equatable, Sendable {
     public var date: Date
     public var isNow: Bool
+    /// Nil when nobody says and the sun isn't known.
+    public var isDaylight: Bool?
     public var temperature: Double
     public var condition: WeatherCondition
     public var feelsLike: Double?
@@ -134,6 +136,9 @@ public struct WeatherTimeline: Equatable, Sendable {
         /// midnight: no source gives the hours already past.
         public var window: DateInterval
         public var summary: DayForecast?
+        /// The day in a few figures: its summary or, from a source without
+        /// one, its hours when all of them (today, all still to come) are known.
+        public var outline: DayForecast?
         /// The window's hours; empty when too few are known to draw the day,
         /// and its summary tells it.
         public var hours: [HourForecast]
@@ -146,7 +151,7 @@ public struct WeatherTimeline: Equatable, Sendable {
         public var id: Int { index }
     }
 
-    private struct Entry: Equatable, Sendable {
+    struct Entry: Equatable, Sendable {
         var hour: HourForecast
         var end: Date
     }
@@ -164,9 +169,10 @@ public struct WeatherTimeline: Equatable, Sendable {
     public let windIsGusts: Bool
     private let speed: WeatherTrace
     private let feelsLike: WeatherTrace
-    private let entries: [Entry]
-    private let report: WeatherReport
-    private let isStale: Bool
+    let entries: [Entry]
+    let report: WeatherReport
+    let isStale: Bool
+    let sun: SunTimes
 
     public init(_ report: WeatherReport, now: Date, calendar: Calendar, count: Int = 6) {
         let entries = zip(report.hours, HomeForecastTrack.ends(of: report.hours.map(\.date))).map(Entry.init)
@@ -187,6 +193,7 @@ public struct WeatherTimeline: Equatable, Sendable {
         wind = gusts ? trace { $0.wind?.gust } : speed
 
         let sun = SunTimes(report)
+        self.sun = sun
         let today = calendar.startOfDay(for: now)
         let thisHour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
         days = (0..<count).compactMap { index in
@@ -202,7 +209,9 @@ public struct WeatherTimeline: Equatable, Sendable {
             let summary = report.days.first { calendar.isDate($0.date, inSameDayAs: date) }
             guard index == 0 || summary != nil || isDrawn else { return nil }
             return Day(
-                index: index, date: date, window: window, summary: summary, hours: isDrawn ? known.map(\.hour) : [],
+                index: index, date: date, window: window, summary: summary,
+                outline: summary ?? Self.outline(of: date, from: index == 0 ? thisHour : date, to: next, entries: entries),
+                hours: isDrawn ? known.map(\.hour) : [],
                 spans: isDrawn ? spans : [],
                 nights: sun.nights(in: window), turns: sun.turns(in: window)
             )
@@ -235,14 +244,14 @@ public struct WeatherTimeline: Equatable, Sendable {
                 rain = .wet(kind, chance: nil, amount: nil)
             }
             return WeatherReading(
-                date: date, isNow: true, temperature: current.temperature, condition: current.condition,
+                date: date, isNow: true, isDaylight: current.isDaylight ?? sun.isUp(at: date), temperature: current.temperature, condition: current.condition,
                 feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: measured ?? wind,
                 air: air(current.wind, shown: measured ?? wind), rain: rain
             )
         }
         guard let hour, let temperature = temperature.value(at: date) else { return nil }
         return WeatherReading(
-            date: date, isNow: isNow, temperature: temperature, condition: hour.condition,
+            date: date, isNow: isNow, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
             feelsLike: feelsLike.value(at: date), wind: wind, air: air(nil, shown: wind),
             rain: Self.rain(hour)
         )

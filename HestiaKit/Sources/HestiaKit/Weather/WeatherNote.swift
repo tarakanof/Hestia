@@ -84,7 +84,17 @@ public struct WeatherNote: Equatable, Sendable {
         // An old reading isn't the weather now; the old forecast's hours still
         // say something.
         let isStale = now.timeIntervalSince(report.fetchedAt) >= WeatherRefresh().staleAfter
-        let outlook = Outlook(report, reading: isStale ? nil : report.now, now: now)
+        let end = now.addingTimeInterval(Double(Self.horizon) * 3600)
+        self.init(Outlook(report, reading: isStale ? nil : report.now, now: now, end: end), isStale: isStale)
+    }
+
+    /// The same rules over one part of a day. `reading`: the weather now, when
+    /// the part is underway and the reading isn't old.
+    init(_ report: WeatherReport, reading: WeatherNow?, from start: Date, to end: Date) {
+        self.init(Outlook(report, reading: reading, now: start, end: end), isStale: false)
+    }
+
+    private init(_ outlook: Outlook, isStale: Bool) {
         wear = outlook.wear
         swing = outlook.swing
         rainGear = outlook.rainGear
@@ -116,8 +126,7 @@ private struct Outlook {
     let underway: HourForecast?
     let later: [HourForecast]
 
-    init(_ report: WeatherReport, reading: WeatherNow?, now: Date) {
-        let end = now.addingTimeInterval(Double(WeatherNote.horizon) * 3600)
+    init(_ report: WeatherReport, reading: WeatherNow?, now: Date, end: Date) {
         self.reading = reading
         self.now = now
         self.end = end
@@ -170,8 +179,9 @@ private struct Outlook {
     }
 
     private var longSpellEnd: Date {
-        // Counted from the hour underway, which is partly over.
-        (underway?.date ?? now).addingTimeInterval(Double(WeatherNote.longSpell) * 3600)
+        // Counted from the hour underway, which is partly over. All that is
+        // left of a day's part is long enough for that part.
+        min((underway?.date ?? now).addingTimeInterval(Double(WeatherNote.longSpell) * 3600), end)
     }
 
     // MARK: Rain and snow
