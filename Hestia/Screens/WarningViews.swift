@@ -76,12 +76,13 @@ struct WarningStrip: View {
 
     var body: some View {
         Button(action: open) {
-            // Its kind and hours are never cut: the hint goes first.
+            // Its kind and hours are never cut: the hint goes first, then they take
+            // a line each.
             ViewThatFits(in: .horizontal) {
                 line(19, hint: true)
                 line(19, hint: false)
                 line(16, hint: false)
-                line(16, hint: false).minimumScaleFactor(0.7)
+                line(16, hint: false, isStacked: true).minimumScaleFactor(0.7)
             }
             .lineLimit(1)
             .padding(.horizontal, look.isRuled ? 24 : 18)
@@ -93,11 +94,14 @@ struct WarningStrip: View {
         .foregroundColor(look.ink)
     }
 
-    private func line(_ size: CGFloat, hint: Bool) -> some View {
-        HStack(spacing: 14) {
+    private func line(_ size: CGFloat, hint: Bool, isStacked: Bool = false) -> some View {
+        let words = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 14))
+        return HStack(spacing: 14) {
             WarningSign(level: warning.level, size: 30)
-            Text(verbatim: WarningText.kind(warning.kind)).font(look.text(size))
-            Text(verbatim: when).font(look.text(size, weight: .medium))
+            words {
+                Text(verbatim: WarningText.kind(warning.kind)).font(look.text(size))
+                Text(verbatim: when).font(look.text(size, weight: .medium))
+            }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
                 if let next = others.first {
