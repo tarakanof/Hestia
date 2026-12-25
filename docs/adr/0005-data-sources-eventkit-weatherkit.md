@@ -22,6 +22,8 @@ main value of v1 is calendar, weather and screensavers; HA should be optional.
   calendars with.
 - Weather: **Apple WeatherKit** (paid developer account), location set once in
   Settings, cached for offline display, with Apple Weather attribution shown.
+  One request asks for the hours of six days (at most 240), for the Weather
+  screen's days (#146).
 - Hestia works fully without Home Assistant.
 
 ## Consequences
