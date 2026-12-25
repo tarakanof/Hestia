@@ -46,7 +46,7 @@ struct HouseLook {
     static let warm = Color(red: 0.961, green: 0.702, blue: 0.373)  // #F5B35F
     /// Dial's warning text: a soft red that reads on the dark background.
     static let dialAlert = Color(red: 0.937, green: 0.455, blue: 0.392)  // #EF7464
-    /// Dial's outlines, as `DialCalendar`'s.
+    /// Dial's outlines, as `PageLook`'s.
     static let dialBorder = Color(red: 0.200, green: 0.216, blue: 0.239)  // #33373D
 
     // MARK: Type

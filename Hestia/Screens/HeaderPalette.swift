@@ -31,6 +31,8 @@ struct HeaderPalette: Equatable, Sendable {
     let far, town, land, roof: HeaderColor
     let stone, stoneShade, copper, brick, brickShade, figure, opening: HeaderColor
     let bridge, water, deep, ripple: HeaderColor
+    /// The waterfront's towers (#174): a pane, its shaded side, the sky in it.
+    let glass, glassShade, glassLight: HeaderColor
     /// Snow that lies (#151).
     let snow: HeaderColor
     /// 0 off to 1 lit.
@@ -73,6 +75,17 @@ struct HeaderPalette: Equatable, Sendable {
         (stone, stoneShade, copper) = (greyed[4], greyed[5], greyed[6])
         (brick, brickShade, figure, opening) = (greyed[7], greyed[8], greyed[9], greyed[10])
         (bridge, water, deep, ripple) = (greyed[11], greyed[12], greyed[13], greyed[14])
+
+        let panes: [UInt32] = switch light {
+        case .dawn: [0x8C9DBA, 0x6B7A9C, 0xB3B4CB]
+        case .day, .unknown: [0x6FA3BD, 0x4C7F9C, 0x9ACADB]
+        case .dusk: [0x7C83A8, 0x5B5F86, 0xB797AE]
+        case .night: [0x24365E, 0x192848, 0x3F5A8E]
+        }
+        let glazed = panes.map { hex in
+            isGrey ? HeaderColor(hex).mixed(with: HeaderColor(light == .night ? 0x232D40 : 0xA9B2B8), 0.32) : HeaderColor(hex)
+        }
+        (glass, glassShade, glassLight) = (glazed[0], glazed[1], glazed[2])
 
         let white: UInt32 = switch light {
         case .dawn: 0xF6EDF2

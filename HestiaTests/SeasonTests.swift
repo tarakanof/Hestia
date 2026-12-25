@@ -130,6 +130,58 @@ struct SeasonTests {
         }
     }
 
+    /// In both drawings (#174).
+    @Test func treesAndChimneysStandClearOfTheWaterfront() {
+        for (bank, waterfront) in [(SeasonWays.Bank.frame, HeaderArt.waterfront), (PaperHomeArt.bank, PaperHomeArt.waterfront)] {
+            for tree in bank.trees { #expect(!waterfront.contains(tree.x - 6) && !waterfront.contains(tree.x + 6), "\(tree.x)") }
+            for chimney in bank.chimneys { #expect(!waterfront.contains(chimney.x), "\(chimney.x)") }
+        }
+        #expect(HeaderArt.waterfront.contains(HeaderArt.towerX) && PaperHomeArt.waterfront.contains(PaperHomeArt.towerX))
+        #expect(PaperHomeArt.towerHeight < PaperHomeArt.citySize.height)
+    }
+
+    /// Nor does a storm lay the smoke over it, from either side.
+    @Test(arguments: [false, true])
+    func smokeStaysClearOfTheWaterfront(left: Bool) throws {
+        let land = Landscape(season: .winter, wind: 20, smoke: 1)
+        let tile = try #require(Self.tiles([Self.scene(.winterBare).puffPart].compactMap { $0 }).first)
+        for (bank, waterfront) in [(SeasonWays.Bank.frame, HeaderArt.waterfront), (PaperHomeArt.bank, PaperHomeArt.waterfront)] {
+            let puffs = SeasonWays.smoke(land, bank: bank, left: left, onDark: false, width: 1780, unit: 1, tile: tile)
+            #expect(puffs.count == bank.chimneys.count * SeasonWays.puffs)
+            for puff in puffs {
+                func values(_ key: String) -> [Any] { puff.motions.first { $0.keyPath == key }?.values ?? [] }
+                let way = values("position").compactMap { ($0 as? NSValue)?.cgPointValue.x }
+                let (sizes, shades) = (values("transform.scale").compactMap { $0 as? Double }, values("opacity").compactMap { $0 as? Double })
+                #expect(way.count > 5 && sizes.count == way.count && shades.count == way.count)
+                // A puff is soft: half its picture is to be seen, till it fades.
+                for ((x, size), shade) in zip(zip(way, sizes), shades) where shade > 0.1 {
+                    #expect(!waterfront.overlaps((x - 4 * size)...(x + 4 * size)), "\(x)")
+                }
+            }
+        }
+    }
+
+    /// The tower is higher than the clock's foot: it stands beside the widest
+    /// time, and under a 12-hour one, which is wider and lower (#174).
+    @Test func theTowerStandsBetweenTheClockAndTheWeather() {
+        func size(_ view: some View) -> CGSize {
+            UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 900, height: 900))
+        }
+        let short = size(FrameClock(time: "00:00", size: 74).fixedSize())
+        let long = size(FrameClock(time: "12:00 PM", size: 56).fixedSize())
+        for height in [192.0, 208, 246] {
+            let unit = height / HeaderArt.designHeight
+            // The last figure's own margin is two points and more.
+            #expect((HeaderArt.towerX - HeaderArt.towerHalf) * unit >= GlanceContent.margin + short.width - 2.5)
+            for time in ["11:11", "00:00", "9:41 PM", "12:00 PM"] {
+                let weather = GlanceContent.margin + size(GlanceContent.clock(time, height: height)).width + GlanceContent.spacing
+                #expect(weather >= (HeaderArt.towerX + HeaderArt.towerHalf) * unit, "\(time) \(height)")
+            }
+            // Its figures stand on Oswald's baseline, under four fifths of the line.
+            #expect(8 + long.height * 0.81 <= (HeaderArt.waterline - 2 - HeaderArt.towerHeight) * unit, "\(height)")
+        }
+    }
+
     /// Faint behind Home's words; and nothing rises or falls like snow.
     @Test func leavesGoAcrossAndAreFaintBehindTheWords() throws {
         for flyer in try Self.sprites(.autumn, speed: 15).flyers {

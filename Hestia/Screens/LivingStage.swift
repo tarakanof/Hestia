@@ -33,7 +33,8 @@ struct LivingStage: Equatable {
         }
     }
 
-    var city: CGFloat { theme == .paper ? 1.35 : 1.4 }
+    var city: CGFloat { Self.city(theme) }
+    static func city(_ theme: Theme) -> CGFloat { theme == .paper ? 1.35 : 1.4 }
     /// What falls, flies and blows.
     let air: CGFloat = 1.7
 
@@ -47,14 +48,19 @@ struct LivingStage: Equatable {
         }
     }
 
-    /// The part of the city on the page, in its design points: the church on
-    /// the left, the bridge before the days.
-    var cityStart: CGFloat { theme == .paper ? 200 : 40 }
+    /// The part of the city on the page, in its design points: the
+    /// waterfront on the left, the bridge before the days.
+    var cityStart: CGFloat { Self.cityStart(theme) }
+    static func cityStart(_ theme: Theme) -> CGFloat { theme == .paper ? 200 : 40 }
+    /// Kula Belgrade's middle on the page; it stands higher than the sun gets.
+    static func tower(_ theme: Theme) -> CGFloat {
+        ((theme == .paper ? PaperHomeArt.towerX : HeaderArt.towerX) - cityStart(theme)) * city(theme)
+    }
 
     func picture(_ part: HeaderArt.Part, scale: CGFloat) -> HeaderArt.Picture {
         let unit = unit(part)
         let start: CGFloat? = switch part {
-        case .city, .paperHome(.city): cityStart
+        case .city, .paperHome(.city), .paperHome(.water): cityStart
         case .stars, .sketch(.stars): 0
         default: nil
         }
@@ -70,6 +76,7 @@ struct LivingStage: Equatable {
         case .city: ground - HeaderArt.waterline * city
         case .season(.tree), .season(.puff): ground - (theme == .paper ? PaperHomeArt.ground : HeaderArt.waterline) * city
         case .paperHome(.city): ground - PaperHomeArt.citySize.height * city
+        case .paperHome(.water): ground
         case .paperHome: ground - PaperHomeArt.ground * city
         case .season(.drift): ground - HeaderArt.size(of: part).height * city
         case .bolt, .sketch(.bolt): 150
@@ -94,7 +101,7 @@ extension HeaderScene {
     func livingParts(_ theme: Theme) -> [HeaderArt.Part] {
         let all: [HeaderArt.Part] = switch theme {
         case .frame: parts
-        case .paper: sketchParts(.paper) + [paperCity] + paperTrees + [paperCurl].compactMap { $0 }
+        case .paper: sketchParts(.paper) + [paperCity, paperWater] + paperTrees + [paperCurl].compactMap { $0 }
         case .dial: sketchParts(.dial)
         }
         return all.compactMap { part in

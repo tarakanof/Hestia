@@ -244,8 +244,20 @@ struct GlanceContent: View {
     var fixedScene: HeaderScene?
     var showsWords = true
 
-    private static let margin: CGFloat = 18
-    private static let spacing: CGFloat = 14
+    static let margin: CGFloat = 18
+    static let spacing: CGFloat = 14
+    /// The clock with the room of Kula Belgrade beside it, which grows with the
+    /// header: the tower stands behind neither the clock nor the weather, however
+    /// narrow the time and however much the weather says (#174).
+    static func clock(_ time: String, height: CGFloat, look: PageLook = PageLook(.frame), isShown: Bool = true) -> some View {
+        let tower = (HeaderArt.towerX + HeaderArt.towerHalf + 4) * height / HeaderArt.designHeight
+        // A 12-hour time is half as wide again.
+        return FrameClock(time: time, size: time.count > 5 ? 56 : 74)
+            .fixedSize()
+            .opacity(isShown ? 1 : 0)
+            .background { if look.isRuled { PaperWash() } }
+            .frame(minWidth: look.theme == .frame ? tower - margin - spacing : nil, alignment: .leading)
+    }
     /// The date row's height; half of it lies over the header's fade.
     private static let dateRow = HomeDateRow.height
     /// Counts taps on Now, each of which brings the agenda back to its top.
@@ -344,12 +356,7 @@ struct GlanceContent: View {
     private func header(height: CGFloat, skyHeight: CGFloat, scene: HeaderScene) -> some View {
         let ink = scene.ink(in: look.theme)
         return HStack(alignment: .top, spacing: Self.spacing) {
-            let time = ClockText.time(now, locale: .app, timeZone: calendar.timeZone)
-            // A 12-hour time is half as wide again.
-            FrameClock(time: time, size: time.count > 5 ? 56 : 74)
-                .fixedSize()
-                .opacity(showsWords ? 1 : 0)
-                .background { if look.isRuled { PaperWash() } }
+            Self.clock(ClockText.time(now, locale: .app, timeZone: calendar.timeZone), height: height, look: look, isShown: showsWords)
             // There without weather too, so the people stay on the right.
             ZStack {
                 if let weather {

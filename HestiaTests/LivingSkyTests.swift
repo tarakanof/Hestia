@@ -136,9 +136,29 @@ extension LivingSkyTests {
         let timeline = Self.timeline()
         let day = timeline.days[0]
         let bodies = stride(from: day.window.start, to: day.window.end, by: 300).map { timeline.body(at: $0) }.filter { $0.kind != .none }
-        #expect(bodies.contains { LivingHandle.arrows($0) == 1 })
-        #expect(bodies.contains { LivingHandle.arrows($0) == 0 })
-        for body in bodies where body.height < 0.5 { #expect(LivingHandle.arrows(body) == 0) }
+        #expect(bodies.contains { LivingHandle.arrows($0, fromTower: 200) == 1 })
+        #expect(bodies.contains { LivingHandle.arrows($0, fromTower: 200) == 0 })
+        for body in bodies {
+            if body.height < 0.5 { #expect(LivingHandle.arrows(body, fromTower: 200) == 0) }
+            // Kula Belgrade is higher than the sun gets.
+            for beside in [-60.0, 0, 60] { #expect(LivingHandle.arrows(body, fromTower: beside) == 0) }
+        }
+    }
+
+    /// The river is on the page, over the strip, and the sun keeps clear of a
+    /// warning (#174).
+    @Test(arguments: [Theme.frame, .paper], [CGSize(width: 1024, height: 768), CGSize(width: 1194, height: 834)])
+    func theRiverLiesBetweenTheCityAndTheStrip(theme: Theme, size: CGSize) {
+        let layout = LivingLayout(size: size, theme: theme)
+        let stage = layout.stage(insets: EdgeInsets())
+        #expect(layout.cardTop - layout.ground >= 30)
+        #expect(layout.ground - LivingLayout.horizon - LivingLayout.climb - 30 >= layout.strip.maxY)
+        let depth = theme == .paper ? PaperHomeArt.waterSize.height : HeaderArt.designHeight - HeaderArt.waterline
+        #expect(depth * stage.city >= LivingLayout.river - 1)
+        // The tower stands on the page and ends under the words.
+        let height = (theme == .paper ? PaperHomeArt.towerHeight : HeaderArt.towerHeight + 2) * stage.city
+        #expect(layout.ground - height >= layout.strip.maxY)
+        #expect(LivingStage.tower(theme) > 60 && LivingStage.tower(theme) < layout.edge - 60)
     }
 
     @Test func theDaysPlayEndsAtItsEnd() async {
@@ -375,6 +395,16 @@ extension LivingSkyTests {
                 // A figure's box has its descender's room under the digits.
                 for one in words where one.rect.insetBy(dx: 0, dy: 1).intersects(mark) {
                     Issue.record("\(note): the mark at \(instant) over \(one.kind) \(one.text)")
+                }
+                // The pointer's time, as wide as a 12-hour one (#174).
+                let time = CGRect(
+                    x: LivingPointer.capsuleLeft(graph.x(instant), width: 84, in: card.width), y: LivingPointer.capsuleTop,
+                    width: 84, height: LivingPointer.capsuleHeight
+                )
+                #expect(card.insetBy(dx: 4, dy: 0).contains(time), "\(note)")
+                #expect(time.minX <= graph.x(instant) && graph.x(instant) <= time.maxX, "\(note)")
+                for one in found where one.rect.insetBy(dx: 0, dy: 1).intersects(time) {
+                    Issue.record("\(note): the time at \(instant) over \(one.kind) \(one.text) \(one.rect)")
                 }
                 for one in found where one.kind == .bar || one.kind == .band {
                     #expect(!one.rect.intersects(mark), "\(note): the mark over a \(one.kind)")

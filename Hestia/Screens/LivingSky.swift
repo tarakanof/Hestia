@@ -92,16 +92,17 @@ struct LivingSky: View {
                     .frame(width: layout.cardWidth, height: LivingLayout.cardHeight)
                     .offset(x: LivingLayout.margin, y: layout.cardTop)
             }
+            let falls = timeline.rain(of: day)
+            if !day.hours.isEmpty { pointer(day, layout, falls: falls, layer: .under) }
             LivingHours(
-                look: look, layout: layout, day: day, trace: timeline.temperature, falls: timeline.rain(of: day),
+                look: look, layout: layout, day: day, trace: timeline.temperature, falls: falls,
                 dry: timeline.dryStretches(of: day), bands: WarningDays.bands(warnings, in: day.window), calendar: calendar, locale: .app
             )
             .equatable()
             .frame(width: layout.cardWidth, height: LivingLayout.cardHeight)
             .offset(x: LivingLayout.margin, y: layout.cardTop)
             if !day.hours.isEmpty {
-                LivingMark(chosen: touch.chosen, finger: touch.finger, timeline: timeline, day: day, graph: layout.graph(day, trace: timeline.temperature))
-                    .offset(x: LivingLayout.margin, y: layout.cardTop)
+                pointer(day, layout, falls: falls, layer: .over)
                 finger(day, at: { layout.place($0, in: day, timeline: timeline) }) { point, _ in layout.date(at: point.x, in: day) }
                     .frame(width: layout.edge - 12, height: layout.cardTop + LivingLayout.cardHeight - layout.pathTop)
                     .offset(y: layout.pathTop)
@@ -112,6 +113,14 @@ struct LivingSky: View {
                 }
             }
         }
+    }
+
+    private func pointer(_ day: WeatherTimeline.Day, _ layout: LivingLayout, falls: [RainOutlook?], layer: LivingPointer.Layer) -> some View {
+        LivingPointer(
+            chosen: touch.chosen, finger: touch.finger, timeline: timeline, day: day, graph: layout.graph(day, trace: timeline.temperature),
+            isWet: LivingHours.isWet(day, falls: falls), timeZone: calendar.timeZone, layer: layer
+        )
+        .offset(x: LivingLayout.margin, y: layout.cardTop)
     }
 
     private func ring(_ day: WeatherTimeline.Day, _ layout: LivingLayout) -> some View {
@@ -337,9 +346,11 @@ struct LivingLayout: Equatable {
     /// The days start under the close button.
     static let top: CGFloat = 94
     /// The strip with the graph (#171).
-    static let cardHeight: CGFloat = 204
+    static let cardHeight: CGFloat = 220
+    /// The water between the bank and the strip (#174).
+    static let river: CGFloat = 31
     /// How high the sun gets over the horizon.
-    static let climb: CGFloat = 100
+    static let climb: CGFloat = 68
     /// How far over the ground the handle's middle is at the horizon: among
     /// the roofs, so that the sun goes down behind the city.
     static let horizon: CGFloat = 10
@@ -353,7 +364,7 @@ struct LivingLayout: Equatable {
     var cardWidth: CGFloat { edge - 2 * Self.margin }
     var cardTop: CGFloat { size.height - Self.margin - Self.cardHeight }
     /// The city stands here.
-    var ground: CGFloat { cardTop - 8 }
+    var ground: CGFloat { cardTop - Self.river }
     /// Under the words and the warning; a finger from here down moves the time.
     var pathTop: CGFloat { ground - Self.horizon - Self.climb - 30 }
     /// Where the words end.
@@ -361,7 +372,7 @@ struct LivingLayout: Equatable {
     var strip: CGRect {
         theme == .dial
             ? CGRect(x: Self.margin, y: size.height - 18 - WarningStrip.height, width: cardWidth, height: WarningStrip.height)
-            : CGRect(x: 38, y: 340, width: edge - 60, height: WarningStrip.height)
+            : CGRect(x: 38, y: 330, width: edge - 60, height: WarningStrip.height)
     }
     var playRoom: CGFloat { cardWidth }
 
@@ -387,7 +398,7 @@ struct LivingLayout: Equatable {
     func graph(_ day: WeatherTimeline.Day, trace: WeatherTrace) -> DayLineLayout {
         DayLineLayout(
             size: CGSize(width: cardWidth, height: Self.cardHeight), day: day, trace: trace, measure: .temperature,
-            places: .init(leading: left - Self.margin, trailing: cardWidth - (right - Self.margin), top: 56, bottom: 98, base: 138)
+            places: .init(leading: left - Self.margin, trailing: cardWidth - (right - Self.margin), top: 56, bottom: 96, base: 136)
         )
     }
 
@@ -575,7 +586,11 @@ private struct LivingSkyNow: View {
     }
 
     /// "Now, 14:35", "Tomorrow, 03:00"; a day without hours has no time to say.
+    /// Where the pointer tells the time, the word alone (#174).
     private func time(_ instant: Date) -> String {
+        if look.theme != .dial, !day.hours.isEmpty {
+            return instant <= timeline.now ? String(localized: "Now", bundle: .app, locale: .app) : DayLineText.day(instant, now: timeline.now, calendar: calendar)
+        }
         if instant <= timeline.now {
             return "\(String(localized: "Now", bundle: .app, locale: .app)), \(hourText(timeline.now, timeZone: calendar.timeZone))"
         }
@@ -662,7 +677,7 @@ struct LivingHandle: View {
                     }
                     .font(.system(size: 17, weight: .bold))
                     .foregroundColor(ink.opacity(0.85))
-                    .opacity(Self.arrows(timeline.body(at: instant)))
+                    .opacity(Self.arrows(timeline.body(at: instant), fromTower: at.x - LivingStage.tower(look.theme)))
                 }
             }
             .frame(width: 220, height: 220)
@@ -688,11 +703,12 @@ struct LivingHandle: View {
     }
 
     /// How strong the arrows beside the handle are: gone before the city cuts
-    /// them, as the sun and the Moon go down behind it. The knob is in front.
-    nonisolated static func arrows(_ body: SkyBody) -> Double {
+    /// them, as the sun and the Moon go down behind it, and beside the tower,
+    /// which stands higher than they get. The knob is in front.
+    nonisolated static func arrows(_ body: SkyBody, fromTower: CGFloat) -> Double {
         guard body.kind != .none else { return 1 }
-        let overGround = LivingLayout.horizon + LivingLayout.climb * body.height
-        return min(max((overGround - 62) / 20, 0), 1)
+        let overRoofs = LivingLayout.horizon + LivingLayout.climb * body.height - 56
+        return min(max(min(overRoofs / 10, (abs(fromTower) - 70) / 16), 0), 1)
     }
 
     @ViewBuilder private func disc(_ kind: SkyBody.Kind, _ scene: HeaderScene) -> some View {
@@ -813,6 +829,11 @@ struct LivingHours: View, Equatable {
         }
     }
 
+    /// Whether anything falls: bars, or the words that it is dry.
+    static func isWet(_ day: WeatherTimeline.Day, falls: [RainOutlook?]) -> Bool {
+        falls.contains { if case .wet = $0 { true } else { false } } || WeatherChart.rainBars(day.hours).contains { $0 > 0 }
+    }
+
     private func draw(in context: GraphicsContext, _ graph: DayLineLayout) -> [Placed] {
         var placed: [Placed] = []
         /// Its middle at `middle`, kept inside the card.
@@ -822,6 +843,8 @@ struct LivingHours: View, Equatable {
             return CGRect(x: x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)
         }
         func put(_ words: GraphicsContext.ResolvedText, _ kind: Placed.Kind, _ text: String, at rect: CGRect) {
+            // The pointer's line passes behind the words under it, not through.
+            if kind == .figure || kind == .dry { context.fill(Path(rect.insetBy(dx: -2, dy: 1)), with: .color(look.card)) }
             context.draw(words, at: CGPoint(x: rect.midX, y: rect.midY))
             placed.append(Placed(kind: kind, text: text, rect: rect))
         }
@@ -878,7 +901,7 @@ struct LivingHours: View, Equatable {
     ) {
         let bars = WeatherChart.rainBars(day.hours)
         let isWet = falls.map { rain in if case .wet = rain { true } else { false } }
-        guard isWet.contains(true) || bars.contains(where: { $0 > 0 }) else {
+        guard Self.isWet(day, falls: falls) else {
             // Over the longest dry stretch: hours nobody speaks of aren't in it.
             guard let longest = dry.max(by: { $0.duration < $1.duration }) else { return }
             let text = String(localized: "No rain or snow", bundle: .app, locale: .app)
@@ -935,27 +958,70 @@ struct LivingHours: View, Equatable {
     }
 }
 
-/// The chosen time on the graph's line: it ties the sky to the graph.
-private struct LivingMark: View {
+/// The chosen time over the hours (#174): a mark on the graph's line and a line
+/// down from it to the time in a capsule, as the cursor of Home's scale upside
+/// down. A small layer that is moved; the graph under it isn't drawn again.
+struct LivingPointer: View {
+    /// The line goes behind the bars' figures and the words of a dry day, and
+    /// in front of the bars.
+    enum Layer { case under, over }
+
+    /// In the strip's points: between the figures and the hours.
+    static let capsuleTop: CGFloat = 176
+    static let capsuleHeight: CGFloat = 20
+
     @Environment(\.weatherLook) private var look
     @ObservedObject var chosen: Live<Date?>
     @ObservedObject var finger: Live<Date?>
     let timeline: WeatherTimeline
     let day: WeatherTimeline.Day
     let graph: DayLineLayout
+    let isWet: Bool
+    let timeZone: TimeZone
+    let layer: Layer
 
     var body: some View {
-        let instant = finger.value ?? timeline.shown(chosen.value, in: day)
+        // The place follows the finger, the time goes by the reading's steps.
+        let shown = timeline.shown(chosen.value, in: day)
+        let instant = finger.value ?? shown
+        let x = graph.x(instant)
+        let mark = timeline.temperature.value(at: instant).map(graph.y)
         ZStack(alignment: .topLeading) {
-            if let value = timeline.temperature.value(at: instant) {
-                Circle().fill(look.ink)
-                    .overlay(Circle().strokeBorder(look.card, lineWidth: 2))
-                    .frame(width: 14, height: 14)
-                    .offset(x: graph.x(instant) - 7, y: graph.y(value) - 7)
+            switch layer {
+            case .under:
+                line(from: mark ?? graph.bottom, to: Self.capsuleTop + 2, x: x)
+                Text(verbatim: hourText(max(shown, timeline.now), timeZone: timeZone))
+                    .font(look.text(15))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundColor(look.card)
+                    .padding(.horizontal, 9)
+                    .frame(height: Self.capsuleHeight)
+                    .background(look.ink, in: Capsule())
+                    // Whole at both ends of the strip.
+                    .alignmentGuide(.leading) { size in -Self.capsuleLeft(x, width: size.width, in: graph.size.width) }
+                    .offset(y: Self.capsuleTop)
+            case .over:
+                if isWet { line(from: mark ?? graph.bottom, to: graph.base, x: x) }
+                if let mark {
+                    Circle().fill(look.ink)
+                        .overlay(Circle().strokeBorder(look.card, lineWidth: 2))
+                        .frame(width: 14, height: 14)
+                        .offset(x: x - 7, y: mark - 7)
+                }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func line(from top: CGFloat, to bottom: CGFloat, x: CGFloat) -> some View {
+        Rectangle().fill(look.ink).frame(width: 2, height: max(bottom - top, 0)).offset(x: x - 1, y: top)
+    }
+
+    nonisolated static func capsuleLeft(_ x: CGFloat, width: CGFloat, in strip: CGFloat) -> CGFloat {
+        min(max(x - width / 2, 6), strip - 6 - width)
     }
 }
 

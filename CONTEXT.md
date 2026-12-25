@@ -232,11 +232,18 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Moon while it is up at night, is the **handle** of the time: it moves along by
   time and up and down on a soft arc (`SkyBody`), with no line drawn for its way,
   and sets and rises behind the city; while neither is up it is a plain knob.
-  Under the city is the day's **graph** (#171): the temperature as a smooth line
+  Kula Belgrade is higher than they get, so the arrows beside them fade there.
+  Under the city lies the **river** (#174): Frame's own, and in Paper, whose Home
+  has none, a few engraved lines (`PaperHomeArt.water`). Under it is the day's **graph** (#171): the temperature as a smooth line
   with a figure at every third hour, what falls as bars by the hour with their
   figures (millimetres, or the chance where the source gives no amount; the unit
   once for the row, crowded figures on two rows), the hours, warnings' bands and
-  a **mark** on the line at the chosen time. A day whose hours are all dry says
+  a **mark** on the line at the chosen time. The **pointer** (#174) is the mark,
+  a line down from it through the bars, and the time in a dark capsule between
+  the bars' figures and the hours: Home's cursor upside down, in the graph's ink.
+  It is a small layer that moves (`LivingPointer`); the graph isn't drawn again.
+  So the line at the top says only Now, Today or the day; a day without hours,
+  which has no pointer, and Dial say the time there. A day whose hours are all dry says
   so in the bars' place; hours the source says nothing about are not called dry.
   While the current reading says something falls, the hour underway is not dry.
   The graph names what falls, so the reading above doesn't. A finger on the
@@ -300,8 +307,12 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   the read-only **event card**: whose it is, the title, the day and times, the
   place, and Close. Hestia never adds, edits or deletes events.
 - **Header scene** (#115): Belgrade behind the header of Home, drawn by
-  Hestia itself: Saint Sava, the Ada Bridge and the fortress with Pobednik over
-  the river. It shows now, whatever day is browsed, and is decoration: no place
+  Hestia itself: the Belgrade Waterfront (#174: Kula Belgrade, its upper part
+  turned against the foot, residential towers and the long low mall), the Ada
+  Bridge and the fortress with Pobednik over the river. The tower is the city's
+  highest: on Home it stands in the gap between the clock and the weather, which
+  Frame's header keeps free for it (in Paper under the weather's words), and no tree, smoke or lamp stands before
+  it. It shows now, whatever day is browsed, and is decoration: no place
   name, hidden from VoiceOver. `HeaderScene` (HestiaKit) decides what it shows.
   Its **light** is dawn (30 min before the sunrise to 40 min after), day, dusk
   (40 min before the sunset to 30 min after) or night, by the source's sunrise
