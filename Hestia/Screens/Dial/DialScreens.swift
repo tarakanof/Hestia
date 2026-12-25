@@ -203,7 +203,7 @@ struct DialGlance: View {
                 .opensWeather(openWeather)
                 .accessibilityIdentifier("dial-temperature")
                 .overlay(alignment: .topLeading) {
-                    skyWords(weather.now, wind: scene.wind)
+                    skyWords(scene)
                         .alignmentGuide(.leading) { $0.width + DialHomeSky.wordsSpacing }
                 }
             } else if let warning {
@@ -223,18 +223,19 @@ struct DialGlance: View {
         }
         // On Glance the first touch only wakes the panel.
         .skySigns(
-            moon: scene.moon, wind: scene.wind, height: DialHomeSky.height, moonInset: moonInset,
+            moon: scene.moon, wind: scene.wind, height: nil, moonInset: moonInset,
             look: WeatherLook(.dial), isWindBelow: true, isOn: openWeather != nil
         )
     }
 
-    private func skyWords(_ reading: WeatherNow, wind: WeatherWind?) -> some View {
+    /// From the scene, so they name the sky behind them.
+    private func skyWords(_ scene: HeaderScene) -> some View {
         VStack(alignment: .trailing, spacing: 3) {
-            if reading.condition != .unknown {
-                Text(reading.condition.title).font(DialPalette.font(17, weight: .regular))
+            if scene.condition != .unknown {
+                Text(scene.condition.title).font(DialPalette.font(17, weight: .regular))
                     .opensWeather(openWeather)
             }
-            if let wind, let strongest = wind.gust ?? wind.speed {
+            if let wind = scene.wind, let strongest = wind.gust ?? wind.speed {
                 let figure = WeatherText.wind(strongest, locale: .app)
                 HStack(spacing: 6) {
                     WindsockView(wind: wind, stripe: Frame.warm, line: DialPalette.day.ink, height: 26)

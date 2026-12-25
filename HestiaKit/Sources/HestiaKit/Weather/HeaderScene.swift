@@ -43,6 +43,9 @@ public struct HeaderScene: Equatable, Sendable {
     /// The fastest the clouds go, in m/s: the scene stays calm in a storm.
     public static let fastest = 20.0
 
+    /// The condition drawn, for words beside it: the reading's, or the hour's
+    /// underway once that is old.
+    public var condition: WeatherCondition
     public var light: Light
     /// Nil when it is down, unknown, or hidden by the clouds.
     public var sun: Sun?
@@ -82,6 +85,7 @@ public struct HeaderScene: Equatable, Sendable {
         let underway = report?.hours.last { $0.isUnderway(at: now) }
 
         let condition = reading?.condition ?? underway?.condition ?? .unknown
+        self.condition = condition
         var wind = reading?.wind ?? underway?.wind
         if wind?.direction == nil { wind?.direction = underway?.wind?.direction }
         self.wind = wind

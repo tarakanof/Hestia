@@ -253,6 +253,16 @@ struct HeaderSceneTests {
         #expect(old.isWindy)
     }
 
+    /// Words over the sky name what it draws, not an old reading.
+    @Test func theSkysConditionIsTheOneItDraws() {
+        let hours = [HourForecast(date: Self.at(14), temperature: 0, condition: .snow, cloudCover: 0.95, wind: nil)]
+        let report = report(at: 10, .rain, hours: hours)
+        #expect(scene(report, at: 10.2).condition == .rain)
+        #expect(scene(report, at: 14.5).condition == .snow)
+        // Neither is near enough: no word.
+        #expect(scene(report, at: 18).condition == .unknown)
+    }
+
     @Test func withoutAReportTheSkyIsPlain() {
         let scene = HeaderScene(nil, now: Self.at(12))
         #expect(scene.light == .unknown)

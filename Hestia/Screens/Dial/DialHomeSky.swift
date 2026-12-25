@@ -14,7 +14,8 @@ struct DialHomeSky: View {
     static let words: CGFloat = 144
     /// The date and the small print over the light: lighter than the page's.
     static let mute = Color(red: 0.812, green: 0.824, blue: 0.847)  // #CFD2D8
-    /// Words come first: what falls is this strong behind them.
+    /// Words come first: rain and snow are this strong behind them. The
+    /// hailstones are faint by their own rule, down to `words`.
     static let fallStrength = 0.5
     /// The gusts' lines, drawn for a taller sky, go this much lower: over the
     /// clock and under it.

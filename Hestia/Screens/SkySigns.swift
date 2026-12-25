@@ -24,9 +24,10 @@ extension View {
     /// Lets a tap on the Moon, and on what is marked `windSign`, say what it
     /// is. For the page whose top the scenery fills: the words lie over
     /// everything in it. `isWindBelow`: the wind's words go under its figure,
-    /// where the line it ends has no room beside it.
+    /// where the line it ends has no room beside it. Without a `height` the sky
+    /// is as high as the view (#153).
     func skySigns(
-        moon: HeaderScene.Moon?, wind: WeatherWind?, height: CGFloat, moonInset: CGFloat, look: WeatherLook,
+        moon: HeaderScene.Moon?, wind: WeatherWind?, height: CGFloat?, moonInset: CGFloat, look: WeatherLook,
         isWindBelow: Bool = false, isOn: Bool = true
     ) -> some View {
         modifier(SkySigns(moon: moon, wind: wind, height: height, moonInset: moonInset, look: look, isWindBelow: isWindBelow, isOn: isOn))
@@ -36,7 +37,7 @@ extension View {
 private struct SkySigns: ViewModifier {
     let moon: HeaderScene.Moon?
     let wind: WeatherWind?
-    let height: CGFloat
+    let height: CGFloat?
     let moonInset: CGFloat
     let look: WeatherLook
     let isWindBelow: Bool
@@ -47,6 +48,7 @@ private struct SkySigns: ViewModifier {
         content.overlayPreferenceValue(SkySignPlaces.self) { places in
             if isOn {
                 GeometryReader { page in
+                    let height = height ?? page.size.height
                     ZStack(alignment: .topLeading) {
                         if let moon {
                             let place = HeaderScenery.moonPlace(moon, width: page.size.width, height: height, inset: moonInset)

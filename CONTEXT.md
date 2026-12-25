@@ -319,8 +319,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **Dial's Home** (#153) has the same scene as light on dark, only as high as
   its clock row, so nothing moves in the layout and nothing falls over the
   timelines: warm by day, blue at night and in rain, no city and no ground, so
-  hail doesn't bounce and no snow lies or drifts. Its words come first: what
-  falls is half as strong there as on the weather screen. The **sky in words**
+  hail doesn't bounce and no snow lies or drifts. Its words come first: rain
+  and snow are half as strong there as on the weather screen, and hailstones are
+  faint down to where the words end. The **sky in words**
   ("Rain") and the gusts ("up to 12 m/s", beside the windsock) stand to the
   left of the temperature. Without weather there is no sky.
 - **Landscape** (#151, `Landscape` in HestiaKit): what the season, the cold and

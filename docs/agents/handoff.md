@@ -16,8 +16,8 @@
   `docs/testing/`.
 - For the Living sky (#154): `HeaderScenery` takes any height and width;
   `DialHomeSky.shown` and `dialHomeParts` are Home's own, not the full screen's.
-  A Dial sky higher than the text must keep words readable: on Home what falls
-  is at half strength (`fallStrength`) and the gusts sit 16 pt lower. The sketch
+  A Dial sky higher than the text must keep words readable: on Home rain and
+  snow are at half strength (`fallStrength`) and the gusts sit 16 pt lower. The sketch
   stars are repeated sideways, because a 140 pt sky is narrower than the page.
 - Cost: pictures at 2× for the heaviest scene 3.7 MB (Frame's 10.2 MB).
 - Tests run: named in the PR.
