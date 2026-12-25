@@ -21,6 +21,8 @@ enum PanelScreen: String, CaseIterable, Identifiable {
 @MainActor
 final class DisplayModel: ObservableObject {
     @Published private(set) var state: DisplayState
+    /// It is night (night hours, or Home Assistant's word), whatever the state.
+    @Published private(set) var isNight: Bool
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today {
         didSet {
@@ -68,6 +70,7 @@ final class DisplayModel: ObservableObject {
         self.onChange = onChange
         machine = DisplayStateMachine(settings: settings, calendar: calendar, now: now())
         state = machine.state
+        isNight = machine.isNight
     }
 
     func send(_ input: DisplayInput) {
@@ -96,6 +99,7 @@ final class DisplayModel: ObservableObject {
 
     private func publish(cause: DisplayInput) {
         // Publish changes only, so the once-a-second tick doesn't redraw.
+        if isNight != machine.isNight { isNight = machine.isNight }
         if state != machine.state {
             let change = DisplayChange(from: state, to: machine.state, cause: cause)
             state = machine.state

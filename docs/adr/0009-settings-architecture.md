@@ -73,7 +73,10 @@ SettingsScreen            PIN pad, then
 
 1. **One page deep.** An area's page may open a `SettingsRoute`; a route's page
    opens nothing. If something needs a third level, give it a row on the area's
-   page (as School Timetables has under Family).
+   page (as School Timetables has under Family). One exception (2026-12-25): a
+   member's page also opens their timetable, because the owner looked for it
+   there and didn't find it. The timetable has its own Save, and the member's
+   draft waits underneath.
 2. **At most seven areas.** A new feature joins an area; it gets one of its own
    only when it fits none and has three settings or more.
 3. **No `NavigationSplitView`.** Slower to build, its sidebar button can't be
@@ -144,7 +147,7 @@ Development switches (#136) go at the end of General.
 | Setting | Now |
 |---|---|
 | Language, Change PIN | kept: General |
-| Brightness, four levels | three: Glance and Active are the same page, so **In use** is one |
+| Brightness, four levels | four: Glance and Active are the same page, so **In use** is one, with a dim level of its own at night (#140) |
 | Night hours, screensaver time, camera, camera at night | kept: Screen |
 | Theme with descriptions | kept as one row in Screen while Paper and Dial exist |
 | Family members, their order | kept; order with **Reorder**, or by holding and dragging |

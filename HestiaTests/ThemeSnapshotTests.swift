@@ -241,11 +241,13 @@ struct ThemeSnapshotTests {
     }
 
     /// Mila's page on the same Friday.
-    private static func schoolPage(_ member: FamilyMember) -> AnyView {
+    private static func schoolPage(
+        _ member: FamilyMember, family: Family = FamilySample.school([FamilySample.dad])
+    ) -> AnyView {
         let now = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 11, hour: 8, minute: 20))!
         return AnyView(
             PersonPage(
-                shown: FamilySample.person(member, now: now, calendar: .current, family: FamilySample.school([FamilySample.dad])),
+                shown: FamilySample.person(member, now: now, calendar: .current, family: family),
                 look: .of(.frame)
             ).environment(\.calendarScrolls, false)
         )
@@ -271,6 +273,40 @@ struct ThemeSnapshotTests {
         return family
     }
 
+    /// Every icon a subject can have, five a day.
+    private static let subjects: Family = {
+        let names = [
+            "Математика", "Русский язык", "Литература", "Английский язык", "Физкультура", "Окружающий мир", "Музыка",
+            "ИЗО", "Технология", "Информатика", "История", "География", "Физика", "Химия", "Геометрия",
+            "Обществознание", "Астрономия", "Шахматы", "Танцы", "Плавание", "Театр", "Черчение", "Science",
+            "Классный час", "Обед",
+        ]
+        let periods = (0..<5).map { row in
+            SchoolPeriod(
+                start: TimeOfDay(hour: 8 + row, minute: 0), end: TimeOfDay(hour: 8 + row, minute: 45),
+                subjects: Array(names[(row * 5)..<(row * 5 + 5)])
+            )
+        }
+        var family = FamilySample.school()
+        family.setTimetable(
+            SchoolTimetable(first: periods, referenceWeek: CountdownDay(year: 2026, month: 9, day: 7)),
+            for: FamilySample.mila.id
+        )
+        return family
+    }()
+
+    /// Mila is off from that Friday, dad's own timetable goes on.
+    private static func holidays(from first: Int) -> Family {
+        var family = FamilySample.school([FamilySample.dad])
+        var timetable = family.timetables[FamilySample.mila.id]!
+        timetable.holidays = [SchoolHoliday(
+            name: "Autumn holidays", first: CountdownDay(year: 2026, month: 9, day: first),
+            last: CountdownDay(year: 2026, month: 9, day: 20)
+        )]
+        family.setTimetable(timetable, for: FamilySample.mila.id)
+        return family
+    }
+
     /// As many lanes as there can be: the sample family and five more.
     private static var eight: Family {
         var family = FamilySample.school()
@@ -286,6 +322,7 @@ struct ThemeSnapshotTests {
         "rail-frame-school-yesterday", "rail-frame-school-saturday", "rail-frame-school-evening",
         "rail-frame-school-calendars-off", "rail-frame-school-offline", "rail-frame-school-full-side",
         "rail-frame-school-two-students", "rail-frame-school-long", "rail-frame-school-week", "frame-school-week-wide",
+        "rail-frame-school-subjects", "rail-frame-school-week-subjects", "rail-frame-school-person-subjects", "rail-frame-school-holiday", "rail-frame-school-week-holiday", "rail-frame-school-week-holiday-whole",
         "rail-frame-school-week-next", "rail-frame-school-week-everyone", "rail-frame-school-week-long",
         "rail-frame-school-person-big", "rail-frame-school-person", "rail-frame-open-school-day",
         "rail-frame-open-school-week", "rail-frame-chores-next-week", "rail-frame-chores-messages",
@@ -366,6 +403,12 @@ struct ThemeSnapshotTests {
             ("rail-frame-school-long", rail(.today, school(family: longSchool, countdowns: holiday, messages: messages))),
             ("rail-frame-school-week", rail(.today, school(mila, week: true))),
             ("frame-school-week-wide", school(mila, week: true)),
+            ("rail-frame-school-subjects", rail(.today, school(mila, family: subjects))),
+            ("rail-frame-school-week-subjects", rail(.today, school(mila, week: true, family: subjects))),
+            ("rail-frame-school-person-subjects", rail(.today, schoolPage(mila, family: subjects))),
+            ("rail-frame-school-holiday", rail(.today, school(family: holidays(from: 11)))),
+            ("rail-frame-school-week-holiday", rail(.today, school(mila, week: true, family: holidays(from: 10)))),
+            ("rail-frame-school-week-holiday-whole", rail(.today, school(week: true, family: holidays(from: 7)))),
             ("rail-frame-school-week-next", rail(.today, school(mila, day: 7, week: true))),
             ("rail-frame-school-week-everyone", rail(.today, school(week: true, family: two))),
             ("rail-frame-school-week-long", rail(.today, school(week: true, family: longSchool))),

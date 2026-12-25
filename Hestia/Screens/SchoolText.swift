@@ -6,6 +6,9 @@ enum SchoolText {
     /// Marks lessons apart from appointments.
     static let symbol = "book.fill"
 
+    /// The subject's own, or the book.
+    static func symbol(of subject: String) -> String { SchoolSubject(named: subject)?.symbol ?? symbol }
+
     /// Monday to Friday, with the year (two across New Year).
     static func dates(of monday: CountdownDay) -> String {
         let friday = monday.adding(days: SchoolTimetable.weekdays - 1)

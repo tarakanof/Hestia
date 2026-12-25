@@ -5,9 +5,15 @@ import SwiftUI
 // the card of the next school day, and the school week. What they show is
 // `HomeSchool` in HestiaKit.
 
+extension SchoolHoliday {
+    var title: String { name.isEmpty ? String(localized: "Holidays", bundle: .app, locale: .app) : name }
+}
+
 extension SchoolDay {
-    /// "First shift · 09:00–11:40"; "No lessons" on a day without any.
+    /// "First shift · 09:00–11:40"; the holiday's name, or "No lessons", on a
+    /// day without any.
     var summary: String {
+        if let holiday { return holiday.title }
         guard let start, let end else { return String(localized: "No lessons", bundle: .app, locale: .app) }
         return "\(shift.title) · \(SchoolText.time(start))–\(SchoolText.time(end))"
     }
@@ -236,12 +242,34 @@ struct SchoolWeekView: View {
                     .frame(height: Self.row - 6)
                     .background(isRead ? Frame.teal : Frame.fill, in: RoundedRectangle(cornerRadius: 8))
                     .padding(.bottom, 6)
-                ForEach(periods) { period in
-                    Text(verbatim: school.lessons.first { $0.id == period.id }?.subject ?? "")
+                if let holiday = school.holiday {
+                    // In a whole week off there are no lessons to line up with.
+                    Text(verbatim: holiday.title)
                         .font(Frame.text(15, weight: .medium))
+                        .foregroundColor(Frame.mute)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
-                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: Self.row)
+                        .overlay(alignment: .top) { rule }
+                        // As tall as the days with lessons beside it.
+                        .frame(height: Self.row * CGFloat(max(periods.count, 1)), alignment: .top)
+                }
+                ForEach(school.holiday == nil ? periods : []) { period in
+                    HStack(spacing: 6) {
+                        if let subject = school.lessons.first(where: { $0.id == period.id })?.subject {
+                            Image(systemName: SchoolText.symbol(of: subject))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(Frame.teal)
+                                .frame(width: 20)
+                            Text(verbatim: subject)
+                                .font(Frame.text(15, weight: .medium))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.7)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: Self.row)
@@ -270,6 +298,15 @@ extension CalendarEvent {
     var schoolTitle: String {
         guard case .day = school?.part else { return title }
         return String(localized: "School", bundle: .app, locale: .app)
+    }
+
+    /// Its lesson's icon, or the book of a whole school day. Nil for an event.
+    var schoolSymbol: String? {
+        switch school?.part {
+        case nil: nil
+        case .lesson: SchoolText.symbol(of: title)
+        case .day: SchoolText.symbol
+        }
     }
 
     /// What sets a school row apart from an appointment, in words: "Lesson 3",

@@ -113,6 +113,26 @@ struct SettingsScreenTests {
         #expect(fields(choice.prefix) >= 5)
     }
 
+    /// Where people look for it first; a new member has nobody to give it to.
+    @Test func aMembersPageOpensTheirTimetable() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let context = try await SettingsSample.context()
+        let title = String(localized: "School Timetable", bundle: .app, locale: .app)
+        for id in [FamilySample.mila.id, nil] {
+            let window = try Self.window(NavigationStack { MemberEditor(context: context, id: id) })
+            defer { window.isHidden = true }
+            func hasRow() -> Bool { AccessibilityTree.elements(in: window).contains { $0.accessibilityLabel == title } }
+            if id == nil {
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+                #expect(!hasRow())
+            } else {
+                await Self.wait(until: hasRow)
+                #expect(hasRow())
+            }
+        }
+    }
+
     /// Choose Buttons may wait for Home Assistant longer than its steps take.
     @Test func aLateListIsBuiltAPartAtATime() async throws {
         let link = LateEntities()

@@ -3,6 +3,49 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## In use at night is dim (#140)
+
+- Summary: at night an unlocked panel has its own brightness (15% by default,
+  never above the day level when first added), with a slider in Settings ›
+  Screen. Before, a touch at night lit the screen at 80% for the lock timeout.
+- Files changed: `DisplayBrightness.swift` (`BrightnessLevel`),
+  `DisplayStateMachine.swift` and `DisplayModel.swift` (`isNight`),
+  `PanelSettingsModel.swift`, `RootView.swift`, `ScreenSettingsPage.swift`,
+  `Localizable.xcstrings`; tests; `CONTEXT.md`.
+- Tests run: `./scripts/check.sh`.
+- Wall iPad (2026-12-25, from its log): woke at 0.15 on a person seen, stayed
+  there on touch, and kept the 5% the owner then chose.
+- Risks: none known.
+- Next action: #143, the in-use level from the room's light.
+- Follow-ups: after an install Hestia stays closed, and the screen at iPadOS's
+  own brightness, until someone taps its icon.
+- Docs updated: `CONTEXT.md` (Settings), this file.
+
+## School holidays, and the timetable on a member's page
+
+- Summary: the owner couldn't find where to edit the school timetable and missed
+  the holidays. The wall log shows Family and a member's page opened, never the
+  timetable's. A member's page now has a School Timetable row (an exception in
+  ADR 0009). A timetable has **holidays**: a third choice beside the shifts, with
+  a name, a first and a last day. No lessons show then, Home and the school week
+  name the holiday, and the next school day is the first after it.
+- Subject icons (owner's wish, same branch): `SchoolSubject` finds one from the
+  subject's name (Russian, Serbian, English), for the agenda, the person page,
+  the school week and the editor's row. No setting; an unknown name has the book.
+- Files changed: `HestiaKit/…/Family/SchoolTimetable.swift`,
+  `SchoolSubject.swift` (new), `SchoolAgenda.swift`; `Hestia/Screens/SchoolHome.swift`,
+  `SchoolText.swift`, `HomeParts.swift`, `FamilyViews.swift`,
+  `Settings/SchoolTimetableEditor.swift`, `Settings/FamilySettingsPage.swift`,
+  `Localizable.xcstrings`; tests; `CONTEXT.md`, ADR 0009.
+- Tests run: `swift test`, the app's tests, RU pictures of the changed pages. By
+  hand in the simulator: a new member, their timetable from their page, a subject
+  and an end time changed, a lesson removed, holidays added, a restart.
+- Risks: not seen or timed on the wall iPad. An older Hestia drops the holidays
+  on its next settings save. Shifts alternate through holidays by the calendar.
+- Next action: review, merge, install on the wall iPad.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, ADR 0009, this file.
+
 ## No weather source on the screens
 
 - Summary: Ambient, Home (all themes) and the Weather window no longer name the

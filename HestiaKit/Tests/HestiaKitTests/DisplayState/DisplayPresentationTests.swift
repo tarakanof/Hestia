@@ -10,12 +10,21 @@ struct DisplayBrightnessTests {
         #expect(level.level(for: .night) <= 0.05)
     }
 
+    /// A touch at night must not light the room.
+    @Test func inUseAtNightIsDim() {
+        let level = DisplayBrightness.defaults
+        #expect(level.level(for: .active, isNight: true) == 0.15)
+        #expect(level.level(for: .glance, isNight: true) == 0.15)
+        #expect(level.level(for: .active, isNight: false) == 0.8)
+        #expect(level.level(for: .night, isNight: true) == level.night)
+    }
+
     /// Glance and Active are the same page: a touch changes no brightness.
     @Test func glanceHasActivesLevel() {
         var level = DisplayBrightness(active: 0.9, ambient: 0.3, night: 0.02)
         #expect(level.level(for: .glance) == 0.9)
         level[.active] = 0.5
-        #expect(level[.glance] == 0.5)
+        #expect(level.level(for: .glance) == 0.5)
     }
 
     @Test func theOthersHaveTheirOwnLevel() {

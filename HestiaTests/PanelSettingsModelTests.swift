@@ -56,19 +56,29 @@ struct PanelSettingsModelTests {
 
     @Test func aBrightnessSliderPreviewsUntilItIsLetGo() {
         let model = PanelSettingsModel(store: store())
-        #expect(model.brightness(for: .active) == 0.8)
+        #expect(model.brightness(for: .active, isNight: false) == 0.8)
 
         // Dragging the Night slider shows its level on the screen now…
         model.preview(.night, at: 0.1)
-        #expect(model.brightness(for: .active) == 0.1)
+        #expect(model.brightness(for: .active, isNight: false) == 0.1)
         #expect(model.settings.brightness.night == DisplayBrightness.defaults.night)
         #expect(PanelSettingsModel(store: store()).settings.brightness.night == DisplayBrightness.defaults.night)
 
         // …and letting go keeps it for Night, and the screen goes back to Active's.
         model.commitPreview()
-        #expect(model.brightness(for: .active) == 0.8)
+        #expect(model.brightness(for: .active, isNight: false) == 0.8)
         #expect(model.settings.brightness.night == 0.1)
         #expect(PanelSettingsModel(store: store()).settings.brightness.night == 0.1)
+        cleanUp()
+    }
+
+    @Test func theNightLevelInUseHasItsOwnSlider() {
+        let model = PanelSettingsModel(store: store())
+        model.preview(.activeAtNight, at: 0.05)
+        model.commitPreview()
+        #expect(model.brightness(for: .active, isNight: true) == 0.05)
+        #expect(model.brightness(for: .active, isNight: false) == 0.8)
+        #expect(PanelSettingsModel(store: store()).settings.brightness.activeAtNight == 0.05)
         cleanUp()
     }
 
@@ -80,7 +90,7 @@ struct PanelSettingsModelTests {
         var screen: [Double] = []
         let watch = [
             model.objectWillChange.sink { redraws += 1 },
-            model.previewChanged.sink { screen.append(model.brightness(for: .active)) },
+            model.previewChanged.sink { screen.append(model.brightness(for: .active, isNight: false)) },
         ]
         defer { watch.forEach { $0.cancel() } }
 

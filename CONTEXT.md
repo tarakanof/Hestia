@@ -276,9 +276,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   display leaves Active. How it is built, and where a new setting goes: ADR
   0009. **Areas** on the left (Family, Calendar, Screen, Weather, Home
   Assistant, General), one area's page on the right, and at most one page over
-  it. A row applies at once; a member, a timetable or a countdown is a draft
-  until Save. Brightness has three levels: in use (Glance and Active), the
-  screensaver, and night, previewed live while a slider is dragged. Language is
+  it (a member's also opens their timetable). A row applies at once; a member, a
+  timetable or a countdown is a draft until Save. Brightness has four levels: in use (Glance and Active) by day
+  and, dimmer, at night (night hours, or HA's `night`), the screensaver, and the
+  Night screen, previewed live while a slider is dragged. Language is
   **System** (the iPad's), English or Russian; it applies to every string and
   format at once, and the region, so the 12-/24-hour clock, units and first
   weekday, stays the iPad's. Kept in **Panel settings** (`PanelSettings` in
@@ -346,7 +347,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   when the reward is given: HA resets the counter, and today's stars count from
   the press.
 - **School timetable**: a student's lessons, set in Settings › Family ›
-  School Timetables and kept in the panel settings by member ID, so a new name,
+  School Timetables (a member's page opens it too) and kept in the panel settings by member ID, so a new name,
   colour or order never moves it and removing the member removes it. One grid
   per **shift** (first, second): up to 12 lessons with their times, and a
   subject (or none) on each day, Monday to Friday. An owner picks a **known
@@ -355,17 +356,26 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   another known week keeps the rotation; only its shift corrects it. A
   timetable with a problem (a lesson without a subject, times that overlap or
   run backwards) is refused and the saved one stays. Turned off, it is kept
-  but not used. Weekends have no lessons; school holidays aren't known.
+  but not used. Weekends have no lessons.
   Lessons are never logged and never leave the iPad. `SchoolTimetable` in
   HestiaKit.
+- **Holidays** (`SchoolHoliday`): a timetable's days off, up to 20 stretches from
+  a first day to a last, with a name or without. An owner enters them on the
+  timetable's page; no school calendar is read. A day in one has no lessons: Home
+  and the school week show the holiday's name instead ("Holidays" without one),
+  and the next school day is the first after it. The shifts go on alternating by
+  the calendar meanwhile: a school that starts again with the other one is put
+  right with the known week.
 - **Lesson** (#109): a timetable's row on a dated day, shown in Frame only, on
   Home and the person page (the Calendar holds the calendars' events alone). It
   joins the events on the way to the screen as a `CalendarEvent` with a
   `SchoolMark`, so it is never in `CalendarModel`, the kept file, Home
   Assistant or EventKit. Its ID is the student, the date and the row: both
-  halves of a double lesson are their own. A row has a book in the student's
+  halves of a double lesson are their own. A row has its subject's
+  icon (`SchoolSubject`: found from the name in Russian, Serbian or English, a
+  book when it isn't known; the school week shows it too) in the student's
   disc and "Lesson 3" ("Mila · Lesson 3" under Everyone; the big & simple
-  person page shows the book alone and only speaks it); the number is its
+  person page shows the icon alone and speaks the number); the number is its
   place in the shift, so a day may start with lesson 2. Home's day has its
   lessons one by one, among the appointments; the days listed after it have one
   **School** row a student, first bell to last. Over them, a line says the
@@ -374,8 +384,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   has a day that can be called free.
 - **Next school day** (#109, `HomeSchool`): the card at the foot of Frame Home's
   side column, one per student in view: the first day after the one shown with
-  lessons, up to two weeks on (weekends and blank days are skipped, the shift
-  may change), with its date, shift, times and every subject in order. A tap
+  lessons (weekends, blank days and holidays are skipped, the shift may change), with its date, shift, times and every subject in order. A tap
   opens that day; on Glance the waking touch does (`GlanceTarget`).
 - **School week** (#109): Monday to Friday in place of Home's day, a table a
   student with the lessons' times. The rail's action opens it from any screen

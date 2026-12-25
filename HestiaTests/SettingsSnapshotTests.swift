@@ -13,7 +13,7 @@ import UIKit
 struct SettingsSnapshotTests {
     nonisolated static let names = SettingsArea.allCases.map { "settings-\($0.rawValue)" } + [
         "settings-pin", "settings-pin-wrong", "settings-pin-change", "settings-member", "settings-member-new",
-        "settings-school", "settings-school-times", "settings-school-new", "settings-countdown", "settings-buttons",
+        "settings-school", "settings-school-times", "settings-school-holidays", "settings-school-new", "settings-countdown", "settings-buttons",
         "settings-calendar-full", "settings-homeAssistant-full", "settings-screen-full",
     ]
 
@@ -70,7 +70,11 @@ struct SettingsSnapshotTests {
                 period(14, 0, ["Pottery", "", "Chess", "", "Drama"]),
                 period(15, 0, ["Botany", "Drama", "", "", "Botany"]),
             ],
-            referenceWeek: CountdownDay(year: 2026, month: 12, day: 21)
+            referenceWeek: CountdownDay(year: 2026, month: 12, day: 21),
+            holidays: [
+                SchoolHoliday(name: "Winter", first: CountdownDay(year: 2026, month: 12, day: 31), last: CountdownDay(year: 2027, month: 1, day: 17)),
+                SchoolHoliday(first: CountdownDay(year: 2027, month: 4, day: 30), last: CountdownDay(year: 2027, month: 5, day: 4)),
+            ]
         )
     }()
 
@@ -92,6 +96,10 @@ struct SettingsSnapshotTests {
         case "settings-school-times":
             return AnyView(NavigationStack {
                 SchoolTimetableEditor(panel: context.panel, member: mila, shown: .times)
+            })
+        case "settings-school-holidays":
+            return AnyView(NavigationStack {
+                SchoolTimetableEditor(panel: context.panel, member: mila, listed: .holidays)
             })
         case "settings-countdown": return browser(context, .calendar, .countdown(context.panel.settings.countdowns[0].id))
         case "settings-buttons": return browser(context, .homeAssistant, .buttons)

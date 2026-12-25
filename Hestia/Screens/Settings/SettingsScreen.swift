@@ -2,7 +2,7 @@ import HestiaKit
 import SwiftUI
 
 // Settings (ADR 0009): the areas on the left, one area's page on the right,
-// and at most one page over it. A new setting is a row on an area's page; an
+// and at most one page over it (a member's also opens their timetable). A new setting is a row on an area's page; an
 // item with fields of its own is a `SettingsRoute` of its own.
 
 /// The areas, in the order of the list. Each has one page.
@@ -34,7 +34,8 @@ enum SettingsArea: String, CaseIterable, Identifiable {
     }
 }
 
-/// The pages that open over an area's page. None of them opens another.
+/// The pages that open over an area's page. None of them opens another, except
+/// a member's, which opens their timetable (ADR 0009).
 enum SettingsRoute: Hashable {
     /// Nil for a new one.
     case member(UUID?)
