@@ -60,10 +60,19 @@ struct ForecastSymbol: View {
     /// The hour drawn.
     let date: Date
     let size: CGFloat
+    /// The weather screens of Paper and Dial have their own (#147).
+    var tones: Tones = .home
 
-    private static let cloud = Color(red: 0.51, green: 0.59, blue: 0.66)  // #8297A8
-    private static let sun = Color(red: 0.90, green: 0.60, blue: 0.04)  // #E6990A
-    private static let snow = Color(red: 0.36, green: 0.66, blue: 0.85)  // #5CA8D9
+    struct Tones: Equatable, Sendable {
+        let cloud, sun, rain, snow, windy: Color
+        var isFilled = true
+
+        nonisolated static let home = Tones(cloud: ForecastSymbol.cloud, sun: ForecastSymbol.sun, rain: Frame.rain, snow: ForecastSymbol.snow, windy: Frame.teal)
+    }
+
+    nonisolated fileprivate static let cloud = Color(red: 0.51, green: 0.59, blue: 0.66)  // #8297A8
+    nonisolated fileprivate static let sun = Color(red: 0.90, green: 0.60, blue: 0.04)  // #E6990A
+    nonisolated fileprivate static let snow = Color(red: 0.36, green: 0.66, blue: 0.85)  // #5CA8D9
 
     var body: some View {
         if condition == .unknown {
@@ -99,7 +108,7 @@ struct ForecastSymbol: View {
         return switch condition {
         case .clear, .partlyCloudy, .cloudy, .fog, .lightning, .drizzle, .rain, .heavyRain, .thunderstorm,
              .snow, .sleet, .hail:
-            condition.symbol(daylight: isDaylight) + ".fill"
+            condition.symbol(daylight: isDaylight) + (tones.isFilled ? ".fill" : "")
         case .windy, .unknown:
             condition.symbol(daylight: isDaylight)
         }
@@ -107,16 +116,16 @@ struct ForecastSymbol: View {
 
     /// By the symbol's layers, in order.
     private var colors: (Color, Color, Color) {
-        let cloud = Self.cloud
+        let (cloud, sun, rain, snow) = (tones.cloud, tones.sun, tones.rain, tones.snow)
         return switch condition {
-        case .clear: (Self.sun, Self.sun, Self.sun)
-        case .partlyCloudy: (cloud, isDaylight == false ? cloud : Self.sun, cloud)
+        case .clear: (sun, sun, sun)
+        case .partlyCloudy: (cloud, isDaylight == false ? cloud : sun, cloud)
         case .cloudy, .fog, .unknown: (cloud, cloud, cloud)
-        case .windy: (Frame.teal, Frame.teal, Frame.teal)
-        case .lightning: (cloud, Self.sun, Self.sun)
-        case .thunderstorm: (cloud, Self.sun, Frame.rain)
-        case .drizzle, .rain, .heavyRain: (cloud, Frame.rain, Frame.rain)
-        case .snow, .sleet, .hail: (cloud, Self.snow, Self.snow)
+        case .windy: (tones.windy, tones.windy, tones.windy)
+        case .lightning: (cloud, sun, sun)
+        case .thunderstorm: (cloud, sun, rain)
+        case .drizzle, .rain, .heavyRain: (cloud, rain, rain)
+        case .snow, .sleet, .hail: (cloud, snow, snow)
         }
     }
 }
@@ -314,8 +323,6 @@ func highLowText(today: DayForecast?, feelsLike: Double?) -> String {
 struct WeatherAgeMark: View {
     let age: WeatherRefresh.Age?
     var size: CGFloat = 14
-    /// Also say "Updated just now" while fresh (the Weather window).
-    var always = false
     /// Paper and Dial set their own type and colour.
     var font: Font?
     var tint = Frame.mute
@@ -330,11 +337,10 @@ struct WeatherAgeMark: View {
 
     private var text: String? {
         switch age {
-        case .fresh: always ? String(localized: "Updated just now", bundle: .app, locale: .app) : nil
         case .minutes(let n): String(localized: "Updated \(n) min ago", bundle: .app, locale: .app)
         case .hours(let n): n == 1 ? String(localized: "Updated 1 hour ago", bundle: .app, locale: .app) : String(localized: "Updated \(n) hours ago", bundle: .app, locale: .app)
         case .days(let n): n == 1 ? String(localized: "Updated 1 day ago", bundle: .app, locale: .app) : String(localized: "Updated \(n) days ago", bundle: .app, locale: .app)
-        case nil: nil
+        case .fresh, nil: nil
         }
     }
 }

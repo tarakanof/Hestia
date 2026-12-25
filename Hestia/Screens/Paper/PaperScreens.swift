@@ -83,7 +83,7 @@ struct PaperGlance: View {
     var coverage = ScheduleCoverage.confirmed
     let days: [AgendaDay]
     var calendar: Calendar = .autoupdatingCurrent
-    /// Nil hides the temperature; a tap on it opens the Weather window.
+    /// Nil hides the temperature; a tap on it opens the weather screen.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
     var members: [MemberTile] = []

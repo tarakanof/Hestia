@@ -53,7 +53,6 @@ struct ThemeSnapshotTests {
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
         "rail-frame-today", "rail-frame-today-now", "rail-frame-today-no-events",
         "rail-frame-open-today", "rail-frame-open-page-long", "rail-frame-open-week", "rail-frame-open-house",
-        "rail-paper-weather", "rail-paper-weather-off",
         "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
         "rail-frame-event-card",
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
@@ -568,29 +567,24 @@ struct ThemeSnapshotTests {
         return report
     }
 
-    /// The Weather window over Paper's Home, as `RootView` lays it out.
-    private static func weatherWindow(_ report: WeatherReport?) -> AnyView {
-        rail(.weather, AnyView(ZStack {
-            PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})
-            WeatherWindowContent(
-                now: now, report: report, age: report == nil ? nil : .fresh, isLoading: false,
-                problems: report == nil ? ["Home Assistant: Couldn't reach the weather service."] : [],
-                calendar: .current, close: {}
-            )
-        }), theme: .paper)
-    }
-
-    /// Frame's Day line (#146), as it opens and where a finger took it.
+    /// Day line (#146, #147) in each theme, as it opens and where a finger took it.
     nonisolated static let dayLineStates = [
         "now", "evening", "night", "tomorrow", "summary", "snow", "wind", "dry", "no-hours", "ends", "old", "off", "loading", "rail",
     ]
-    nonisolated static let dayLineNames = dayLineStates.map { "frame-dayline-\($0)" } + ["now", "snow"].map { "frame-dayline-\($0)-wide" }
-
-    private static var dayLines: [(String, AnyView)] {
-        dayLineStates.flatMap { [("frame-dayline-\($0)", dayLine($0)), ("frame-dayline-\($0)-wide", dayLine($0))] }
+    nonisolated static let dayLineNames = Theme.allCases.flatMap { theme in
+        dayLineStates.map { "\(theme.rawValue)-dayline-\($0)" } + ["now", "snow"].map { "\(theme.rawValue)-dayline-\($0)-wide" }
     }
 
-    private static func dayLine(_ state: String) -> AnyView {
+    private static var dayLines: [(String, AnyView)] {
+        Theme.allCases.flatMap { theme in
+            dayLineStates.flatMap { state in
+                let name = "\(theme.rawValue)-dayline-\(state)"
+                return [(name, dayLine(state, theme: theme)), ("\(name)-wide", dayLine(state, theme: theme))]
+            }
+        }
+    }
+
+    private static func dayLine(_ state: String, theme: Theme) -> AnyView {
         var report = SampleWeather.report(now: now, hours: state == "summary" ? 48 : 150)
         var opening = DayLine.Opening()
         switch state {
@@ -631,8 +625,10 @@ struct ThemeSnapshotTests {
             now: now, report: isEmpty ? nil : report, age: state == "old" ? .hours(5) : isEmpty ? nil : .fresh, isLoading: state == "loading",
             problems: state == "off" ? ["Home Assistant: Couldn't reach the weather service."] : [],
             calendar: .current, opensAt: opening, close: {}
-        ))
-        return state == "rail" ? rail(.weather, screen, open: true) : screen
+        )
+        .environment(\.weatherLook, WeatherLook(theme))
+        .environment(\.colorScheme, theme == .dial ? .dark : .light))
+        return state == "rail" ? rail(.weather, screen, theme: theme, open: true) : screen
     }
 
     private static func signedOutHouse(_ theme: Theme = .frame) -> AnyView {
@@ -1049,8 +1045,6 @@ struct ThemeSnapshotTests {
         ("rail-frame-open-house", rail(.dashboard, house(houseEntities, houseAreas, theme: .frame), open: true)),
         ("rail-frame-today-now", rail(.today, home(at: duringSwimming))),
         ("rail-frame-today-no-events", rail(.today, home(at: now, events: false))),
-        ("rail-paper-weather", weatherWindow(SampleWeather.report(now: now))),
-        ("rail-paper-weather-off", weatherWindow(nil)),
         ("rail-frame-day", rail(.calendar, calendar(.frame, .day))),
         ("rail-frame-three-days", rail(.calendar, calendar(.frame, .threeDays))),
         ("rail-frame-event-card", rail(.calendar, card(.week, "Swimming"))),

@@ -964,7 +964,7 @@ struct HomeScaleTests {
         }
     }
 
-    /// Above the bars lies the forecast: a tap there opens the Weather window
+    /// Above the bars lies the forecast: a tap there opens the weather screen
     /// and leaves the time alone. The bars keep their taps under it.
     @Test func aTapOnTheForecastOpensTheWeather() async throws {
         try await Self.show { page, scale, _ in

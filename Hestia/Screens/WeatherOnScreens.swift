@@ -26,7 +26,7 @@ struct AmbientWeather: View {
 }
 
 /// The "Next days" card on Paper's and Dial's Home: the coming days, as ruled
-/// figures or temperature bars. Frame's Home leaves them to the Weather window
+/// figures or temperature bars. Frame's Home leaves them to the weather screen
 /// (#84).
 struct NextDaysCard: View {
     let theme: Theme
@@ -47,7 +47,7 @@ struct NextDaysCard: View {
 }
 
 extension View {
-    /// A tap opens the Weather window, where there is a way there.
+    /// A tap opens the weather screen, where there is a way there.
     @ViewBuilder func opensWeather(_ open: (() -> Void)?) -> some View {
         if let open {
             Button(action: open) { contentShape(Rectangle()) }.buttonStyle(.plain)

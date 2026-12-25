@@ -87,7 +87,8 @@ struct DayLineTests {
 
     /// Across the whole day the graph isn't drawn again, and each look of the
     /// sky at most once, however often the finger comes back to it.
-    @Test func aDragRedrawsNeitherTheGraphNorASkyItHasSeen() async throws {
+    @Test(arguments: Theme.allCases)
+    func aDragRedrawsNeitherTheGraphNorASkyItHasSeen(theme: Theme) async throws {
         let timeline = Self.timeline()
         let touch = DayLineTouch()
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -95,6 +96,7 @@ struct DayLineTests {
         window.frame = CGRect(origin: .zero, size: Self.size)
         let host = UIHostingController(
             rootView: DayLine(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
+                .environment(\.weatherLook, WeatherLook(theme))
                 .frame(width: Self.size.width, height: Self.size.height).ignoresSafeArea()
         )
         window.rootViewController = host
@@ -118,11 +120,19 @@ struct DayLineTests {
                 try await Task.sleep(nanoseconds: 8_000_000)
             }
         }
-        // There slowly enough for every look, then back and forth.
-        for hour in 0..<24 {
-            touch.move(to: layout.x(day.window.start.addingTimeInterval(Double(hour) * 3600)), layout: layout, timeline: timeline, day: day)
-            try await Task.sleep(nanoseconds: 180_000_000)
+        // First it rests on every look the day has (dusk starts mid-hour),
+        // long enough to be drawn; then back and forth.
+        var rested: [[HeaderArt.Part]] = []
+        for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {
+            let scene = timeline.scene(at: instant, in: day)
+            let parts = theme == .frame ? scene.skyParts : scene.sketchParts(theme)
+            guard !rested.contains(parts) else { continue }
+            rested.append(parts)
+            touch.move(to: layout.x(instant), layout: layout, timeline: timeline, day: day)
+            try await Task.sleep(nanoseconds: 600_000_000)
         }
+        // More than the store keeps would draw some again.
+        #expect(rested.count <= 10)
         let seen = touch.store.drawn
         #expect(seen > looks)
         try await drag(xs.reversed())
@@ -176,5 +186,60 @@ struct DayLineTests {
             .environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
         let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
         #expect(HeaderSceneryTests.worst(scene.ink.text, over: shades) >= 4.5)
+    }
+
+    // MARK: Paper and Dial (#147)
+
+    private static func picture(_ theme: Theme) throws -> CGImage {
+        let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: .preview, fixedNow: now, close: {})
+            .environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height))
+        return try #require(renderer.cgImage)
+    }
+
+    /// Each theme has its own page behind the same content.
+    @Test(arguments: Theme.allCases)
+    func eachThemeDrawsItsOwnScreen(theme: Theme) throws {
+        // Low in the margin beside the graph, where only the page is.
+        let corner = try HeaderSceneryTests.luminances(Self.picture(theme), in: CGRect(x: 2, y: 500, width: 8, height: 8))
+        let page = HeaderSceneryTests.luminance(WeatherLook(theme).page)
+        #expect(corner.allSatisfy { abs($0 - page) < 0.01 }, "\(theme.rawValue)")
+    }
+
+    /// The words keep 4.5:1 over Paper's engraving and Dial's light too.
+    @Test(arguments: [Theme.paper, .dial], HeaderSceneryTests.looks.indices)
+    func theReadingStandsOutFromAThemesSky(theme: Theme, index: Int) throws {
+        let (light, condition) = HeaderSceneryTests.looks[index]
+        let look = WeatherLook(theme)
+        let renderer = ImageRenderer(content: HeaderScenery(
+            scene: HeaderSceneryTests.scene(light, condition, wind: 12), height: 246, showsCity: false, theme: theme
+        ).environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
+        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
+        #expect(HeaderSceneryTests.worst(look.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition)")
+    }
+
+    /// The new skies are kept and let go like Frame's: drawn once a look.
+    @Test(arguments: [Theme.paper, .dial])
+    func aThemesSkyIsDrawnOnceALook(theme: Theme) async {
+        let store = HeaderArtStore(keeps: 10)
+        let scene = HeaderSceneryTests.scene(.night, .rain, wind: 12)
+        let parts = scene.sketchParts(theme)
+        #expect(!parts.isEmpty && parts != scene.skyParts)
+        _ = await store.prepare(parts, height: 246, scale: 2)
+        _ = await store.prepare(parts, height: 246, scale: 2)
+        #expect(store.drawn == parts.count && store.count == parts.count)
+    }
+
+    /// A changeable day must not fill the wall iPad's 2 GB: Paper's pictures,
+    /// all there are, stay near what Frame's ten looks take.
+    @Test func allOfPapersPicturesAreSmall() throws {
+        let scenes = [false, true].flatMap { isWindy in
+            HeaderSceneryTests.looks.map { HeaderSceneryTests.scene($0.0, $0.1, wind: isWindy ? 12 : 1) }
+        }
+        let parts = Set(scenes.flatMap { $0.sketchParts(.paper) })
+        let bytes = try parts.reduce(0) { sum, part in
+            let image = try #require(HeaderArt.draw(part, height: 246, scale: 2)).image
+            return sum + image.bytesPerRow * image.height
+        }
+        #expect(bytes <= 32_000_000, "\(bytes)")
     }
 }
