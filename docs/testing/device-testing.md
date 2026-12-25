@@ -120,6 +120,15 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
 - Columns (#148): choosing it logs `weather screen columns`; a day tapped logs
   `weather day 0` to `5`, a part `weather part open` or `closed`. A day opened
   for the second time should draw no pictures. The same `grep` shows them.
+- Warnings (#155): choosing them logs `warnings all, an area` (never which), and
+  every 20 minutes a reading logs its counts. `dropped` are entries that made no
+  sense, `missed` files that couldn't be had; after `warnings failed` the next
+  try comes later each time, up to 20 minutes. A tap on the strip logs `weather
+  warnings opened`. `grep warnings .device/logs/wall.log`.
+
+  ```
+  Hestia[472] <Notice>: warnings read: 1 yellow, 0 orange, 0 red, 0 dropped, 0 missed, in 0.41 s
+  ```
 
 - Windsock and Moon (#149): `windsock drew in` is logged when the wind changes,
   off the main thread, never while the sock moves or for a wind it has. The
@@ -152,10 +161,24 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`.
 
 - Paper's Home (#152): the same `header …`, `header moves …` and `header drew`
-  lines, with Paper chosen in Settings › Theme. Compare half an hour of Paper
-  with Frame in the same weather, Effects on All:
-  `grep -E "header|stall|frames late|thermal" .device/logs/wall.log`. There
-  should be no new `stall`, and one `header drew` for each new light or weather.
+  lines, with Paper chosen. To compare it with Frame in the same weather:
+
+  1. On the Mac, run `scripts/device.sh logs --out .device/logs/paper-home.log`
+     and leave it running.
+  2. In a second terminal, run `scripts/device.sh run`.
+  3. On the iPad, tap the Hestia icon.
+  4. Open Settings › Weather and set Effects to All.
+  5. Open Settings › Screen and set Theme to Paper.
+  6. Go back to Home. The city stands on the line above Today. Leave the iPad
+     alone for half an hour.
+  7. Open Settings › Screen, set Theme to Frame, go back to Home, and leave it for half
+     an hour again.
+  8. On the Mac, stop the first command with Control-C and run
+     `grep -E "header|stall|frames late|thermal" .device/logs/paper-home.log`.
+     Send back what it prints and the time you chose Frame.
+
+  Paper should add no `stall` that Frame lacks, and one `header drew` for each
+  new light or weather.
 
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at

@@ -50,6 +50,7 @@ struct GlanceScreen: View {
             )
             let report = weather.shown(at: now)
             let age = weather.age(at: now)
+            let warning = weather.warnings.warnings.sign(at: now)?.level
             let members = family.tiles(
                 people: people.rows(for: family, at: now),
                 chores: toDo.liveItems(in:)
@@ -60,7 +61,7 @@ struct GlanceScreen: View {
                     GlanceContent(
                         now: now, access: calendar.access, coverage: coverage, days: days,
                         calendar: calendar.calendar,
-                        weather: report, weatherAge: age, family: family, members: members,
+                        weather: report, weatherAge: age, warning: warning, family: family, members: members,
                         countdowns: countdowns, filter: picked, chores: chores(of: picked),
                         openWeather: openWeather,
                         tapMember: { id in
@@ -92,13 +93,13 @@ struct GlanceScreen: View {
                 case .paper:
                     PaperGlance(
                         now: now, access: calendar.access, coverage: coverage, days: days,
-                        calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
+                        calendar: calendar.calendar, weather: report, weatherAge: age, warning: warning, members: members,
                         countdowns: countdowns, openWeather: openWeather, openMember: openMember
                     )
                 case .dial:
                     DialGlance(
                         now: now, access: calendar.access, coverage: coverage, days: days,
-                        calendar: calendar.calendar, weather: report, weatherAge: age, members: members,
+                        calendar: calendar.calendar, weather: report, weatherAge: age, warning: warning, members: members,
                         countdowns: countdowns, openWeather: openWeather, openMember: openMember
                     )
                 }
@@ -216,6 +217,8 @@ struct GlanceContent: View {
     let calendar: Calendar
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    /// The level of the warning that holds or is near (#155).
+    var warning: WeatherWarning.Level?
     /// Whose each event is: the initial in its disc.
     var family = Family()
     /// A chip per member on the top right. None without members.
@@ -360,8 +363,10 @@ struct GlanceContent: View {
             // There without weather too, so the people stay on the right.
             ZStack {
                 if let weather {
-                    HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink, wind: scene.wind)
+                    HomeWeather(report: weather, now: now, age: weatherAge, ink: scene.ink, wind: scene.wind, warning: warning)
                         .opensWeather(openWeather)
+                } else if let warning {
+                    WarningSign(level: warning, size: 44).opensWeather(openWeather)
                 }
             }
             .padding(.top, 4)

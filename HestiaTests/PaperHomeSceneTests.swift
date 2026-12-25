@@ -212,24 +212,56 @@ struct PaperHomeSceneTests {
 
     /// The family's sample day as it was before the header grew (#80): every
     /// row of Today, and Tomorrow's first three whole.
-    private static func page(_ scene: String) -> AnyView {
+    private static func page(_ scene: String) -> some View {
         func at(_ hour: Int, _ minute: Int = 0) -> Date { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now)! }
         let now = scene == "night" ? at(21, 40) : at(14, 35)
         var report = SampleWeather.report(now: now)
         report.now.wind = WeatherWind(speed: 9, gust: 16, direction: 280)
         report.now.isDaylight = scene != "night"
-        report.now.condition = scene == "night" ? .clear : .partlyCloudy
+        report.now.condition = scene == "night" ? .clear : scene == "warned" ? .thunderstorm : .partlyCloudy
         report.now.cloudCover = scene == "night" ? 0.1 : 0.4
-        return AnyView(PaperGlance(
-            now: now, access: .granted, days: Agenda.days(GlanceSample.events, now: now, count: 2, calendar: .current),
-            calendar: .current, weather: report, weatherAge: scene == "stale" ? .hours(5) : nil, members: MemberSample.tiles(4),
+        return PaperGlance(
+            now: now, access: .granted, days: days(now), calendar: .current, weather: scene == "warned-only" ? nil : report,
+            weatherAge: ["stale", "warned"].contains(scene) ? .hours(5) : nil, warning: scene.hasPrefix("warned") ? .orange : nil,
+            members: MemberSample.tiles(4),
             countdowns: [Countdown(title: "Summer holiday", day: CountdownDay(year: 2027, month: 7, day: 1), emoji: "🏖")], openWeather: {}
-        ).environment(\.headerMotion, .snapshot))
+        ).environment(\.headerMotion, .snapshot)
     }
 
-    @Test(arguments: ["day", "night", "stale"], [1024.0, 928])
+    private static func days(_ now: Date) -> [AgendaDay] {
+        Agenda.days(GlanceSample.events, now: now, count: 2, calendar: .current)
+    }
+
+    @Test(arguments: ["day", "night", "stale", "warned", "warned-only"], [1024.0, 928])
     func aPicturePerPage(scene: String, width: Double) throws {
         try Self.write(Self.page(scene).frame(width: width, height: 768), "page-paper-\(scene)-\(Int(width))")
+    }
+
+    /// The higher header takes no row: all of Today's, and Tomorrow's first
+    /// three, end above the fade at the foot.
+    @Test(arguments: ["day", "stale", "warned"], [1024.0, 928])
+    func theSampleDaysRowsStillFit(scene: String, width: Double) async throws {
+        final class Found { var frames: [String: CGRect] = [:] }
+        let found = Found()
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 768)
+        window.rootViewController = UIHostingController(
+            rootView: Self.page(scene).frame(width: width, height: 768).onPreferenceChange(HomeRowFrames.self) { found.frames = $0 }.ignoresSafeArea()
+        )
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0..<60 where found.frames.isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
+        let page = try #require(found.frames[HomeRowFrames.page])
+        let days = Self.days(Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)!).map { day in
+            // A long day leaves out what is over.
+            let shown = HomeLayout.trimmed(day, limit: 5)
+            return shown.allDay.map(\.id) + shown.timed.map(\.event.id)
+        }
+        #expect(days[0].count == 5 && days[1].count >= 3)
+        for id in days[0] + days[1].prefix(3) {
+            let row = try #require(found.frames[id], "\(id)")
+            #expect(row.maxY <= page.maxY - 36, "\(id)")
+        }
     }
 
     // MARK: Looked at

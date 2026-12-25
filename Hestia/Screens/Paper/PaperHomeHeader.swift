@@ -12,6 +12,7 @@ struct PaperHomeHeader: View {
     let scene: HeaderScene
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    var warning: WeatherWarning.Level?
     var openWeather: (() -> Void)?
     /// How far the free sky's right end is from the header's.
     let moonInset: CGFloat
@@ -44,12 +45,14 @@ struct PaperHomeHeader: View {
                 .lineLimit(1)
                 .padding(.top, 4)
                 if let weather {
-                    Text(degrees(weather.now.temperature))
-                        .font(Paper.serif(50, weight: .regular))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .opensWeather(openWeather)
-                        .accessibilityIdentifier("paper-temperature")
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        if let warning { HomeWarningSign(level: warning) }
+                        Text(degrees(weather.now.temperature)).font(Paper.serif(50, weight: .regular)).lineLimit(1).fixedSize()
+                    }
+                    .opensWeather(openWeather)
+                    .accessibilityIdentifier("paper-temperature")
+                } else if let warning {
+                    HomeWarningSign(level: warning).opensWeather(openWeather)
                 }
             }
             .opacity(showsWords ? 1 : 0)

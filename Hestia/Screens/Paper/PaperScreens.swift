@@ -86,6 +86,8 @@ struct PaperGlance: View {
     /// Nil hides the temperature; a tap on it opens the weather screen.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
+    /// The level of the warning that holds or is near (#155).
+    var warning: WeatherWarning.Level?
     var members: [MemberTile] = []
     var countdowns: [Countdown] = []
     var openWeather: (() -> Void)?
@@ -98,7 +100,8 @@ struct PaperGlance: View {
             let moonInset = PaperHomeHeader.moonInset(width: page.size.width, now: now)
             VStack(spacing: 0) {
                 PaperHomeHeader(
-                    now: now, scene: scene, weather: weather, weatherAge: weatherAge, openWeather: openWeather, moonInset: moonInset
+                    now: now, scene: scene, weather: weather, weatherAge: weatherAge, warning: warning, openWeather: openWeather,
+                    moonInset: moonInset
                 )
                 content
             }
@@ -166,6 +169,9 @@ struct PaperGlance: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .clipped()
+                .background(GeometryReader { box in
+                    Color.clear.preference(key: HomeRowFrames.self, value: [HomeRowFrames.page: box.frame(in: .global)])
+                })
                 .mask(
                     VStack(spacing: 0) {
                         Color.black
@@ -212,6 +218,9 @@ private struct PaperDayList: View {
                     .padding(.vertical, 7)
                     .opacity(entry?.isOver == true ? 0.4 : 1)
                 }
+                .background(GeometryReader { box in
+                    Color.clear.preference(key: HomeRowFrames.self, value: [event.id: box.frame(in: .global)])
+                })
             }
             if hidden > 0 {
                 Text("+ \(hidden) more").font(Paper.text(15)).foregroundColor(Paper.mute)

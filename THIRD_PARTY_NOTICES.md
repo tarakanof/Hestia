@@ -33,6 +33,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## MeteoAlarm
+
+The official weather warnings Hestia shows are read by the iPad from EUMETNET's
+MeteoAlarm (<https://www.meteoalarm.org>), where national weather services
+publish them; for Serbia that is the Republic Hydrometeorological Service
+(RHMZ). They are used under MeteoAlarm's terms
+(<https://meteoalarm.org/en/live/page/terms-and-conditions>), equivalent to
+CC BY 4.0 with conditions of its own; `docs/adr/0010-warnings-from-meteoalarm.md`
+says how they are met. None are included in this repository.
+
 ## Fonts
 
 The Paper and Dial themes use system fonts (New York, SF, SF Rounded).

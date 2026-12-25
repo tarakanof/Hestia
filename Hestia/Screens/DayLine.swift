@@ -40,17 +40,21 @@ struct DayLine: View {
     let timeline: WeatherTimeline
     let age: WeatherRefresh.Age?
     let calendar: Calendar
+    let warnings: [WeatherWarning]
+    let openWarnings: () -> Void
     @StateObject private var touch: DayLineTouch
     @State private var measure: Measure
 
     /// `touch`: a test's own finger.
     init(
-        timeline: WeatherTimeline, age: WeatherRefresh.Age?, calendar: Calendar, opensAt: Opening = Opening(),
+        timeline: WeatherTimeline, age: WeatherRefresh.Age?, calendar: Calendar, warnings: [WeatherWarning] = [],
+        openWarnings: @escaping () -> Void = {}, opensAt: Opening = Opening(),
         touch: DayLineTouch? = nil
     ) {
         self.timeline = timeline
         self.age = age
         self.calendar = calendar
+        (self.warnings, self.openWarnings) = (warnings, openWarnings)
         _measure = State(initialValue: opensAt.measure)
         let day = timeline.days.first { $0.index == opensAt.day }
         let chosen = opensAt.hours.flatMap { day?.window.start.addingTimeInterval($0 * 3600) }
@@ -64,8 +68,15 @@ struct DayLine: View {
     var body: some View {
         let measure = hasWind ? measure : .temperature
         VStack(spacing: 14) {
+            if let shown {
+                WarningStrip(
+                    warning: shown, others: warnings.filter { $0.id != shown.id },
+                    when: WarningText.when(shown, now: timeline.now, calendar: calendar, besideAnotherDay: day.index > 0), open: openWarnings
+                )
+                .padding(.top, -10)
+            }
             graph(measure)
-            DayLineDays(look: look, days: timeline.days, chosen: day.index, calendar: calendar) { touch.choose($0) }
+            DayLineDays(look: look, days: timeline.days, signs: signs, chosen: day.index, calendar: calendar) { touch.choose($0) }
                 .equatable()
                 .frame(height: Self.daysHeight)
         }
@@ -86,6 +97,12 @@ struct DayLine: View {
             }
         }
     }
+
+    /// The open day's worst warning, or the worst there is.
+    private var shown: WeatherWarning? { warnings.first { $0.span(in: day.window) != nil } ?? warnings.first }
+
+    /// The worst level of each day that has a warning.
+    private var signs: [Int: WeatherWarning.Level] { WarningDays.levels(warnings, timeline: timeline, calendar: calendar) }
 
     /// The room for the day's widest temperature, so nothing beside it moves
     /// while a finger does.
@@ -115,7 +132,10 @@ struct DayLine: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ZStack(alignment: .topLeading) {
-                        DayLineGraph(look: look, layout: layout, day: day, trace: trace, calendar: calendar, locale: .app).equatable()
+                        DayLineGraph(
+                            look: look, layout: layout, day: day, trace: trace, bands: WarningDays.bands(warnings, in: day.window),
+                            calendar: calendar, locale: .app
+                        ).equatable()
                         let names = layout.names(calendar: calendar)
                         DayLineCovered(chosen: touch.chosen, timeline: timeline, day: day, names: names) { covered in
                             DayLineLabels(look: look, layout: layout, day: day, trace: trace, names: names, covered: covered, locale: .app)
@@ -250,6 +270,8 @@ struct DayLineGraph: View, Equatable {
     let layout: DayLineLayout
     let day: WeatherTimeline.Day
     let trace: WeatherTrace
+    /// The hours of warnings.
+    var bands: [WarningDays.Band] = []
     let calendar: Calendar
     /// For the words; another language draws it again.
     let locale: Locale
@@ -258,6 +280,7 @@ struct DayLineGraph: View, Equatable {
         Canvas { context, _ in
             Self.draws.seen?(day.date)
             drawNights(in: context)
+            drawWarnings(in: context)
             drawLine(in: context)
             drawGaps(in: context)
             drawRain(in: context)
@@ -279,6 +302,14 @@ struct DayLineGraph: View, Equatable {
                 Text(verbatim: DayLineText.turn(turn)).font(look.text(15, weight: .medium)).foregroundColor(look.mute),
                 at: CGPoint(x: x, y: layout.base - DayLineLayout.rainHeight - 12)
             )
+        }
+    }
+
+    private func drawWarnings(in context: GraphicsContext) {
+        for band in bands {
+            let (from, to) = (layout.x(band.hours.start), layout.x(band.hours.end))
+            context.fill(Path(CGRect(x: from, y: 8, width: to - from, height: layout.base - 8)), with: .color(band.level.color.opacity(0.17)))
+            context.fill(Path(roundedRect: CGRect(x: from, y: 8, width: to - from, height: 6), cornerRadius: 3), with: .color(band.level.color))
         }
     }
 
@@ -618,13 +649,14 @@ private struct DayLineSwitch: View {
 private struct DayLineDays: View, Equatable {
     let look: WeatherLook
     let days: [WeatherTimeline.Day]
+    let signs: [Int: WeatherWarning.Level]
     let chosen: Int
     let calendar: Calendar
     let choose: (WeatherTimeline.Day) -> Void
     var locale = Locale.app
 
     nonisolated static func == (old: DayLineDays, new: DayLineDays) -> Bool {
-        old.look == new.look && old.days == new.days && old.chosen == new.chosen && old.calendar == new.calendar && old.locale == new.locale
+        old.look == new.look && old.days == new.days && old.signs == new.signs && old.chosen == new.chosen && old.calendar == new.calendar && old.locale == new.locale
     }
 
     var body: some View {
@@ -643,6 +675,7 @@ private struct DayLineDays: View, Equatable {
         return VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: day.index < 2 ? DayLineText.day(day.date, now: days[0].date, calendar: calendar) : DayLineText.shortDay(day.date))
                 .font(look.text(19))
+                .padding(.trailing, signs[day.index] == nil ? 0 : 24)
             Spacer(minLength: 4)
             if let summary = day.summary {
                 HStack(spacing: 10) {
@@ -668,6 +701,9 @@ private struct DayLineDays: View, Equatable {
         .padding(.horizontal, look.isRuled ? 8 : 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .overlay(alignment: .topTrailing) {
+            if let level = signs[day.index] { WarningSign(level: level, size: 23).padding(.top, 12).padding(.trailing, look.isRuled ? 6 : 12) }
+        }
         .foregroundColor(isFilled ? look.onChosen : look.ink)
         .background(look.isRuled ? .clear : isChosen ? look.chosen : look.card, in: RoundedRectangle(cornerRadius: look.radius))
         .overlay(alignment: .top) {

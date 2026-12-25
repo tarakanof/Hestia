@@ -32,6 +32,33 @@
 - Follow-ups: #154.
 - Docs updated: `CONTEXT.md`, `docs/testing/`, this file.
 
+## Official warnings from MeteoAlarm (#155)
+
+- Summary: Serbia's official warnings for an area chosen in Settings › Weather,
+  read from MeteoAlarm. A sign beside the weather on Home (three themes), a strip,
+  day signs and a sheet on Day line and Columns, tinted hours on Day line's graph.
+  Nothing is read until an area is chosen.
+- Files changed: HestiaKit `WeatherWarning.swift`, `MeteoAlarm.swift` (new),
+  `WeatherRefresh.swift` (`backingOff`); app `WarningsModel.swift`,
+  `MeteoAlarmFetch.swift`, `WarningViews.swift` (new), `WeatherModel.swift`,
+  `WeatherWiring.swift`, `RootView.swift`, `WeatherScreen.swift`, `DayLine.swift`,
+  `WeatherColumns.swift`, `GlanceScreen.swift`, `HomeParts.swift`,
+  `PaperScreens.swift`, `DialScreens.swift`, `WeatherSettingsPage.swift`,
+  `Localizable.xcstrings`; tests, docs.
+- For a new weather screen (#154): place `WarningStrip` and, on days,
+  `WarningSign` with `WarningDays.levels`. `WeatherScreenContent` holds the
+  sheet; pass its `showsWarnings` on.
+- Tests run: `swift test`, the app suites named in the PR; EN and RU pictures
+  looked at.
+- Risks: not run on the wall iPad. The feed was empty for Serbia on 2026-12-25,
+  so real warnings the parser has read are Croatia's, checked by hand. 20
+  minutes against MeteoAlarm's 5 to 10 for redistributors: ADR 0010.
+- Next action: on the wall iPad choose Settings › Weather › Area and read
+  `warnings read` in the log; look at Home and the sheet when there is a warning.
+- Follow-ups: #156.
+- Docs updated: ADR 0010 (new), ADR 0009, `CONTEXT.md`, `docs/testing/`,
+  `THIRD_PARTY_NOTICES.md`, this file.
+
 ## Trees, smoke, leaves, petals and lying snow, and Effects (#151)
 
 - Summary: Frame's city lives with the season and the wind: trees that lean,
