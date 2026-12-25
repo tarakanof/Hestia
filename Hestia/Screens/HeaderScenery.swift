@@ -443,9 +443,12 @@ struct HeaderScenery: View {
         let height: CGFloat
     }
 
-    private func sprites(_ life: Life, rate: Float = 15, _ make: @escaping () -> [Sprite]) -> some View {
+    /// `mirrors`: drawn for a westerly and turned round for the other wind.
+    private func sprites(_ life: Life, rate: Float = 15, mirrors: Bool = false, _ make: @escaping () -> [Sprite]) -> some View {
         Sprites(key: life, rate: rate, moves: moves, isSnapshot: isSnapshot, make: make)
             .frame(width: life.width, height: height)
+            // Inside the identity, or a turning wind would squash them.
+            .scaleEffect(x: mirrors && life.left ? -1 : 1)
             // Another wind fades over: its sprites start elsewhere.
             .id(life)
             .transition(.opacity)
@@ -474,12 +477,11 @@ struct HeaderScenery: View {
         let tiles = parts.compactMap { tile($0) }
         if let land = shown.landscape, let flight = land.flight {
             if !tiles.isEmpty {
-                sprites(Life(parts: parts, landscape: land, left: shown.blowsLeft, width: width, height: height), rate: 20) {
+                sprites(Life(parts: parts, landscape: land, left: shown.blowsLeft, width: width, height: height), rate: 20, mirrors: true) {
                     SeasonWays.flyers(
                         land, flight: flight, words: Hailstone.words(showsCity: showsCity), width: width, unit: unit, tiles: tiles
                     )
                 }
-                .scaleEffect(x: shown.blowsLeft ? -1 : 1)
             }
             stream(shown.driftPart(theme), left: shown.blowsLeft, step: (1, 0), speed: (30 + land.wind * 13) * unit, rate: 24)
                 .frame(height: SeasonArt.size(of: .drift(theme, onDark: true)).height * unit, alignment: .top)
