@@ -156,6 +156,14 @@ struct WarningViewsTests {
         let today = try #require(strip([night, evening]))
         #expect(today.warning == evening && today.others == [night])
         #expect(today.when == WarningText.hours(evening, on: Self.at(0), now: Self.now, calendar: .current))
+        // Under tomorrow's name, one of today says that it is.
+        for (end, words) in [
+            (Self.at(23), String(localized: "Today, until \(hourText(Self.at(23)))", bundle: .app, locale: .app)),
+            (Self.at(0, 1).addingTimeInterval(-1), String(localized: "Today, until midnight", bundle: .app, locale: .app)),
+        ] {
+            let holds = SampleWarnings.warning("holds", .yellow, .wind, Self.at(9), end, issued: Self.at(0))
+            #expect(strip([holds], 1)?.when == words && strip([holds])?.when != words)
+        }
         #expect(strip([night, evening], 1)?.warning == night && strip([night, evening], 9)?.warning == night)
     }
 

@@ -71,7 +71,7 @@ struct DayLine: View {
             if let shown {
                 WarningStrip(
                     warning: shown, others: warnings.filter { $0.id != shown.id },
-                    when: WarningText.when(shown, now: timeline.now, calendar: calendar), open: openWarnings
+                    when: WarningText.when(shown, now: timeline.now, calendar: calendar, besideAnotherDay: day.index > 0), open: openWarnings
                 )
                 .padding(.top, -10)
             }

@@ -4569,6 +4569,26 @@
         }
       }
     },
+    "Today, until %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодня, до %@"
+          }
+        }
+      }
+    },
+    "Today, until midnight" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодня, до полуночи"
+          }
+        }
+      }
+    },
     "Tomorrow" : {
       "localizations" : {
         "ru" : {

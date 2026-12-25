@@ -249,13 +249,19 @@ enum WarningText {
     }
 
     /// "Today, 17:00–23:00", "Until midnight", "Tomorrow, 17:00 – 27 December, 18:00".
-    static func when(_ warning: WeatherWarning, now: Date, calendar: Calendar) -> String {
+    /// Beside another day than today, `besideAnotherDay`: "Today, until midnight".
+    static func when(_ warning: WeatherWarning, now: Date, calendar: Calendar, besideAnotherDay: Bool = false) -> String {
         let (start, end) = (warning.onset, warning.end)
         let isToMidnight = calendar.startOfDay(for: end) == end
         // Midnight ends the day before it.
         let last = isToMidnight ? end.addingTimeInterval(-60) : end
         if start <= now {
-            if calendar.isDate(last, inSameDayAs: now) { return isToMidnight ? untilMidnight : until(end, calendar) }
+            if calendar.isDate(last, inSameDayAs: now) {
+                guard besideAnotherDay else { return isToMidnight ? untilMidnight : until(end, calendar) }
+                return isToMidnight
+                    ? String(localized: "Today, until midnight", bundle: .app, locale: .app)
+                    : String(localized: "Today, until \(hour(end, calendar))", bundle: .app, locale: .app)
+            }
             let date = date(last)
             return isToMidnight
                 ? String(localized: "Until the end of \(date)", bundle: .app, locale: .app)
@@ -353,7 +359,7 @@ enum WarningDays {
             warning = shown
             others = warnings.filter { $0.id != shown.id }
             when = ofDay == nil
-                ? WarningText.when(shown, now: now, calendar: calendar)
+                ? WarningText.when(shown, now: now, calendar: calendar, besideAnotherDay: !calendar.isDate(day, inSameDayAs: now))
                 : WarningText.hours(shown, on: day, now: now, calendar: calendar)
         }
     }
