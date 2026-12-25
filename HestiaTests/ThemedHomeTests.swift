@@ -58,7 +58,7 @@ struct ThemedHomeTests {
 
     @Test func theRailKeepsItsClockOnlyWhereHomesBigClockIsNotShown() {
         #expect(!PanelRail.showsClock(on: .today, memberPage: false))
-        // The Weather window is over Home.
+        // The weather screen is over Home.
         #expect(!PanelRail.showsClock(on: .weather, memberPage: false))
         #expect(PanelRail.showsClock(on: .calendar, memberPage: false))
         #expect(PanelRail.showsClock(on: .dashboard, memberPage: false))

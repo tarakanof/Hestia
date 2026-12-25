@@ -25,7 +25,7 @@ fail, a seven-hour forecast).
 | Friday to Monday, next school day, school week | `HouseholdTests`, `SchoolHomeTests`, `HomeScaleTests` |
 | Lanes and household lane | `HomeLaneTests`, `HomeScaleTests` |
 | Chore tick, rollback, recurrence | `HouseholdTests`, `HomeChoresTests`, `ToDoModelTests` |
-| Weather screen (Day line), Weather window, the night hours' Moon | `WeatherTimelineTests`, `DayLineTests`, `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
+| Weather screen (Day line), the night hours' Moon | `WeatherTimelineTests`, `DayLineTests`, `HouseholdTests`, `MoonTests`, `WeatherModelTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | Every button named for VoiceOver | `HouseholdTests` |

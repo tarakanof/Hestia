@@ -26,7 +26,7 @@ final class DisplayModel: ObservableObject {
     /// The screen shown while Active; back to Today whenever Active ends.
     @Published private(set) var screen: PanelScreen = .today {
         didSet {
-            // The Weather window is over Home, which stays as it was.
+            // The weather screen is over Home, which stays as it was.
             if screen.railItem != .today, reading.showsSchoolWeek { reading.closeSchoolWeek() }
         }
     }
@@ -178,7 +178,7 @@ final class DisplayModel: ObservableObject {
     }
 
     /// A place on the rail: HOME is the day, so it ends the school week. The
-    /// Weather window's × goes through `show` and leaves it.
+    /// weather screen's × goes through `show` and leaves it.
     func showPlace(_ screen: PanelScreen) {
         show(screen)
         if screen == .today, reading.showsSchoolWeek { reading.closeSchoolWeek() }

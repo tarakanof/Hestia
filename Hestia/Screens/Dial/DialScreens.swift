@@ -141,7 +141,7 @@ struct DialGlance: View {
     var coverage = ScheduleCoverage.confirmed
     let days: [AgendaDay]
     let calendar: Calendar
-    /// Nil hides the temperature; a tap on it opens the Weather window.
+    /// Nil hides the temperature; a tap on it opens the weather screen.
     var weather: WeatherReport?
     var weatherAge: WeatherRefresh.Age?
     var members: [MemberTile] = []

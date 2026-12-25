@@ -60,7 +60,7 @@ public enum RainOutlook: Equatable, Sendable {
     }
 }
 
-/// One of the Weather window's cards: a part of a day and what it brings.
+/// A part of a day and what it brings.
 public struct WeatherPeriod: Equatable, Sendable {
     public struct Forecast: Equatable, Sendable {
         public var low: Double

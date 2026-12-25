@@ -3,6 +3,29 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Day line in Paper and Dial, the Weather window gone (#147)
+
+- Summary: Day line has Paper's and Dial's own looks, with the same content and
+  gestures as Frame's. The old Weather window, its views and its strings are
+  removed. Frame's pictures are pixel-identical.
+- Files changed: `WeatherLook.swift` (new: colours, type, symbols and shapes of
+  a theme's weather screens, read from `\.weatherLook`; #148 uses it),
+  `HeaderSketch.swift` (new: the two skies); `DayLine.swift`,
+  `WeatherScreen.swift`, `HeaderScenery.swift`, `HeaderArt.swift`,
+  `WeatherParts.swift` (symbol tones), `Localizable.xcstrings`; tests, docs.
+  `WeatherWindow.swift` deleted.
+- Speed: the new skies are drawn, kept, moved and freed like Frame's.
+- Tests run: `swift test`, `scripts/l10n-app-language.sh`, the app suites
+  named in the PR; EN and RU pictures looked at.
+- Risks: not timed on the wall iPad.
+- Next action: on the wall iPad, in Paper and in Dial, open the weather, drag
+  along the line and read `header drew` and `frames late` on `weather`.
+- Follow-ups: #148 (Columns, with `WeatherLook`). `WeatherPeriod` and
+  `WeatherChart.temperatureCurve` in HestiaKit have no screen now.
+  `HourlyStrip` and `DayBarRow` in `WeatherParts.swift` were already unused.
+- Docs updated: `CONTEXT.md`, `docs/testing/`, `docs/weather-advice.md`, this
+  file.
+
 ## Day line, Frame's Weather screen (#146)
 
 - Summary: the first of three weather screens (epic #145). A tap on Frame's
