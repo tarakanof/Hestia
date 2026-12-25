@@ -120,8 +120,9 @@ TestFlight builds are not set up, so Hestia is installed from the Mac.
 
 Everything here is in **Settings › Weather** and applies at once.
 
-1. Tap the menu button, then **SETUP**, enter your PIN and tap **Weather**. You see **Weather
-   screen**, **Effects**, **Source**, **Warnings** and **Location**.
+1. **Settings** is still open from step 8 above: tap **Weather**. (Later: the
+   round menu button, **SETUP**, your PIN.) You see **Weather screen**,
+   **Effects**, **Source**, **Warnings** and **Location**.
 2. Leave **Source** on **Automatic**: Home Assistant's weather once you have
    signed in (Part 5), Apple Weather until then.
 3. Without Home Assistant, type your city under **Location** and tap **Find**.
