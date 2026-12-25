@@ -11,12 +11,21 @@ struct AppleWeather: HestiaWeatherSource {
     let location: @Sendable () async throws -> WeatherLocation
     var now: @Sendable () -> Date = { Date() }
 
+    /// The hours to ask for: the rest of six days, as the weather screen shows
+    /// (#146). Without dates Apple gives 25 hours; with them up to 240.
+    static func hours(from now: Date, calendar: Calendar = .autoupdatingCurrent) -> DateInterval {
+        let start = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        let end = calendar.date(byAdding: .day, value: 6, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(6 * 86400)
+        return DateInterval(start: start, end: end)
+    }
+
     func report() async throws -> WeatherReport {
         let place = try await location()
+        let hours = Self.hours(from: now())
         let service = WeatherService.shared
         let (current, hourly, daily) = try await service.weather(
             for: CLLocation(latitude: place.latitude, longitude: place.longitude),
-            including: .current, .hourly, .daily
+            including: .current, .hourly(startDate: hours.start, endDate: hours.end), .daily
         )
         let attribution = try? await service.attribution
         return WeatherReport(

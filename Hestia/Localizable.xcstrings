@@ -649,6 +649,26 @@
         }
       }
     },
+    "Chance of rain" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вероятность дождя"
+          }
+        }
+      }
+    },
+    "Chance of snow" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вероятность снега"
+          }
+        }
+      }
+    },
     "Change PIN" : {
       "localizations" : {
         "ru" : {
@@ -1285,6 +1305,16 @@
         }
       }
     },
+    "Feels like" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ощущается"
+          }
+        }
+      }
+    },
     "Feels like %@" : {
       "localizations" : {
         "ru" : {
@@ -1421,6 +1451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Зелёный"
+          }
+        }
+      }
+    },
+    "Gusts" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порывы ветра"
           }
         }
       }
@@ -2265,6 +2305,16 @@
         }
       }
     },
+    "No hourly forecast for this day from this source." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этот день источник не даёт почасовой прогноз."
+          }
+        }
+      }
+    },
     "No hourly forecast from this source." : {
       "localizations" : {
         "ru" : {
@@ -2857,6 +2907,16 @@
         }
       }
     },
+    "Rain an hour" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дождь за час"
+          }
+        }
+      }
+    },
     "Rain around %@." : {
       "localizations" : {
         "ru" : {
@@ -2923,6 +2983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сейчас дождь."
+          }
+        }
+      }
+    },
+    "Rain or snow" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осадки"
           }
         }
       }
@@ -3407,6 +3477,16 @@
         }
       }
     },
+    "Snow an hour" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снег за час"
+          }
+        }
+      }
+    },
     "Snow around %@." : {
       "localizations" : {
         "ru" : {
@@ -3557,6 +3637,46 @@
         }
       }
     },
+    "Sunrise" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восход"
+          }
+        }
+      }
+    },
+    "Sunrise %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восход %@"
+          }
+        }
+      }
+    },
+    "Sunset" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закат"
+          }
+        }
+      }
+    },
+    "Sunset %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закат %@"
+          }
+        }
+      }
+    },
     "System" : {
       "localizations" : {
         "ru" : {
@@ -3593,6 +3713,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Бирюзовый"
+          }
+        }
+      }
+    },
+    "Temperature" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Температура"
           }
         }
       }
@@ -3804,6 +3934,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Гроза"
+          }
+        }
+      }
+    },
+    "Time of the forecast" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время прогноза"
           }
         }
       }
@@ -4417,6 +4557,22 @@
         }
       }
     },
+    "weather.none" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет"
+          }
+        }
+      }
+    },
     "Week" : {
       "localizations" : {
         "ru" : {
@@ -4473,6 +4629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чей"
+          }
+        }
+      }
+    },
+    "Wind" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ветер"
           }
         }
       }

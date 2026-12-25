@@ -1,0 +1,698 @@
+import HestiaKit
+import SwiftUI
+
+/// A value that only the views watching it are drawn again for.
+@MainActor
+final class Live<Value: Equatable>: ObservableObject {
+    @Published private(set) var value: Value
+
+    init(_ value: Value) { self.value = value }
+
+    func set(_ new: Value) {
+        if new != value { value = new }
+    }
+}
+
+/// Day line (#146): one graph of the day under the finger, the reading and the
+/// sky above it, and the days below.
+///
+/// Light enough for the wall iPad: a finger on the graph moves the handle and,
+/// every ten minutes of forecast, changes the reading and the sky. The graph
+/// and the days are drawn only for another day, line or report.
+struct DayLine: View {
+    /// What it opens at; the pictures for review open elsewhere.
+    struct Opening {
+        var day = 0
+        var measure = Measure.temperature
+        /// Hours into the day's window.
+        var hours: Double?
+    }
+
+    enum Measure: CaseIterable {
+        case temperature, wind
+    }
+
+    static let margin: CGFloat = 22
+    private static let skyHeight: CGFloat = 246
+    private static let daysHeight: CGFloat = 126
+
+    let timeline: WeatherTimeline
+    let age: WeatherRefresh.Age?
+    let calendar: Calendar
+    @StateObject private var touch: DayLineTouch
+    @State private var index: Int
+    @State private var measure: Measure
+
+    /// `touch`: a test's own finger.
+    init(
+        timeline: WeatherTimeline, age: WeatherRefresh.Age?, calendar: Calendar, opensAt: Opening = Opening(),
+        touch: DayLineTouch? = nil
+    ) {
+        self.timeline = timeline
+        self.age = age
+        self.calendar = calendar
+        _index = State(initialValue: opensAt.day)
+        _measure = State(initialValue: opensAt.measure)
+        let chosen = opensAt.hours.flatMap { hours in
+            timeline.days.first { $0.index == opensAt.day }?.window.start.addingTimeInterval(hours * 3600)
+        }
+        _touch = StateObject(wrappedValue: touch ?? DayLineTouch(chosen: chosen))
+    }
+
+    /// Midnight may take away the day that was open.
+    private var day: WeatherTimeline.Day { timeline.days.first { $0.index == index } ?? timeline.days[0] }
+
+    private var hasWind: Bool { timeline.wind.reaches(into: day.window) }
+
+    var body: some View {
+        let measure = hasWind ? measure : .temperature
+        VStack(spacing: 14) {
+            graph(measure)
+            DayLineDays(days: timeline.days, chosen: day.index, calendar: calendar, choose: choose)
+                .equatable()
+                .frame(height: Self.daysHeight)
+        }
+        .padding(.horizontal, Self.margin)
+        .padding(.top, Self.skyHeight + 2)
+        .padding(.bottom, Self.margin)
+        .background(alignment: .top) {
+            DayLineHeader(
+                chosen: touch.chosen, timeline: timeline, day: day, age: age, calendar: calendar, store: touch.store,
+                height: Self.skyHeight, widest: widest
+            )
+        }
+        .overlay(alignment: .topTrailing) {
+            if hasWind, !day.hours.isEmpty {
+                DayLineSwitch(measure: measure) { self.measure = $0 }
+                    .padding(.top, 172)
+                    .padding(.trailing, Self.margin)
+            }
+        }
+    }
+
+    /// The room for the day's widest temperature, so nothing beside it moves
+    /// while a finger does.
+    private var widest: String {
+        let values = timeline.temperature.pieces(in: day.window, every: 3600).joined().map(\.value)
+            + (timeline.reading(at: timeline.now).map { [$0.temperature] } ?? [])
+        let ends = [values.min(), values.max()].compactMap { $0 }.map(degrees)
+        return Frame.clockTemplate(ends.max { $0.count < $1.count } ?? "")
+    }
+
+    private func choose(_ index: Int) {
+        guard index != self.index else { return }
+        touch.reset()
+        self.index = index
+        Log.display.notice("weather day \(index, privacy: .public)")
+    }
+
+    private func graph(_ measure: Measure) -> some View {
+        GeometryReader { page in
+            let trace = measure == .temperature ? timeline.temperature : timeline.wind
+            let layout = DayLineLayout(size: page.size, day: day, trace: trace, measure: measure)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 18).fill(Frame.card)
+                if day.hours.isEmpty {
+                    Text(day.index == 0 ? "No hourly forecast from this source." : "No hourly forecast for this day from this source.")
+                        .font(Frame.serif(24))
+                        .foregroundColor(Frame.mute)
+                        .multilineTextAlignment(.center)
+                        .padding(40)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ZStack(alignment: .topLeading) {
+                        DayLineGraph(layout: layout, day: day, trace: trace, calendar: calendar, locale: .app).equatable()
+                        let names = layout.names(calendar: calendar)
+                        DayLineCovered(chosen: touch.chosen, start: timeline.start(of: day), names: names) { covered in
+                            DayLineLabels(layout: layout, day: day, trace: trace, names: names, covered: covered, locale: .app)
+                            .equatable()
+                        }
+                    }
+                    // Another day or line fades in: its shape isn't animated.
+                    .id("\(day.index) \(measure)")
+                    .transition(.opacity)
+                    DayLineHandle(
+                        chosen: touch.chosen, finger: touch.finger, start: timeline.start(of: day), layout: layout, trace: trace
+                    )
+                }
+            }
+            .animation(.easeInOut(duration: Motion.tab), value: day.index)
+            .animation(.easeInOut(duration: Motion.tab), value: measure)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { touch.move(to: $0.location.x, layout: layout, timeline: timeline, day: day) }
+                    .onEnded { _ in touch.finger.set(nil) },
+                including: day.hours.isEmpty ? .none : .all
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Time of the forecast"))
+        }
+    }
+}
+
+/// Where the finger is and what it chose.
+@MainActor
+final class DayLineTouch: ObservableObject {
+    /// In steps of ten minutes; nil is where the day opens (today that is now,
+    /// and goes on with the clock).
+    let chosen: Live<Date?>
+    /// The handle follows the finger between the steps.
+    let finger = Live<CGFloat?>(nil)
+    /// The sky's pictures, let go with the screen. A changeable day has up to
+    /// ten looks, 25 MB at most, so going back and forth draws nothing.
+    let store = HeaderArtStore(keeps: 10)
+
+    init(chosen: Date? = nil) { self.chosen = Live(chosen) }
+
+    func move(to x: CGFloat, layout: DayLineLayout, timeline: WeatherTimeline, day: WeatherTimeline.Day) {
+        let instant = timeline.instant(near: layout.date(at: x), in: day)
+        // Past the ends, and over hours nobody forecast, it stays where the
+        // reading is.
+        let place = layout.x(instant)
+        finger.set(abs(place - x) <= layout.stepWidth ? x : place)
+        chosen.set(day.index == 0 && instant <= timeline.now ? nil : instant)
+    }
+
+    func reset() {
+        finger.set(nil)
+        chosen.set(nil)
+    }
+}
+
+/// Where the graph's parts are in its card.
+struct DayLineLayout: Equatable {
+    static let side: CGFloat = 46
+    static let rainHeight: CGFloat = 52
+    /// Above the line there is room for a symbol and a figure.
+    static let labelRoom: CGFloat = 92
+
+    let size: CGSize
+    let window: DateInterval
+    let measure: DayLine.Measure
+    let range: ClosedRange<Double>
+
+    init(size: CGSize, day: WeatherTimeline.Day, trace: WeatherTrace, measure: DayLine.Measure) {
+        self.size = size
+        self.measure = measure
+        window = day.window
+        let values = trace.pieces(in: day.window, every: 3600).joined().map(\.value)
+        let (low, high) = (values.min() ?? 0, values.max() ?? 0)
+        // A swing of less than eight degrees isn't stretched to the full
+        // height, so a still day looks still; the wind counts from a calm.
+        range = measure == .wind ? 0...max(high * 1.05, 5) : {
+            let spare = max(2, (8 - (high - low)) / 2)
+            return (low - spare * 0.6)...(high + spare * 0.4)
+        }()
+    }
+
+    var base: CGFloat { size.height - 34 }
+    var bottom: CGFloat { base - Self.rainHeight - 24 }
+    private var width: CGFloat { max(size.width - 2 * Self.side, 1) }
+    /// How far the handle goes for one step of the reading.
+    var stepWidth: CGFloat { width * WeatherTimeline.step / window.duration }
+
+    func x(_ date: Date) -> CGFloat { Self.side + width * date.timeIntervalSince(window.start) / window.duration }
+
+    func date(at x: CGFloat) -> Date {
+        window.start.addingTimeInterval(Double((x - Self.side) / width) * window.duration)
+    }
+
+    func y(_ value: Double) -> CGFloat {
+        let share = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+        return bottom - share * max(bottom - Self.labelRoom, 1)
+    }
+
+    /// The named hours: every third by the clock.
+    func names(calendar: Calendar) -> [Date] {
+        stride(from: window.start, to: window.end, by: 3600).filter { calendar.component(.hour, from: $0).isMultiple(of: 3) }
+    }
+}
+
+// MARK: The graph
+
+/// The day drawn once: night, the line, what falls, the hours.
+struct DayLineGraph: View, Equatable {
+    /// Counts the drawings, for tests.
+    static let draws = ScaleDayStrip.Draws()
+
+    let layout: DayLineLayout
+    let day: WeatherTimeline.Day
+    let trace: WeatherTrace
+    let calendar: Calendar
+    /// For the words; another language draws it again.
+    let locale: Locale
+
+    var body: some View {
+        Canvas { context, _ in
+            Self.draws.seen?(day.date)
+            drawNights(in: context)
+            drawLine(in: context)
+            drawGaps(in: context)
+            drawRain(in: context)
+            drawHours(in: context)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func drawNights(in context: GraphicsContext) {
+        for night in day.nights {
+            let rect = CGRect(x: layout.x(night.start), y: 8, width: layout.x(night.end) - layout.x(night.start), height: layout.base - 8)
+            context.fill(Path(rect), with: .color(Frame.ink.opacity(0.07)))
+        }
+        for turn in day.turns {
+            let x = layout.x(turn.date)
+            // Too near an edge there is no room for the words.
+            guard x > DayLineLayout.side + 30, x < layout.size.width - DayLineLayout.side - 30 else { continue }
+            context.draw(
+                Text(verbatim: DayLineText.turn(turn)).font(Frame.text(15, weight: .medium)).foregroundColor(Frame.mute),
+                at: CGPoint(x: x, y: layout.base - DayLineLayout.rainHeight - 12)
+            )
+        }
+    }
+
+    private func drawLine(in context: GraphicsContext) {
+        for piece in trace.pieces(in: layout.window) where piece.count > 1 {
+            var line = Path()
+            line.addLines(piece.map { CGPoint(x: layout.x($0.date), y: layout.y($0.value)) })
+            var fill = line
+            fill.addLine(to: CGPoint(x: layout.x(piece[piece.count - 1].date), y: layout.bottom + 14))
+            fill.addLine(to: CGPoint(x: layout.x(piece[0].date), y: layout.bottom + 14))
+            context.fill(fill, with: .linearGradient(
+                Gradient(colors: [Frame.warm.opacity(0.24), Frame.warm.opacity(0)]),
+                startPoint: CGPoint(x: 0, y: DayLineLayout.labelRoom), endPoint: CGPoint(x: 0, y: layout.bottom + 14)
+            ))
+            context.stroke(line, with: .color(Frame.warm), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    /// A long enough stretch the source says nothing about is named, not left
+    /// to look like a drawing cut short.
+    private func drawGaps(in context: GraphicsContext) {
+        for gap in trace.gaps(in: layout.window) where gap.duration >= 4 * 3600 {
+            context.draw(
+                Text(verbatim: ForecastText.unavailable).font(Frame.text(17, weight: .medium)).foregroundColor(Frame.mute),
+                at: CGPoint(x: (layout.x(gap.start) + layout.x(gap.end)) / 2, y: (DayLineLayout.labelRoom + layout.bottom) / 2)
+            )
+        }
+    }
+
+    private func drawRain(in context: GraphicsContext) {
+        let line = CGRect(x: DayLineLayout.side, y: layout.base - 0.5, width: layout.size.width - 2 * DayLineLayout.side, height: 1)
+        context.fill(Path(line), with: .color(Frame.hairline))
+        let bars = WeatherChart.rainBars(day.hours)
+        for (index, bar) in bars.enumerated() where bar > 0 {
+            let hour = day.hours[index]
+            let end = index + 1 < day.hours.count ? day.hours[index + 1].date : hour.date.addingTimeInterval(3600)
+            let (from, to) = (layout.x(max(hour.date, layout.window.start)), layout.x(min(end, layout.window.end)))
+            let height = max(bar * (DayLineLayout.rainHeight - 14), 5)
+            let rect = CGRect(x: from + 4, y: layout.base - height, width: max(to - from - 8, 3), height: height)
+            context.fill(
+                Path(roundedRect: rect, cornerRadius: min(4, height / 2)),
+                with: .color(hour.expected == .snow ? DayLineText.snow : Frame.rain)
+            )
+        }
+        if let peak = DayLineText.peak(day.hours, bars) {
+            let x = layout.x(day.hours[peak.index].date) + layout.stepWidth * 3
+            context.draw(
+                Text(verbatim: peak.text).font(Frame.text(15, weight: .semibold)).foregroundColor(Frame.ink),
+                at: CGPoint(x: min(max(x, 70), layout.size.width - 70), y: layout.base - bars[peak.index] * (DayLineLayout.rainHeight - 14) - 12)
+            )
+        }
+    }
+
+    private func drawHours(in context: GraphicsContext) {
+        for date in layout.names(calendar: calendar) {
+            let isMidnight = date > layout.window.start && calendar.startOfDay(for: date) == date
+            if isMidnight {
+                // From the line down: its symbol and figure stand above.
+                let top = trace.value(at: date).map(layout.y) ?? 8
+                context.fill(Path(CGRect(x: layout.x(date) - 1, y: top, width: 2, height: layout.base + 6 - top)), with: .color(Frame.hairline))
+            }
+            context.draw(
+                Text(verbatim: isMidnight ? DayLineText.shortDay(date) : date.formatted(.appDateTime.hour(.defaultDigits(amPM: .narrow))))
+                    .font(Frame.text(17, weight: isMidnight ? .bold : .medium))
+                    .foregroundColor(isMidnight ? Frame.ink : Frame.mute),
+                at: CGPoint(x: layout.x(date), y: layout.size.height - 16)
+            )
+        }
+    }
+}
+
+/// Tells which named hour is under the handle, and only when that changes.
+private struct DayLineCovered<Content: View>: View {
+    @ObservedObject var chosen: Live<Date?>
+    let start: Date
+    let names: [Date]
+    @ViewBuilder let content: (Date?) -> Content
+
+    var body: some View {
+        let instant = chosen.value ?? start
+        // A label is about as wide as an hour either way.
+        content(names.first { abs($0.timeIntervalSince(instant)) < 57 * 60 })
+    }
+}
+
+/// The sky and the figure over every third hour. The one under the handle
+/// steps back: the reading above says it.
+private struct DayLineLabels: View, Equatable {
+    let layout: DayLineLayout
+    let day: WeatherTimeline.Day
+    let trace: WeatherTrace
+    let names: [Date]
+    let covered: Date?
+    let locale: Locale
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(names, id: \.self) { date in
+                if let value = trace.value(at: date), let hour = day.hours.last(where: { $0.date <= date }) {
+                    VStack(spacing: 2) {
+                        ForecastSymbol(condition: hour.condition, isDaylight: isDaylight(date), date: date, size: 25)
+                            .frame(height: 30)
+                        Text(verbatim: DayLineText.figure(value, layout.measure)).font(Frame.number(25))
+                    }
+                    .fixedSize()
+                    .opacity(date == covered ? 0.12 : 1)
+                    .position(x: layout.x(date), y: layout.y(value) - 46)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func isDaylight(_ date: Date) -> Bool? {
+        guard !day.turns.isEmpty || !day.nights.isEmpty else { return day.hours.last { $0.date <= date }?.isDaylight }
+        return !day.nights.contains { $0.start <= date && date < $0.end }
+    }
+}
+
+private struct DayLineHandle: View {
+    @ObservedObject var chosen: Live<Date?>
+    @ObservedObject var finger: Live<CGFloat?>
+    let start: Date
+    let layout: DayLineLayout
+    let trace: WeatherTrace
+
+    var body: some View {
+        let x = finger.value ?? layout.x(chosen.value ?? start)
+        ZStack(alignment: .topLeading) {
+            Rectangle().fill(Frame.ink)
+                .frame(width: 2, height: max(layout.base - 8, 0))
+                .offset(x: x - 1, y: 8)
+            if let value = trace.value(at: layout.date(at: x)) {
+                knob.offset(x: x - 22, y: layout.y(value) - 22)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var knob: some View {
+        ZStack {
+            Circle().fill(Frame.card).frame(width: 34, height: 34)
+            Circle().fill(Frame.ink).frame(width: 30, height: 30)
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.right")
+            }
+            .font(.system(size: 10, weight: .bold))
+            .foregroundColor(Frame.card)
+        }
+        .frame(width: 44, height: 44)
+    }
+}
+
+// MARK: Above and below it
+
+/// The sky of the chosen time and, over it, the screen's one reading.
+private struct DayLineHeader: View {
+    @ObservedObject var chosen: Live<Date?>
+    let timeline: WeatherTimeline
+    let day: WeatherTimeline.Day
+    let age: WeatherRefresh.Age?
+    let calendar: Calendar
+    let store: HeaderArtStore
+    let height: CGFloat
+    let widest: String
+
+    var body: some View {
+        let instant = chosen.value ?? timeline.start(of: day)
+        let scene = timeline.scene(at: instant, in: day)
+        ZStack(alignment: .topLeading) {
+            HeaderScenery(scene: scene, height: height, showsCity: false, store: store, name: "weather sky", settle: 0.12)
+                .ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 16) {
+                    Text(verbatim: time(instant)).font(Frame.text(21))
+                    WeatherAgeMark(age: age, size: 16, tint: scene.ink.text)
+                }
+                if day.index > 0, day.hours.isEmpty {
+                    DayLineSummary(summary: day.summary)
+                } else if let reading = timeline.reading(at: instant) {
+                    DayLineReading(reading: reading, isGusts: timeline.windIsGusts, widest: widest)
+                } else {
+                    Text(verbatim: ForecastText.unavailable).font(Frame.heading(31))
+                }
+            }
+            .lineLimit(1)
+            .padding(.leading, 34)
+            .padding(.top, 26)
+            // Clear of the close button.
+            .padding(.trailing, 90)
+            .foregroundColor(scene.ink.text)
+        }
+        .frame(height: height, alignment: .top)
+    }
+
+    /// "Now, 14:35", "Tomorrow, 03:00", "Sunday, 12:00"; a day without hours
+    /// has no time to say.
+    private func time(_ instant: Date) -> String {
+        if instant <= timeline.now {
+            return "\(String(localized: "Now", bundle: .app, locale: .app)), \(hourText(timeline.now, timeZone: calendar.timeZone))"
+        }
+        let name = DayLineText.day(instant, now: timeline.now, calendar: calendar)
+        return day.hours.isEmpty ? name : "\(name), \(hourText(instant, timeZone: calendar.timeZone))"
+    }
+}
+
+private struct DayLineReading: View {
+    let reading: WeatherReading
+    let isGusts: Bool
+    let widest: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 26) {
+            Text(verbatim: widest).hidden()
+                .overlay(alignment: .leading) { Text(verbatim: degrees(reading.temperature)).fixedSize() }
+                .font(Frame.number(116))
+                .fixedSize()
+                .padding(.vertical, -26)
+            VStack(alignment: .leading, spacing: 14) {
+                Text(reading.condition.title).font(Frame.heading(31))
+                HStack(alignment: .top, spacing: 30) {
+                    if let feelsLike = reading.feelsLike {
+                        DayLineFact(label: String(localized: "Feels like", bundle: .app, locale: .app), value: degrees(feelsLike))
+                    }
+                    if let wind = reading.wind {
+                        DayLineFact(
+                            label: isGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
+                            value: WeatherText.wind(wind, locale: .app)
+                        )
+                    }
+                    if let rain = DayLineText.rain(reading.rain) { DayLineFact(label: rain.label, value: rain.value) }
+                }
+            }
+            .padding(.top, 10)
+        }
+    }
+}
+
+/// A day the source gives no hours for. Its card has the temperatures and the
+/// amount; here are its words and what the card leaves out.
+private struct DayLineSummary: View {
+    let summary: DayForecast?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(summary?.condition.title ?? ForecastText.unavailable).font(Frame.heading(40))
+            if let summary, let chance = summary.precipitationChance {
+                let falls = summary.condition.precipitation ?? .rain
+                DayLineFact(label: DayLineText.chance(of: falls), value: DayLineText.percent(chance))
+            }
+        }
+        .padding(.top, 10)
+    }
+}
+
+private struct DayLineFact: View {
+    let label: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(Frame.text(16, weight: .medium))
+            Text(verbatim: value).font(Frame.text(28)).monospacedDigit()
+        }
+        .fixedSize()
+        // Another figure mustn't push its neighbours.
+        .frame(minWidth: 112, alignment: .leading)
+    }
+}
+
+/// Which line the graph draws.
+private struct DayLineSwitch: View {
+    let measure: DayLine.Measure
+    let choose: (DayLine.Measure) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.temperature, "Temperature")
+            item(.wind, "Wind")
+        }
+        .padding(4)
+        .background(Frame.card, in: Capsule())
+    }
+
+    private func item(_ item: DayLine.Measure, _ title: LocalizedStringKey) -> some View {
+        let isChosen = item == measure
+        return Button { choose(item) } label: {
+            Text(title)
+                .font(Frame.text(17, weight: .semibold))
+                .foregroundColor(isChosen ? Frame.card : Frame.ink)
+                .padding(.horizontal, 18)
+                .frame(height: 44)
+                .background(isChosen ? Frame.teal : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+/// Six days: the name, the sky, how much falls, high and low.
+private struct DayLineDays: View, Equatable {
+    let days: [WeatherTimeline.Day]
+    let chosen: Int
+    let calendar: Calendar
+    let choose: (Int) -> Void
+    var locale = Locale.app
+
+    nonisolated static func == (old: DayLineDays, new: DayLineDays) -> Bool {
+        old.days == new.days && old.chosen == new.chosen && old.calendar == new.calendar && old.locale == new.locale
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(days) { day in
+                Button { choose(day.index) } label: { card(day, isChosen: day.index == chosen) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(day.index == chosen ? .isSelected : [])
+            }
+        }
+    }
+
+    private func card(_ day: WeatherTimeline.Day, isChosen: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: day.index < 2 ? DayLineText.day(day.date, now: days[0].date, calendar: calendar) : DayLineText.shortDay(day.date))
+                .font(Frame.text(19))
+            Spacer(minLength: 4)
+            if let summary = day.summary {
+                HStack(spacing: 10) {
+                    symbol(summary, isChosen: isChosen)
+                    if let amount = summary.precipitationAmount, amount >= 0.1 {
+                        Text(verbatim: WeatherText.rain(amount, locale: .app)).font(Frame.text(16, weight: .medium)).opacity(0.85)
+                    }
+                }
+                .frame(height: 36)
+                Spacer(minLength: 4)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: degrees(summary.high)).font(Frame.number(27))
+                    if let low = summary.low {
+                        Text(verbatim: degrees(low)).font(Frame.number(22)).foregroundColor(isChosen ? Frame.card.opacity(0.85) : Frame.mute)
+                    }
+                }
+            } else {
+                Text(verbatim: "—").font(Frame.number(27)).foregroundColor(isChosen ? Frame.card : Frame.mute)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .foregroundColor(isChosen ? Frame.card : Frame.ink)
+        .background(isChosen ? Frame.teal : Frame.card, in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    @ViewBuilder private func symbol(_ summary: DayForecast, isChosen: Bool) -> some View {
+        if isChosen {
+            // The forecast's own colours are lost on teal.
+            Image(systemName: summary.condition.symbol()).font(.system(size: 28))
+        } else {
+            ForecastSymbol(condition: summary.condition, date: summary.date, size: 28)
+        }
+    }
+}
+
+// MARK: Words
+
+enum DayLineText {
+    static let snow = Color(red: 0.498, green: 0.651, blue: 0.851)  // #7FA6D9
+
+    static func figure(_ value: Double, _ measure: DayLine.Measure) -> String {
+        measure == .temperature ? degrees(value) : String(WeatherText.wind(value, locale: .app).prefix { $0.isNumber })
+    }
+
+    static func percent(_ chance: Double) -> String { "\(Int((chance * 100).rounded()))%" }
+
+    /// "Today", "Tomorrow" or "Sunday".
+    static func day(_ date: Date, now: Date, calendar: Calendar) -> String {
+        switch RelativeDay(date, now: now, calendar: calendar) {
+        case .today: return String(localized: "Today", bundle: .app, locale: .app)
+        case .tomorrow: return String(localized: "Tomorrow", bundle: .app, locale: .app)
+        case .yesterday, .other: return capitalized(date.formatted(.appDateTime.weekday(.wide)))
+        }
+    }
+
+    /// "Sun 27".
+    static func shortDay(_ date: Date) -> String { capitalized(date.formatted(.appDateTime.weekday(.abbreviated).day())) }
+
+    /// Russian writes weekdays in lower case; these start their line.
+    private static func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
+
+    static func turn(_ turn: SunTurn) -> String {
+        switch (turn.isSunrise, turn.isExact) {
+        case (true, true): String(localized: "Sunrise \(hourText(turn.date))", bundle: .app, locale: .app)
+        case (true, false): String(localized: "Sunrise", bundle: .app, locale: .app)
+        case (false, true): String(localized: "Sunset \(hourText(turn.date))", bundle: .app, locale: .app)
+        case (false, false): String(localized: "Sunset", bundle: .app, locale: .app)
+        }
+    }
+
+    static func chance(of kind: Precipitation) -> String {
+        kind == .snow ? String(localized: "Chance of snow", bundle: .app, locale: .app) : String(localized: "Chance of rain", bundle: .app, locale: .app)
+    }
+
+    /// The reading's last fact; nil when nobody knows a figure, and the sky's
+    /// word has to do.
+    static func rain(_ outlook: RainOutlook?) -> (label: String, value: String)? {
+        switch outlook {
+        case .dry:
+            return (String(localized: "Rain or snow", bundle: .app, locale: .app), String(localized: "weather.none", defaultValue: "None", bundle: .app, locale: .app))
+        case .wet(let kind, _, let amount?):
+            let label = kind == .snow ? String(localized: "Snow an hour", bundle: .app, locale: .app) : String(localized: "Rain an hour", bundle: .app, locale: .app)
+            return (label, WeatherText.rain(amount, locale: .app))
+        case .wet(let kind, let likely?, nil): return (chance(of: kind), percent(likely))
+        case .wet, nil: return nil
+        }
+    }
+
+    /// The wettest hour's figure, over its bar.
+    static func peak(_ hours: [HourForecast], _ bars: [Double]) -> (index: Int, text: String)? {
+        guard let index = bars.indices.max(by: { bars[$0] < bars[$1] }), bars[index] > 0 else { return nil }
+        let hour = hours[index]
+        if let amount = hour.precipitationAmount { return (index, WeatherText.rain(amount, locale: .app)) }
+        return hour.precipitationChance.map { (index, percent($0)) }
+    }
+}

@@ -35,23 +35,30 @@ final class HeaderArtStore {
     }
 
     private var tiles: [Key: HeaderArt.Tile] = [:]
-    /// The last two scenes' parts, for the fade from one to the other; older
+    /// The last scenes' parts: two for the fade from one to the other; older
     /// ones are let go (the wall iPad has 2 GB).
     private var recent: [Set<Key>] = []
+    private let keeps: Int
     /// How many pictures were drawn so far: a scene that stays draws none.
     private(set) var drawn = 0
 
     var count: Int { tiles.count }
 
+    /// `keeps`: how many scenes' pictures stay, at least two.
+    init(keeps: Int = 2) { self.keeps = keeps }
+
     func tile(_ part: HeaderArt.Part, height: CGFloat, scale: CGFloat) -> HeaderArt.Tile? {
         tiles[Key(part: part, height: height, scale: scale)]
     }
 
-    /// Draws what is missing of `parts`; false when cancelled meanwhile.
-    func prepare(_ parts: [HeaderArt.Part], height: CGFloat, scale: CGFloat) async -> Bool {
-        let started = Date()
+    /// Draws what is missing of `parts`, after `settle` seconds in which
+    /// nobody asked for other ones; false when cancelled meanwhile.
+    func prepare(_ parts: [HeaderArt.Part], height: CGFloat, scale: CGFloat, settle: Double = 0) async -> Bool {
         let missing = parts.filter { tile($0, height: height, scale: scale) == nil }
         if !missing.isEmpty {
+            if settle > 0 { try? await Task.sleep(nanoseconds: UInt64(settle * 1e9)) }
+            guard !Task.isCancelled else { return false }
+            let started = Date()
             let made = await Task.detached(priority: .userInitiated) {
                 missing.map { ($0, HeaderArt.draw($0, height: height, scale: scale)) }
             }.value
@@ -65,7 +72,7 @@ final class HeaderArtStore {
     }
 
     private func keep(_ keys: Set<Key>) {
-        if recent.last != keys { recent = recent.suffix(1) + [keys] }
+        if recent.last != keys { recent = recent.filter { $0 != keys }.suffix(max(keeps, 2) - 1) + [keys] }
         let wanted = recent.reduce(into: Set<Key>()) { $0.formUnion($1) }
         tiles = tiles.filter { wanted.contains($0.key) }
     }
@@ -73,9 +80,12 @@ final class HeaderArtStore {
 
 extension HeaderScene {
     /// Every picture this scene is made of.
-    var parts: [HeaderArt.Part] {
+    var parts: [HeaderArt.Part] { skyParts + [.city(light, isGrey: isGrey)] }
+
+    /// The same without the city.
+    var skyParts: [HeaderArt.Part] {
         [starsPart, sun.map { _ in .sun(light) }, cloudPart(isNear: false), cloudPart(isNear: true),
-         .city(light, isGrey: isGrey), gustPart, fallPart].compactMap { $0 }
+         gustPart, fallPart].compactMap { $0 }
     }
 
     var starsPart: HeaderArt.Part? { light == .night && !isGrey ? .stars : nil }
@@ -106,7 +116,14 @@ struct HeaderScenery: View {
     @State private var drawn: HeaderScene?
     let scene: HeaderScene
     let height: CGFloat
+    /// The weather screen has the sky alone (#146).
+    var showsCity = true
     var store = HeaderArtStore.shared
+    /// What the log calls it.
+    var name = "header"
+    /// A finger may ask for looks faster than they can be drawn: only one it
+    /// stays on for this long is.
+    var settle: Double = 0
 
     /// Whether anything may move, whatever is on screen.
     static func moves(_ motion: HeaderMotion, reduceMotion: Bool, savesPower: Bool) -> Bool {
@@ -115,6 +132,8 @@ struct HeaderScenery: View {
 
     private var isSnapshot: Bool { motion == .snapshot }
     private var moves: Bool { Self.moves(motion, reduceMotion: reduceMotion, savesPower: savesPower) }
+
+    private func parts(of scene: HeaderScene) -> [HeaderArt.Part] { showsCity ? scene.parts : scene.skyParts }
 
     /// What to draw next: a new look, not a new minute.
     private struct Look: Equatable {
@@ -145,26 +164,28 @@ struct HeaderScenery: View {
             .frame(height: height)
         }
         .clipped()
-        .animation(reduceMotion ? nil : .easeInOut(duration: 1), value: scene.parts)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 1), value: parts(of: scene))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: Look(parts: scene.parts, height: height, scale: scale)) {
-            guard !isSnapshot, await store.prepare(scene.parts, height: height, scale: scale) else { return }
+        .task(id: Look(parts: parts(of: scene), height: height, scale: scale)) {
+            guard !isSnapshot, await store.prepare(
+                parts(of: scene), height: height, scale: scale, settle: drawn == nil ? 0 : settle
+            ) else { return }
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = scene }
         }
         .onChange(of: scene) { new in
             // The sun's place and the wind's speed need no new picture.
-            if drawn?.parts == new.parts { drawn = new }
+            if let shown = drawn, parts(of: shown) == parts(of: new) { drawn = new }
         }
-        .onChange(of: "\(scene.summary), \(moves ? "moving" : "still")") { Self.log($0) }
-        .onAppear { Self.log("\(scene.summary), \(moves ? "moving" : "still")") }
+        .onChange(of: "\(scene.summary), \(moves ? "moving" : "still")") { log($0) }
+        .onAppear { log("\(scene.summary), \(moves ? "moving" : "still")") }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)
         ) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
     }
 
-    private static func log(_ line: String) {
-        Log.display.notice("header \(line, privacy: .public)")
+    private func log(_ line: String) {
+        Log.display.notice("\(name, privacy: .public) \(line, privacy: .public)")
     }
 
     private func tile(_ part: HeaderArt.Part?) -> HeaderArt.Tile? {
@@ -190,7 +211,7 @@ struct HeaderScenery: View {
             }
             stream(shown.cloudPart(isNear: false), step: (1, 0), speed: (1.5 + shown.drift * 0.6) * unit, rate: 10)
             stream(shown.cloudPart(isNear: true), step: (1, 0), speed: (2.5 + shown.drift * 1.2) * unit, rate: 12)
-            still(.city(shown.light, isGrey: shown.isGrey))
+            if showsCity { still(.city(shown.light, isGrey: shown.isGrey)) }
             if shown.fog {
                 let mist = shown.palette.mist.color
                 LinearGradient(

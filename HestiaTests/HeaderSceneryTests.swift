@@ -12,7 +12,7 @@ struct HeaderSceneryTests {
     private static let size = CGSize(width: 1024, height: 192)
 
     /// Noon in the given light, by a report whose sun times say so.
-    private static func scene(_ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double? = nil) -> HeaderScene {
+    static func scene(_ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double? = nil) -> HeaderScene {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let hour = 3600.0
         let (rise, set): (Double, Double) = switch light {
@@ -49,12 +49,7 @@ struct HeaderSceneryTests {
         let picture = try #require(renderer.cgImage)
         for area in [CGRect(x: 18, y: 14, width: 170, height: 86), CGRect(x: 230, y: 10, width: 510, height: 114)] {
             let shades = try Self.luminances(picture, in: area)
-            func worst(_ color: Color) -> Double {
-                let text = Self.luminance(color)
-                let ratios = shades.map { (max($0, text) + 0.05) / (min($0, text) + 0.05) }.sorted()
-                // A star or the edge of a flake here and there does no harm.
-                return ratios[ratios.count / 50]
-            }
+            func worst(_ color: Color) -> Double { Self.worst(color, over: shades) }
             #expect(worst(scene.ink.text) >= 4.5, "\(area)")
             #expect(worst(scene.ink.warm) >= 3 && worst(scene.ink.cold) >= 3, "\(area)")
         }
@@ -198,7 +193,15 @@ struct HeaderSceneryTests {
         return luminance(red, green, blue)
     }
 
-    private static func luminances(_ picture: CGImage, in area: CGRect) throws -> [Double] {
+    /// The lowest contrast of `color` over `shades`.
+    static func worst(_ color: Color, over shades: [Double]) -> Double {
+        let text = luminance(color)
+        let ratios = shades.map { (max($0, text) + 0.05) / (min($0, text) + 0.05) }.sorted()
+        // A star or the edge of a flake here and there does no harm.
+        return ratios[ratios.count / 50]
+    }
+
+    static func luminances(_ picture: CGImage, in area: CGRect) throws -> [Double] {
         let (width, height) = (Int(area.width), Int(area.height))
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))

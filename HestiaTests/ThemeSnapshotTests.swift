@@ -53,8 +53,7 @@ struct ThemeSnapshotTests {
         "frame-house", "frame-house-long-names", "frame-house-no-areas", "frame-house-empty",
         "rail-frame-today", "rail-frame-today-now", "rail-frame-today-no-events",
         "rail-frame-open-today", "rail-frame-open-page-long", "rail-frame-open-week", "rail-frame-open-house",
-        "rail-frame-weather", "rail-frame-weather-dry", "rail-frame-weather-negative",
-        "rail-frame-weather-no-hours", "rail-frame-weather-off",
+        "rail-paper-weather", "rail-paper-weather-off",
         "rail-frame-day", "rail-frame-three-days", "rail-frame-week",
         "rail-frame-event-card",
         "rail-frame-week-across-months", "rail-frame-month", "rail-frame-house", "rail-frame-house-signed-out",
@@ -526,16 +525,71 @@ struct ThemeSnapshotTests {
         return report
     }
 
-    /// The Weather window over Home, as `RootView` lays it out.
+    /// The Weather window over Paper's Home, as `RootView` lays it out.
     private static func weatherWindow(_ report: WeatherReport?) -> AnyView {
         rail(.weather, AnyView(ZStack {
-            today
+            PaperGlance(now: now, access: .granted, days: days(2), weather: SampleWeather.report(now: now), openWeather: {})
             WeatherWindowContent(
                 now: now, report: report, age: report == nil ? nil : .fresh, isLoading: false,
                 problems: report == nil ? ["Home Assistant: Couldn't reach the weather service."] : [],
                 calendar: .current, close: {}
             )
-        }))
+        }), theme: .paper)
+    }
+
+    /// Frame's Day line (#146), as it opens and where a finger took it.
+    nonisolated static let dayLineStates = [
+        "now", "evening", "night", "tomorrow", "summary", "snow", "wind", "dry", "no-hours", "ends", "old", "off", "loading", "rail",
+    ]
+    nonisolated static let dayLineNames = dayLineStates.map { "frame-dayline-\($0)" } + ["now", "snow"].map { "frame-dayline-\($0)-wide" }
+
+    private static var dayLines: [(String, AnyView)] {
+        dayLineStates.flatMap { [("frame-dayline-\($0)", dayLine($0)), ("frame-dayline-\($0)-wide", dayLine($0))] }
+    }
+
+    private static func dayLine(_ state: String) -> AnyView {
+        var report = SampleWeather.report(now: now, hours: state == "summary" ? 48 : 150)
+        var opening = DayLine.Opening()
+        switch state {
+        case "evening": opening.hours = 4.5
+        case "night": opening.hours = 9.5
+        case "tomorrow": opening = .init(day: 1, hours: 9)
+        case "summary": opening.day = 4
+        case "snow":
+            report.hours = report.hours.map { hour in
+                var hour = hour
+                hour.temperature -= 14
+                hour.feelsLike = hour.temperature - 6
+                if hour.expected != nil { hour.condition = .snow }
+                return hour
+            }
+            report.days = report.days.map { day in
+                var day = day
+                day.high -= 14
+                day.low = day.low.map { $0 - 14 }
+                if day.condition == .rain { day.condition = .snow }
+                return day
+            }
+            opening = .init(day: 1, hours: 10)
+        case "wind": opening = .init(day: 2, measure: .wind, hours: 15)
+        case "dry":
+            report.hours = report.hours.map { hour in
+                var hour = hour
+                (hour.condition, hour.precipitationAmount, hour.precipitationChance) = (.clear, 0, 0)
+                return hour
+            }
+        case "no-hours": report.hours = []
+        case "ends": report.hours = Array(report.hours.prefix(7))
+        case "old": report.fetchedAt = now.addingTimeInterval(-5 * 3600)
+        default: break
+        }
+        let isEmpty = state == "off" || state == "loading"
+        let screen = AnyView(WeatherScreenContent(
+            now: now, report: isEmpty ? nil : report, age: state == "old" ? .hours(5) : isEmpty ? nil : .fresh, isLoading: state == "loading",
+            problems: state == "off" ? ["Home Assistant: Couldn't reach the weather service."] : [],
+            calendar: .current, opensAt: opening, close: {}
+        ))
+        return state == "rail" ? rail(.weather, screen, open: true) : screen
     }
 
     private static func signedOutHouse(_ theme: Theme = .frame) -> AnyView {
@@ -952,27 +1006,8 @@ struct ThemeSnapshotTests {
         ("rail-frame-open-house", rail(.dashboard, house(houseEntities, houseAreas, theme: .frame), open: true)),
         ("rail-frame-today-now", rail(.today, home(at: duringSwimming))),
         ("rail-frame-today-no-events", rail(.today, home(at: now, events: false))),
-        ("rail-frame-weather", weatherWindow(SampleWeather.report(now: now))),
-        ("rail-frame-weather-dry", weatherWindow(weather { hour in
-            hour.condition = .cloudy
-            hour.precipitationChance = 0.1
-            hour.precipitationAmount = 0
-        } days: { day in
-            day.condition = .cloudy
-            day.precipitationChance = 0.1
-            day.precipitationAmount = 0
-        })),
-        ("rail-frame-weather-negative", weatherWindow(weather { hour in
-            hour.temperature -= 14
-            hour.condition = .snow
-            hour.precipitationChance = 1
-            hour.precipitationAmount = nil
-        } days: { day in
-            day.high -= 14
-            day.low = day.low.map { $0 - 14 }
-        })),
-        ("rail-frame-weather-no-hours", weatherWindow(weather(noHours: true))),
-        ("rail-frame-weather-off", weatherWindow(nil)),
+        ("rail-paper-weather", weatherWindow(SampleWeather.report(now: now))),
+        ("rail-paper-weather-off", weatherWindow(nil)),
         ("rail-frame-day", rail(.calendar, calendar(.frame, .day))),
         ("rail-frame-three-days", rail(.calendar, calendar(.frame, .threeDays))),
         ("rail-frame-event-card", rail(.calendar, card(.week, "Swimming"))),
@@ -1003,14 +1038,20 @@ struct ThemeSnapshotTests {
     ] }
 
     @Test(arguments: names + headerNames + schoolNames)
-    func drawsAtTheWallIPadsSize(name: String) throws {
+    func drawsAtTheWallIPadsSize(name: String) throws { try Self.draw(name, from: Self.screens) }
+
+    /// On its own, to draw only these while working on them.
+    @Test(arguments: dayLineNames)
+    func drawsTheDayLine(name: String) throws { try Self.draw(name, from: Self.dayLines) }
+
+    private static func draw(_ name: String, from screens: [(String, AnyView)]) throws {
         // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language
         // chosen in Settings (#85), the process staying as it was.
         let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
         // Kept: every snapshot of such a run has the same language, and
         // resetting would change it under one that is still waiting.
         if chosen != .system { AppText.use(chosen) }
-        let content = try #require(Self.screens.first { $0.0 == name }?.1)
+        let content = try #require(screens.first { $0.0 == name }?.1)
         let size = name.hasSuffix("-wide") ? Self.wide : Self.size
         let renderer = ImageRenderer(content: content.environment(\.headerMotion, .snapshot).appLanguage(chosen).frame(width: size.width, height: size.height))
         renderer.scale = 2

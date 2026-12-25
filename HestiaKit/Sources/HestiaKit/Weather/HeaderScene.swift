@@ -94,11 +94,13 @@ public struct HeaderScene: Equatable, Sendable {
 }
 
 /// The sunrises and sunsets a report knows of, around a time. The header's
-/// light and the forecast's night hours come from them; they are never shown
-/// as times.
-struct SunTimes {
+/// light, the forecast's night hours and the weather screens' nights come from
+/// them.
+struct SunTimes: Equatable, Sendable {
     private let rises: [Date]
     private let sets: [Date]
+    /// The source's own; the others are guessed from them.
+    private let given: Set<Date>
     private static let day: TimeInterval = 24 * 3600
 
     init(_ report: WeatherReport?) {
@@ -112,6 +114,24 @@ struct SunTimes {
         let (daysRises, daysSets) = (days.compactMap(\.sunrise), days.compactMap(\.sunset))
         rises = (daysRises.isEmpty ? around(report?.sun?.nextSunrise) : daysRises).sorted()
         sets = (daysSets.isEmpty ? around(report?.sun?.nextSunset) : daysSets).sorted()
+        given = Set(daysRises + daysSets + [report?.sun?.nextSunrise, report?.sun?.nextSunset].compactMap { $0 })
+    }
+
+    /// The sunrises and sunsets inside `window`, in order.
+    func turns(in window: DateInterval) -> [SunTurn] {
+        func turns(_ dates: [Date], isSunrise: Bool) -> [SunTurn] {
+            dates.filter { window.start < $0 && $0 < window.end }
+                .map { SunTurn(date: $0, isSunrise: isSunrise, isExact: given.contains($0)) }
+        }
+        return (turns(rises, isSunrise: true) + turns(sets, isSunrise: false)).sorted { $0.date < $1.date }
+    }
+
+    /// The parts of `window` the sun is down in, where that is known.
+    func nights(in window: DateInterval) -> [DateInterval] {
+        let edges = [window.start] + turns(in: window).map(\.date) + [window.end]
+        return zip(edges, edges.dropFirst()).filter { $0 < $1 }
+            .map { DateInterval(start: $0, end: $1) }
+            .filter { isUp(at: $0.start.addingTimeInterval($0.duration / 2)) == false }
     }
 
     /// Dawn from half an hour before the sunrise to 40 minutes after it, dusk

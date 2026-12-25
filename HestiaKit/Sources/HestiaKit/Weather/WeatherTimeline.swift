@@ -1,0 +1,279 @@
+import Foundation
+
+/// A forecast's quantity as a line over time: through every known hour, never
+/// beyond two neighbours, and broken where an hour is missing.
+public struct WeatherTrace: Equatable, Sendable {
+    struct Knot: Equatable, Sendable {
+        var date: Date
+        /// How far it speaks for (`HomeForecastTrack.Hour.end`).
+        var end: Date
+        var value: Double
+        /// Per second, where the line passes through it.
+        var slope = 0.0
+    }
+
+    public struct Point: Equatable, Sendable {
+        public var date: Date
+        public var value: Double
+    }
+
+    private let runs: [[Knot]]
+
+    init(_ knots: [Knot]) {
+        let joined = knots.reduce(into: [[Knot]]()) { runs, knot in
+            if let last = runs.last?.last, knot.date <= last.end {
+                runs[runs.count - 1].append(knot)
+            } else {
+                runs.append([knot])
+            }
+        }
+        runs = joined.map(Self.sloped)
+    }
+
+    /// Fritsch and Butland's slopes: the weighted harmonic mean of the two
+    /// sides, or level at a high or a low, so the curve can't overshoot.
+    private static func sloped(_ run: [Knot]) -> [Knot] {
+        guard run.count > 1 else { return run }
+        let steps = zip(run, run.dropFirst()).map { $1.date.timeIntervalSince($0.date) }
+        let rises = zip(run, run.dropFirst()).enumerated().map { ($1.1.value - $1.0.value) / steps[$0] }
+        var run = run
+        run[0].slope = rises[0]
+        run[run.count - 1].slope = rises[rises.count - 1]
+        for index in 1..<(run.count - 1) {
+            let (before, after) = (rises[index - 1], rises[index])
+            guard before * after > 0 else { continue }
+            let (near, far) = (2 * steps[index] + steps[index - 1], steps[index] + 2 * steps[index - 1])
+            run[index].slope = (near + far) / (near / before + far / after)
+        }
+        return run
+    }
+
+    /// Nil where no hour speaks for `date`.
+    public func value(at date: Date) -> Double? {
+        guard let run = runs.last(where: { $0[0].date <= date }), date < run[run.count - 1].end,
+              let index = run.lastIndex(where: { $0.date <= date })
+        else { return nil }
+        let from = run[index]
+        guard index + 1 < run.count else { return from.value }
+        let to = run[index + 1]
+        let step = to.date.timeIntervalSince(from.date)
+        let t = date.timeIntervalSince(from.date) / step
+        let (t2, t3) = (t * t, t * t * t)
+        return from.value * (2 * t3 - 3 * t2 + 1) + from.slope * step * (t3 - 2 * t2 + t)
+            + to.value * (3 * t2 - 2 * t3) + to.slope * step * (t3 - t2)
+    }
+
+    /// The stretches it covers.
+    var spans: [DateInterval] { runs.map { DateInterval(start: $0[0].date, end: $0[$0.count - 1].end) } }
+
+    /// Whether it says anything in `window`.
+    public func reaches(into window: DateInterval) -> Bool {
+        spans.contains { ($0.intersection(with: window)?.duration ?? 0) > 0 }
+    }
+
+    /// The parts of `window` it says nothing about.
+    public func gaps(in window: DateInterval) -> [DateInterval] {
+        var from = window.start
+        var gaps: [DateInterval] = []
+        for span in spans where span.end > window.start && span.start < window.end {
+            if span.start > from { gaps.append(DateInterval(start: from, end: span.start)) }
+            from = max(from, span.end)
+        }
+        if from < window.end { gaps.append(DateInterval(start: from, end: window.end)) }
+        return gaps
+    }
+
+    /// The line's points in `window`, close enough to draw, one list to each
+    /// unbroken piece.
+    public func pieces(in window: DateInterval, every step: TimeInterval = 900) -> [[Point]] {
+        spans.compactMap { span in
+            guard let part = span.intersection(with: window), part.duration > 0 else { return nil }
+            let dates = Array(stride(from: part.start, to: part.end, by: step))
+            var points = dates.compactMap { date in value(at: date).map { Point(date: date, value: $0) } }
+            // Up to the very end, where the last hour's word runs out.
+            if let last = value(at: part.end) ?? points.last?.value { points.append(Point(date: part.end, value: last)) }
+            return points
+        }
+    }
+}
+
+/// The weather at one instant, as the weather screens' one reading says it.
+public struct WeatherReading: Equatable, Sendable {
+    public var date: Date
+    public var isNow: Bool
+    public var temperature: Double
+    public var condition: WeatherCondition
+    public var feelsLike: Double?
+    /// In m/s: gusts or the wind, by `WeatherTimeline.windIsGusts`.
+    public var wind: Double?
+    /// What falls in its hour; nil when nobody says.
+    public var rain: RainOutlook?
+}
+
+/// A sunrise or a sunset inside a day's window.
+public struct SunTurn: Equatable, Sendable {
+    public var date: Date
+    public var isSunrise: Bool
+    /// The source's own time. Otherwise it is guessed from a day nearby: near
+    /// enough to shade a night, not to be named to the minute.
+    public var isExact: Bool
+}
+
+/// The weather screens' logic (#145): the reading at an instant, each day's
+/// window, and whether a day is told by its hours or by its summary. Hours the
+/// source doesn't give are never invented.
+public struct WeatherTimeline: Equatable, Sendable {
+    public struct Day: Equatable, Sendable, Identifiable {
+        /// 0 is today.
+        public var index: Int
+        /// Its midnight.
+        public var date: Date
+        /// Today the 24 hours from the one underway, another day midnight to
+        /// midnight: no source gives the hours already past.
+        public var window: DateInterval
+        public var summary: DayForecast?
+        /// The window's hours; empty when too few are known to draw the day,
+        /// and its summary tells it.
+        public var hours: [HourForecast]
+        public var nights: [DateInterval]
+        public var turns: [SunTurn]
+
+        public var id: Int { index }
+    }
+
+    private struct Entry: Equatable, Sendable {
+        var hour: HourForecast
+        var end: Date
+    }
+
+    /// The instants a finger can choose are this far apart.
+    public static let step: TimeInterval = 600
+    /// Less than this of another day says little about it.
+    static let leastCover: TimeInterval = 6 * 3600
+
+    public let now: Date
+    public let days: [Day]
+    public let temperature: WeatherTrace
+    public let wind: WeatherTrace
+    /// `wind` holds gusts: the source gives them.
+    public let windIsGusts: Bool
+    private let feelsLike: WeatherTrace
+    private let entries: [Entry]
+    private let report: WeatherReport
+    private let isStale: Bool
+
+    public init(_ report: WeatherReport, now: Date, calendar: Calendar, count: Int = 6) {
+        let entries = zip(report.hours, HomeForecastTrack.ends(of: report.hours.map(\.date))).map(Entry.init)
+        func trace(_ value: (HourForecast) -> Double?) -> WeatherTrace {
+            WeatherTrace(entries.compactMap { entry in
+                value(entry.hour).map { WeatherTrace.Knot(date: entry.hour.date, end: entry.end, value: $0) }
+            })
+        }
+        self.now = now
+        self.report = report
+        self.entries = entries
+        isStale = now.timeIntervalSince(report.fetchedAt) >= WeatherRefresh().staleAfter
+        temperature = trace(\.temperature)
+        feelsLike = trace(\.feelsLike)
+        let gusts = report.hours.isEmpty ? report.now.wind?.gust != nil : report.hours.contains { $0.wind?.gust != nil }
+        windIsGusts = gusts
+        wind = trace { gusts ? $0.wind?.gust : $0.wind?.speed }
+
+        let sun = SunTimes(report)
+        let today = calendar.startOfDay(for: now)
+        let thisHour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        days = (0..<count).compactMap { index in
+            guard let date = calendar.date(byAdding: .day, value: index, to: today),
+                  let next = calendar.date(byAdding: .day, value: 1, to: date)
+            else { return nil }
+            let window = index == 0
+                ? DateInterval(start: thisHour, duration: 24 * 3600)
+                : DateInterval(start: date, end: next)
+            let known = entries.filter { $0.end > window.start && $0.hour.date < window.end }
+            let covered = known.compactMap { window.intersection(with: DateInterval(start: $0.hour.date, end: $0.end))?.duration }
+            let isDrawn = index == 0 ? known.count > 1 : covered.reduce(0, +) >= Self.leastCover
+            let summary = report.days.first { calendar.isDate($0.date, inSameDayAs: date) }
+            guard index == 0 || summary != nil || isDrawn else { return nil }
+            return Day(
+                index: index, date: date, window: window, summary: summary, hours: isDrawn ? known.map(\.hour) : [],
+                nights: sun.nights(in: window), turns: sun.turns(in: window)
+            )
+        }
+    }
+
+    /// Nil where the source's hours don't reach. Up to now it is the reading,
+    /// or the hour underway once that is old.
+    public func reading(at date: Date) -> WeatherReading? {
+        let isNow = date <= now
+        let date = max(date, now)
+        let hour = entries.last { $0.hour.date <= date && date < $0.end }?.hour
+        let wind = wind.value(at: date)
+        if isNow, !isStale || hour == nil {
+            let current = report.now
+            let measured = windIsGusts ? current.wind?.gust : current.wind?.speed
+            var rain = hour.flatMap(Self.rain)
+            // The sky now has the last word on whether anything falls.
+            if let kind = current.condition.precipitation, rain == nil || rain == .dry {
+                rain = .wet(kind, chance: nil, amount: nil)
+            }
+            return WeatherReading(
+                date: date, isNow: true, temperature: current.temperature, condition: current.condition,
+                feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: measured ?? wind, rain: rain
+            )
+        }
+        guard let hour, let temperature = temperature.value(at: date) else { return nil }
+        return WeatherReading(
+            date: date, isNow: isNow, temperature: temperature, condition: hour.condition,
+            feelsLike: feelsLike.value(at: date), wind: wind, rain: Self.rain(hour)
+        )
+    }
+
+    private static func rain(_ hour: HourForecast) -> RainOutlook? {
+        guard let kind = hour.expected else {
+            let isSaid = hour.condition != .unknown || hour.precipitationAmount != nil || hour.precipitationChance != nil
+            return isSaid ? .dry : nil
+        }
+        let amount = hour.precipitationAmount.flatMap { $0 >= RainOutlook.trace ? $0 : nil }
+        return .wet(kind, chance: hour.precipitationChance, amount: amount)
+    }
+
+    /// Where the handle stands when a day opens: now, or noon.
+    public func start(of day: Day) -> Date {
+        guard day.index > 0 else { return now }
+        // By length, so a day of 23 or 25 hours has its noon at 12 too.
+        let noon = day.window.end.addingTimeInterval(-12 * 3600)
+        return day.hours.isEmpty ? noon : instant(near: noon, in: day)
+    }
+
+    /// The instant a finger at `date` chooses: in steps, not before now, and
+    /// where the source has an hour to say something about.
+    public func instant(near date: Date, in day: Day) -> Date {
+        let first = max(day.window.start, day.index == 0 ? now : day.window.start)
+        let choices = temperature.spans
+            .compactMap { $0.intersection(with: DateInterval(start: first, end: day.window.end)) }
+            .map { span -> Date in
+                let steps = (date.timeIntervalSince(day.window.start) / Self.step).rounded()
+                let snapped = day.window.start.addingTimeInterval(steps * Self.step)
+                // The end belongs to what comes next.
+                return max(min(snapped, span.end.addingTimeInterval(-Self.step)), span.start)
+            }
+        return choices.min { abs($0.timeIntervalSince(date)) < abs($1.timeIntervalSince(date)) } ?? first
+    }
+
+    /// The header scene's sky at that instant, or a day's own sky when only
+    /// its summary is known.
+    public func scene(at date: Date, in day: Day) -> HeaderScene {
+        var report = report
+        if day.index > 0, day.hours.isEmpty {
+            report.hours = []
+            report.fetchedAt = date
+            report.now = WeatherNow(
+                temperature: day.summary?.high ?? 0, condition: day.summary?.condition ?? .unknown, isDaylight: true
+            )
+        } else if date > now {
+            // The words are the forecast's then, and so is the sky.
+            report.fetchedAt = .distantPast
+        }
+        return HeaderScene(report, now: max(date, now))
+    }
+}
