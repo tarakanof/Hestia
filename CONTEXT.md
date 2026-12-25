@@ -170,7 +170,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   breaks where hours are missing, and soft blue over the hours rain or snow is
   expected. A stretch without a forecast (past days, beyond the source's
   hours) stays blank and says "No forecast"; the weather now never fills it. A
-  tap on it opens the **Weather window**. With the scale put away, today shows
+  tap on it opens the **Weather screen**. With the scale put away, today shows
   its next twelve hours and another day its own twelve two-hour columns, an
   uncovered one holding only its time. With no weather at all there is no
   forecast. Live conditions in the header don't follow the day shown.
@@ -191,24 +191,34 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   screens and is shut again whenever Active ends. Opening it changes only the
   width: the screen, person, day and scroll position stay. While shut, the
   screen has the whole width, and what lies under the button keeps room for it;
-  the Weather window hides the button.
+  the Weather screen hides the button.
   Frame's rail has no clock. **Paper**'s and **Dial**'s stay down the left
   edge, always shown, with a small clock and date (hidden on Home, which has
   its own, #84; a person page brings it back).
-  Weather has no item: it is a window over Home.
-- **Weather window**: a modal over Home, opened by a tap on the weather on
+  Weather has no item: it opens over Home.
+- **Weather screen**: the forecast over Home, opened by a tap on the weather on
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
-  closed with × or a rail item, and whenever Active ends. It shows now, four
-  **day periods**, the next 24 hours (temperature line, rain bars), the next
-  days and today's rain. Paper and Dial Today open it from their temperature
-  or next days. Frame's look in every theme.
+  closed with × or a rail item, and whenever Active ends. Frame has the **Day
+  line**; Paper and Dial still have the **Weather window**, a modal in Frame's
+  look with now, four **day periods**, the next 24 hours, the next days and
+  today's rain, opened from their temperature or next days.
+- **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
+  temperature or wind line with the rain under it, and the six days as cards.
+  Today is the 24 hours from the hour underway, another day midnight to
+  midnight. A handle dragged along the line chooses an instant, in steps of ten
+  minutes; the sky and the reading above show that instant, and a tap on Today
+  goes back to now. Every figure has one place. A day the source gives fewer
+  than six hours of shows its summary instead of a line; missing hours are a
+  gap that says "No forecast", never a guess, and a sunrise or sunset worked out
+  from another day's is drawn without a time. The sky is the header scene's,
+  without the city.
 - **Weather note**: the serif lines on Frame's Ambient and Home: what to wear
   and take, when rain or snow starts, stops or changes, and strong wind or a
   clear change of temperature, over the next 12 hours. It promises nothing
   the report doesn't cover: missing hours aren't dry, missing wind isn't calm,
   and an old report is called out of date. Rules: `docs/weather-advice.md`.
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
-  overnight); the window shows the one underway and the next three, from the
+  overnight); the Weather window shows the one underway and the next three, from the
   hours still to come. **Dry** means none of them expects rain or snow.
 - **House**: the Home Assistant screen: the entities chosen in Settings as
   cards in a section per Home Assistant **area** (an entity's own area, else its
@@ -223,7 +233,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
   Settings › Screen and applied at once. Ambient, Glance (and Active's Today),
   Night and the Calendar screen have a view per theme;
-  the Weather window is Frame's in every theme, and Settings are the system's.
+  the Weather window of Paper and Dial is in Frame's look, and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
 - **Calendar views**: each theme offers its own (`Theme.calendarModes`).
   Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,
@@ -262,7 +272,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
   starts an animation. Only the header scene's clouds, gusts, rain and snow
-  loop: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
+  loop, in the header and on the Weather screen: Core Animation moves pictures drawn once, at 10 to 30 frames a second,
   and they stand still under Reduce Motion, in Low Power Mode, and whenever Home
   is covered, left or not in front. Display states cross-fade (0.6 s, into
   Night 1.5 s); Active's screens and the calendar views cross-fade

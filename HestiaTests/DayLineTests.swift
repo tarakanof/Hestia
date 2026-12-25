@@ -1,0 +1,180 @@
+import HestiaKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Hestia
+
+/// Day line under a finger (#146): what it chooses, and that it redraws only
+/// what says something new. The wall iPad is ten years old.
+@MainActor
+@Suite(.serialized)
+struct DayLineTests {
+    private static let size = CGSize(width: 1024, height: 768)
+    private static var now: Date { Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)! }
+
+    private static func timeline(hours: Int = 150) -> WeatherTimeline {
+        WeatherTimeline(SampleWeather.report(now: now, hours: hours), now: now, calendar: .current)
+    }
+
+    private static func layout(_ timeline: WeatherTimeline, _ day: Int = 0) -> DayLineLayout {
+        DayLineLayout(
+            size: CGSize(width: 980, height: 358), day: timeline.days[day], trace: timeline.temperature, measure: .temperature
+        )
+    }
+
+    // MARK: The finger
+
+    @Test func theFingerChoosesInStepsAndTheHandleFollowsIt() {
+        let (timeline, touch) = (Self.timeline(), DayLineTouch())
+        let (layout, day) = (Self.layout(timeline), timeline.days[0])
+        var steps = 0
+        let watch = touch.chosen.objectWillChange.sink { steps += 1 }
+        defer { watch.cancel() }
+        let from = layout.x(day.window.start.addingTimeInterval(4 * 3600))
+        for point in 0..<37 { touch.move(to: from + CGFloat(point), layout: layout, timeline: timeline, day: day) }
+        // An hour is 37 points: six new readings, not 37.
+        #expect((6...7).contains(steps))
+        #expect(touch.finger.value == from + 36)
+        #expect(touch.chosen.value == day.window.start.addingTimeInterval(5 * 3600))
+    }
+
+    @Test func theHandleStopsWhereTheForecastDoes() {
+        let (timeline, touch) = (Self.timeline(hours: 7), DayLineTouch())
+        let (layout, day) = (Self.layout(timeline), timeline.days[0])
+        touch.move(to: 900, layout: layout, timeline: timeline, day: day)
+        #expect(touch.chosen.value == day.window.start.addingTimeInterval(7 * 3600 - 600))
+        #expect(touch.finger.value == touch.chosen.value.map(layout.x))
+        // Back at the left edge it is now again, and goes on with the clock.
+        touch.move(to: 0, layout: layout, timeline: timeline, day: day)
+        #expect(touch.chosen.value == nil)
+        #expect(touch.finger.value == layout.x(timeline.now))
+    }
+
+    @Test func aPlaceOnTheGraphIsATimeAndBack() {
+        let layout = Self.layout(Self.timeline(), 1)
+        let date = layout.window.start.addingTimeInterval(9 * 3600)
+        #expect(abs(layout.date(at: layout.x(date)).timeIntervalSince(date)) < 1)
+        #expect(layout.y(layout.range.upperBound) < layout.y(layout.range.lowerBound))
+        #expect(layout.names(calendar: .current).count == 8)
+    }
+
+    @Test func aTapOnTheOpenDayGoesBackToWhereItOpens() {
+        let (timeline, touch) = (Self.timeline(), DayLineTouch())
+        #expect(touch.open(in: timeline).index == 0)
+        touch.move(to: 500, layout: Self.layout(timeline), timeline: timeline, day: timeline.days[0])
+        #expect(touch.chosen.value != nil)
+        touch.choose(timeline.days[0])
+        #expect(touch.chosen.value == nil && touch.finger.value == nil)
+    }
+
+    @Test func theDayOpenStaysTheSameDayPastMidnight() throws {
+        let midnight = try #require(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Self.now)))
+        func timeline(_ now: Date) -> WeatherTimeline {
+            WeatherTimeline(SampleWeather.report(now: Self.now, hours: 150), now: now, calendar: .current)
+        }
+        let (before, after) = (timeline(midnight.addingTimeInterval(-60)), timeline(midnight.addingTimeInterval(60)))
+        let touch = DayLineTouch()
+        touch.choose(before.days[2])
+        #expect(touch.open(in: before).index == 2)
+        #expect(touch.open(in: after).index == 1)
+        #expect(touch.open(in: after).date == before.days[2].date)
+        // Today is whichever day it is now.
+        touch.choose(before.days[0])
+        #expect(touch.open(in: after).index == 0)
+    }
+
+    // MARK: What a drag costs
+
+    /// Across the whole day the graph isn't drawn again, and each look of the
+    /// sky at most once, however often the finger comes back to it.
+    @Test func aDragRedrawsNeitherTheGraphNorASkyItHasSeen() async throws {
+        let timeline = Self.timeline()
+        let touch = DayLineTouch()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: Self.size)
+        let host = UIHostingController(
+            rootView: DayLine(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
+                .frame(width: Self.size.width, height: Self.size.height).ignoresSafeArea()
+        )
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+
+        var graphs = 0
+        DayLineGraph.draws.seen = { _ in graphs += 1 }
+        defer { DayLineGraph.draws.seen = nil }
+        let looks = touch.store.drawn
+        #expect(looks > 0)
+        let layout = Self.layout(timeline)
+        let day = timeline.days[0]
+        let xs = stride(from: CGFloat(60), to: 930, by: 12)
+        func drag(_ xs: some Sequence<CGFloat>) async throws {
+            for x in xs {
+                touch.move(to: x, layout: layout, timeline: timeline, day: day)
+                host.view.setNeedsLayout()
+                host.view.layoutIfNeeded()
+                try await Task.sleep(nanoseconds: 8_000_000)
+            }
+        }
+        // There slowly enough for every look, then back and forth.
+        for hour in 0..<24 {
+            touch.move(to: layout.x(day.window.start.addingTimeInterval(Double(hour) * 3600)), layout: layout, timeline: timeline, day: day)
+            try await Task.sleep(nanoseconds: 180_000_000)
+        }
+        let seen = touch.store.drawn
+        #expect(seen > looks)
+        try await drag(xs.reversed())
+        try await drag(xs)
+        #expect(graphs == 0)
+        #expect(touch.store.drawn == seen)
+        touch.finger.set(nil)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        #expect(graphs == 0)
+    }
+
+    @Test func theSkysPicturesStayForTheDayAndNoMore() async {
+        let store = HeaderArtStore(keeps: 3)
+        func prepare(_ part: HeaderArt.Part) async -> Bool { await store.prepare([part], height: 246, scale: 1) }
+        let looks: [HeaderArt.Part] = [.sun(.day), .sun(.dusk), .sun(.dawn), .stars]
+        for look in looks.prefix(3) { _ = await prepare(look) }
+        // Back and forth between looks draws nothing.
+        for look in looks.prefix(3) { _ = await prepare(look) }
+        #expect(store.drawn == 3 && store.count == 3)
+        _ = await prepare(looks[3])
+        #expect(store.count == 3)
+        // One passed over isn't drawn at all.
+        let passed = Task { await store.prepare([.gusts(onDark: true)], height: 246, scale: 1, settle: 0.2) }
+        passed.cancel()
+        #expect(await passed.value == false)
+        #expect(store.drawn == 4)
+    }
+
+    // MARK: Data and words
+
+    @Test func appleWeatherIsAskedForSixDaysOfHours() throws {
+        let hours = AppleWeather.hours(from: Self.now, calendar: .current)
+        #expect(hours.start <= Self.now && Self.now.timeIntervalSince(hours.start) < 3600)
+        #expect(hours.contains(try #require(Self.timeline().days.last).window.end.addingTimeInterval(-1)))
+        // Apple gives 240 at most.
+        #expect(hours.duration <= 240 * 3600)
+    }
+
+    @Test func whatFallsIsSaidOnlyWithAFigure() {
+        #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: 1.2))?.value.contains("2") == true)
+        #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: nil))?.value == "80%")
+        #expect(DayLineText.rain(.wet(.snow, chance: nil, amount: nil)) == nil)
+        #expect(DayLineText.rain(nil) == nil && DayLineText.rain(.dry) != nil)
+    }
+
+    /// The words keep 4.5:1 over every sky, by the same measure as Home's.
+    @Test(arguments: HeaderSceneryTests.looks)
+    func theReadingStandsOutFromTheSky(light: HeaderScene.Light, condition: WeatherCondition) throws {
+        let scene = HeaderSceneryTests.scene(light, condition)
+        let renderer = ImageRenderer(content: HeaderScenery(scene: scene, height: 246, showsCity: false)
+            .environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
+        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
+        #expect(HeaderSceneryTests.worst(scene.ink.text, over: shades) >= 4.5)
+    }
+}

@@ -343,10 +343,12 @@ struct RootView: View {
                 ZStack {
                     activeScreen
                         .transition(.opacity)
-                        // Weather is a window over Home, which stays as it is.
+                        // Weather lies over Home, which stays as it is.
                         .id(model.screen.railItem)
                     if model.screen == .weather {
-                        WeatherWindow(weather: weather) { model.show(.today) }
+                        ThemedWeather(theme: panelSettings.settings.theme, weather: weather) { model.show(.today) }
+                            // Home's sky stands still under it; this one moves.
+                            .environment(\.headerMotion, scenePhase == .active && !showsSettings ? .live : .paused)
                             .transition(.opacity)
                             .zIndex(1)
                     }

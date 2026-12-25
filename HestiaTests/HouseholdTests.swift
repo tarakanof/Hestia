@@ -79,7 +79,7 @@ struct HouseholdTests {
                         openWeather: { display.show(.weather) },
                         fixedNow: panel.now
                     )
-                    if display.screen == .weather { WeatherWindow(weather: panel.weather, fixedNow: panel.now) { display.show(.today) } }
+                    if display.screen == .weather { ThemedWeather(theme: .frame, weather: panel.weather, fixedNow: panel.now) { display.show(.today) } }
                 }
             }
             .onPreferenceChange(HomeRowFrames.self) { panel.rows = $0 }
@@ -281,8 +281,8 @@ struct HouseholdTests {
             try await Self.settle { page.says(Self.text("Close")) }
             #expect(page.says(Self.text("Close")))
             #expect(page.unnamedButtons.isEmpty)
-            // The household's forecast, not the window with none.
-            #expect(page.said.contains { $0.localizedCaseInsensitiveContains(Self.text("Next days")) }, "\(page.said)")
+            // The household's forecast, not the screen with none.
+            #expect(page.says(Self.text("Time of the forecast")), "\(page.said)")
             #expect(!page.says(Self.text("No weather yet.")))
             panel.display.show(.today)
             try await Self.settle { !page.says(Self.text("Close")) }

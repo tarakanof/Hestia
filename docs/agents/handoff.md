@@ -3,6 +3,26 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Day line, Frame's Weather screen (#146)
+
+- Summary: the first of three weather screens (epic #145). A tap on Frame's
+  weather opens a day as a line to drag along, under a sky that shows the
+  chosen instant, with the six days as cards. Paper and Dial keep the old
+  window until #147. Apple Weather is asked for six days of hours.
+- Files changed: `WeatherTimeline.swift` (HestiaKit), `WeatherScreen.swift`,
+  `DayLine.swift` (new); `HeaderScenery.swift`, `HeaderScene.swift`,
+  `HomeForecastTrack.swift`, `WeatherRefresh.swift`, `AppleWeather.swift`,
+  `RootView.swift`, `DebugOptions.swift`, `Localizable.xcstrings`; tests.
+- Speed: a drag redraws the handle, and every ten minutes of forecast the
+  reading; never the line (a test counts). Skies are drawn once off the main
+  thread, ten kept at most (about 25 MB), and freed with the screen.
+- Tests run: `swift test`, all the app's tests, RU and EN pictures.
+- Risks: not timed on the wall iPad yet; the simulator says nothing about its
+  speed.
+- Next action: install on the wall iPad, drag, read `frames late` on `weather`.
+- Follow-ups: #147 (Paper and Dial), then the rest of #145.
+- Docs updated: `CONTEXT.md`, ADR 0005, `docs/testing/`, this file.
+
 ## In use at night is dim (#140)
 
 - Summary: at night an unlocked panel has its own brightness (15% by default,

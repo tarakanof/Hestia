@@ -104,4 +104,16 @@ public enum WeatherText {
             .locale(locale)
         )
     }
+
+    /// Wind or gusts in whole units: "11 m/s", or miles an hour where the
+    /// region measures so.
+    public static func wind(_ metresPerSecond: Double, locale: Locale) -> String {
+        let miles = locale.measurementSystem != .metric
+        return Measurement(value: metresPerSecond, unit: UnitSpeed.metersPerSecond)
+            .converted(to: miles ? .milesPerHour : .metersPerSecond)
+            .formatted(
+                .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
+                .locale(locale)
+            )
+    }
 }

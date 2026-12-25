@@ -111,6 +111,12 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   Hestia[472] <Notice>: header drew 5 pictures in 0.11 s
   ```
 
+- Weather screen (#146): its sky logs the same lines as `weather sky`, and a day
+  card tapped logs `weather day 0` to `5`. Dragging back over hours already seen
+  should draw no new pictures; `stall … on weather` or many `frames late` on
+  `weather` mean the drag is not smooth.
+  `grep -E "weather|stall|frames late|header drew" .device/logs/wall.log`.
+
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at
   launch until the first read replaces them (or while HA can't be reached).

@@ -32,26 +32,30 @@ public struct HomeForecastTrack: Equatable, Sendable {
     public private(set) var hours: [Hour]
 
     public init(_ report: WeatherReport, now: Date, calendar: Calendar) {
-        // Each entry reaches as far as its nearer neighbour is away, so a
-        // forecast may thin out partway, and one hour missing from an hourly
-        // one stays missing.
-        let dates = report.hours.map(\.date)
         let today = calendar.startOfDay(for: now)
         let sun = SunTimes(report)
-        hours = report.hours.enumerated().map { index, entry in
-            let near = [
-                index > 0 ? entry.date.timeIntervalSince(dates[index - 1]) : nil,
-                index + 1 < dates.count ? dates[index + 1].timeIntervalSince(entry.date) : nil,
-            ].compactMap { $0 }.filter { $0 >= 3600 }
-            return Hour(
-                date: entry.date,
-                end: entry.date.addingTimeInterval(min(near.min() ?? 3600, Self.longestStep)),
+        hours = zip(report.hours, Self.ends(of: report.hours.map(\.date))).map { entry, end in
+            Hour(
+                date: entry.date, end: end,
                 temperature: entry.temperature, condition: entry.condition,
                 isDaylight: entry.isDaylight ?? sun.isUp(at: entry.date),
                 precipitationChance: entry.precipitationChance, wet: entry.expected
             )
         }
         .filter { $0.end > today }
+    }
+
+    /// How far each entry of a forecast reaches: as far as its nearer
+    /// neighbour is away, so a forecast may thin out partway, and one hour
+    /// missing from an hourly one stays missing.
+    static func ends(of dates: [Date]) -> [Date] {
+        dates.enumerated().map { index, date in
+            let near = [
+                index > 0 ? date.timeIntervalSince(dates[index - 1]) : nil,
+                index + 1 < dates.count ? dates[index + 1].timeIntervalSince(date) : nil,
+            ].compactMap { $0 }.filter { $0 >= 3600 }
+            return date.addingTimeInterval(min(near.min() ?? 3600, longestStep))
+        }
     }
 
     /// Only the hours reaching into `interval`, for a part drawn on its own.
