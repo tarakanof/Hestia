@@ -7,6 +7,19 @@ struct WeatherCity: Codable, Equatable {
     var location: WeatherLocation
 }
 
+/// The form of the weather screen (#148). The raw values are saved: another
+/// one is a case, its title and its view in `WeatherScreenContent`.
+enum WeatherScreenStyle: String, Codable, CaseIterable {
+    case dayLine, columns
+
+    var title: String {
+        switch self {
+        case .dayLine: String(localized: "Day line", bundle: .app, locale: .app)
+        case .columns: String(localized: "Columns", bundle: .app, locale: .app)
+        }
+    }
+}
+
 /// Weather settings: not secret, kept in UserDefaults.
 struct WeatherSettings: Codable, Equatable {
     var choice: WeatherSourceChoice = .automatic
@@ -14,6 +27,21 @@ struct WeatherSettings: Codable, Equatable {
     var city: WeatherCity?
     /// The Home Assistant entity; nil means the first one HA has.
     var entity: String?
+    /// What a tap on the weather opens.
+    var screen: WeatherScreenStyle = .dayLine
+}
+
+extension WeatherSettings {
+    /// A field an older build didn't save, or a value only a later one knows,
+    /// gives its default and leaves the others as they are.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        choice = (try? values.decodeIfPresent(WeatherSourceChoice.self, forKey: .choice)) ?? choice
+        city = (try? values.decodeIfPresent(WeatherCity.self, forKey: .city)) ?? nil
+        entity = (try? values.decodeIfPresent(String.self, forKey: .entity)) ?? nil
+        screen = (try? values.decodeIfPresent(WeatherScreenStyle.self, forKey: .screen)) ?? screen
+    }
 }
 
 protocol WeatherSettingsStore {
@@ -190,6 +218,14 @@ final class WeatherModel: ObservableObject {
         await refresh()
     }
 
+    /// Another form of the same weather: kept, and nothing is fetched again.
+    func show(as screen: WeatherScreenStyle) {
+        guard screen != settings.screen else { return }
+        settings.screen = screen
+        settingsStore.save(settings)
+        Log.weather.notice("weather screen \(screen.rawValue, privacy: .public)")
+    }
+
     /// Home Assistant's sign-in status changed: fetch again when that changes
     /// which sources apply.
     func signInChanged() async {
@@ -237,15 +273,16 @@ final class WeatherModel: ObservableObject {
 
 /// Settings in UserDefaults.
 struct DefaultsWeatherSettings: WeatherSettingsStore {
-    private let key = "weather.settings"
+    static let key = "weather.settings"
+    var defaults = UserDefaults.standard
 
     func load() -> WeatherSettings {
-        UserDefaults.standard.data(forKey: key)
+        defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(WeatherSettings.self, from: $0) } ?? WeatherSettings()
     }
 
     func save(_ settings: WeatherSettings) {
-        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: key) }
+        if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: Self.key) }
     }
 }
 

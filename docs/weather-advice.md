@@ -40,6 +40,12 @@ The outlook is the next **12 hours by the clock**, however many entries the sour
 An hour is wet as on the weather screen: its sky says so, or the chance is 50 %
 or more under a sky that isn't clear, or at least 0.1 mm is expected.
 
+**Columns** (#148) gives the same advice for each part of a day: the same
+thresholds over that part's hours only, so an evening can ask for a warm coat
+while the afternoon needs a jacket. "No jacket needed" there needs the whole of
+what is left of the part, at most 6 hours. It names the wind only when it is
+strong by the rule above, with the figure that made it so.
+
 ## What it doesn't know, it doesn't promise
 
 - **A missing hour isn't dry.** "No rain ahead" needs all 12 hours; with fewer,

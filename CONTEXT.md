@@ -198,8 +198,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Weather has no item: it opens over Home.
 - **Weather screen**: the forecast over Home, opened by a tap on the weather on
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
-  closed with × or a rail item, and whenever Active ends. It is the **Day
-  line** in every theme (Paper and Dial open it from their temperature or next
+  closed with × or a rail item, and whenever Active ends. Settings › Weather ›
+  **Weather screen** chooses its form (`WeatherScreenStyle`): **Day line** (the
+  default) or **Columns**; a value this build doesn't know gives Day line. Both
+  are in every theme (Paper and Dial open it from their temperature or next
   days), each in its own look: a theme changed in Settings shows the next time
   it opens.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
@@ -220,9 +222,18 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   clear change of temperature, over the next 12 hours. It promises nothing
   the report doesn't cover: missing hours aren't dry, missing wind isn't calm,
   and an old report is called out of date. Rules: `docs/weather-advice.md`.
+- **Columns** (#148): the weather now on one line, and six days as columns with
+  a bar from high to low on one scale. A tap opens a day and closes the other:
+  its sky (now, or at noon), and its **parts** with the sky, a temperature (the
+  high of a morning or afternoon, the low of an evening or night), when rain or
+  snow comes and how much, strong wind and what to wear. A tap on a part shows
+  its hours. A day with fewer than six hours known shows its summary.
 - **Day period**: 06–12, 12–18, 18–24 or 00–06 (morning, afternoon, evening,
-  overnight). `WeatherPeriod` sums up the one underway and the next three from
-  the hours still to come; no screen shows them until Columns (#148).
+  overnight). A day's parts (`WeatherTimeline.parts`, `WeatherPeriod`) are its
+  morning, afternoon, evening and the night after it; today leaves out the ones
+  already over and, before 06, begins with the night underway. A part speaks
+  only for the hours it knows, and says which; without any it says "No
+  forecast". Its advice is the weather note's rules over its own hours.
 - **House**: the Home Assistant screen: the entities chosen in Settings as
   cards in a section per Home Assistant **area** (an entity's own area, else its
   device's), in HA's order of areas, with **Other** for those without one; a

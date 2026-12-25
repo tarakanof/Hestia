@@ -17,7 +17,8 @@ struct ThemedWeather: View {
     }
 }
 
-/// The weather screen (#145), full screen over Home. It opens at today and
+/// The weather screen (#145), full screen over Home, in the form chosen in
+/// Settings › Weather. It opens at today and
 /// now each time: what a finger chose goes with the view.
 struct WeatherScreen: View {
     @ObservedObject var weather: WeatherModel
@@ -30,7 +31,8 @@ struct WeatherScreen: View {
             let now = fixedNow ?? context.date
             WeatherScreenContent(
                 now: now, report: weather.shown(at: now), age: weather.age(at: now),
-                isLoading: weather.isLoading, problems: weather.problemLines, calendar: calendar, close: close
+                isLoading: weather.isLoading, problems: weather.problemLines, calendar: calendar,
+                style: weather.settings.screen, close: close
             )
         }
     }
@@ -45,17 +47,20 @@ struct WeatherScreenContent: View {
     let isLoading: Bool
     let problems: [String]
     let calendar: Calendar
+    var style = WeatherScreenStyle.dayLine
     var opensAt = DayLine.Opening()
+    var columnsOpenAt = WeatherColumns.Opening()
     let close: () -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             look.page.ignoresSafeArea()
             if let report {
-                DayLine(
-                    timeline: WeatherTimeline(report, now: now, calendar: calendar), age: age, calendar: calendar,
-                    opensAt: opensAt
-                )
+                let timeline = WeatherTimeline(report, now: now, calendar: calendar)
+                switch style {
+                case .dayLine: DayLine(timeline: timeline, age: age, calendar: calendar, opensAt: opensAt)
+                case .columns: WeatherColumns(timeline: timeline, age: age, calendar: calendar, opensAt: columnsOpenAt)
+                }
             } else {
                 empty
             }

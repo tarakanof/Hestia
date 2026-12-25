@@ -12,11 +12,12 @@ struct AppleWeather: HestiaWeatherSource {
     var now: @Sendable () -> Date = { Date() }
 
     /// The hours to ask for: the rest of six days, as the weather screen shows
-    /// (#146). Without dates Apple gives 25 hours; with them up to 240.
+    /// (#146), and the night after the last (#148). Without dates Apple gives
+    /// 25 hours; with them up to 240.
     static func hours(from now: Date, calendar: Calendar = .autoupdatingCurrent) -> DateInterval {
         let start = calendar.dateInterval(of: .hour, for: now)?.start ?? now
         let end = calendar.date(byAdding: .day, value: 6, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(6 * 86400)
-        return DateInterval(start: start, end: end)
+        return DateInterval(start: start, end: end.addingTimeInterval(6 * 3600))
     }
 
     func report() async throws -> WeatherReport {

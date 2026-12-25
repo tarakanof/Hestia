@@ -584,6 +584,66 @@ struct ThemeSnapshotTests {
         }
     }
 
+    /// Columns (#148) in each theme.
+    nonisolated static let columnsStates = [
+        "now", "part", "tomorrow", "tomorrow-part", "summary", "ends", "snow", "snow-part", "storm", "small-hours", "no-hours", "old", "rail",
+    ]
+    nonisolated static let columnsNames = Theme.allCases.flatMap { theme in
+        columnsStates.map { "\(theme.rawValue)-columns-\($0)" }
+            + ["now", "tomorrow-part"].map { "\(theme.rawValue)-columns-\($0)-wide" }
+    }
+
+    private static var columns: [(String, AnyView)] {
+        Theme.allCases.flatMap { theme in
+            columnsStates.flatMap { state in
+                let name = "\(theme.rawValue)-columns-\(state)"
+                return [(name, columns(state, theme: theme)), ("\(name)-wide", columns(state, theme: theme))]
+            }
+        }
+    }
+
+    private static func columns(_ state: String, theme: Theme) -> AnyView {
+        let time = state == "small-hours" ? Calendar.current.date(bySettingHour: 2, minute: 20, second: 0, of: now)! : now
+        var report = SampleWeather.report(now: time, hours: state == "summary" ? 48 : 150)
+        var opening = WeatherColumns.Opening()
+        switch state {
+        case "part": opening.part = 1
+        case "tomorrow": opening.day = 1
+        case "tomorrow-part": opening = .init(day: 1, part: 0)
+        case "summary": opening.day = 4
+        case "ends": report.hours = Array(report.hours.prefix(6))
+        // The longest words and figures: rain turning to snow in a strong wind.
+        case "snow", "snow-part", "storm":
+            report.hours = report.hours.enumerated().map { index, hour in
+                var hour = hour
+                hour.temperature -= state != "storm" ? 16 : 0
+                hour.feelsLike = hour.temperature - 6
+                hour.wind = WeatherWind(speed: 12, gust: 21)
+                hour.condition = state == "storm" ? .thunderstorm : (index % 12 < 5 ? .rain : .snow)
+                hour.precipitationAmount = 2.4
+                return hour
+            }
+            report.days = report.days.map { day in
+                var day = day
+                day.high -= state != "storm" ? 16 : 0
+                day.low = day.low.map { $0 - (state != "storm" ? 16 : 0) }
+                day.precipitationAmount = 57.6
+                return day
+            }
+            opening = .init(day: 1, part: state == "snow-part" ? 1 : nil)
+        case "no-hours": report.hours = []
+        case "old": report.fetchedAt = now.addingTimeInterval(-5 * 3600)
+        default: break
+        }
+        let screen = AnyView(WeatherScreenContent(
+            now: time, report: report, age: state == "old" ? .hours(5) : .fresh, isLoading: false, problems: [],
+            calendar: .current, style: .columns, columnsOpenAt: opening, close: {}
+        )
+        .environment(\.weatherLook, WeatherLook(theme))
+        .environment(\.colorScheme, theme == .dial ? .dark : .light))
+        return state == "rail" ? rail(.weather, screen, theme: theme, open: true) : screen
+    }
+
     private static func dayLine(_ state: String, theme: Theme) -> AnyView {
         var report = SampleWeather.report(now: now, hours: state == "summary" ? 48 : 150)
         var opening = DayLine.Opening()
@@ -1080,6 +1140,9 @@ struct ThemeSnapshotTests {
     /// On its own, to draw only these while working on them.
     @Test(arguments: dayLineNames)
     func drawsTheDayLine(name: String) throws { try Self.draw(name, from: Self.dayLines) }
+
+    @Test(arguments: columnsNames)
+    func drawsTheColumns(name: String) throws { try Self.draw(name, from: Self.columns) }
 
     private static func draw(_ name: String, from screens: [(String, AnyView)]) throws {
         // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language

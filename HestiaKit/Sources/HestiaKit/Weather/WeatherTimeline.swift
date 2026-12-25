@@ -101,6 +101,8 @@ public struct WeatherTrace: Equatable, Sendable {
 public struct WeatherReading: Equatable, Sendable {
     public var date: Date
     public var isNow: Bool
+    /// Nil when nobody says and the sun isn't known.
+    public var isDaylight: Bool?
     public var temperature: Double
     public var condition: WeatherCondition
     public var feelsLike: Double?
@@ -144,7 +146,7 @@ public struct WeatherTimeline: Equatable, Sendable {
         public var id: Int { index }
     }
 
-    private struct Entry: Equatable, Sendable {
+    struct Entry: Equatable, Sendable {
         var hour: HourForecast
         var end: Date
     }
@@ -161,9 +163,10 @@ public struct WeatherTimeline: Equatable, Sendable {
     /// `wind` holds gusts: the source gives them.
     public let windIsGusts: Bool
     private let feelsLike: WeatherTrace
-    private let entries: [Entry]
-    private let report: WeatherReport
-    private let isStale: Bool
+    let entries: [Entry]
+    let report: WeatherReport
+    let isStale: Bool
+    let sun: SunTimes
 
     public init(_ report: WeatherReport, now: Date, calendar: Calendar, count: Int = 6) {
         let entries = zip(report.hours, HomeForecastTrack.ends(of: report.hours.map(\.date))).map(Entry.init)
@@ -183,6 +186,7 @@ public struct WeatherTimeline: Equatable, Sendable {
         wind = trace { gusts ? $0.wind?.gust : $0.wind?.speed }
 
         let sun = SunTimes(report)
+        self.sun = sun
         let today = calendar.startOfDay(for: now)
         let thisHour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
         days = (0..<count).compactMap { index in
@@ -221,13 +225,13 @@ public struct WeatherTimeline: Equatable, Sendable {
                 rain = .wet(kind, chance: nil, amount: nil)
             }
             return WeatherReading(
-                date: date, isNow: true, temperature: current.temperature, condition: current.condition,
+                date: date, isNow: true, isDaylight: current.isDaylight ?? sun.isUp(at: date), temperature: current.temperature, condition: current.condition,
                 feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: measured ?? wind, rain: rain
             )
         }
         guard let hour, let temperature = temperature.value(at: date) else { return nil }
         return WeatherReading(
-            date: date, isNow: isNow, temperature: temperature, condition: hour.condition,
+            date: date, isNow: isNow, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
             feelsLike: feelsLike.value(at: date), wind: wind, rain: Self.rain(hour)
         )
     }

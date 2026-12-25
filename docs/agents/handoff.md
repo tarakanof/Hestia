@@ -3,6 +3,29 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Columns, and the choice of weather screen (#148)
+
+- Summary: a second weather screen in the three themes, chosen in Settings ›
+  Weather › Weather screen (first row; Day line stays the default). Days as
+  columns on one temperature scale; the open day by its parts with what to wear,
+  a part by its hours. Settings saved before it keep their source, entity and
+  city; an unknown value costs only itself.
+- Files changed: `WeatherColumns.swift` (new); `WeatherPeriods.swift` (a day's
+  parts, now from `WeatherTimeline`), `WeatherNote.swift` (the rules over a part),
+  `WeatherModel.swift` (`WeatherScreenStyle`), `WeatherScreen.swift`,
+  `WeatherSettingsPage.swift`, `HeaderScenery.swift` (`isOnCard`),
+  `WeatherLook.swift` (`bar`), `AppleWeather.swift` (six more hours, for the last
+  night), `Localizable.xcstrings`; tests, docs.
+- Tests run: the suites named in the PR; EN and RU pictures looked at.
+- Risks: not timed on the wall iPad.
+- Next action: on the wall iPad choose Columns, tap every day twice and a few
+  parts, and read `frames late` and `header drew` on `weather`.
+- Follow-ups: #155 (warnings): a strip between the open day's sky and its parts
+  and a sign under a column's symbol have their place marked in
+  `WeatherColumns.swift`. #154 (Living sky): a case of `WeatherScreenStyle`.
+- Docs updated: `CONTEXT.md`, ADR 0009, `docs/testing/`,
+  `docs/weather-advice.md`, this file.
+
 ## Day line in Paper and Dial, the Weather window gone (#147)
 
 - Summary: Day line has Paper's and Dial's own looks, with the same content and
@@ -20,9 +43,7 @@
 - Risks: not timed on the wall iPad.
 - Next action: on the wall iPad, in Paper and in Dial, open the weather, drag
   along the line and read `header drew` and `frames late` on `weather`.
-- Follow-ups: #148 (Columns, with `WeatherLook`). `WeatherPeriod` and
-  `WeatherChart.temperatureCurve` in HestiaKit have no screen now.
-  `HourlyStrip` and `DayBarRow` in `WeatherParts.swift` were already unused.
+- Follow-ups: #148 (Columns, with `WeatherLook`), done above. `HourlyStrip` and `DayBarRow` in `WeatherParts.swift` were already unused.
 - Docs updated: `CONTEXT.md`, `docs/testing/`, `docs/weather-advice.md`, this
   file.
 
