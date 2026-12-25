@@ -93,8 +93,8 @@ struct LivingSky: View {
                     .offset(x: LivingLayout.margin, y: layout.cardTop)
             }
             LivingHours(
-                look: look, layout: layout, day: day, trace: timeline.temperature, dry: timeline.dryStretches(of: day),
-                bands: WarningDays.bands(warnings, in: day.window), calendar: calendar, locale: .app
+                look: look, layout: layout, day: day, trace: timeline.temperature, falls: timeline.rain(of: day),
+                dry: timeline.dryStretches(of: day), bands: WarningDays.bands(warnings, in: day.window), calendar: calendar, locale: .app
             )
             .equatable()
             .frame(width: layout.cardWidth, height: LivingLayout.cardHeight)
@@ -339,7 +339,7 @@ struct LivingLayout: Equatable {
     /// The strip with the graph (#171).
     static let cardHeight: CGFloat = 204
     /// How high the sun gets over the horizon.
-    static let climb: CGFloat = 112
+    static let climb: CGFloat = 100
     /// How far over the ground the handle's middle is at the horizon: among
     /// the roofs, so that the sun goes down behind the city.
     static let horizon: CGFloat = 10
@@ -696,7 +696,7 @@ struct LivingHandle: View {
             Image(decorative: tile.image, scale: CGFloat(tile.image.width) / tile.size.width)
                 .opacity(strength)
                 .background {
-                    // Its disc hides the path.
+                    // Its disc hides the sky's lines behind the sun.
                     if kind == .sun {
                         Circle().fill(look.theme == .frame ? HeaderColor(0xE9D9A6).color : look.page)
                             .frame(width: look.theme == .frame ? 56 : 60, height: look.theme == .frame ? 56 : 60)
@@ -782,7 +782,8 @@ struct LivingHours: View, Equatable {
     let layout: LivingLayout
     let day: WeatherTimeline.Day
     let trace: WeatherTrace
-    /// The stretches known to be dry.
+    /// What falls in each hour, and the stretches known to be dry.
+    let falls: [RainOutlook?]
     let dry: [DateInterval]
     let bands: [WarningDays.Band]
     let calendar: Calendar
@@ -867,7 +868,7 @@ struct LivingHours: View, Equatable {
         bar mark: (CGRect) -> Void
     ) {
         let bars = WeatherChart.rainBars(day.hours)
-        let isWet = day.hours.map { hour in if case .wet = WeatherTimeline.rain(hour) { true } else { false } }
+        let isWet = falls.map { rain in if case .wet = rain { true } else { false } }
         guard isWet.contains(true) || bars.contains(where: { $0 > 0 }) else {
             // Over the longest dry stretch: hours nobody speaks of aren't in it.
             guard let longest = dry.max(by: { $0.duration < $1.duration }) else { return }
@@ -879,19 +880,20 @@ struct LivingHours: View, Equatable {
             return
         }
         for (index, bar) in bars.enumerated() where bar > 0 || isWet[index] {
+            let kind: Precipitation? = if case .wet(let kind, _, _) = falls[index] { kind } else { day.hours[index].expected }
             let (from, to) = (graph.x(day.spans[index].start), graph.x(day.spans[index].end))
             // Rain under the sky's word alone, or too little to measure, is a stub.
             let height = bar > 0 ? max(bar * 28, 5) : 3
             let shape = CGRect(x: from + 2, y: graph.base - height, width: max(to - from - 4, 3), height: height)
             context.fill(
                 Path(roundedRect: shape, cornerRadius: min(3, height / 2)),
-                with: .color(day.hours[index].expected == .snow ? look.snow : look.rain)
+                with: .color(kind == .snow ? look.snow : look.rain)
             )
             mark(shape)
         }
         let figures = day.hours.map(WeatherChart.rainFigure)
         let amounts = day.hours.indices.compactMap { index -> Double? in
-            if bars[index] > 0, case .millimetres(let amount) = figures[index] { amount } else { nil }
+            if case .millimetres(let amount) = figures[index] { amount } else { nil }
         }
         let unit = amounts.first.map { WeatherText.rainParts($0, locale: .app).unit } ?? "%"
         func words(_ text: String, _ color: Color) -> GraphicsContext.ResolvedText {
@@ -900,7 +902,7 @@ struct LivingHours: View, Equatable {
         let y = graph.base + 12
         var taken: [CGRect] = []
         // In the hours' order, so that a wet spell steps down and up again.
-        for index in bars.indices where bars[index] > 0 {
+        for index in bars.indices where bars[index] > 0 || isWet[index] {
             let text: String
             switch figures[index] {
             case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: .app).figure
@@ -1015,13 +1017,12 @@ struct LivingRing: View, Equatable {
         }
     }
 
-    /// The wettest hour's figure on its arc, as Day line names it, along the
+    /// The spell's largest figure on its arc, along the
     /// ring and never on its head.
     private func name(_ hours: DateInterval, in context: GraphicsContext) {
         let inside = day.spans.indices.filter { hours.start <= day.spans[$0].start && day.spans[$0].start < hours.end }
-        let bars = WeatherChart.rainBars(day.hours)
-        guard let peak = DayLineText.peak(inside.map { day.hours[$0] }, inside.map { bars[$0] }) else { return }
-        let words = context.resolve(Text(verbatim: peak.text).font(look.text(15, weight: .semibold)).foregroundColor(look.page))
+        guard let peak = WeatherChart.peakFigure(inside.map { day.hours[$0] }) else { return }
+        let words = context.resolve(Text(verbatim: DayLineText.figure(peak)).font(look.text(15, weight: .semibold)).foregroundColor(look.page))
         let sweep = min(ring.sweep(hours), 1)
         let width = words.measure(in: layout.size).width
         guard width + 6 <= sweep * 2 * .pi * layout.radius else { return }

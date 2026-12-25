@@ -274,11 +274,23 @@ public struct WeatherTimeline: Equatable, Sendable {
         return .wet(kind, chance: hour.precipitationChance, amount: amount)
     }
 
+    /// What falls in each of a day's hours. As in `reading`, the sky now has
+    /// the last word on the hour underway.
+    public func rain(of day: Day) -> [RainOutlook?] {
+        zip(day.hours, day.spans).map { hour, span in
+            let rain = Self.rain(hour)
+            guard !isStale, span.start <= now, now < span.end, rain == nil || rain == .dry,
+                  let kind = report.now.condition.precipitation
+            else { return rain }
+            return .wet(kind, chance: nil, amount: nil)
+        }
+    }
+
     /// The stretches of a day whose hours are all known to be dry (#171): an
     /// hour the source says nothing about, or has none for, is not one.
     public func dryStretches(of day: Day) -> [DateInterval] {
-        zip(day.hours, day.spans).reduce(into: []) { stretches, next in
-            guard Self.rain(next.0) == .dry else { return }
+        zip(rain(of: day), day.spans).reduce(into: []) { stretches, next in
+            guard next.0 == .dry else { return }
             if let last = stretches.last, last.end >= next.1.start {
                 stretches[stretches.count - 1].end = max(last.end, next.1.end)
             } else {

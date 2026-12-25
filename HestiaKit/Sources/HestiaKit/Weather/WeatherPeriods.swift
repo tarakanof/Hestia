@@ -278,8 +278,18 @@ public enum RainFigure: Equatable, Sendable {
 public enum WeatherChart {
     /// The amount where the source gives it, else the chance.
     public static func rainFigure(_ hour: HourForecast) -> RainFigure? {
-        if let amount = hour.precipitationAmount { return amount >= RainOutlook.trace ? .millimetres(amount) : nil }
-        return hour.precipitationChance.map(RainFigure.chance)
+        if let amount = hour.precipitationAmount, amount >= RainOutlook.trace { return .millimetres(amount) }
+        // Too little to measure, the chance still says something.
+        guard let chance = hour.precipitationChance, hour.precipitationAmount == nil || chance > 0 else { return nil }
+        return .chance(chance)
+    }
+
+    /// One figure for a whole spell: its largest amount, else its highest chance.
+    public static func peakFigure(_ hours: [HourForecast]) -> RainFigure? {
+        let figures = hours.compactMap(rainFigure)
+        let amounts = figures.compactMap { if case .millimetres(let amount) = $0 { amount } else { nil } }
+        if let amount = amounts.max() { return .millimetres(amount) }
+        return figures.compactMap { if case .chance(let chance) = $0 { chance } else { nil } }.max().map(RainFigure.chance)
     }
 
     /// Rain bars: by amount (full height at the strip's wettest hour, at least

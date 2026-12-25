@@ -296,10 +296,12 @@ struct HeaderScenery: View {
                     // Paper's lines and clouds stay faint behind the words, and so
                     // does Dial's downpour where the words stand close to its light.
                     if let stage, theme == .paper {
-                        RadialGradient(
-                            stops: [.init(color: page.opacity(0.92), location: 0), .init(color: page.opacity(0.84), location: 0.6), .init(color: page.opacity(0), location: 1)],
-                            center: UnitPoint(x: 240 / sky.size.width, y: 190 / height), startRadius: 0, endRadius: stage.words * 1.2
+                        // Round the words only: Living sky's sun passes under them.
+                        EllipticalGradient(
+                            stops: [.init(color: page.opacity(0.92), location: 0), .init(color: page.opacity(0.84), location: 0.6), .init(color: page.opacity(0), location: 1)]
                         )
+                        .frame(width: stage.words * 2.4, height: 380)
+                        .offset(x: 240 - stage.words * 1.2)
                     } else if (theme == .paper && !isPaperHome) || (theme == .dial && isOnCard) {
                         LinearGradient(
                             stops: [.init(color: page.opacity(theme == .paper ? 0.72 : 0.4), location: 0.5), .init(color: page.opacity(0), location: 0.72)],

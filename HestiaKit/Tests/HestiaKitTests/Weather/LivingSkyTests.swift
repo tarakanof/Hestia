@@ -105,6 +105,20 @@ struct LivingSkyTests {
         #expect(dry.map(\.end) == [at(18), at(22), at(26), at(38)])
     }
 
+    /// A shower the forecast missed: the hour underway isn't dry while the sky
+    /// now says it falls, until the reading is old.
+    @Test(arguments: [(0.0, false), (3 * 3600.0, true)])
+    func theSkyNowHasTheLastWordOnTheHourUnderway(age: Double, isDry: Bool) {
+        var report = Self.timeline().report
+        report.now = WeatherNow(temperature: 5, condition: .rain)
+        report.fetchedAt = at(14, 35).addingTimeInterval(-age)
+        let timeline = WeatherTimeline(report, now: at(14, 35), calendar: utc)
+        let day = timeline.days[0]
+        #expect(timeline.rain(of: day).first == (isDry ? .dry : .wet(.rain, chance: nil, amount: nil)))
+        #expect(timeline.rain(of: day).dropFirst().allSatisfy { $0 == .dry })
+        #expect(timeline.dryStretches(of: day).first?.start == at(isDry ? 14 : 15))
+    }
+
     @Test func aBarIsNamedByItsAmountAndElseByItsChance() {
         func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
             HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
@@ -112,9 +126,20 @@ struct LivingSkyTests {
         #expect(WeatherChart.rainFigure(hour(1.2, 0.8)) == .millimetres(1.2))
         #expect(WeatherChart.rainFigure(hour(1.2, nil)) == .millimetres(1.2))
         #expect(WeatherChart.rainFigure(hour(nil, 0.8)) == .chance(0.8))
-        #expect(WeatherChart.rainFigure(hour(0, 0.8)) == nil && WeatherChart.rainFigure(hour(nil, nil)) == nil)
+        #expect(WeatherChart.rainFigure(hour(0.05, 0.6)) == .chance(0.6) && WeatherChart.rainFigure(hour(0, 0.55)) == .chance(0.55))
+        #expect(WeatherChart.rainFigure(hour(0, 0)) == nil && WeatherChart.rainFigure(hour(0, nil)) == nil)
+        #expect(WeatherChart.rainFigure(hour(nil, nil)) == nil)
         let russian = WeatherText.rainParts(1.2, locale: Locale(identifier: "ru_RS"))
         #expect(russian.figure == "1,2" && russian.unit == "мм", "\(russian)")
+    }
+
+    @Test func aSpellIsNamedEvenWhenNothingInItCanBeMeasured() {
+        func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
+            HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
+        }
+        #expect(WeatherChart.peakFigure([hour(0, 0.6), hour(0.05, 0.8)]) == .chance(0.8))
+        #expect(WeatherChart.peakFigure([hour(0, 0.9), hour(0.4, 0.5), hour(1.2, nil)]) == .millimetres(1.2))
+        #expect(WeatherChart.peakFigure([hour(0, 0), hour(nil, nil)]) == nil && WeatherChart.peakFigure([]) == nil)
     }
 
     // MARK: The ring

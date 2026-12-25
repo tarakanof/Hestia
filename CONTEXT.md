@@ -254,6 +254,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   once for the row, crowded figures on two rows), the hours, warnings' bands and
   a **mark** on the line at the chosen time. A day whose hours are all dry says
   so in the bars' place; hours the source says nothing about are not called dry.
+  While the current reading says something falls, the hour underway is not dry.
   The graph names what falls, so the reading above doesn't. A finger on the
   graph moves the time too. On the right are six days with bars on one scale.
   Dial has no city and no graph: the handle goes round a ring of 24 hours by the

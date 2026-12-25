@@ -341,7 +341,8 @@ extension LivingSkyTests {
         for language in [AppLanguage.english, .russian] {
             AppText.use(language)
             let strip = LivingHours(
-                look: WeatherLook(theme), layout: layout, day: day, trace: timeline.temperature, dry: timeline.dryStretches(of: day),
+                look: WeatherLook(theme), layout: layout, day: day, trace: timeline.temperature, falls: timeline.rain(of: day),
+                dry: timeline.dryStretches(of: day),
                 bands: [band], calendar: .current, locale: .app
             )
             found = []
@@ -372,8 +373,13 @@ extension LivingSkyTests {
             let dry = found.filter { $0.kind == .dry }.count
             let figures = found.filter { $0.kind == .figure }.map(\.text)
             let units = found.filter { $0.kind == .unit }.map(\.text)
-            // Every bar that has an amount or a chance says it.
-            let named = zip(day.hours, WeatherChart.rainBars(day.hours)).filter { $1 > 0 && WeatherChart.rainFigure($0) != nil }.count
+            // Every bar and stub that has an amount or a chance says it.
+            let bars = WeatherChart.rainBars(day.hours)
+            let falls = timeline.rain(of: day)
+            let named = day.hours.indices.filter { index in
+                let isWet = if case .wet = falls[index] { true } else { false }
+                return (bars[index] > 0 || isWet) && WeatherChart.rainFigure(day.hours[index]) != nil
+            }.count
             #expect(figures.count == named, "\(note): \(figures.count) of \(named)")
             switch name {
             case "dry", "frost", "flat", "steep", "missing-hours": #expect(dry == 1 && figures.isEmpty && units.isEmpty, "\(note)")
