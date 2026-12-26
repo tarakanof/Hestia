@@ -42,7 +42,7 @@ does.
 ## The progress bar
 
 The bar shows done ÷ all items on the list, so a chore done earlier in its
-week counts as done until HA reopens it. On Frame's Home the card is **Дела на
+week counts as done until HA reopens it. On Home the card is **Дела на
 неделю** and says the same as a count, «1/3», in place of the bar. It always
 holds the list as it is now: looking at another week says «Текущая неделя».
 

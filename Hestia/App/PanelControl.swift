@@ -3,7 +3,7 @@ import HestiaKit
 
 /// Applies the commands Home Assistant sends the panel (#21): display state,
 /// a brightness that holds until the state next changes, a banner, and the
-/// messages Frame's Home keeps until Done (#90).
+/// messages Home keeps until Done (#90).
 @MainActor
 final class PanelControl: ObservableObject {
     struct Banner: Equatable, Identifiable {

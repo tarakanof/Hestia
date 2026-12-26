@@ -385,12 +385,3 @@ enum WarningDays {
         }
     }
 }
-
-/// On Paper's and Dial's Home, on the line of the figures beside it.
-struct HomeWarningSign: View {
-    let level: WeatherWarning.Level
-
-    var body: some View {
-        WarningSign(level: level, size: 32).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
-    }
-}

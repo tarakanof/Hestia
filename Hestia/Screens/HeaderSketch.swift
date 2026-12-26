@@ -94,7 +94,7 @@ enum HeaderSketch {
                 HeaderArt.banks(HeaderColor(0x96A0AE), alpha: 0.2, isNear: isNear, width: size(of: part).width, in: context)
             }
         case .glow(let light, let level, let falls): glow(light, level: level, fall: falls, in: context)
-        case .homeGlow(let light, let level, let falls): DialHomeSky.glow(light, level: level, fall: falls, in: context)
+        case .homeGlow(let light, let level, let falls): DialHomeSky.glow(light, level: level, fall: falls, dawn: 0.2, in: context)
         case .skyGlow(let light, let level, let falls):
             // About the ring's middle.
             DialHomeSky.glow(light, level: level, fall: falls, center: CGPoint(x: 0.35 * 256, y: 0.46 * 192), radius: 172, squeeze: 1, in: context)

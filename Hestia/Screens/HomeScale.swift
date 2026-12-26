@@ -40,6 +40,7 @@ final class HomeScrub: ObservableObject {
 /// slides under a red cursor. A drag moves the time read, through midnight
 /// either way; a tap on a bar chooses its event.
 struct HomeScale: View {
+    @Environment(\.pageLook) private var look
     @Environment(\.calendarScrolls) private var scrolls
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let timeline: HomeTimeline
@@ -84,7 +85,8 @@ struct HomeScale: View {
             let width = page.size.width
             let axis = TimeAxis(origin: timeline.span.start, hourWidth: TimeAxis.hourWidth(page: width))
             let strip = ScaleStrip(
-                timeline: timeline, forecast: forecast, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app
+                timeline: timeline, forecast: forecast, day: day.day, axis: axis, now: now, calendar: calendar, locale: .app,
+                look: look
             )
             ZStack(alignment: .top) {
                 if width <= 0 {
@@ -138,7 +140,7 @@ struct HomeScale: View {
 
     private func fade(from edge: UnitPoint) -> some View {
         LinearGradient(
-            colors: [Frame.paper, Frame.paper.opacity(0)], startPoint: edge, endPoint: edge == .leading ? .trailing : .leading
+            colors: [look.page, look.page.opacity(0)], startPoint: edge, endPoint: edge == .leading ? .trailing : .leading
         )
         .frame(width: 28)
         .allowsHitTesting(false)
@@ -208,6 +210,7 @@ enum HomeFocusText {
 
 /// The red line that stays in the middle, under the time it stands at.
 private struct ScaleCursor: View {
+    @Environment(\.pageLook) private var look
     @ObservedObject var stamp: HomeScrub.Stamp
     let center: Date
     let timeZone: TimeZone
@@ -215,23 +218,23 @@ private struct ScaleCursor: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(verbatim: ClockText.time(stamp.instant ?? center, locale: .app, timeZone: timeZone))
-                .font(Frame.text(14, weight: .bold))
+                .font(look.text(14, weight: .bold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundColor(.white)
+                .foregroundColor(look.onAlert)
                 .padding(.horizontal, 9)
                 .frame(height: 20)
-                .background(Frame.alert, in: Capsule())
+                .background(look.alert, in: look.pill)
                 // An hour's name half under it isn't left as a stray digit.
                 .padding(.horizontal, 16)
                 .background(LinearGradient(
                     stops: [
-                        .init(color: Frame.paper.opacity(0), location: 0), .init(color: Frame.paper, location: 0.14),
-                        .init(color: Frame.paper, location: 0.86), .init(color: Frame.paper.opacity(0), location: 1),
+                        .init(color: look.page.opacity(0), location: 0), .init(color: look.page, location: 0.14),
+                        .init(color: look.page, location: 0.86), .init(color: look.page.opacity(0), location: 1),
                     ], startPoint: .leading, endPoint: .trailing
                 ))
-            Rectangle().fill(Frame.alert).frame(width: 2.5)
+            Rectangle().fill(look.alert).frame(width: 2.5)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
@@ -254,6 +257,8 @@ struct ScaleStrip: View, Equatable {
     let calendar: Calendar
     /// For the words; another language draws it again.
     let locale: Locale
+    /// Each day is hosted on its own, out of the page's environment.
+    var look = PageLook(.frame)
 
     /// Where the strip's rows lie: the hours, then with a forecast its
     /// symbols and temperatures, then the bars.
@@ -318,7 +323,7 @@ struct ScaleStrip: View, Equatable {
         let midnights = [-1, 0, 1].map { calendar.date(byAdding: .day, value: $0, to: day)! }
         return ScaleMarks(
             midnights: midnights, day: day, axis: TimeAxis(origin: midnights[0], hourWidth: axis.hourWidth),
-            now: now, calendar: calendar, locale: locale, layout: layout
+            now: now, calendar: calendar, locale: locale, layout: layout, look: look
         )
     }
 
@@ -353,7 +358,7 @@ struct ScaleStrip: View, Equatable {
             samples: samples.filter { near.contains($0.date) },
             temperatures: forecast?.temperatures,
             hourNames: forecast?.unsampled(day.hours, calendar: calendar) ?? day.hours,
-            hourWidth: axis.hourWidth, layout: layout, timeZone: calendar.timeZone, locale: locale
+            hourWidth: axis.hourWidth, layout: layout, timeZone: calendar.timeZone, locale: locale, look: look
         )
     }
 }
@@ -424,6 +429,7 @@ struct ScaleMarks: View, Equatable {
     let calendar: Calendar
     let locale: Locale
     let layout: ScaleStrip.Layout
+    var look = PageLook(.frame)
 
     var width: CGFloat {
         guard let first = midnights.first, let last = midnights.last else { return 0 }
@@ -466,8 +472,8 @@ struct ScaleMarks: View, Equatable {
 
     private func name(_ text: String, alignment: Alignment) -> some View {
         Text(verbatim: text)
-            .font(Frame.text(12, weight: .semibold))
-            .foregroundColor(Frame.teal)
+            .font(look.text(12, weight: .semibold))
+            .foregroundColor(look.accent)
             .lineLimit(1)
             .frame(width: Self.nameWidth, alignment: alignment)
     }
@@ -477,11 +483,11 @@ struct ScaleMarks: View, Equatable {
         if let first = midnights.first, now >= first, CGFloat(axis.x(of: now)) <= width {
             let x = x(now), top = layout.lane.top
             Rectangle()
-                .fill(Frame.ink)
+                .fill(look.ink)
                 .frame(width: 2, height: layout.lane.height + 3)
                 .offset(x: x - 1, y: top - 3)
             Circle()
-                .fill(Frame.ink)
+                .fill(look.ink)
                 .frame(width: 7, height: 7)
                 .offset(x: x - 3.5, y: top - 7)
         }
@@ -515,6 +521,8 @@ struct ScaleDayStrip: View, Equatable {
     let timeZone: TimeZone
     /// For the words; another language draws it again.
     let locale: Locale
+    /// Each day is hosted on its own, out of the page's environment.
+    var look = PageLook(.frame)
 
     private typealias Layout = ScaleStrip.Layout
 
@@ -544,7 +552,7 @@ struct ScaleDayStrip: View, Equatable {
     private var symbols: some View {
         ZStack(alignment: .topLeading) {
             ForEach(samples.filter { $0.date >= day.start && $0.date < day.end }, id: \.date) { hour in
-                ForecastSymbol(condition: hour.condition, isDaylight: hour.isDaylight, date: hour.date, size: 16)
+                ForecastSymbol(condition: hour.condition, isDaylight: hour.isDaylight, date: hour.date, size: 16, tones: look.tones)
                     .position(x: x(hour.date), y: Layout.symbolY)
             }
         }
@@ -576,7 +584,7 @@ struct ScaleDayStrip: View, Equatable {
         for spell in spells {
             let rect = CGRect(x: x(spell.start), y: 16, width: x(spell.end) - x(spell.start), height: Layout.forecastBottom - 16)
             context.fill(Path(rect), with: .linearGradient(
-                Gradient(colors: [Frame.rainFill.opacity(0.3), Frame.rainFill, Frame.rainFill.opacity(0.7)]),
+                Gradient(colors: [look.rainFill.opacity(0.3), look.rainFill, look.rainFill.opacity(0.7)]),
                 startPoint: CGPoint(x: rect.minX, y: rect.minY), endPoint: CGPoint(x: rect.minX, y: rect.maxY)
             ))
         }
@@ -591,13 +599,13 @@ struct ScaleDayStrip: View, Equatable {
             fill.addLine(to: CGPoint(x: line.end, y: Layout.forecastBottom))
             fill.addLine(to: CGPoint(x: line.start, y: Layout.forecastBottom))
             context.fill(fill, with: .linearGradient(
-                Gradient(colors: [Frame.warm.opacity(0.16), Frame.warm.opacity(0)]),
+                Gradient(colors: [look.warm.opacity(0.16), look.warm.opacity(0)]),
                 startPoint: CGPoint(x: 0, y: Layout.trace.top), endPoint: CGPoint(x: 0, y: Layout.forecastBottom)
             ))
         }
         drawRain(of: forecast, in: context)
         for line in lines {
-            context.stroke(line.path, with: .color(Frame.warm.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            context.stroke(line.path, with: .color(look.warm.opacity(0.75)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
         }
     }
 
@@ -628,7 +636,7 @@ struct ScaleDayStrip: View, Equatable {
         for hour in samples {
             drawName(of: hour.date, in: context)
             context.draw(
-                Text(verbatim: degrees(hour.temperature)).font(Frame.number(17)).foregroundColor(Frame.ink),
+                Text(verbatim: degrees(hour.temperature)).font(look.number(17)).foregroundColor(look.ink),
                 at: CGPoint(x: x(hour.date), y: Layout.temperatureY)
             )
         }
@@ -638,7 +646,7 @@ struct ScaleDayStrip: View, Equatable {
     private func drawGaps(of forecast: HomeForecastTrack, in context: GraphicsContext) {
         for gap in forecast.gaps(in: DateInterval(start: day.start, end: day.end)) where gap.duration >= 6 * 3600 {
             context.draw(
-                Text(verbatim: ForecastText.unavailable).font(Frame.text(13, weight: .medium)).foregroundColor(Frame.mute),
+                Text(verbatim: ForecastText.unavailable).font(look.text(13, weight: .medium)).foregroundColor(look.mute),
                 at: CGPoint(x: x(gap.start.addingTimeInterval(gap.duration / 2)), y: Layout.symbolY + 8)
             )
         }
@@ -646,7 +654,7 @@ struct ScaleDayStrip: View, Equatable {
 
     private func drawName(of hour: Date, in context: GraphicsContext) {
         context.draw(
-            Text(verbatim: hourText(hour, timeZone: timeZone)).font(Frame.text(11.5, weight: .semibold)).foregroundColor(Frame.mute),
+            Text(verbatim: hourText(hour, timeZone: timeZone)).font(look.text(11.5, weight: .semibold)).foregroundColor(look.mute),
             at: CGPoint(x: x(hour), y: Layout.hourY)
         )
     }
@@ -656,7 +664,7 @@ struct ScaleDayStrip: View, Equatable {
     private func drawLanes(in context: GraphicsContext) {
         for (number, lane) in lanes.enumerated() where lane.isKnown {
             let rect = CGRect(x: 0, y: layout.rowTop(number), width: width, height: layout.rowHeight)
-            context.fill(Path(rect), with: .color(Frame.fill))
+            context.fill(Path(rect), with: .color(look.fill))
         }
     }
 
@@ -667,7 +675,7 @@ struct ScaleDayStrip: View, Equatable {
         }
         for hour in day.hours {
             let tick = CGRect(x: x(hour) - 0.5, y: layout.lane.top, width: 1, height: layout.lane.height)
-            context.fill(Path(tick), with: .color(Frame.mute.opacity(0.22)))
+            context.fill(Path(tick), with: .color(look.mute.opacity(0.22)))
         }
     }
 
@@ -682,11 +690,16 @@ struct ScaleDayStrip: View, Equatable {
                     x: start + 0.5, y: layout.rowTop(number) + height * CGFloat(bar.row) + inset,
                     width: max(end - start - 1, 3), height: max(height - 2 * inset, 2)
                 )
+                // The school day is faint under its lessons.
+                let color = bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : bar.event.shade)
                 context.fill(
-                    Path(roundedRect: rect, cornerRadius: min(4, rect.height / 2)),
-                    // The school day is faint under its lessons.
-                    with: .color(bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : bar.event.shade))
+                    Path(roundedRect: rect, cornerRadius: min(look.theme == .dial ? 100 : look.corner(4), rect.height / 2)),
+                    with: .color(look.isRuled ? color.opacity(0.45) : color)
                 )
+                if look.isRuled {
+                    let mark = min(3, rect.height / 3)
+                    context.fill(Path(CGRect(x: rect.minX, y: rect.maxY - mark, width: rect.width, height: mark)), with: .color(color))
+                }
             }
         }
     }
@@ -699,7 +712,7 @@ struct ScaleDayStrip: View, Equatable {
                     x: edge - 0.5, y: layout.midnightTop,
                     width: 1, height: layout.lane.top + layout.lane.height - layout.midnightTop
                 )),
-                with: .color(Frame.mute)
+                with: .color(look.mute)
             )
         }
     }

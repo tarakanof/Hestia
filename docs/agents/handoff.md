@@ -3,6 +3,31 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Paper and Dial on Frame's layout
+
+- Summary: at the owner's request Paper and Dial have Frame's Home, rail and
+  Calendar views, each in its own colours, type and shapes. `PageLook` (in the
+  environment as `pageLook`) gives a shared view its look; there is one view per
+  part, not one per theme. Gone from Paper and Dial: the left rail with its
+  clock, the Agenda view, the next days on Home, the member buttons along the
+  foot. A tap on a member now filters, a long press opens their page. Home
+  Assistant's messages stay on Home until Done in every theme. Ambient, Night,
+  the House and the weather screens are as they were.
+- Files changed: new `PageLook.swift`, `Paper/PaperWash.swift`; the Home,
+  Calendar and rail views read the look; deleted `PaperHomeHeader`,
+  `PaperCalendar`, `PaperRail`, `DialCalendar`, `DialRail`; HestiaKit
+  `Theme.swift` is only the choice now, `CalendarMode.offered` the views.
+- Tests run: `scripts/check.sh`; Frame's pictures compared with `main`'s: they
+  differ only in the smoothing of round edges. Paper's and Dial's looked at in
+  EN and RU.
+- Risks: not seen or timed on the wall iPad.
+- Next action: the owner looks at Paper and Dial on the wall iPad.
+- Follow-ups: HestiaKit code only its tests still use: `DialLayout`'s timeline
+  parts, `Agenda.columns` and `shown`, `HomeLayout.trimmed`,
+  `SharedInPersonalView.dimmed`.
+- Docs updated: `CONTEXT.md`, `docs/setup-guide.md`, `docs/testing/`, this file,
+  the vault design note.
+
 ## The weather epic (#145) is done
 
 - Summary: every part is merged and closed. The build of 358f552 is on the wall

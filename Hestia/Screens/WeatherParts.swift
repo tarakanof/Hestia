@@ -257,6 +257,7 @@ extension WeatherNote {
 /// where none does (Home's header beside the rail) they run on as one small
 /// paragraph, so no time or advice is cut.
 struct WeatherNoteView: View {
+    @Environment(\.pageLook) private var look
     let note: WeatherNote
     var size: CGFloat = 46
     var alignment: HorizontalAlignment = .trailing
@@ -276,7 +277,7 @@ struct WeatherNoteView: View {
         VStack(alignment: alignment, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(line)
-                    .font(index == 0 && lines.count > 1 ? Frame.serif(size).italic() : Frame.serif(size))
+                    .font(index == 0 && lines.count > 1 ? look.serif(size).italic() : look.serif(size))
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -285,7 +286,7 @@ struct WeatherNoteView: View {
 
     private func paragraph(_ lines: [String], size: CGFloat) -> some View {
         let rest = lines.dropFirst().joined(separator: " ")
-        return (Text(lines.first ?? "").font(Frame.serif(size).italic()) + Text(verbatim: " " + rest).font(Frame.serif(size)))
+        return (Text(lines.first ?? "").font(look.serif(size).italic()) + Text(verbatim: " " + rest).font(look.serif(size)))
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -293,6 +294,7 @@ struct WeatherNoteView: View {
 
 /// "PARTLY CLOUDY" with its symbol.
 struct ConditionLabel: View {
+    @Environment(\.pageLook) private var look
     let condition: WeatherCondition
     var daylight: Bool?
     var size: CGFloat = 18
@@ -304,7 +306,7 @@ struct ConditionLabel: View {
             Image(systemName: symbol ?? condition.symbol(daylight: daylight))
             Text(condition.title.uppercased()).tracking(size * 0.06)
         }
-        .font(Frame.caps(size))
+        .font(look.caps(size))
     }
 }
 
@@ -321,6 +323,7 @@ func highLowText(today: DayForecast?, feelsLike: Double?) -> String {
 
 /// "Updated 45 min ago", shown once the weather is stale.
 struct WeatherAgeMark: View {
+    @Environment(\.pageLook) private var look
     let age: WeatherRefresh.Age?
     var size: CGFloat = 14
     /// Paper and Dial set their own type and colour.
@@ -330,7 +333,7 @@ struct WeatherAgeMark: View {
     var body: some View {
         if let text {
             Label(text, systemImage: "arrow.clockwise")
-                .font(font ?? Frame.caps(size))
+                .font(font ?? look.caps(size))
                 .foregroundColor(tint)
         }
     }

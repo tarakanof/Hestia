@@ -30,15 +30,16 @@ enum PaperHomeArt {
     /// The hairline, which the houses stand on.
     static let ground = HeaderArt.designHeight
     static let waterSize = CGSize(width: citySize.width, height: 23)
-    /// The middle of Kula Belgrade, between the clock and the sun's room.
+    /// The middle of Kula Belgrade, on Home under the weather's words.
     static let towerX: CGFloat = 380
     static let towerHeight: CGFloat = 80
     /// The whole waterfront: no trees or smoke.
     static let waterfront: ClosedRange<CGFloat> = 264...400
     /// Where the header's words end.
     static let words: CGFloat = 134
-    /// How far the sun goes from sunrise to sunset, about the free sky's middle.
-    static let sunTravel: CGFloat = 104
+    /// How far the sun goes from sunrise to sunset, and its rays reach.
+    static let sunTravel: CGFloat = 20
+    static let sunRadius: CGFloat = 41
 
     /// Clear of the waterfront, the bridge and the fortress.
     static let bank = SeasonWays.Bank(

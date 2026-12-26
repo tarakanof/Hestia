@@ -206,7 +206,7 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   3. On the iPad, tap the Hestia icon.
   4. Open Settings › Weather and set Effects to All.
   5. Open Settings › Screen and set Theme to Paper.
-  6. Go back to Home. The city stands on the line above Today. Leave the iPad
+  6. Go back to Home. The city stands on the line above the date. Leave the iPad
      alone for half an hour.
   7. Open Settings › Screen, set Theme to Frame, go back to Home, and leave it for half
      an hour again.

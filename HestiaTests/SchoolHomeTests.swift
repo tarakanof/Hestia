@@ -52,6 +52,26 @@ struct SchoolHomeTests {
         #expect(opened == [CountdownDay(year: 2026, month: 9, day: 14)])
     }
 
+    /// Whatever a theme's inset, no subject goes under the menu button, however
+    /// the lines break (#106).
+    @Test(arguments: Theme.allCases)
+    func theNextSchoolDayStopsShortOfTheMenuButton(theme: Theme) throws {
+        let next = try #require(Self.school().next.first)
+        let look = PageLook(theme)
+        // The button from the card's own corner; Home's margins are 18 and 14.
+        let reach = FrameMenuButton.trailing + FrameMenuButton.size - GlanceContent.margin
+        let (low, high) = (FrameMenuButton.bottom - 14, FrameMenuButton.bottom + FrameMenuButton.size - 14)
+        for width in stride(from: CGFloat(200), through: 270, by: 5) {
+            let card = NextSchoolDayCard(student: next, named: true, open: {})
+                .frame(width: width).background(look.page)
+                .environment(\.pageLook, look).environment(\.menuButtonShown, true)
+            let picture = try #require(ImageRenderer(content: card).cgImage)
+            let area = CGRect(x: width - reach, y: CGFloat(picture.height) - high, width: 20, height: high - low)
+            let shades = try HeaderSceneryTests.luminances(picture, in: area)
+            #expect(shades.max()! - shades.min()! < 0.02, "\(width)")
+        }
+    }
+
     /// A name the system lacks would draw nothing.
     @Test(arguments: SchoolSubject.allCases)
     func everySubjectHasAnIcon(subject: SchoolSubject) {

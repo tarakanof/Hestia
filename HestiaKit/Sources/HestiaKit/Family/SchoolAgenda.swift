@@ -50,8 +50,8 @@ extension Family {
 
     /// The timetables beside the calendars (#111): always known, so a student
     /// without a calendar has a day that can be called free.
-    public func schoolCoverage(for member: UUID? = nil, theme: Theme) -> ScheduleCoverage {
-        ScheduleCoverage(parts: !theme.showsSchool ? [] : students(for: member).map {
+    public func schoolCoverage(for member: UUID? = nil) -> ScheduleCoverage {
+        ScheduleCoverage(parts: students(for: member).map {
             .init(kind: .other, name: $0.name, standing: .confirmed)
         })
     }
@@ -101,7 +101,7 @@ public struct StudentWeek: Equatable, Identifiable, Sendable {
     public var id: UUID { member.id }
 }
 
-/// What Frame's Home says about school beside the agenda's lessons (#109), for
+/// What Home says about school beside the agenda's lessons (#109), for
 /// everyone or the person picked. Empty without a timetable.
 public struct HomeSchool: Equatable, Sendable {
     /// The day shown, for its shift and times: everyone's view leaves out a
@@ -147,20 +147,14 @@ extension SchoolWeek {
 }
 
 extension HomeLayout {
-    /// Home's days: in Frame the one day in the date row, today or the one
-    /// browsed, with its lessons among the events (#118). The other themes,
-    /// which have no school, list `count` days from today.
+    /// Home's one day, the one in the date row: today or the one browsed, with
+    /// its lessons among the events (#118).
     public static func days(
-        _ events: [CalendarEvent], family: Family, member: UUID?, theme: Theme, browsed: Date?, count: Int,
-        now: Date, calendar: Calendar
+        _ events: [CalendarEvent], family: Family, member: UUID?, browsed: Date?, now: Date, calendar: Calendar
     ) -> [AgendaDay] {
         let first = calendar.startOfDay(for: browsed ?? now)
-        var shown = family.events(events, for: member, shared: theme.sharedInPersonalView)
-        if theme.showsSchool {
-            shown += family.lessons(on: first, for: member, calendar: calendar)
-        }
-        return Agenda.days(
-            shown, from: first, count: browsed != nil || theme == .frame ? 1 : count, now: now, calendar: calendar
-        )
+        let shown = family.events(events, for: member, shared: .hidden)
+            + family.lessons(on: first, for: member, calendar: calendar)
+        return Agenda.days(shown, from: first, count: 1, now: now, calendar: calendar)
     }
 }

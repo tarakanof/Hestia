@@ -24,7 +24,7 @@ private func event(_ id: String, _ start: Date, _ end: Date, allDay: Bool = fals
 }
 
 private func timeline(_ events: [CalendarEvent], around day: Date, calendar: Calendar = gmt) -> HomeTimeline {
-    HomeTimeline(events, family: Family(), member: nil, theme: .frame, around: day, calendar: calendar) { _, _ in .confirmed }
+    HomeTimeline(events, family: Family(), member: nil, around: day, calendar: calendar) { _, _ in .confirmed }
 }
 
 private func day(_ events: [CalendarEvent], _ day: Date, now: Date = on(1, 1), calendar: Calendar = gmt) -> AgendaDay {
@@ -113,7 +113,7 @@ struct HomeTimelineTests {
         var family = Family(members: [student])
         family.setTimetable(timetable, for: student.id)
         let bars = HomeTimeline(
-            [], family: family, member: student.id, theme: .frame, around: on(9, 10), calendar: gmt
+            [], family: family, member: student.id, around: on(9, 10), calendar: gmt
         ) { _, _ in .confirmed }.bars.filter { !$0.isSchoolDay }
         #expect(bars.map(\.event.title) == ["Music", "Drama", "Pottery", "Botany"])
         #expect(Set(bars.map(\.id)).count == 4)
@@ -121,7 +121,7 @@ struct HomeTimelineTests {
 
     @Test func aDayNotKnownWholeSaysSo() {
         let timeline = HomeTimeline(
-            [], family: Family(), member: nil, theme: .frame, around: on(12, 22), calendar: gmt
+            [], family: Family(), member: nil, around: on(12, 22), calendar: gmt
         ) { _, day in day.start != on(12, 23) ? .confirmed : .checking }
         #expect(timeline.lanes[0].coverage.map(\.isConfirmed) == [true, true, true, false, true])
     }
@@ -358,7 +358,7 @@ struct ReadingMomentTests {
     ]
     func rows(around day: Date) -> [Int] {
         HomeTimeline(
-            events, family: Family(), member: nil, theme: .frame, around: day, calendar: gmt, margin: 0
+            events, family: Family(), member: nil, around: day, calendar: gmt, margin: 0
         ) { _, _ in .confirmed }.bars.filter { $0.id == "trip" }.map(\.rows)
     }
     #expect(rows(around: on(12, 15)) == [2])
@@ -379,7 +379,7 @@ struct ReadingMomentTests {
     let events = [event("long", on(11, 1), on(12, 20)), event("short", on(11, 30, 10), on(11, 30, 11))]
     func rows(around day: Date) -> [Int] {
         HomeTimeline(
-            events, family: Family(), member: nil, theme: .frame, around: day, calendar: gmt, margin: 0
+            events, family: Family(), member: nil, around: day, calendar: gmt, margin: 0
         ) { _, _ in .confirmed }.bars.filter { $0.id == "long" }.map(\.rows)
     }
     #expect(rows(around: on(11, 10)) == [2])

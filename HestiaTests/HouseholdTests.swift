@@ -66,7 +66,7 @@ struct HouseholdTests {
             let family = House.family
             RailLayout(
                 rail: PanelRail(
-                    selected: display.screen, show: display.showPlace, openSettings: {}, fixedNow: panel.now,
+                    selected: display.screen, show: display.showPlace, openSettings: {},
                     theme: .frame, actions: actions, close: display.closeMenu
                 ),
                 menuOpen: display.menuOpen, openMenu: display.openMenu

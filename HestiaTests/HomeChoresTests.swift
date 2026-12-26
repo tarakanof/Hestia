@@ -29,8 +29,7 @@ struct HomeChoresTests {
         return GlanceContent(
             now: now, access: .granted,
             days: HomeLayout.days(
-                [], family: family, member: member.id, theme: .frame, browsed: offset == 0 ? nil : day,
-                count: CalendarModel.dayCount, now: now, calendar: calendar
+                [], family: family, member: member.id, browsed: offset == 0 ? nil : day, now: now, calendar: calendar
             ),
             calendar: calendar, weather: SampleWeather.report(now: now), family: family,
             members: family.members.map { MemberTile(member: $0) }, filter: member.id, chores: chores

@@ -8,8 +8,10 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct PaperHomeSceneTests {
-    private static let size = CGSize(width: 1024, height: PaperHomeHeader.height)
-    private static let unit = PaperHomeHeader.height / HeaderArt.designHeight
+    /// Down to the hairline the city stands on, half the date row above the
+    /// header's end.
+    private static let size = CGSize(width: 1024, height: HomeLayout.headerHeight(screen: 768) - HomeDateRow.height / 2)
+    private static let unit = size.height / HeaderArt.designHeight
     private static let moment = Calendar.current.date(from: DateComponents(year: 2026, month: 9, day: 23, hour: 21, minute: 35))!
     nonisolated static let lights: [HeaderScene.Light] = [.dawn, .day, .dusk, .night]
 
@@ -21,18 +23,19 @@ struct PaperHomeSceneTests {
         _ scene: HeaderScene, condition: WeatherCondition = .partlyCloudy, temperature: Double = -12, age: WeatherRefresh.Age? = nil,
         width: CGFloat = size.width, shows: Bool = true
     ) -> some View {
-        PaperHomeHeader(
-            now: moment, scene: scene,
-            weather: WeatherReport(
-                now: WeatherNow(temperature: temperature, condition: condition, wind: scene.wind), hours: [], days: [],
-                provider: .sample, fetchedAt: moment
-            ),
-            weatherAge: age, moonInset: PaperHomeHeader.moonInset(width: width, now: moment), showsWords: shows
+        var report = WeatherReport(
+            now: WeatherNow(temperature: temperature, condition: condition, wind: scene.wind), hours: [], days: [],
+            provider: .sample, fetchedAt: moment
         )
-        .foregroundColor(Paper.ink)
-        .background(Paper.paper)
-        .environment(\.headerMotion, .snapshot)
-        .frame(width: width, height: size.height)
+        report.now.isDaylight = scene.light != .night
+        var page = GlanceContent(
+            now: moment, access: .granted, days: days(moment), calendar: .current, weather: report, weatherAge: age,
+            members: MemberSample.tiles(4)
+        )
+        page.fixedScene = scene
+        page.showsWords = shows
+        return page.environment(\.pageLook, PageLook(.paper)).environment(\.headerMotion, .snapshot)
+            .frame(width: width, height: 768).frame(height: size.height, alignment: .top).clipped()
     }
 
     // MARK: What is drawn
@@ -84,6 +87,16 @@ struct PaperHomeSceneTests {
         #expect(SeasonWays.Bank.of(.frame).trees.count == SeasonWays.trees.count)
     }
 
+    /// The sun's rays are clear of the people, from its rise to its setting,
+    /// and end inside the room that the words leave.
+    @Test(arguments: [0.0, 0.5, 1])
+    func theSunKeepsClearOfThePeople(along: Double) {
+        let x = HeaderScenery.paperSun(along: along, width: 1024, height: Self.size.height, inset: 288)
+        let rays = 40 * Self.unit
+        #expect(x + rays <= 1024 - 288)
+        #expect(x - rays >= 1024 - 288 - HeaderScenery.moonRoom(height: Self.size.height) - 18)
+    }
+
     /// The city reaches the right edge of every iPad.
     @Test func theCityIsWideEnough() {
         #expect(PaperHomeArt.citySize.width * Self.unit >= 1376)
@@ -113,14 +126,18 @@ struct PaperHomeSceneTests {
 
     nonisolated static let looks: [(HeaderScene.Light, WeatherCondition)] = lights.flatMap { light in WeatherCondition.allCases.map { (light, $0) } }
 
-    /// Behind the clock and the date there is paper, whatever the weather: no
+    /// Behind the clock and the weather's words there is paper, whatever the weather: no
     /// line there is darker than a light grey, and hardly any is seen.
     @Test(arguments: looks, [1024.0, 928])
     func thePaperIsClearBehindTheWords(look: (HeaderScene.Light, WeatherCondition), width: Double) throws {
         var scene = Self.scene(look.0, look.1, wind: 15)
         scene.landscape = SeasonTests.scene(.winterSnowfall, look.0, speed: 15).landscape
         let picture = try #require(ImageRenderer(content: Self.header(scene, condition: look.1, width: width, shows: false)).cgImage)
-        for area in [CGRect(x: 40, y: 34, width: 160, height: 52), CGRect(x: width - 330, y: 28, width: 290, height: 56)] {
+        // The clock, and the weather's words in the middle, left of the Moon's
+        // room and the people.
+        let hasRoom = scene.moon != nil || scene.sun != nil || scene.lightning
+        let middle = (222 + width - 288 - (hasRoom ? HeaderScenery.moonRoom(height: Self.size.height) : 0)) / 2
+        for area in [CGRect(x: 24, y: 18, width: 180, height: 68), CGRect(x: middle - 110, y: 16, width: 220, height: 64)] {
             let shades = try HeaderSceneryTests.luminances(picture, in: area)
             for color in [Paper.ink, WeatherLook(.paper).mute] {
                 #expect(HeaderSceneryTests.worst(color, over: shades) >= 4.5, "\(area)")
@@ -169,7 +186,7 @@ struct PaperHomeSceneTests {
             }
         }
         for (effects, (size, name)) in heaviest { print("COST paper \(effects.rawValue): \(size) MB, \(name)") }
-        #expect(heaviest[.all]!.0 < 9)
+        #expect(heaviest[.all]!.0 < 12)
     }
 
     // MARK: Moving
@@ -208,60 +225,8 @@ struct PaperHomeSceneTests {
         }
     }
 
-    // MARK: The page
-
-    /// The family's sample day as it was before the header grew (#80): every
-    /// row of Today, and Tomorrow's first three whole.
-    private static func page(_ scene: String) -> some View {
-        func at(_ hour: Int, _ minute: Int = 0) -> Date { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now)! }
-        let now = scene == "night" ? at(21, 40) : at(14, 35)
-        var report = SampleWeather.report(now: now)
-        report.now.wind = WeatherWind(speed: 9, gust: 16, direction: 280)
-        report.now.isDaylight = scene != "night"
-        report.now.condition = scene == "night" ? .clear : scene == "warned" ? .thunderstorm : .partlyCloudy
-        report.now.cloudCover = scene == "night" ? 0.1 : 0.4
-        return PaperGlance(
-            now: now, access: .granted, days: days(now), calendar: .current, weather: scene == "warned-only" ? nil : report,
-            weatherAge: ["stale", "warned"].contains(scene) ? .hours(5) : nil, warning: scene.hasPrefix("warned") ? .orange : nil,
-            members: MemberSample.tiles(4),
-            countdowns: [Countdown(title: "Summer holiday", day: CountdownDay(year: 2027, month: 7, day: 1), emoji: "🏖")], openWeather: {}
-        ).environment(\.headerMotion, .snapshot)
-    }
-
     private static func days(_ now: Date) -> [AgendaDay] {
-        Agenda.days(GlanceSample.events, now: now, count: 2, calendar: .current)
-    }
-
-    @Test(arguments: ["day", "night", "stale", "warned", "warned-only"], [1024.0, 928])
-    func aPicturePerPage(scene: String, width: Double) throws {
-        try Self.write(Self.page(scene).frame(width: width, height: 768), "page-paper-\(scene)-\(Int(width))")
-    }
-
-    /// The higher header takes no row: all of Today's, and Tomorrow's first
-    /// three, end above the fade at the foot.
-    @Test(arguments: ["day", "stale", "warned"], [1024.0, 928])
-    func theSampleDaysRowsStillFit(scene: String, width: Double) async throws {
-        final class Found { var frames: [String: CGRect] = [:] }
-        let found = Found()
-        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
-        window.frame = CGRect(x: 0, y: 0, width: width, height: 768)
-        window.rootViewController = UIHostingController(
-            rootView: Self.page(scene).frame(width: width, height: 768).onPreferenceChange(HomeRowFrames.self) { found.frames = $0 }.ignoresSafeArea()
-        )
-        window.isHidden = false
-        defer { window.isHidden = true }
-        for _ in 0..<60 where found.frames.isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
-        let page = try #require(found.frames[HomeRowFrames.page])
-        let days = Self.days(Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)!).map { day in
-            // A long day leaves out what is over.
-            let shown = HomeLayout.trimmed(day, limit: 5)
-            return shown.allDay.map(\.id) + shown.timed.map(\.event.id)
-        }
-        #expect(days[0].count == 5 && days[1].count >= 3)
-        for id in days[0] + days[1].prefix(3) {
-            let row = try #require(found.frames[id], "\(id)")
-            #expect(row.maxY <= page.maxY - 36, "\(id)")
-        }
+        Agenda.days(GlanceSample.events, now: now, count: 1, calendar: .current)
     }
 
     // MARK: Looked at

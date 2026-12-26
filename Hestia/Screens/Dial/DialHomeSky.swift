@@ -3,16 +3,15 @@ import HestiaKit
 import SwiftUI
 
 /// The weather behind Dial's Home (#153): light on dark that runs out above
-/// the timelines. `HeaderScene` decides what is there, `HeaderScenery` moves
+/// the date. `HeaderScene` decides what is there, `HeaderScenery` moves
 /// it; this is what only Dial's Home has: no city and no ground, its own
 /// light, and where its words stand.
 struct DialHomeSky: View {
-    /// The header's height: 30 pt over the clock, its line of 86 and 24 under.
-    nonisolated static let height: CGFloat = 140
-    /// Where the words end, in the sky's design points (`Hailstone.words`):
-    /// about 105 pt of `height`.
+    /// The header's on the wall iPad: a quarter of the screen.
+    nonisolated static let height: CGFloat = 192
+    /// Where the words end, in the sky's design points (`Hailstone.words`).
     static let words: CGFloat = 144
-    /// The date and the small print over the light: lighter than the page's.
+    /// Small print over Living sky's light: lighter than the page's.
     static let mute = Color(red: 0.812, green: 0.824, blue: 0.847)  // #CFD2D8
     /// Words come first: rain and snow are this strong behind them. The
     /// hailstones are faint by their own rule, down to `words`.
@@ -21,26 +20,9 @@ struct DialHomeSky: View {
     /// clock and under it.
     static let gustDrop: CGFloat = 16
 
-    static let margin: CGFloat = 36
-    static let wordsSpacing: CGFloat = 18
-    static let wordsWidth: CGFloat = 210
-    static let temperatureWidth: CGFloat = 96
-    /// "Updated 45 min ago" widens the temperature's column by about this.
-    private static let ageWidth: CGFloat = 90
-
-    /// The warning's sign widens it too (#155).
-    private static let signWidth: CGFloat = 40
-
-    /// How far from the right edge the Moon and the bolt keep: the words are there.
-    static func moonInset(isStale: Bool, warns: Bool = false) -> CGFloat {
-        // The age is the wider of the two lines.
-        margin + temperatureWidth + wordsSpacing + wordsWidth + (isStale ? ageWidth : warns ? signWidth : 0)
-    }
-
     let scene: HeaderScene
-    /// The header's own, which "Updated … ago" makes taller.
     var height = Self.height
-    var moonInset = Self.moonInset(isStale: false)
+    var moonInset: CGFloat = 0
 
     var body: some View {
         HeaderScenery(
@@ -63,14 +45,15 @@ struct DialHomeSky: View {
     /// The light of the hour and of what falls, from over the words: warm by
     /// day, blue at night and in rain. Stretched to the header's width.
     /// `squeeze`: round on the page, though the picture is stretched to it.
+    /// `dawn`: how strong its light is; Home's words lie right over it.
     nonisolated static func glow(
-        _ light: HeaderScene.Light, level: Int, fall: HeaderScene.Fall?,
+        _ light: HeaderScene.Light, level: Int, fall: HeaderScene.Fall?, dawn: Double = 0.22,
         center: CGPoint = CGPoint(x: 620, y: 40 * HeaderArt.designHeight / height), radius: CGFloat = 600,
         squeeze: CGFloat = HeaderArt.designHeight / height, in context: CGContext
     ) {
         let cover = Double(level) / 4
         let (hex, strength): (UInt32, Double) = switch light {
-        case .dawn: (0xFF8F6B, 0.22)
+        case .dawn: (0xFF8F6B, dawn)
         case .day: (0xFFB35C, 0.32 * (1 - cover * 0.75))
         case .dusk: (0xE8704A, 0.24)
         case .night: (0x465ABE, 0.28 - 0.1 * cover)

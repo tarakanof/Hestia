@@ -25,27 +25,6 @@ struct AmbientWeather: View {
     }
 }
 
-/// The "Next days" card on Paper's and Dial's Home: the coming days, as ruled
-/// figures or temperature bars. Frame's Home leaves them to the weather screen
-/// (#84).
-struct NextDaysCard: View {
-    let theme: Theme
-    let report: WeatherReport
-    let now: Date
-    var count = 5
-
-    var body: some View {
-        let days = Array(report.days(from: now, calendar: .autoupdatingCurrent).dropFirst().prefix(count))
-        if let range = WeatherReport.temperatureRange(days), !days.isEmpty {
-            if theme == .paper {
-                PaperNextDays(days: days)
-            } else {
-                DialNextDays(days: days, range: range)
-            }
-        }
-    }
-}
-
 extension View {
     /// A tap opens the weather screen, where there is a way there.
     @ViewBuilder func opensWeather(_ open: (() -> Void)?) -> some View {

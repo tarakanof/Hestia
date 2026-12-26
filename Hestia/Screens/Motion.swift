@@ -3,7 +3,7 @@ import SwiftUI
 
 /// How things move (design note "Motion"), light enough for the 2 GB wall
 /// iPad: only a change in what is shown starts an animation. One thing loops,
-/// the sky over Frame's Home (`HeaderScenery`), and Core Animation runs it.
+/// the sky over Home (`HeaderScenery`), and Core Animation runs it.
 /// Reduce Motion turns slides into fades and switches the live details off.
 enum Motion {
     /// Calendar pages and Active's screens.

@@ -167,8 +167,7 @@ An automation can put a message on the panel:
 - Call `notify.mobile_app_hestia` with a `title` and a `message`. With more than
   one Hestia in Home Assistant, use `notify.send_message` with that panel's
   notify entity instead.
-- On the Frame theme it stays on Home until someone taps **Done**; on Paper and
-  Dial it shows for 30 seconds.
+- It stays on Home until someone taps **Done**.
 - Add `data: { tag: … }` to replace the message later. Send
   `clear_notification` as the message with the same tag to take it away.
 

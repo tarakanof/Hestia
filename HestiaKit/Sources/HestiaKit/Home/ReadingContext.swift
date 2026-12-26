@@ -1,7 +1,7 @@
 import Foundation
 
 /// Whose plans the panel shows and for which day (`CONTEXT.md` › Reading
-/// context). Frame's Home and Calendar share it: another person keeps the day,
+/// context). Home and Calendar share it: another person keeps the day,
 /// another day keeps the person, and both end with Active. The clock and the
 /// current weather never follow it.
 public struct ReadingContext: Equatable, Sendable {

@@ -45,7 +45,7 @@ struct RootView: View {
     @State private var dayStepFrames: [Int: CGRect] = [:]
     /// Where the next school day's cards are on Glance (#109).
     @State private var schoolDayFrames: [UUID: SchoolDayFrame] = [:]
-    /// Where Frame's menu button is on Glance (#106).
+    /// Where the menu button is on Glance (#106).
     @State private var menuButtonFrame = CGRect.zero
     /// The last touch landed on a screen that was already showing, so a swipe
     /// of it may act: from Ambient or Night it only wakes.
@@ -155,7 +155,7 @@ struct RootView: View {
         })
         .background(RailSwipeObserver(
             swipe: { point, width in
-                guard panelSettings.settings.theme == .frame, !showsSettings else { return nil }
+                guard !showsSettings else { return nil }
                 return RailSwipe(
                     start: RailPoint(x: point.x, y: point.y), screenWidth: width, isOpen: model.menuOpen
                 )
@@ -336,11 +336,12 @@ struct RootView: View {
                 messages: control.messages.all, dismissMessage: control.dismissMessage
             )
             // Glance's Home is the same page as Active's, menu button and all.
-            .frameMenuButton(shown: panelSettings.settings.theme == .frame, open: model.openMenu)
+            .frameMenuButton(shown: true, open: model.openMenu)
+            .environment(\.pageLook, PageLook(panelSettings.settings.theme))
         case .active:
             RailLayout(rail: PanelRail(
                 selected: model.screen, show: model.showPlace, openSettings: openSettings,
-                theme: panelSettings.settings.theme, memberPageOpen: model.member != nil,
+                theme: panelSettings.settings.theme,
                 actions: railActions, close: model.closeMenu
             ), menuOpen: model.menuOpen, openMenu: model.openMenu) {
                 ZStack {
@@ -355,7 +356,7 @@ struct RootView: View {
                             .transition(.opacity)
                             .zIndex(1)
                     }
-                    // A member's page over Home, opened by one tap on their button.
+                    // A member's page over Home, opened by a long press on their name.
                     if model.screen == .today, let member = panelSettings.settings.family.member(model.member) {
                         PersonScreen(
                             member: member, family: panelSettings.settings.family,
@@ -374,11 +375,10 @@ struct RootView: View {
         }
     }
 
-    /// Frame's time scale; and the school week, while there is a timetable in
+    /// The time scale; and the school week, while there is a timetable in
     /// what is being read.
     private var railActions: [RailAction] {
         let family = panelSettings.settings.family
-        guard panelSettings.settings.theme == .frame else { return [] }
         let scale = RailAction.timeScale(isOpen: model.scaleOnScreen) { model.toggleScale() }
         guard HomeSchool.isAvailable(in: family, for: model.reading.filter.member) else { return [scale] }
         return [scale, .schoolWeek(isOpen: model.schoolWeekOnScreen) { model.toggleSchoolWeek(in: family) }]
@@ -412,10 +412,10 @@ struct RootView: View {
         .animation(.easeInOut(duration: Motion.screen(to: model.state)), value: model.state)
     }
 
-    /// Frame's Home is on screen and shows HA's messages as cards (#90):
+    /// Home is on screen and shows HA's messages as cards (#90):
     /// no banner over it as well.
     private var homeShowsMessages: Bool {
-        guard panelSettings.settings.theme == .frame, !showsSettings else { return false }
+        guard !showsSettings else { return false }
         switch model.state {
         case .glance: return true
         case .active: return model.screen == .today && model.member == nil
@@ -449,20 +449,15 @@ struct RootView: View {
     }
 
     /// What the touch that woke Glance landed on: a message's Done takes it
-    /// away (#90), Frame's name picks them (#91) and its arrow turns the day
-    /// (#107), its school card opens that day (#109), the other themes' button
-    /// opens their page.
+    /// away (#90), a name picks them (#91), an arrow turns the day
+    /// (#107), a school card opens that day (#109).
     private func take(_ target: GlanceTarget) {
         switch target {
         case .menu: model.openMenu()
         case .message(let message): control.dismissMessage(message)
         case .member(let member):
-            if panelSettings.settings.theme == .frame {
-                model.reading.tap(member, in: panelSettings.settings.family)
-                Log.display.notice("home filter on from glance")
-            } else {
-                openMember(member)
-            }
+            model.reading.tap(member, in: panelSettings.settings.family)
+            Log.display.notice("home filter on from glance")
         case .day(let step):
             model.reading.step(step, now: Date(), calendar: calendar.calendar)
             Log.display.notice("home day stepped from glance")
@@ -472,7 +467,7 @@ struct RootView: View {
         }
     }
 
-    /// One tap on a member's button on Home: their page, over Home.
+    /// A long press on a member's name on Home: their page, over Home.
     private func openMember(_ id: UUID) {
         // Glance's fading button may also see the touch end: one opening.
         guard model.member != id, let member = panelSettings.settings.family.member(id) else { return }

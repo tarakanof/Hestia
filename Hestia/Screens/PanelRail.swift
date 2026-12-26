@@ -1,7 +1,7 @@
 import HestiaKit
 import SwiftUI
 
-/// An extra item on Frame's rail, between the places and Settings (the time
+/// An extra item on the rail, between the places and Settings (the time
 /// scale, the school week). Passed only while it has something to show.
 struct RailAction: Identifiable {
     let id: String
@@ -29,37 +29,25 @@ extension RailAction {
 /// The navigation rail while the panel is Active: one item per place, Settings
 /// last. Weather has no item: it opens from Home's weather.
 ///
-/// Frame's is down the right edge, icons only, and hidden until asked for
-/// (#106): `RailLayout` shows it. Paper's and Dial's stay down the left edge,
-/// with a small clock at the foot (not on Home, which has its own, #84).
+/// It is down the right edge, icons only, and hidden until asked for (#106):
+/// `RailLayout` shows it.
 struct PanelRail: View {
+    @Environment(\.pageLook) private var look
     /// Icons only (owner, #91): the labels are for VoiceOver.
     static let width: CGFloat = 64
     /// Each item: a square the width of the rail.
     static let itemHeight: CGFloat = 64
-    /// The rule between the rail and the screen.
-    static let ruleWidth: CGFloat = 3
 
     let selected: PanelScreen
     let show: (PanelScreen) -> Void
     let openSettings: () -> Void
-    /// A time for the clock to stand at, for snapshots.
-    var fixedNow: Date?
     var theme: Theme = .frame
-    /// A member's page is over Home.
-    var memberPageOpen = false
-    /// Frame's later items.
+    /// Later items.
     var actions: [RailAction] = []
-    /// Frame's Hide.
+    /// Hide.
     var close: () -> Void = {}
-    /// Frame's width, set by `RailLayout` from the screen's.
-    var frameWidth: CGFloat = RailMetrics.width(screen: 1024)
-
-    /// The time shows once on a page: the rail's clock hides where Home's big
-    /// one is in view, and stays where nothing else tells the time.
-    static func showsClock(on screen: PanelScreen, memberPage: Bool) -> Bool {
-        screen.railItem != .today || memberPage
-    }
+    /// Set by `RailLayout` from the screen's.
+    var barWidth: CGFloat = RailMetrics.width(screen: 1024)
 
     /// The places, in order; Settings follows them.
     static let places: [(title: LocalizedStringKey, symbol: String, screen: PanelScreen)] = [
@@ -70,33 +58,13 @@ struct PanelRail: View {
     static let settings: (title: LocalizedStringKey, symbol: String) = ("SETUP", "slider.horizontal.3")
 
     var body: some View {
-        switch theme {
-        case .frame: frame
-        case .paper: PaperRail(rail: self)
-        case .dial: DialRail(rail: self)
-        }
-    }
-
-    /// The clock at the foot, drawn by `clock` from the time, where
-    /// `showsClock` wants one.
-    @ViewBuilder func clock<Clock: View>(@ViewBuilder _ clock: @escaping (Date) -> Clock) -> some View {
-        if !Self.showsClock(on: selected, memberPage: memberPageOpen) {
-            EmptyView()
-        } else if let fixedNow {
-            clock(fixedNow)
-        } else {
-            TimelineView(.everyMinute) { clock($0.date) }
-        }
-    }
-
-    private var frame: some View {
         VStack(spacing: 0) {
             ForEach(Self.places.indices, id: \.self) { index in
                 let place = Self.places[index]
                 RailItem(
                     title: place.title, symbol: place.symbol, hint: Self.hint(for: place.screen),
                     selected: selected.railItem == place.screen && !actions.contains(where: \.selected),
-                    width: frameWidth
+                    width: barWidth
                 ) {
                     show(place.screen)
                 }
@@ -105,25 +73,25 @@ struct PanelRail: View {
             ForEach(actions) { action in
                 RailItem(
                     title: action.title, symbol: action.symbol, hint: action.hint,
-                    selected: action.selected, isOn: action.isOn, width: frameWidth, action: action.perform
+                    selected: action.selected, isOn: action.isOn, width: barWidth, action: action.perform
                 )
             }
             Spacer(minLength: 0)
             RailItem(
                 title: Self.settings.title, symbol: Self.settings.symbol, hint: "Opens Settings",
-                selected: false, width: frameWidth, action: openSettings
+                selected: false, width: barWidth, action: openSettings
             )
             .keyboardShortcut(",", modifiers: .command)
-            Rectangle().fill(Frame.rule).frame(height: 1).padding(.horizontal, 8)
-            RailItem(title: "Hide menu", symbol: "chevron.right", selected: false, width: frameWidth, action: close)
+            Rectangle().fill(look.rule).frame(height: 1).padding(.horizontal, 8)
+            RailItem(title: "Hide menu", symbol: "chevron.right", selected: false, width: barWidth, action: close)
                 .keyboardShortcut(.cancelAction)
         }
         .padding(.vertical, 8)
-        .frame(width: frameWidth)
+        .frame(width: barWidth)
         .frame(maxHeight: .infinity)
-        .background(Frame.paper.ignoresSafeArea())
-        .overlay(Rectangle().fill(Frame.rule).frame(width: 1).ignoresSafeArea(), alignment: .leading)
-        .foregroundColor(Frame.ink)
+        .background(look.page.ignoresSafeArea())
+        .overlay(Rectangle().fill(look.rule).frame(width: 1).ignoresSafeArea(), alignment: .leading)
+        .foregroundColor(look.ink)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, close)
     }
@@ -140,6 +108,7 @@ struct PanelRail: View {
 
 /// An icon; the selected one is a teal block.
 private struct RailItem: View {
+    @Environment(\.pageLook) private var look
     let title: LocalizedStringKey
     let symbol: String
     var hint: LocalizedStringKey?
@@ -153,8 +122,8 @@ private struct RailItem: View {
             Image(systemName: symbol)
                 .font(.system(size: 24, weight: .semibold))
                 .frame(width: width - 8, height: PanelRail.itemHeight - 8)
-                .foregroundColor(selected ? Frame.paper : isOn ? Frame.teal : Frame.ink)
-                .background(selected ? Frame.teal : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundColor(selected ? look.onChosen : isOn ? look.accent : look.ink)
+                .background(selected ? look.chosen : Color.clear, in: look.shape(12))
                 .frame(width: width, height: PanelRail.itemHeight)
                 .contentShape(Rectangle())
         }
@@ -165,8 +134,9 @@ private struct RailItem: View {
     }
 }
 
-/// The round button at the bottom right that opens Frame's rail.
+/// The round button at the bottom right that opens the rail.
 struct FrameMenuButton: View {
+    @Environment(\.pageLook) private var look
     static let size: CGFloat = 48
     /// From the screen's edges: just inside Home's lower cards.
     static let trailing: CGFloat = 22
@@ -180,10 +150,10 @@ struct FrameMenuButton: View {
         Button(action: open) {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 20, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(look.onChosen)
                 .frame(width: Self.size, height: Self.size)
-                .background(Frame.teal, in: Circle())
-                .shadow(color: Frame.ink.opacity(0.2), radius: 4, y: 2)
+                .background(look.chosen, in: Circle())
+                .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -242,55 +212,33 @@ extension View {
     }
 }
 
-/// Active's layout: Frame's screen with the rail hidden on its right (#106);
-/// Paper's and Dial's rail on the left, a rule, then the screen.
+/// Active's layout: the screen, with the rail hidden on its right (#106).
 struct RailLayout<Content: View>: View {
     let rail: PanelRail
     var menuOpen = false
     var openMenu: () -> Void = {}
     @ViewBuilder let content: Content
 
-    /// The rule between a left rail and the screen.
-    @ViewBuilder private var rule: some View {
-        switch rail.theme {
-        case .frame: EmptyView()
-        case .paper:
-            Rectangle().fill(Paper.paper).frame(width: PanelRail.ruleWidth)
-                .overlay(Rectangle().fill(Paper.rule).frame(width: 1), alignment: .leading)
-                .ignoresSafeArea()
-        case .dial: Rectangle().fill(DialPalette.day.track).frame(width: PanelRail.ruleWidth).ignoresSafeArea()
-        }
-    }
-
     private var screen: some View {
         content.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     var body: some View {
-        if rail.theme == .frame {
-            GeometryReader { page in
-                HStack(spacing: 0) {
-                    // The same view shut or open, so it keeps its place.
-                    screen.frameMenuButton(
-                        shown: !menuOpen, covered: rail.selected != .today && rail.selected.railItem == .today, open: openMenu
-                    )
-                    if menuOpen { sized(width: RailMetrics.width(screen: page.size.width)) }
-                }
-            }
-        } else {
+        GeometryReader { page in
             HStack(spacing: 0) {
-                rail
-                rule
-                // A screen too wide for what is left spills to the right,
-                // never over the rail.
-                screen
+                // The same view shut or open, so it keeps its place.
+                screen.frameMenuButton(
+                    shown: !menuOpen, covered: rail.selected != .today && rail.selected.railItem == .today, open: openMenu
+                )
+                if menuOpen { sized(width: RailMetrics.width(screen: page.size.width)) }
             }
         }
+        .environment(\.pageLook, PageLook(rail.theme))
     }
 
     private func sized(width: CGFloat) -> PanelRail {
         var rail = rail
-        rail.frameWidth = width
+        rail.barWidth = width
         return rail
     }
 }
@@ -302,6 +250,6 @@ extension PanelScreen {
 
 #Preview {
     RailLayout(rail: PanelRail(selected: .today, show: { _ in }, openSettings: {}), menuOpen: true) {
-        Frame.paper
+        PageLook(.frame).page
     }
 }

@@ -14,8 +14,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Panel**: one wall-mounted iPad running Hestia.
 - **Display state**: what the panel shows now. One of:
   - **Ambient**: nobody there; large clock + current weather, dim.
-  - **Glance**: a person is seen; the agenda and the forecast (in Frame, the
-    **Home** page).
+  - **Glance**: a person is seen; the agenda and the forecast (the **Home**
+    page).
   - **Active**: someone touched the screen; navigable screens.
   - **Night**: during night hours; very dim clock, only a touch wakes it.
 
@@ -47,16 +47,15 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   is off unless Settings › Screen › **Also at night** is on; then a person
   seen wakes Night into Glance.
 - **Screen**: what Active shows: Today (the Glance agenda), Calendar (the
-  theme's **calendar views**), House. Picked from the **rail** (hidden in
-  Frame until asked for); it returns to Today whenever Active ends.
-- **Home**: Glance and Active's Today. Every theme's Home has the family
-  strip and the Countdown, and Paper's and Dial's the next days. **Frame**'s is
-  a newspaper page (#105). The header, a quarter of the screen, is the
+  **calendar views**), House. Picked from the **rail** (hidden until asked
+  for); it returns to Today whenever Active ends.
+- **Home**: Glance and Active's Today. A newspaper page (#105), laid out
+  the same in every **theme**. The header, a quarter of the screen, is the
   **header scene**, which runs out into the paper: over it the clock on the
   left; the temperature, warm from 15 °C and cool below, with the weather note,
   condition, high, low and feels in the middle, and under the temperature the
   **windsock** with the strongest wind; Everyone and the members on the
-  right, each on their own light pill (`HomePeople`). The date row, the only
+  right, each on their own pill (`HomePeople`). The date row, the only
   place that says which day it is, sits on the header's lower edge: ‹, "Today,
   Tuesday, 22 December", › and **Now** (↩ Today away from today). Under it the
   **time scale** with the **forecast** on it, or, with the scale put away, the
@@ -82,15 +81,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   above the next school day. A long list scrolls in the card. A day of another
   Monday-to-Sunday week doesn't change the list, and the card says it is the
   current week's. Chores are never in the agenda.
-  In Paper's and Dial's Home, the **family strip** (#78) runs along the foot:
-  one slim button (64 pt) per family member, linked to a Home Assistant person
-  or not (none without members): their picture in their colour and their name,
+  A member's button (`HomePeople`), linked to a Home Assistant person or not
+  (none without members), has their picture in their colour and their name,
   where they are when linked (Home, Away or the zone, small under the name;
-  nothing when HA doesn't know), and for a big & simple member with a list
-  their chores left ("2 left" and a number on the picture, or a tick when all
-  are done), counted only while the list is live. With five to eight members
-  the chores are the number only. Frame's Home has the members on its top right
-  instead, after Everyone: a tap, from Glance too, shows only their calendars,
+  nothing when HA doesn't know, and no room for it with five to eight
+  members), and for a big & simple member with a list a number on the picture
+  for the chores left, or a tick when all are done, counted only while the
+  list is live. A tap, from Glance too, shows only their calendars,
   a long press opens their **person page** over Home (HOME still marked); it closes with its
   ×, any rail item, and whenever Active ends. The places follow the persons
   live over the buttons' WebSocket for as long as the panel is signed in (not
@@ -99,33 +96,24 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   link has been down for five minutes. Every member's to-do list is followed
   the same way, from `RootView`.
   Layout logic is `HomeLayout` in HestiaKit; the members' is `Family.tiles`.
-  **Paper**'s Home (#80): a header 150 points high with the clock, the date,
-  the sky in words, the gusts with their windsock and the temperature over its
-  own header scene (#152), a hairline, Today over Tomorrow as ruled lists (five rows each; finished events give way
-  first), a ruled right column, and ruled member buttons with a bar of their
-  colour and a serif name. **Dial**'s: today and tomorrow as timelines, the
-  right column with the days left in a ring and a pill per day, and pill
-  buttons whose ring round the picture fills with a child's chores. Behind
-  Dial's clock and temperature is the header scene as light (#153), with the
-  sky in words and the gusts beside the temperature. In both,
-  the days take the whole width when there is no countdown or forecast.
+  Paper and Dial differ in the look only (**Theme**). In Paper the header scene
+  ends on a hairline and the date row stands under it, not across its edge.
 - **Reading context** (#107, `ReadingContext` in HestiaKit): whose plans and
-  which day Frame shows, shared by Home and Calendar and kept in
+  which day is shown, shared by Home and Calendar and kept in
   `DisplayModel`. Another person keeps the day; another day, screen or
   Calendar view keeps the person. Calendar's page is the one that holds the
   day, and paging it moves the day by a page. The person ends with a second
   tap, Everyone, or when Settings removes them; the day with Now / ↩ Today,
   which keeps the person; both when Active ends. Today follows the clock past
-  midnight, while a picked day stays put. In Frame a person's own view (Home,
+  midnight, while a picked day stays put. A person's own view (Home,
   Calendar, their page) holds **only the calendars that are theirs**: one that
   is also shared counts as theirs, and a shared-only or unassigned one shows
   once, under Everyone, since a shared calendar can't say who takes part. The
-  clock and the header's weather never follow it. Paper and Dial have the
-  person only, on the Calendar, with the shared calendars dimmed.
+  clock and the header's weather never follow it.
   While the time scale has been moved it also holds the instant under the
   cursor (`moment`) and the row a tap chose (`selected`); any other way of
   picking a day drops both, another person keeps them.
-- **Time scale** (#112): the strip under Frame's date row. The hours, each
+- **Time scale** (#112): the strip under Home's date row. The hours, each
   midnight and the plans with a time, in proportion, on one axis that slides
   under a red **cursor** fixed in the middle; the real time has its own small
   dark marker. Live it follows the clock. A drag moves the time read, through midnight
@@ -182,7 +170,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   emoji, set in Settings › Calendar and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
   past ones hide. `Countdowns.upcoming` in HestiaKit.
-- **Rail**: the navigation column of Active. **Frame**'s (#106) is icons only,
+- **Rail**: the navigation column of Active (#106), the same in every theme: icons only,
   about 6 % of the width, down the **right** edge and shut when Active starts:
   HOME (Today), CALENDAR, HOUSE (House), then SETUP (Settings) and Hide (›) at
   the foot. Later items (`RailAction`: the **time scale**, the **school week**)
@@ -196,17 +184,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   width: the screen, person, day and scroll position stay. While shut, the
   screen has the whole width, and what lies under the button keeps room for it;
   the Weather screen hides the button.
-  Frame's rail has no clock. **Paper**'s and **Dial**'s stay down the left
-  edge, always shown, with a small clock and date (hidden on Home, which has
-  its own, #84; a person page brings it back).
   Weather has no item: it opens over Home.
 - **Weather screen**: the forecast over Home, opened by a tap on the weather on
   Active's Today (or HA's `wake` with screen `weather`), with HOME still marked;
   closed with × or a rail item, and whenever Active ends. Settings › Weather ›
   **Weather screen** chooses its form (`WeatherScreenStyle`): **Day line** (the
   default), **Living sky** or **Columns**; a value this build doesn't know gives
-  Day line. All are in every theme (Paper and Dial open it from their temperature or next
-  days), each in its own look: a theme changed in Settings shows the next time
+  Day line. All are in every theme each in its own look: a theme changed in Settings shows the next time
   it opens.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
   temperature or wind line with the rain under it, and the six days as cards.
@@ -303,28 +287,31 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   section takes one column per four cards. A card's fill turns warm when it is
   on; climate and numeric sensors show a big number. Its Buttons / Dashboard
   switch opens the dashboard. Frame's look in every theme.
-- **Theme**: a whole look for every screen, not only a palette; the themes
-  differ in layout. **Frame** (default: a newspaper page in warm paper, dark ink
-  and teal actions; bundled Oswald figures, Bitter headings and Golos Text;
-  cards), **Paper** (quiet editorial: thin serif clock, hairlines) and
-  **Dial** (time as a shape: a 24-hour ring, days as timelines). Chosen in
-  Settings › Screen and applied at once. Ambient, Glance (and Active's Today),
-  Night and the Calendar screen have a view per theme,
-  so has the Weather screen (`WeatherLook`), and Settings are the system's.
+- **Theme**: a whole look for every screen: colours, type, shapes and the
+  drawing of the sky. Home, the Calendar and the rail have **Frame's layout** in
+  every theme and take the rest from `PageLook`; a new part of them is built
+  once and must be looked at in all three. **Frame** (default: a newspaper page
+  in warm paper, dark ink and teal actions; bundled Oswald figures, Bitter
+  headings and Golos Text; cards), **Paper** (quiet editorial: serif clock,
+  rules in place of cards, square corners, an event as a tint with a thin mark
+  of its colour) and **Dial** (soft dark cards, pills, SF Rounded, rings round
+  the members' pictures and the countdown). Chosen in Settings › Screen and
+  applied at once. Ambient and Night have a view per theme, with a layout of
+  their own (Dial's is a 24-hour ring); the Weather screen has `WeatherLook`,
+  and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
-- **Calendar views**: each theme offers its own (`Theme.calendarModes`).
-  Frame follows ha-frame-starter: **Day** and **3 days** (from the day shown,
+- **Calendar views** (`CalendarMode.offered`), the same in every theme: **Day** and **3 days** (from the day shown,
   paged by one or three days), **Week** and **Month**, all but Month on one
-  time grid. Paper and Dial offer Agenda, Week and Month. The view last chosen
-  is kept; a theme that lacks it shows its Week. In Frame a tapped event opens
+  time grid. The view last chosen
+  is kept; Agenda, which Paper and Dial once had, opens as Week. A tapped event opens
   the read-only **event card**: whose it is, the title, the day and times, the
   place, and Close. Hestia never adds, edits or deletes events.
-- **Header scene** (#115): Belgrade behind the header of Frame's Home, drawn by
+- **Header scene** (#115): Belgrade behind the header of Home, drawn by
   Hestia itself: the Belgrade Waterfront (#174: Kula Belgrade, its upper part
   turned against the foot, residential towers and the long low mall), the Ada
   Bridge and the fortress with Pobednik over the river. The tower is the city's
   highest: on Home it stands in the gap between the clock and the weather, which
-  Frame's header keeps free for it, and no tree, smoke or lamp stands before
+  Frame's header keeps free for it (in Paper under the weather's words), and no tree, smoke or lamp stands before
   it. It shows now, whatever day is browsed, and is decoration: no place
   name, hidden from VoiceOver. `HeaderScene` (HestiaKit) decides what it shows.
   Its **light** is dawn (30 min before the sunrise to 40 min after), day, dusk
@@ -351,18 +338,15 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   gives way to the forecast's hour underway, else the sky is plain. At night
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
-  **Dial's Home** (#153) has the same scene as light on dark, only as high as
-  its clock row, so nothing moves in the layout and nothing falls over the
-  timelines: warm by day, blue at night and in rain, no city and no ground, so
+  **Dial's Home** (#153) has the same scene as light on dark, and
+  nothing falls below the header: warm by day, blue at night and in rain, no city and no ground, so
   hail doesn't bounce and no snow lies or drifts. Its words come first: rain
   and snow are half as strong there as on the weather screen, and hailstones are
-  faint down to where the words end. The **sky in words**
-  ("Rain") and the gusts ("up to 12 m/s", beside the windsock) stand to the
-  left of the temperature. Without weather there is no sky.
+  faint down to where the words end.
   **Paper**'s Home has the scene too (#152), in its own drawing: the sky of
   Paper's weather screen, and the city engraved on the hairline that ends the
   header, with trees and smoke of its own (`PaperHomeArt`). The sun, the Moon and
-  the bolt stand between the clock and the words. The words bring clear paper
+  the bolt stand between the words and the people. The words bring clear paper
   with soft edges, which nothing in the scene draws over; hail bounces off the
   hairline, and fog fades the city.
 - **Landscape** (#151, `Landscape` in HestiaKit): what the season, the cold and
@@ -467,16 +451,15 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   palette colour that their calendars take too), a picture (an emoji or an SF
   Symbol), the calendars that are theirs, a to-do list, a page layout
   (standard, or **big & simple** for a child) and a Home Assistant `person.*`
-  for where they are on Home's family strip (names and zones are never logged either). Set in Settings › Family,
+  for where they are on Home (names and zones are never logged either). Set in Settings › Family,
   behind the PIN, and kept in the panel settings; names are never logged.
   Each member has a **chip** on the Calendar screen: a tap
   filters the calendar views to their calendars, a second tap shows
-  everyone, and the filter ends when Active ends. One tap on their button on
-  Paper's or Dial's Home, or a long press on their chip or their name on
-  Frame's, opens their
+  everyone, and the filter ends when Active ends. A long press on their chip,
+  or on their name on Home, opens their
   **person page**: today and the next days from their calendars, and their
   to-do list, tickable. Big & simple shows two days, only their own events
-  and nothing already over (their lessons too, in Frame), in larger type, under a first card with what is
+  and nothing already over (their lessons too), in larger type, under a first card with what is
   on now or next in words a child reads ("in 2 hours", "tomorrow at 19:00";
   `ChildWhen` in HestiaKit).
   On big & simple the to-do list is **chores**: a progress bar (done ÷ all
@@ -514,7 +497,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   and the next school day is the first after it. The shifts go on alternating by
   the calendar meanwhile: a school that starts again with the other one is put
   right with the known week.
-- **Lesson** (#109): a timetable's row on a dated day, shown in Frame only, on
+- **Lesson** (#109): a timetable's row on a dated day, shown on
   Home and the person page (the Calendar holds the calendars' events alone). It
   joins the events on the way to the screen as a `CalendarEvent` with a
   `SchoolMark`, so it is never in `CalendarModel`, the kept file, Home
@@ -530,7 +513,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   day's shift and times. Lessons need no calendar: with the calendars off or
   unread they stay, under the coverage line, and a student without a calendar
   has a day that can be called free.
-- **Next school day** (#109, `HomeSchool`): the card at the foot of Frame Home's
+- **Next school day** (#109, `HomeSchool`): the card at the foot of Home's
   side column, one per student in view: the first day after the one shown with
   lessons (weekends, blank days and holidays are skipped, the shift may change), with its date, shift, times and every subject in order. A tap
   opens that day; on Glance the waking touch does (`GlanceTarget`).
@@ -543,8 +526,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   the school parts show without a timetable that is on and has a lesson.
 - **Shared calendars**: the calendars the whole family shares (Семья, Дом),
   marked **Everyone** in Settings › Calendar, where each calendar has one owner:
-  a member, everyone or no one. In Paper and Dial they stay on the Calendar,
-  faded, while a member's chip is on; in Frame they show under Everyone only
+  a member, everyone or no one. They show under Everyone only
   (**reading context**). Calendars that are neither the member's nor shared
   are hidden.
 - **HA link**: optional connection to Home Assistant as a mobile_app device that

@@ -45,7 +45,7 @@ public struct CountdownDay: Equatable, Hashable, Sendable, Codable, Comparable {
 }
 
 /// One thing the household counts down to (Settings › Calendar): a title,
-/// a day and an optional emoji. Shown on Frame's Home until the day is past.
+/// a day and an optional emoji. Shown on Home until the day is past.
 public struct Countdown: Equatable, Identifiable, Sendable, Codable {
     public static let maxTitleLength = 40
     public static let maxCount = 20

@@ -66,16 +66,16 @@ struct LanguageTests {
     }
 
     /// Each theme's Home, drawn, then switched while it stays on screen.
-    /// The date is what Dial abbreviates, the rest spell out. The iPad's region
-    /// orders it ("Wed, 16 Dec" or "Wed, Dec 16"), so only its words count.
+    /// The iPad's region orders the date ("Wednesday, 16 December" or
+    /// "Wednesday, December 16"), so only its words count.
     @Test(arguments: Theme.allCases)
     func homeChangesLanguageWithoutARestart(theme: Theme) throws {
         defer { AppText.use(.system) }
         let model = LanguageModel(defaults: try Self.defaults())
         let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 14, minute: 35)))
         let screen = try HostedScreen(model: model) { Self.home(theme, at: now) }
-        let english = theme == .dial ? ["WED", "DEC", "TODAY"] : ["WEDNESDAY", "DECEMBER", "TODAY"]
-        let russian = theme == .dial ? ["СР, 16 ДЕК", "СЕГОДНЯ"] : ["СРЕДА", "ДЕКАБРЯ", "СЕГОДНЯ"]
+        let english = ["WEDNESDAY", "DECEMBER", "TODAY"]
+        let russian = ["СРЕДА", "ДЕКАБРЯ", "СЕГОДНЯ"]
 
         for language in [AppLanguage.english, .russian, .english] {
             model.choose(language)
@@ -111,20 +111,9 @@ struct LanguageTests {
     private static func home(_ theme: Theme, at now: Date) -> AnyView {
         let days = Agenda.days(GlanceSample.events, now: now, count: 2, calendar: .current)
         let weather = SampleWeather.report(now: now)
-        switch theme {
-        case .frame:
-            return AnyView(GlanceContent(
-                now: now, access: .granted, days: days,
-                calendar: .current, weather: weather,
-                openWeather: {}
-            ))
-        case .paper:
-            return AnyView(PaperGlance(now: now, access: .granted, days: days, weather: weather, openWeather: {}))
-        case .dial:
-            return AnyView(DialGlance(
-                now: now, access: .granted, days: days, calendar: .current, weather: weather, openWeather: {}
-            ))
-        }
+        return AnyView(GlanceContent(
+            now: now, access: .granted, days: days, calendar: .current, weather: weather, openWeather: {}
+        ).environment(\.pageLook, PageLook(theme)))
     }
 }
 

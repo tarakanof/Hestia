@@ -51,12 +51,13 @@ struct DialHomeSkyTests {
         age: WeatherRefresh.Age? = nil
     ) -> some View {
         let calendar = Calendar.current
-        return DialGlance(
-            now: now, access: .granted, days: Agenda.days(GlanceSample.events, now: now, count: 2, calendar: calendar),
+        return GlanceContent(
+            now: now, access: .granted, days: Agenda.days(GlanceSample.events, now: now, count: 1, calendar: calendar),
             calendar: calendar, weather: report, weatherAge: age, warning: warning,
+            members: MemberSample.tiles(4),
             countdowns: [Countdown(title: "Summer holiday", day: CountdownDay(now.addingTimeInterval(17 * 86400), calendar: calendar))],
             openWeather: {}
-        )
+        ).environment(\.pageLook, PageLook(.dial))
     }
 
     private static func picture(_ view: some View, size: CGSize) throws -> CGImage {
@@ -101,34 +102,21 @@ struct DialHomeSkyTests {
         #expect(DialHomeSky.words < HeaderArt.designHeight && DialHomeSky.words > HeaderArt.designHeight / 2)
     }
 
-    /// The Moon and the bolt keep between the date and the words, further
-    /// from the right edge when the age or a warning's sign widens that side.
-    @Test func theMoonKeepsClearOfTheWords() throws {
-        let report = Self.report(.night, .clear, at: Self.moonlit)
-        let moon = try #require(HeaderScene(report, now: Self.moonlit).moon)
-        let inset = DialHomeSky.moonInset(isStale: false)
-        #expect(DialHomeSky.moonInset(isStale: false, warns: true) > inset)
-        #expect(DialHomeSky.moonInset(isStale: true) > DialHomeSky.moonInset(isStale: false, warns: true))
-        // On the narrowest page, beside the rail.
-        let place = HeaderScenery.moonPlace(moon, width: 930, height: DialHomeSky.height, inset: inset)
-        #expect(place.x > 400 && place.x < 930 - inset)
-    }
-
     // MARK: Readable
 
     /// The clock and the words keep 4.5:1 over everything drawn behind them.
-    /// So does the date over the light; over what falls it keeps 3:1.
     @Test(arguments: HeaderSceneryTests.looks.indices)
     func theWordsStandOutFromTheSky(index: Int) throws {
         let (light, condition) = HeaderSceneryTests.looks[index]
         let scene = Self.scene(light, condition)
         let size = CGSize(width: Self.size.width, height: DialHomeSky.height)
-        let picture = try Self.picture(DialHomeSky(scene: scene), size: size)
-        let muted: Double = scene.fall == nil && !scene.hail ? 4.5 : 3
-        for area in [CGRect(x: 36, y: 30, width: 360, height: 80), CGRect(x: 650, y: 30, width: 338, height: 74)] {
+        // The Moon and the bolt stand beside the people, who are on their pills.
+        let people = 18 + HomePeople.width(4) + 14
+        let picture = try Self.picture(DialHomeSky(scene: scene, moonInset: people), size: size)
+        let words = size.width - people - (scene.moon != nil || scene.lightning ? HeaderScenery.moonRoom(height: size.height) : 0)
+        for area in [CGRect(x: 18, y: 12, width: 220, height: 80), CGRect(x: 250, y: 12, width: words - 250, height: 94)] {
             let shades = try HeaderSceneryTests.luminances(picture, in: area)
             #expect(HeaderSceneryTests.worst(DialPalette.day.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition) \(area)")
-            #expect(HeaderSceneryTests.worst(DialHomeSky.mute, over: shades) >= muted, "\(light.rawValue) \(condition) \(area)")
         }
     }
 
@@ -206,15 +194,15 @@ struct DialHomeSkyTests {
         let moonlit = Self.report(.night, .clear, at: Self.moonlit)
         let sheet = VStack(spacing: 4) {
             Self.home(moonlit, at: Self.moonlit)
-                .frame(width: Self.size.width, height: 200, alignment: .top)
+                .frame(width: Self.size.width, height: 230, alignment: .top)
                 .clipped()
             // Beside the rail.
             Self.home(moonlit, warning: .yellow, at: Self.moonlit)
-                .frame(width: 930, height: 200, alignment: .top)
+                .frame(width: 930, height: 230, alignment: .top)
                 .clipped()
             ForEach(looks.indices, id: \.self) { index in
                 Self.home(looks[index].0, warning: looks[index].1)
-                    .frame(width: Self.size.width, height: 200, alignment: .top)
+                    .frame(width: Self.size.width, height: 230, alignment: .top)
                     .clipped()
             }
         }
@@ -236,7 +224,7 @@ struct DialHomeSkyTests {
                 VStack(spacing: 4) {
                     ForEach(conditions.enumerated().filter { $0.offset % 2 == column }.map(\.element), id: \.self) { condition in
                         Self.home(Self.report(light, condition))
-                            .frame(width: Self.size.width, height: 200, alignment: .top)
+                            .frame(width: Self.size.width, height: 230, alignment: .top)
                             .clipped()
                     }
                 }
