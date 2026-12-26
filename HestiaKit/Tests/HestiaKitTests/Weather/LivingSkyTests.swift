@@ -149,17 +149,28 @@ struct LivingSkyTests {
         let ring = DayRing(window: day.window, calendar: utc)
         #expect(ring.turn(at(18)) == 0.75 && ring.turn(at(24)) == 0)
         // Today runs from 14:00 to 14:00: noon is tomorrow's.
-        #expect(ring.date(turn: 0.75, from: nil) == at(18))
-        #expect(ring.date(turn: 0.5, from: nil) == at(12, day: 1))
+        #expect(ring.date(turn: 0.75) == at(18))
+        #expect(ring.date(turn: 0.5) == at(12, day: 1))
     }
 
-    /// A finger that goes on past the day's end stays there; a tap goes anywhere.
-    @Test func aFingerDoesNotJumpOverTheSeam() {
+    /// A finger goes round the ring: past the day's end is its start.
+    @Test func aFingerGoesOverTheSeam() {
         let window = DateInterval(start: at(0, day: 1), end: at(0, day: 2))
         let ring = DayRing(window: window, calendar: utc)
-        #expect(ring.date(turn: 0.99, from: at(0, 30, day: 1)) == window.start)
-        #expect(ring.date(turn: 0.01, from: at(23, 30, day: 1)) == window.end)
-        #expect(ring.date(turn: 0.75, from: nil) == at(18, day: 1))
+        #expect(ring.date(turn: 0.75) == at(18, day: 1))
+        #expect(ring.date(turn: 23.5 / 24) == at(23, 30, day: 1) && ring.date(turn: 0.5 / 24) == at(0, 30, day: 1))
+    }
+
+    /// Today's ring begins with the hour underway. What of it has passed gives
+    /// now or the day's end, whichever is nearer to the finger.
+    @Test func thePartOfTheHourThatPassedIsNowOrTheEnd() {
+        let window = DateInterval(start: at(12), end: at(12, day: 1))
+        let ring = DayRing(window: window, calendar: utc)
+        let now = at(12, 54)
+        #expect(ring.date(turn: (11 + 50.0 / 60) / 24, now: now) == at(11, 50, day: 1))
+        #expect(ring.date(turn: (12 + 10.0 / 60) / 24, now: now) == window.end)
+        #expect(ring.date(turn: (12 + 40.0 / 60) / 24, now: now) == now)
+        #expect(ring.date(turn: 13.0 / 24, now: now) == at(13))
     }
 
     /// On the days the clocks change the hours are still where the clock has them.
@@ -171,7 +182,7 @@ struct LivingSkyTests {
             let end = try #require(berlin.date(byAdding: .day, value: 1, to: start))
             let ring = DayRing(window: DateInterval(start: start, end: end), calendar: berlin)
             for hour in [1, 6, 12, 23] {
-                let date = ring.date(turn: Double(hour) / 24, from: nil)
+                let date = ring.date(turn: Double(hour) / 24)
                 #expect(berlin.component(.hour, from: date) == hour, "\(month) \(hour)")
             }
         }

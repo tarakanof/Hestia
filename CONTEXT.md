@@ -248,8 +248,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   While the current reading says something falls, the hour underway is not dry.
   The graph names what falls, so the reading above doesn't. A finger on the
   graph moves the time too. On the right are six days with bars on one scale.
-  Dial has no city and no graph: the handle goes round a ring of 24 hours by the
-  clock (`DayRing`, midnight on top) with arcs for daylight, rain, snow and
+  Dial has no city and no graph here: the handle goes round a ring of 24 hours by the
+  clock (`DayRing`, midnight on top), both ways and over the day's end, with arcs for daylight, rain, snow and
   warnings, each rain or snow arc with its wettest hour's figure, and the reading
   stands inside. **24 hours** plays the day once, in ten seconds;
   a touch, the end of the day or closing the screen stops it. A finger across the
@@ -311,7 +311,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   turned against the foot, residential towers and the long low mall), the Ada
   Bridge and the fortress with Pobednik over the river. The tower is the city's
   highest: on Home it stands in the gap between the clock and the weather, which
-  Frame's header keeps free for it (in Paper under the weather's words), and no tree, smoke or lamp stands before
+  Frame's and Dial's header keeps free for it (in Paper under the weather's words), and no tree, smoke or lamp stands before
   it. It shows now, whatever day is browsed, and is decoration: no place
   name, hidden from VoiceOver. `HeaderScene` (HestiaKit) decides what it shows.
   Its **light** is dawn (30 min before the sunrise to 40 min after), day, dusk
@@ -328,7 +328,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Rain, snow, hail, lightning and fog come only from the condition, and each
   kind looks its own (#150). **Sleet** is rain and snow together, each at its
   pace. **Hail** is stones among the rain that bounce once off the quay (Paper's
-  ground; Dial has none), faint high up behind the words. **Fog** is a veil with
+  ground), faint high up behind the words. **Fog** is a veil with
   banks that drift slowly with the wind. A **thunderstorm**, with rain, and
   **lightning**, without, have a bolt in the Moon's room (the Moon gives way), between the weather
   and the people, and one flash of at most a fifth, about every 10 s and never
@@ -339,8 +339,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   the **Moon** stands in it. The text over it is light at night
   and dark otherwise.
   **Dial's Home** (#153) has the same scene as light on dark, and
-  nothing falls below the header: warm by day, blue at night and in rain, no city and no ground, so
-  hail doesn't bounce and no snow lies or drifts. Its words come first: rain
+  nothing falls below the header: warm by day, blue at night and in rain. Frame's
+  city stands in it after dark at any hour, in Dial's own colours with its lights
+  on, dimmer by day (`HeaderPalette(onDial:)`), with trees, smoke and lying snow;
+  the river runs out into the page. Its words come first: rain
   and snow are half as strong there as on the weather screen, and hailstones are
   faint down to where the words end.
   **Paper**'s Home has the scene too (#152), in its own drawing: the sky of

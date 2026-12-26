@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The weather behind Dial's Home (#153): light on dark that runs out above
 /// the date. `HeaderScene` decides what is there, `HeaderScenery` moves
-/// it; this is what only Dial's Home has: no city and no ground, its own
-/// light, and where its words stand.
+/// it; this is what only Dial's Home has: Frame's Belgrade after dark with its
+/// lights on, its own light, and where its words stand.
 struct DialHomeSky: View {
     /// The header's on the wall iPad: a quarter of the screen.
     nonisolated static let height: CGFloat = 192
@@ -26,13 +26,13 @@ struct DialHomeSky: View {
 
     var body: some View {
         HeaderScenery(
-            scene: Self.shown(scene), height: height, showsCity: false, moonInset: moonInset, theme: .dial,
+            scene: scene, height: height, moonInset: moonInset, theme: .dial,
             isDialHome: true
         )
     }
 
-    /// What of the scene Dial's Home draws: with no ground, no snow lies and
-    /// none drifts.
+    /// What of the scene Dial's Living sky draws: with no city and no ground,
+    /// no snow lies and none drifts.
     static func shown(_ scene: HeaderScene) -> HeaderScene {
         guard var land = scene.landscape else { return scene }
         land.snowLies = false
@@ -81,11 +81,12 @@ struct DialHomeSky: View {
 }
 
 extension HeaderScene {
-    /// Every picture of Dial's Home: its weather screen's, under Home's light.
+    /// Every picture of Dial's Home: its weather screen's, under Home's light,
+    /// and the city.
     var dialHomeParts: [HeaderArt.Part] {
         sketchParts(.dial).map { part in
             guard case .sketch(.glow(let light, let level, let fall)) = part else { return part }
             return .sketch(.homeGlow(light, level: level, fall: fall))
-        }
+        } + [dialCity] + dialTrees + [dialPuff].compactMap { $0 }
     }
 }

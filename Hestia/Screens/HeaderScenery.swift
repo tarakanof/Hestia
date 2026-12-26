@@ -184,7 +184,7 @@ struct HeaderScenery: View {
     var theme = Theme.frame
     /// It runs out into the look's card instead of its page (#148).
     var isOnCard = false
-    /// Dial's Home has its own light and no ground (`DialHomeSky`, #153).
+    /// Dial's Home has its own light and its city after dark (`DialHomeSky`, #153).
     var isDialHome = false
     /// Over a whole screen, `height` high, instead of a header (#154).
     var stage: LivingStage?
@@ -244,7 +244,7 @@ struct HeaderScenery: View {
     private var words: CGFloat { if let stage { return stage.words / stage.air }
         return isDialHome ? DialHomeSky.words : isPaperHome ? PaperHomeArt.words : Hailstone.words(showsCity: showsCity) }
     private var hailGround: CGFloat? { if let stage { return stage.hailGround.map { $0 / stage.air } }
-        return isPaperHome ? PaperHomeArt.ground - 2 : theme.hailGround }
+        return isDialHome ? Theme.frame.hailGround : isPaperHome ? PaperHomeArt.ground - 2 : theme.hailGround }
 
     private func forHome(_ part: HeaderArt.Part?) -> HeaderArt.Part? { isPaperHome && stage == nil ? part?.sharp : part }
 
@@ -272,7 +272,7 @@ struct HeaderScenery: View {
     /// Where the picture runs out into the page: under Frame's river, and
     /// gently everywhere else.
     private var fade: [Gradient.Stop] {
-        guard theme == .frame else { return [.init(color: page.opacity(0), location: 0.62), .init(color: page, location: 0.97)] }
+        guard theme == .frame || isDialHome else { return [.init(color: page.opacity(0), location: 0.62), .init(color: page, location: 0.97)] }
         return [
             .init(color: page.opacity(0), location: 0.83),
             .init(color: page.opacity(0.82), location: 0.9),
@@ -410,6 +410,10 @@ struct HeaderScenery: View {
             if isPaperHome {
                 between(width: width)
                 still(shown.paperCity).offset(y: stage == nil ? PaperHomeArt.cityTop * unit : 0)
+                smoke(shown, width: width, unit: unit)
+                trees(shown, width: width, unit: unit)
+            } else if isDialHome {
+                still(shown.dialCity)
                 smoke(shown, width: width, unit: unit)
                 trees(shown, width: width, unit: unit)
             }
@@ -561,7 +565,7 @@ struct HeaderScenery: View {
     }
 
     @ViewBuilder private func trees(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
-        let parts = isPaperHome ? shown.paperTrees : shown.treeParts
+        let parts = isPaperHome ? shown.paperTrees : isDialHome ? shown.dialTrees : shown.treeParts
         let tiles = parts.compactMap { tile($0) }
         if let land = shown.landscape, !tiles.isEmpty {
             let (unit, width) = (self.unit(parts.first), width + cityShift)
@@ -573,10 +577,10 @@ struct HeaderScenery: View {
     }
 
     @ViewBuilder private func smoke(_ shown: HeaderScene, width: CGFloat, unit: CGFloat) -> some View {
-        if let land = shown.landscape, let part = isPaperHome ? shown.paperCurl : shown.puffPart, let tile = tile(part) {
+        if let land = shown.landscape, let part = isPaperHome ? shown.paperCurl : isDialHome ? shown.dialPuff : shown.puffPart, let tile = tile(part) {
             let (unit, width) = (self.unit(part), width + cityShift)
             sprites(Life(parts: [part], landscape: land, left: shown.blowsLeft, width: width, height: height)) {
-                SeasonWays.smoke(land, bank: .of(theme), left: shown.blowsLeft, onDark: shown.palette.isDark, width: width, unit: unit, tile: tile)
+                SeasonWays.smoke(land, bank: .of(theme), left: shown.blowsLeft, onDark: isDialHome || shown.palette.isDark, width: width, unit: unit, tile: tile)
             }
             .offset(x: -cityShift, y: drop(part))
         }

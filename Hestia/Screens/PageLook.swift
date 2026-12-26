@@ -72,12 +72,13 @@ struct PageLook: Equatable {
     func block(_ color: Color) -> Color { isRuled ? color.opacity(0.16) : color }
     var onBlock: Color { isRuled ? ink : .white }
 
-    /// The clock: thin in Paper and Dial, so a size larger.
+    /// The clock: thin in Paper, so a size larger.
     func clock(_ size: CGFloat) -> Font {
         switch theme {
         case .frame: Frame.number(size)
         case .paper: Paper.serif(size * 1.1)
-        case .dial: DialPalette.font(size * 1.08)
+        // As wide as the room before Kula Belgrade.
+        case .dial: DialPalette.font(size * 0.91)
         }
     }
 

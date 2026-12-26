@@ -30,6 +30,8 @@ enum HeaderArt {
         case season(SeasonArt.Part)
         /// The city on Paper's Home (#152).
         case paperHome(PaperHomeArt.Part)
+        /// Frame's city after dark, whatever the hour, on Dial's own page.
+        case dialCity(HeaderScene.Light, Season?, snow: Bool)
 
         /// Any theme's Moon.
         var isMoon: Bool {
@@ -74,7 +76,7 @@ enum HeaderArt {
 
     static func size(of part: Part) -> CGSize {
         switch part {
-        case .stars, .city: CGSize(width: designWidth, height: designHeight)
+        case .stars, .city, .dialCity: CGSize(width: designWidth, height: designHeight)
         case .sun, .moon: sunSize
         case .clouds(_, _, _, let isNear): CGSize(width: isNear ? 940 : 780, height: 140)
         case .fall: CGSize(width: 192, height: designHeight)
@@ -126,6 +128,7 @@ enum HeaderArt {
             clouds(HeaderPalette(light, isGrey: isGrey), level: level, isNear: isNear, width: design.width, in: context)
         case .city(let light, let isGrey, let season, let snow):
             city(HeaderPalette(light, isGrey: isGrey), season, snow: snow, in: context)
+        case .dialCity(let light, let season, let snow): city(HeaderPalette(onDial: light), season, snow: snow, in: context)
         case .fall(let fall, let onDark, let isWindy):
             self.fall(fall, onDark: onDark, isWindy: isWindy, tile: design, in: context)
         case .gusts(let onDark): gusts(onDark: onDark, in: context)

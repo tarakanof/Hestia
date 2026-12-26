@@ -4,8 +4,8 @@ import Testing
 import UIKit
 @testable import Hestia
 
-/// The weather behind Dial's Home as light on dark (#153): no city, no ground,
-/// and nothing over the timelines.
+/// The weather behind Dial's Home as light on dark (#153), over Belgrade after
+/// dark, and nothing over the timelines.
 @MainActor
 @Suite(.serialized)
 struct DialHomeSkyTests {
@@ -67,22 +67,32 @@ struct DialHomeSkyTests {
 
     // MARK: What is drawn
 
-    /// The same scene decides; only the drawing is Dial's: no city, and no
-    /// snow lies or drifts where there is no ground.
+    /// The same scene decides; only the drawing is Dial's: Belgrade with its
+    /// lights on whatever the hour, its trees, smoke and snow.
+    @Test(arguments: HeaderScene.Light.allCases)
+    func theCityStandsThereWithItsLightsOn(light: HeaderScene.Light) {
+        var scene = Self.scene(light, .snow)
+        scene.landscape = Landscape(season: .winter, wind: 12, snowLies: true, smoke: 1, flight: Flight(kind: .driftingSnow, strength: 1))
+        let parts = scene.dialHomeParts
+        #expect(parts.contains(.dialCity(light, .winter, snow: true)))
+        #expect(parts.contains(.season(.puff(onDark: true))) && scene.dialTrees.count == SeasonArt.trees)
+        #expect(parts.contains(.season(.drift(.dial, onDark: true))))
+        #expect(HeaderPalette(onDial: light).isDark && HeaderPalette(onDial: light).lamps > 0)
+        // The log counts them.
+        let counted = Dictionary(uniqueKeysWithValues: scene.movers(.dial, showsCity: true, strikes: true, width: 1024, height: DialHomeSky.height).map { ($0.kind, $0.layers) })
+        #expect(counted["trees"] ?? 0 > 0 && counted["smoke"] ?? 0 > 0)
+        // Calm takes the life, not the city.
+        let calm = scene.shown(with: .calm)
+        #expect(calm.dialTrees.isEmpty && calm.dialPuff == nil && calm.dialHomeParts.contains(.dialCity(light, nil, snow: false)))
+    }
+
+    /// Living sky's ring has no ground: there no snow lies or drifts.
     @Test func nothingLiesWhereThereIsNoGround() {
         var scene = Self.scene(.night, .snow)
         scene.landscape = Landscape(season: .winter, wind: 12, snowLies: true, smoke: 1, flight: Flight(kind: .driftingSnow, strength: 1))
         let shown = DialHomeSky.shown(scene)
         #expect(shown.landscape?.snowLies == false && shown.landscape?.flight == nil)
         #expect(shown.fall == scene.fall && shown.clouds == scene.clouds && shown.moon == scene.moon)
-        let parts = shown.dialHomeParts
-        #expect(!parts.contains { part in
-            if case .city = part { return true }
-            if case .season(.tree) = part { return true }
-            if case .season(.puff) = part { return true }
-            if case .season(.drift) = part { return true }
-            return false
-        })
         // Leaves still fly.
         scene.landscape = Landscape(season: .autumn, wind: 12, flight: Flight(kind: .leaves, strength: 1))
         #expect(!DialHomeSky.shown(scene).flyerParts(.dial).isEmpty)
@@ -91,7 +101,7 @@ struct DialHomeSkyTests {
     @Test(arguments: HeaderSceneryTests.looks.indices)
     func everyPictureCanBeDrawn(index: Int) {
         let (light, condition) = HeaderSceneryTests.looks[index]
-        for part in DialHomeSky.shown(Self.scene(light, condition)).dialHomeParts {
+        for part in Self.scene(light, condition).dialHomeParts {
             #expect(HeaderArt.draw(part, height: DialHomeSky.height, scale: 2) != nil, "\(part)")
         }
     }
@@ -114,7 +124,7 @@ struct DialHomeSkyTests {
         let people = 18 + HomePeople.width(4) + 14
         let picture = try Self.picture(DialHomeSky(scene: scene, moonInset: people), size: size)
         let words = size.width - people - (scene.moon != nil || scene.lightning ? HeaderScenery.moonRoom(height: size.height) : 0)
-        for area in [CGRect(x: 18, y: 12, width: 220, height: 80), CGRect(x: 250, y: 12, width: words - 250, height: 94)] {
+        for area in [CGRect(x: 18, y: 12, width: 180, height: 80), CGRect(x: 250, y: 12, width: words - 250, height: 94)] {
             let shades = try HeaderSceneryTests.luminances(picture, in: area)
             #expect(HeaderSceneryTests.worst(DialPalette.day.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition) \(area)")
         }
@@ -170,13 +180,13 @@ struct DialHomeSkyTests {
             for flight in [Flight.Kind.leaves, .petals, nil] {
                 var scene = Self.scene(light, condition, wind: 15)
                 scene.landscape = Landscape(season: .autumn, wind: 15, flight: flight.map { Flight(kind: $0, strength: 1) })
-                let parts = Set(DialHomeSky.shown(scene).dialHomeParts)
+                let parts = Set(scene.dialHomeParts)
                 let size = Double(parts.reduce(0) { $0 + bytes($1) }) / 1_048_576
                 if size > heaviest.megabytes { heaviest = (size, "\(light) \(condition) \(String(describing: flight))") }
             }
         }
         print("COST dial home: \(heaviest.megabytes) MB, \(heaviest.name)")
-        #expect(heaviest.megabytes < 9)
+        #expect(heaviest.megabytes < 12)
     }
 
     // MARK: Looked at
@@ -194,15 +204,15 @@ struct DialHomeSkyTests {
         let moonlit = Self.report(.night, .clear, at: Self.moonlit)
         let sheet = VStack(spacing: 4) {
             Self.home(moonlit, at: Self.moonlit)
-                .frame(width: Self.size.width, height: 230, alignment: .top)
+                .frame(width: Self.size.width, height: Self.size.height).frame(height: 230, alignment: .top)
                 .clipped()
             // Beside the rail.
             Self.home(moonlit, warning: .yellow, at: Self.moonlit)
-                .frame(width: 930, height: 230, alignment: .top)
+                .frame(width: 930, height: Self.size.height).frame(height: 230, alignment: .top)
                 .clipped()
             ForEach(looks.indices, id: \.self) { index in
                 Self.home(looks[index].0, warning: looks[index].1)
-                    .frame(width: Self.size.width, height: 230, alignment: .top)
+                    .frame(width: Self.size.width, height: Self.size.height).frame(height: 230, alignment: .top)
                     .clipped()
             }
         }
@@ -224,7 +234,7 @@ struct DialHomeSkyTests {
                 VStack(spacing: 4) {
                     ForEach(conditions.enumerated().filter { $0.offset % 2 == column }.map(\.element), id: \.self) { condition in
                         Self.home(Self.report(light, condition))
-                            .frame(width: Self.size.width, height: 230, alignment: .top)
+                            .frame(width: Self.size.width, height: Self.size.height).frame(height: 230, alignment: .top)
                             .clipped()
                     }
                 }

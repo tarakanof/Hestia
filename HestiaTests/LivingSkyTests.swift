@@ -71,9 +71,9 @@ extension LivingSkyTests {
         let layout = LivingLayout(size: size, theme: theme)
         let ring = DayRing(window: day.window, calendar: .current)
         if theme == .dial {
-            touch.move(point, from: start, timeline: timeline, day: day, place: { layout.ringPlace(ring.turn($0)) }, date: { ring.date(turn: layout.turn(at: $0), from: $1) })
+            touch.move(point, from: start, timeline: timeline, day: day, place: { layout.ringPlace(ring.turn($0)) }, date: { ring.date(turn: layout.turn(at: $0), now: timeline.now) })
         } else {
-            touch.move(point, from: start, timeline: timeline, day: day, place: { layout.place($0, in: day, timeline: timeline) }, date: { point, _ in layout.date(at: point.x, in: day) })
+            touch.move(point, from: start, timeline: timeline, day: day, place: { layout.place($0, in: day, timeline: timeline) }, date: { layout.date(at: $0.x, in: day) })
         }
     }
 
@@ -106,15 +106,50 @@ extension LivingSkyTests {
         #expect(steps <= 24)
     }
 
-    /// The end of the ring is not its start: a finger can't jump over it.
-    @Test func theRingStopsAtTheEndOfTheDay() {
-        let (timeline, touch) = (Self.timeline(), LivingSkyTouch(chosen: Self.now.addingTimeInterval(23 * 3600)))
-        let day = timeline.days[0]
-        let start = Self.place(Self.now.addingTimeInterval(23 * 3600), timeline, day, .dial)
-        for minutes in stride(from: 0, through: 180, by: 10) {
-            Self.move(touch, Self.place(Self.now.addingTimeInterval(23 * 3600 + Double(minutes) * 60), timeline, day, .dial), from: start, timeline, day, .dial)
+    /// The handle goes with the finger both ways from now, past the end of the
+    /// day and round again: nowhere does it stand still (the wall iPad at
+    /// 12:54, the sun at the foot of the ring).
+    @Test(arguments: [(12, 54), (14, 35), (0, 5), (23, 59)], [1.0, -1])
+    func theHandleGoesRoundTheRingWithTheFinger(time: (Int, Int), side: Double) {
+        let now = Calendar.current.date(bySettingHour: time.0, minute: time.1, second: 0, of: .now)!
+        let timeline = WeatherTimeline(SampleWeather.report(now: now, hours: 150), now: now, calendar: .current)
+        let (day, touch) = (timeline.days[0], LivingSkyTouch())
+        let (layout, ring) = (LivingLayout(size: Self.size, theme: .dial), DayRing(window: day.window, calendar: .current))
+        let start = layout.ringPlace(ring.turn(now))
+        for step in 1...150 {
+            let turn = ring.turn(now) + side * Double(step) / 120
+            Self.move(touch, layout.ringPlace(turn), from: start, timeline, day, .dial)
+            let shown = touch.finger.value ?? timeline.shown(touch.chosen.value, in: day)
+            let apart = abs((ring.turn(shown) - turn).remainder(dividingBy: 1))
+            // Half of the hour that passed, and a step.
+            #expect(apart <= 41.0 / 1440, "\(step): \(apart * 1440) min")
         }
-        #expect(touch.chosen.value == timeline.instant(near: day.window.end, in: day))
+    }
+
+    /// Held beside its middle, it keeps as far from the finger all the way
+    /// round, over the day's end too.
+    @Test(arguments: [0, 1], [-34.0, 34])
+    func aHandleHeldByItsEdgeGoesOverTheDaysEnd(index: Int, beside: Double) {
+        let now = Calendar.current.date(bySettingHour: 12, minute: 54, second: 0, of: .now)!
+        let timeline = WeatherTimeline(SampleWeather.report(now: now, hours: 150), now: now, calendar: .current)
+        let day = timeline.days[index]
+        for side in [1.0, -1] {
+            let touch = LivingSkyTouch(day: index == 0 ? nil : day.date)
+            let (layout, ring) = (LivingLayout(size: Self.size, theme: .dial), DayRing(window: day.window, calendar: .current))
+            let first = ring.turn(timeline.shown(nil, in: day))
+            let middle = layout.ringPlace(first)
+            let start = layout.ringPlace(first + beside / (2 * .pi * layout.radius))
+            for step in 1...150 {
+                let point = layout.ringPlace(first + beside / (2 * .pi * layout.radius) + side * Double(step) / 120)
+                Self.move(touch, point, from: start, timeline, day, .dial)
+                guard touch.finger.value != nil || touch.chosen.value != nil else { continue }
+                let shown = touch.finger.value ?? timeline.shown(touch.chosen.value, in: day)
+                let wanted = layout.turn(at: CGPoint(x: point.x + middle.x - start.x, y: point.y + middle.y - start.y))
+                let apart = abs((ring.turn(shown) - wanted).remainder(dividingBy: 1))
+                // Today, half of what passed of the hour; else a step.
+                #expect(apart <= (index == 0 ? 28.0 : 11) / 1440, "\(side) \(step): \(apart * 1440) min")
+            }
+        }
     }
 
     @Test func aTapOnTheMoonTellsAboutItAndOnTheSunDoesNot() {

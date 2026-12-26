@@ -110,6 +110,30 @@ struct HeaderPalette: Equatable, Sendable {
     }
 }
 
+extension HeaderPalette {
+    /// Dial's city: a dark one with its lights on, by day dimmer ones, a little
+    /// of the hour's light on its walls. The river runs out into Dial's page.
+    init(onDial light: HeaderScene.Light) {
+        let night = HeaderPalette(.night, isGrey: false)
+        let (glow, lit): (HeaderColor, Double) = switch light {
+        case .dawn: (HeaderColor(0xFF8F6B), 0.75)
+        case .day: (HeaderColor(0xFFB35C), 0.5)
+        case .dusk: (HeaderColor(0xE8704A), 0.95)
+        case .night: (HeaderColor(0x465ABE), 1)
+        case .unknown: (HeaderColor(0x78879A), 0.5)
+        }
+        func wall(_ hex: UInt32, _ share: Double = 0.1) -> HeaderColor { HeaderColor(hex).mixed(with: glow, share) }
+        (isDark, lamps, sky) = (true, lit, night.sky)
+        (cloudLight, cloudShade, mist) = (night.cloudLight, night.cloudShade, night.mist)
+        (far, town, land, roof) = (wall(0x20242B), wall(0x2B3038), wall(0x1B1F24), wall(0x3A3E46))
+        (stone, stoneShade, copper) = (wall(0xB9BBBF), wall(0x85888E), wall(0x4F6F70))
+        (brick, brickShade, figure, opening) = (wall(0x6A5F58), wall(0x4A4442), wall(0xA9B4B0), HeaderColor(0x1B1D21))
+        (bridge, water, deep, ripple) = (wall(0x8D949E), wall(0x1A1D22, 0.06), HeaderColor(0x16181C), wall(0x6A727D))
+        (glass, glassShade, glassLight) = (wall(0x343B46), wall(0x23282F), wall(0x566070))
+        snow = wall(0xA9AEB8, 0.06)
+    }
+}
+
 /// The header's text colours, set by the sky behind them. The temperature's
 /// are deeper than on paper: the sky is darker.
 struct HeaderInk: Equatable {
