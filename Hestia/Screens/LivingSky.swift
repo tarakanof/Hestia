@@ -103,7 +103,7 @@ struct LivingSky: View {
             .offset(x: LivingLayout.margin, y: layout.cardTop)
             if !day.hours.isEmpty {
                 pointer(day, layout, falls: falls, layer: .over)
-                finger(day, at: { layout.place($0, in: day, timeline: timeline) }) { point, _ in layout.date(at: point.x, in: day) }
+                finger(day, at: { layout.place($0, in: day, timeline: timeline) }) { layout.date(at: $0.x, in: day) }
                     .frame(width: layout.edge - 12, height: layout.cardTop + LivingLayout.cardHeight - layout.pathTop)
                     .offset(y: layout.pathTop)
                 // Over the finger's zone: the Moon's words take their own tap.
@@ -132,7 +132,7 @@ struct LivingSky: View {
             )
             .equatable()
             if !day.hours.isEmpty {
-                finger(day, at: { layout.ringPlace(ring.turn($0)) }) { ring.date(turn: layout.turn(at: $0), from: $1) }
+                finger(day, at: { layout.ringPlace(ring.turn($0)) }) { ring.date(turn: layout.turn(at: $0), now: timeline.now) }
                     // The ring alone: inside it the sky is free.
                     .contentShape(layout.ringArea, eoFill: true)
                 LivingHandle(chosen: touch.chosen, finger: touch.finger, touch: touch, timeline: timeline, day: day) { layout.ringPlace(ring.turn($0)) }
@@ -140,9 +140,8 @@ struct LivingSky: View {
         }
     }
 
-    /// Where a finger moves the time. `date`: what lies at a point, seen from
-    /// where the finger was before.
-    private func finger(_ day: WeatherTimeline.Day, at place: @escaping (Date) -> CGPoint, date: @escaping (CGPoint, Date?) -> Date) -> some View {
+    /// Where a finger moves the time. `date`: what lies at a point.
+    private func finger(_ day: WeatherTimeline.Day, at place: @escaping (Date) -> CGPoint, date: @escaping (CGPoint) -> Date) -> some View {
         Color.clear
             .contentShape(Rectangle())
             .gesture(
@@ -199,7 +198,6 @@ final class LivingSkyTouch: ObservableObject {
         let slip: TimeInterval
         let isOnHandle: Bool
         var hasMoved = false
-        var last: Date?
     }
     private var grip: Grip?
 
@@ -231,22 +229,21 @@ final class LivingSkyTouch: ObservableObject {
     /// Takes the handle where it is touched; anywhere else the time jumps there.
     func move(
         _ point: CGPoint, from start: CGPoint, timeline: WeatherTimeline, day: WeatherTimeline.Day,
-        place: (Date) -> CGPoint, date: (CGPoint, Date?) -> Date
+        place: (Date) -> CGPoint, date: (CGPoint) -> Date
     ) {
         stop()
         if grip == nil {
             let shown = timeline.shown(chosen.value, in: day)
             let handle = place(shown)
             let isOnHandle = hypot(start.x - handle.x, start.y - handle.y) < 44
-            let slip = isOnHandle ? date(start, shown).timeIntervalSince(shown) : 0
-            grip = Grip(slip: abs(slip) < 3 * 3600 ? slip : 0, isOnHandle: isOnHandle, last: isOnHandle ? shown : nil)
+            let slip = isOnHandle ? date(start).timeIntervalSince(shown) : 0
+            grip = Grip(slip: abs(slip) < 3 * 3600 ? slip : 0, isOnHandle: isOnHandle)
         }
         guard var grip else { return }
         // A tap on the handle isn't a drag yet.
         if grip.isOnHandle, !grip.hasMoved, hypot(point.x - start.x, point.y - start.y) < 6 { return }
         grip.hasMoved = true
-        let wanted = date(point, grip.last).addingTimeInterval(-grip.slip)
-        grip.last = wanted
+        let wanted = date(point).addingTimeInterval(-grip.slip)
         self.grip = grip
         if tellsMoon { tellsMoon = false }
         show(wanted, timeline: timeline, day: day)
