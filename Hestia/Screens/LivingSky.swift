@@ -397,7 +397,7 @@ struct LivingLayout: Equatable {
     /// Day line's graph in the strip's own points, on the same hours as the handle.
     func graph(_ day: WeatherTimeline.Day, trace: WeatherTrace) -> DayLineLayout {
         DayLineLayout(
-            size: CGSize(width: cardWidth, height: Self.cardHeight), day: day, trace: trace, measure: .temperature,
+            size: CGSize(width: cardWidth, height: Self.cardHeight), day: day, trace: trace,
             places: .init(leading: left - Self.margin, trailing: cardWidth - (right - Self.margin), top: 56, bottom: 96, base: 136)
         )
     }

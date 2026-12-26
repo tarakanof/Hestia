@@ -18,8 +18,48 @@ struct DayLineTests {
 
     private static func layout(_ timeline: WeatherTimeline, _ day: Int = 0) -> DayLineLayout {
         DayLineLayout(
-            size: CGSize(width: 980, height: 358), day: timeline.days[day], trace: timeline.temperature, measure: .temperature
+            size: CGSize(width: 980, height: 358), day: timeline.days[day], trace: timeline.temperature
         )
+    }
+
+    @Test func windAndRainFollowTheSameHourAsTheTemperature() throws {
+        var report = SampleWeather.report(now: Self.now, hours: 30)
+        report.hours[4].wind = WeatherWind(speed: 4, gust: 9)
+        report.hours[4].precipitationChance = 0.35
+        report.hours[5].wind = nil
+        let timeline = WeatherTimeline(report, now: Self.now, calendar: .current)
+        let layout = Self.layout(timeline)
+        let selected = report.hours[4].date
+        let index = try #require(layout.index(at: selected))
+        #expect(timeline.days[0].hours[index].wind?.speed == 4)
+        #expect(layout.bars[index] == 0.35)
+        #expect(layout.date(at: layout.x(selected)) == selected)
+        #expect(timeline.days[0].hours[index + 1].wind == nil)
+        #expect(layout.base < layout.windY)
+        #expect(layout.windY < layout.size.height - 16)
+    }
+
+    @Test func aMissingChanceKeepsAmountBarsAndMissingWindTakesNoRow() {
+        var report = SampleWeather.report(now: Self.now, hours: 24)
+        for i in report.hours.indices { report.hours[i].wind = nil }
+        report.hours[4].precipitationChance = nil
+        report.hours[5].precipitationAmount = nil
+        let timeline = WeatherTimeline(report, now: Self.now, calendar: .current)
+        let layout = Self.layout(timeline)
+        #expect(!layout.usesChance)
+        #expect(layout.bars[4] > 0)
+        #expect(layout.bars[5] == 0)
+        #expect(layout.base == layout.size.height - 34)
+    }
+
+    @Test func aThreeHourForecastCoversTheNamedHourInsideItsInterval() throws {
+        var report = SampleWeather.report(now: Self.now, hours: 27)
+        report.hours = stride(from: 0, to: 27, by: 3).map { report.hours[$0] }
+        let layout = Self.layout(WeatherTimeline(report, now: Self.now, calendar: .current))
+        let first = try #require(layout.names(calendar: .current).first)
+        #expect(first > report.hours[0].date)
+        #expect(layout.index(at: first) == 0)
+        #expect(layout.index(at: report.hours[1].date) == 1)
     }
 
     // MARK: The finger
@@ -125,7 +165,7 @@ struct DayLineTests {
         var rested: [[HeaderArt.Part]] = []
         for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {
             let scene = timeline.scene(at: instant, in: day)
-            let parts = theme == .frame ? scene.skyParts : scene.sketchParts(theme)
+            let parts = theme == .frame ? scene.parts : theme == .paper ? scene.paperHomeParts : scene.sketchParts(theme)
             guard !rested.contains(parts) else { continue }
             rested.append(parts)
             touch.move(to: layout.x(instant), layout: layout, timeline: timeline, day: day)
@@ -205,10 +245,10 @@ struct DayLineTests {
     @Test(arguments: HeaderSceneryTests.looks)
     func theReadingStandsOutFromTheSky(light: HeaderScene.Light, condition: WeatherCondition) throws {
         let scene = HeaderSceneryTests.scene(light, condition)
-        let renderer = ImageRenderer(content: HeaderScenery(scene: scene, height: 246, showsCity: false)
+        let renderer = ImageRenderer(content: DayLineSky(scene: scene, height: 246, look: WeatherLook(.frame))
             .environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
         let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
-        #expect(HeaderSceneryTests.worst(scene.ink.text, over: shades) >= 4.5)
+        #expect(HeaderSceneryTests.worst(Frame.ink, over: shades) >= 4.5)
     }
 
     // MARK: Paper and Dial (#147)
@@ -242,8 +282,8 @@ struct DayLineTests {
     func theReadingStandsOutFromAThemesSky(theme: Theme, index: Int) throws {
         let (light, condition) = HeaderSceneryTests.looks[index]
         let look = WeatherLook(theme)
-        let renderer = ImageRenderer(content: HeaderScenery(
-            scene: HeaderSceneryTests.scene(light, condition, wind: 12), height: 246, showsCity: false, theme: theme
+        let renderer = ImageRenderer(content: DayLineSky(
+            scene: HeaderSceneryTests.scene(light, condition, wind: 12), height: 246, look: look
         ).environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
         let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
         #expect(HeaderSceneryTests.worst(look.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition)")
