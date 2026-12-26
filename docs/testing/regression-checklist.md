@@ -123,7 +123,7 @@ are the English ones (**Settings › General › Language**).
 32. Tap the temperature. The sky opens. Log: `weather sky …`.
 33. Drag the sun or the Moon (a plain knob when neither is up) to the right. In
     **Dial**, drag the point round the ring to the left and to the right, more
-    than once round: it stays under the finger everywhere. There is no dotted or ruled line in
+    than once round: it stays under the finger, but skips the part of this hour that has passed. There is no dotted or ruled line in
     the sky; the sun and the Moon go behind the city at the horizon; in **Frame**
     and **Paper** the river shows between the city and the graph, and a dot on
     the temperature line moves with them. A line goes down from the dot to the
