@@ -126,6 +126,32 @@ extension LivingSkyTests {
         }
     }
 
+    /// Held beside its middle, it keeps as far from the finger all the way
+    /// round, over the day's end too.
+    @Test(arguments: [0, 1], [-34.0, 34])
+    func aHandleHeldByItsEdgeGoesOverTheDaysEnd(index: Int, beside: Double) {
+        let now = Calendar.current.date(bySettingHour: 12, minute: 54, second: 0, of: .now)!
+        let timeline = WeatherTimeline(SampleWeather.report(now: now, hours: 150), now: now, calendar: .current)
+        let day = timeline.days[index]
+        for side in [1.0, -1] {
+            let touch = LivingSkyTouch(day: index == 0 ? nil : day.date)
+            let (layout, ring) = (LivingLayout(size: Self.size, theme: .dial), DayRing(window: day.window, calendar: .current))
+            let first = ring.turn(timeline.shown(nil, in: day))
+            let middle = layout.ringPlace(first)
+            let start = layout.ringPlace(first + beside / (2 * .pi * layout.radius))
+            for step in 1...150 {
+                let point = layout.ringPlace(first + beside / (2 * .pi * layout.radius) + side * Double(step) / 120)
+                Self.move(touch, point, from: start, timeline, day, .dial)
+                guard touch.finger.value != nil || touch.chosen.value != nil else { continue }
+                let shown = touch.finger.value ?? timeline.shown(touch.chosen.value, in: day)
+                let wanted = layout.turn(at: CGPoint(x: point.x + middle.x - start.x, y: point.y + middle.y - start.y))
+                let apart = abs((ring.turn(shown) - wanted).remainder(dividingBy: 1))
+                // Today, half of what passed of the hour; else a step.
+                #expect(apart <= (index == 0 ? 28.0 : 11) / 1440, "\(side) \(step): \(apart * 1440) min")
+            }
+        }
+    }
+
     @Test func aTapOnTheMoonTellsAboutItAndOnTheSunDoesNot() {
         for (hour, isMoon) in [(14, false), (21, true)] {
             let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: hour, minute: 40))!

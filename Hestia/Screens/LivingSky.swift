@@ -194,8 +194,9 @@ final class LivingSkyTouch: ObservableObject {
 
     /// What a finger that is down is doing.
     private struct Grip {
-        /// How far from the handle's middle it took hold, in time.
-        let slip: TimeInterval
+        /// From where it took hold to the handle's middle, on the screen: in
+        /// time it would not go over the ring's ends.
+        let slip: CGSize
         let isOnHandle: Bool
         var hasMoved = false
     }
@@ -236,14 +237,14 @@ final class LivingSkyTouch: ObservableObject {
             let shown = timeline.shown(chosen.value, in: day)
             let handle = place(shown)
             let isOnHandle = hypot(start.x - handle.x, start.y - handle.y) < 44
-            let slip = isOnHandle ? date(start).timeIntervalSince(shown) : 0
-            grip = Grip(slip: abs(slip) < 3 * 3600 ? slip : 0, isOnHandle: isOnHandle)
+            let slip = isOnHandle ? CGSize(width: handle.x - start.x, height: handle.y - start.y) : .zero
+            grip = Grip(slip: slip, isOnHandle: isOnHandle)
         }
         guard var grip else { return }
         // A tap on the handle isn't a drag yet.
         if grip.isOnHandle, !grip.hasMoved, hypot(point.x - start.x, point.y - start.y) < 6 { return }
         grip.hasMoved = true
-        let wanted = date(point).addingTimeInterval(-grip.slip)
+        let wanted = date(CGPoint(x: point.x + grip.slip.width, y: point.y + grip.slip.height))
         self.grip = grip
         if tellsMoon { tellsMoon = false }
         show(wanted, timeline: timeline, day: day)
