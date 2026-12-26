@@ -159,7 +159,7 @@ final class DayLineTouch: ObservableObject {
     /// The handle follows the finger between the steps.
     let finger = Live<CGFloat?>(nil)
     /// The sky's pictures, let go with the screen. A changeable day has up to
-    /// ten looks, about 30 MB at most, so going back and forth draws nothing.
+    /// ten looks, so going back and forth can reuse the city and sky.
     let store = HeaderArtStore(keeps: 10)
 
     init(day: Date? = nil, chosen: Date? = nil) {
@@ -357,14 +357,16 @@ struct DayLineGraph: View, Equatable {
 
     private func drawWind(in context: GraphicsContext) {
         guard day.hours.contains(where: { $0.wind?.speed != nil }) else { return }
-        context.draw(Image(systemName: "wind"), at: CGPoint(x: 16, y: layout.windY))
+        let symbol = context.resolve(Image(systemName: "wind"))
+        let center = CGPoint(x: 16, y: layout.windY)
+        context.draw(symbol, at: center)
+        let labelStart = center.x + symbol.size.width / 2 + 6
         for date in layout.names(calendar: calendar) {
             guard let index = layout.index(at: date), let speed = day.hours[index].wind?.speed else { continue }
             let text = WeatherText.wind(speed, locale: locale)
-            context.draw(
-                Text(verbatim: text).font(look.text(16, weight: .medium)).foregroundColor(look.ink),
-                at: CGPoint(x: layout.x(date), y: layout.windY)
-            )
+            let label = context.resolve(Text(verbatim: text).font(look.text(16, weight: .medium)).foregroundColor(look.ink))
+            let x = max(layout.x(date), labelStart + label.measure(in: layout.size).width / 2)
+            context.draw(label, at: CGPoint(x: x, y: layout.windY))
         }
     }
 
@@ -528,8 +530,11 @@ struct DayLineSky: View {
                 .ignoresSafeArea()
             if look.theme != .dial {
                 LinearGradient(
-                    stops: [.init(color: look.page, location: 0), .init(color: look.page.opacity(0.94), location: 0.56),
-                            .init(color: look.page.opacity(0), location: 0.81)],
+                    stops: [
+                        .init(color: look.page, location: 0),
+                        .init(color: look.page.opacity(0.94), location: look.theme == .frame ? 0.69 : 0.56),
+                        .init(color: look.page.opacity(0), location: look.theme == .frame ? 0.89 : 0.81),
+                    ],
                     startPoint: .leading, endPoint: .trailing
                 )
                 .ignoresSafeArea()

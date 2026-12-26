@@ -173,6 +173,8 @@ struct DayLineTests {
         }
         // More than the store keeps would draw some again; it doesn't count the Moon.
         #expect(Set(rested.map { Set($0.filter { !$0.isMoon }) }).count <= 10)
+        // Include the city, trees and smoke retained by the real ten-look cache.
+        #expect(touch.store.bytes < 100_000_000)
         let seen = touch.store.drawn
         #expect(seen > looks)
         try await drag(xs.reversed())
@@ -247,7 +249,7 @@ struct DayLineTests {
         let scene = HeaderSceneryTests.scene(light, condition)
         let renderer = ImageRenderer(content: DayLineSky(scene: scene, height: 246, look: WeatherLook(.frame))
             .environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
-        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
+        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 744, height: 156))
         #expect(HeaderSceneryTests.worst(Frame.ink, over: shades) >= 4.5)
     }
 
@@ -301,8 +303,7 @@ struct DayLineTests {
         #expect(store.drawn == parts.count && store.count == parts.count)
     }
 
-    /// A changeable day must not fill the wall iPad's 2 GB: Paper's pictures,
-    /// all there are, stay near what Frame's ten looks take.
+    /// The sky alone, as used in Columns. Day line measures the live cache above.
     @Test func allOfPapersPicturesAreSmall() throws {
         let scenes = [false, true].flatMap { isWindy in
             HeaderSceneryTests.looks.map { HeaderSceneryTests.scene($0.0, $0.1, wind: isWindy ? 12 : 1) }
