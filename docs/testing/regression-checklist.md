@@ -102,8 +102,9 @@ are the English ones (**Settings › General › Language**).
 12. Set **Weather screen** to **Day line**. Log: `weather screen dayLine`, unless
     it was Day line.
 13. Tap **Done**.
-14. Tap the temperature. The day's line opens. Log: `screen weather`.
-15. Drag the handle on the line to the right. The reading above follows.
+14. Tap the temperature. The temperature line opens with precipitation
+    bars for wet hours and a row of wind speeds when available. Log: `screen weather`.
+15. Drag the handle on the line to the right. The highlighted time, reading and sky follow together.
 16. Tap the **Tomorrow** card. Log: `weather day 1`.
 17. Tap **×**. Home is back. Log: `screen today`.
 18. Tap the sliders icon.

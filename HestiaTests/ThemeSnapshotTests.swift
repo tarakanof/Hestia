@@ -813,7 +813,11 @@ struct ThemeSnapshotTests {
                 return day
             }
             opening = .init(day: 1, hours: 10)
-        case "wind": opening = .init(day: 2, measure: .wind, hours: 15)
+        case "wind":
+            for index in report.hours.indices {
+                report.hours[index].wind = WeatherWind(speed: 12, gust: 18)
+            }
+            opening = .init(day: 2, hours: 15)
         case "dry", "crescent":
             report.now.wind = WeatherWind(speed: 6, gust: 12, direction: 280)
             report.now.condition = .clear

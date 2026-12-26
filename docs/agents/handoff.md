@@ -3,6 +3,24 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Day line · one time axis (2026-12-26)
+
+- Summary: the owner chose the combined graph for Day line only. The
+  temperature curve stays visible alongside precipitation and wind speeds.
+  Frame and Paper show the city. Dial keeps its light.
+- Files changed: DayLine.swift, LivingSky.swift (shared layout initializer
+  only), DayLineTests.swift and ThemeSnapshotTests.swift.
+- Tests run: scripts/check.sh passed (1004 package and 563 app tests).
+  After review, DayLineTests and ThemeSnapshotTests passed with Russian
+  app text (23 tests, including offset forecasts and incomplete rain data).
+- Review: local Codex review found offset labels and mixed precipitation
+  scales. Both are covered by tests and fixed.
+- Risks: the owner confirmed the screen works on the wall iPad running
+  iPadOS 16.7.16. No sustained performance measurements were taken.
+- Next action: review the combined Day line PR.
+- Follow-ups: no changes to the other weather screens or to the warning source.
+- Docs updated: CONTEXT.md, regression checklist, weather design note and this file.
+
 ## Paper and Dial on Frame's layout
 
 - Summary: at the owner's request Paper and Dial have Frame's Home, rail and

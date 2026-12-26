@@ -193,17 +193,22 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Day line. All are in every theme each in its own look: a theme changed in Settings shows the next time
   it opens.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
-  temperature or wind line with the rain under it, and the six days as cards.
+  temperature line with precipitation bars and wind speed on the same time
+  axis, and six days as cards. Speeds are labelled every third hour when
+  available. The header keeps gusts when supplied. A complete series of
+  precipitation probabilities with a nonzero chance uses a percentage scale.
+  With partial probabilities, use amounts and a peak label if supplied.
+  When only probabilities are available, leave unknown intervals blank.
   Today is the 24 hours from the hour underway, another day midnight to
   midnight. A handle dragged along the line chooses an instant, in steps of ten
   minutes; the sky and the reading above show that instant, and a tap on Today
   goes back to now. Every figure has one place. A day the source gives fewer
   than six hours of shows its summary instead of a line; missing hours are a
   gap that says "No forecast", never a guess, and a sunrise or sunset worked out
-  from another day's is drawn without a time. The sky shows the header scene
-  without the city, drawn by each theme its own way (#147): Frame in the sky's
-  colours, **Paper** as an engraving of fine ink lines on its page, **Dial** as
-  soft light on its dark one. Paper has rules where the others have cards, a
+  from another day's is drawn without a time. Frame and Paper show the city
+  behind the reading,
+  fading into the theme’s paper under the text. Dial keeps the soft light on
+  its dark page. Paper has rules where the others have cards, a
   thin line and a heavy rule over the chosen day; Dial a thick line. The
   **windsock** stands by the gusts.
 - **Windsock** (#149, `Windsock` in HestiaKit, `WindsockView`): a small sock that
