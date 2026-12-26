@@ -32,7 +32,7 @@ fail, a seven-hour forecast).
 | Lightning and its flash, hail, sleet, fog's banks | `HeaderSceneTests`, `WeatherStrikesTests`, `HeaderSceneryTests`, `DayLineTests` |
 | Trees, smoke, leaves, petals, lying snow, past hours, Effects | `LandscapeTests`, `SeasonTests`, `WeatherModelTests`, `ThemeSnapshotTests` |
 | The Belgrade Waterfront in the city: clear of the clock, the weather, trees and smoke | `SeasonTests`, `HeaderSceneryTests`, `PaperHomeSceneTests`, `ThemeSnapshotTests` |
-| Dial's Home sky: words readable, nothing below the header, no ground, warning sign | `DialHomeSkyTests` |
+| Dial's Home sky: words readable, nothing below the header, the city after dark, warning sign | `DialHomeSkyTests` |
 | Paper's Home: the engraved scene, clear paper behind the words, the sun clear of the people | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
@@ -122,7 +122,8 @@ are the English ones (**Settings › General › Language**).
 31. Tap **Done**.
 32. Tap the temperature. The sky opens. Log: `weather sky …`.
 33. Drag the sun or the Moon (a plain knob when neither is up) to the right. In
-    **Dial**, drag the point round the ring. There is no dotted or ruled line in
+    **Dial**, drag the point round the ring to the left and to the right, more
+    than once round: it stays under the finger everywhere. There is no dotted or ruled line in
     the sky; the sun and the Moon go behind the city at the horizon; in **Frame**
     and **Paper** the river shows between the city and the graph, and a dot on
     the temperature line moves with them. A line goes down from the dot to the

@@ -192,7 +192,7 @@ enum SeasonWays {
             treeSize: SeasonArt.treeSize, treeFoot: SeasonArt.treeFoot, treeHeight: SeasonArt.treeHeight
         )
 
-        /// Dial's Home has no city.
+        /// Dial's Home has Frame's.
         static func of(_ theme: Theme) -> Bank { theme == .paper ? PaperHomeArt.bank : .frame }
     }
 

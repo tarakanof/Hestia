@@ -163,9 +163,11 @@ struct SeasonTests {
 
     /// The tower is higher than the clock's foot: it stands beside the widest
     /// time, and under a 12-hour one, which is wider and lower (#174).
-    @Test func theTowerStandsBetweenTheClockAndTheWeather() {
+    @Test(arguments: [Theme.frame, .dial])
+    func theTowerStandsBetweenTheClockAndTheWeather(theme: Theme) {
+        let look = PageLook(theme)
         func size(_ view: some View) -> CGSize {
-            UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 900, height: 900))
+            UIHostingController(rootView: view.environment(\.pageLook, look)).sizeThatFits(in: CGSize(width: 900, height: 900))
         }
         let short = size(FrameClock(time: "00:00", size: 74).fixedSize())
         let long = size(FrameClock(time: "12:00 PM", size: 56).fixedSize())
@@ -174,7 +176,7 @@ struct SeasonTests {
             // The last figure's own margin is two points and more.
             #expect((HeaderArt.towerX - HeaderArt.towerHalf) * unit >= GlanceContent.margin + short.width - 2.5)
             for time in ["11:11", "00:00", "9:41 PM", "12:00 PM"] {
-                let weather = GlanceContent.margin + size(GlanceContent.clock(time, height: height)).width + GlanceContent.spacing
+                let weather = GlanceContent.margin + size(GlanceContent.clock(time, height: height, look: look)).width + GlanceContent.spacing
                 #expect(weather >= (HeaderArt.towerX + HeaderArt.towerHalf) * unit, "\(time) \(height)")
             }
             // Its figures stand on Oswald's baseline, under four fifths of the line.

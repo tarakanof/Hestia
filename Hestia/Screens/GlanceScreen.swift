@@ -256,7 +256,7 @@ struct GlanceContent: View {
             .fixedSize()
             .opacity(isShown ? 1 : 0)
             .background { if look.isRuled { PaperWash() } }
-            .frame(minWidth: look.theme == .frame ? tower - margin - spacing : nil, alignment: .leading)
+            .frame(minWidth: look.theme != .paper ? tower - margin - spacing : nil, alignment: .leading)
     }
     /// The date row's height; half of it lies over the header's fade.
     private static let dateRow = HomeDateRow.height

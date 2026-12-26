@@ -3,6 +3,24 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Dial: the city on Home, a ring that goes all the way round
+
+- Summary: the owner's feedback on Dial from the wall iPad after #177. Home has
+  Frame's Belgrade after dark, its lights on at any hour. The weather ring's
+  handle stood still when it was dragged back from now (at noon, the foot of the
+  ring, to the right): a finger wasn't let over the day's end. Now it is.
+- Files changed: `HeaderPalette.swift` (`onDial`), `HeaderArt.swift` (`dialCity`),
+  `SeasonArt.swift`, `HeaderScenery.swift`, `DialHomeSky.swift`,
+  `GlanceScreen.swift` and `PageLook.swift` (room for the tower, a narrower
+  clock), `LivingSky.swift` (app and HestiaKit); tests; docs.
+- Cost: Dial's heaviest Home scene 10.7 MB at 2x (Frame's 10.2, Paper's 10.4).
+- Tests run: named in the PR.
+- Risks: the city is not seen or timed on the wall iPad.
+- Next action: the owner looks at Dial's Home and drags the ring on the iPad.
+- Follow-ups: none.
+- Docs updated: `CONTEXT.md`, `docs/testing/regression-checklist.md`, this file,
+  the vault design note.
+
 ## Paper and Dial on Frame's layout
 
 - Summary: at the owner's request Paper and Dial have Frame's Home, rail and
@@ -20,8 +38,8 @@
 - Tests run: `scripts/check.sh`; Frame's pictures compared with `main`'s: they
   differ only in the smoothing of round edges. Paper's and Dial's looked at in
   EN and RU.
-- Risks: not seen or timed on the wall iPad.
-- Next action: the owner looks at Paper and Dial on the wall iPad.
+- Risks: none known; the owner looked at both on the wall iPad.
+- Next action: none; Dial's feedback is above.
 - Follow-ups: HestiaKit code only its tests still use: `DialLayout`'s timeline
   parts, `Agenda.columns` and `shown`, `HomeLayout.trimmed`,
   `SharedInPersonalView.dimmed`.
