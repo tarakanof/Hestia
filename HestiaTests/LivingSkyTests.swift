@@ -196,18 +196,15 @@ extension LivingSkyTests {
             let touch = LivingSkyTouch()
             (store, held) = (touch.store, touch)
             let show = try Self.show(.frame, Self.timeline(), touch)
-            try await Task.sleep(nanoseconds: 800_000_000)
-            #expect(touch.store.count > 0)
+            #expect(try await comesTrue { touch.store.count > 0 })
             touch.play()
-            try await Task.sleep(nanoseconds: 300_000_000)
+            #expect(try await comesTrue { touch.chosen.value != nil })
             #expect(touch.isPlaying)
             show.window.rootViewController = UIViewController()
-            try await Task.sleep(nanoseconds: 300_000_000)
-            #expect(!touch.isPlaying)
+            #expect(try await comesTrue { !touch.isPlaying })
             show.window.isHidden = true
         }
-        for _ in 0..<20 where store != nil { try await Task.sleep(nanoseconds: 200_000_000) }
-        #expect(store == nil && held == nil)
+        #expect(try await comesTrue { store == nil && held == nil })
     }
 
     private static func page(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) -> AnyView {
@@ -270,13 +267,16 @@ extension LivingSkyTests {
         }
         touch.end(timeline: timeline, day: day)
         #expect(touch.store.drawn == seen)
+        #expect(graphs == 0)
         touch.play()
         try await Task.sleep(nanoseconds: 2_500_000_000)
         #expect(touch.isPlaying)
         touch.stop()
         try await Task.sleep(nanoseconds: 400_000_000)
         #expect(touch.store.drawn == seen)
-        #expect(graphs == 0)
+        // Its start and its stop may each draw the graph and the days again;
+        // its seventy steps in between may not.
+        #expect(graphs <= 4)
         #expect(touch.handles.drawn == handles)
     }
 

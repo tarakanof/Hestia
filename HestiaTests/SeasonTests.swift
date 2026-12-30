@@ -300,12 +300,11 @@ struct SeasonTests {
         defer { window.isHidden = true }
         func views(_ view: UIView) -> [SpritesView] { (view as? SpritesView).map { [$0] } ?? view.subviews.flatMap(views) }
         var found: [SpritesView] = []
-        for _ in 0..<60 where found.count < 7 {
-            try await Task.sleep(nanoseconds: 100_000_000)
-            found = views(window)
-        }
         // Trees everywhere, smoke in the cold, leaves and petals.
-        #expect(found.count == 7 && found.allSatisfy { $0.moving == $0.sprites.count && $0.moving > 0 })
+        #expect(try await comesTrue {
+            found = views(window)
+            return found.count == 7 && found.allSatisfy { $0.moving == $0.sprites.count && $0.moving > 0 }
+        })
         func places() -> [CGPoint] {
             found.flatMap { ($0.layer.sublayers?.first?.sublayers ?? []).compactMap { $0.presentation()?.position } }
         }

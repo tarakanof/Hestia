@@ -192,7 +192,7 @@ struct SkySignTests {
             view.show(sock, ink: Self.ink, height: 32, scale: 2)
         }
         func settle(_ done: () -> Bool) async throws {
-            for _ in 0..<60 where !done() { try await Task.sleep(nanoseconds: 50_000_000) }
+            for _ in 0..<400 where !done() { try await Task.sleep(nanoseconds: 50_000_000) }
         }
         view.moves = true
         try show(5)

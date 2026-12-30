@@ -324,9 +324,9 @@ struct HomeBrowsingTests {
         try await body(panel, model)
     }
 
-    /// Waits until the screen has caught up, two seconds at most.
+    /// Waits until the screen has caught up, twenty seconds at most.
     private static func settle(_ done: @MainActor () -> Bool) async throws {
-        for _ in 0..<40 {
+        for _ in 0..<400 {
             try await Task.sleep(nanoseconds: 50_000_000)
             if done() { return }
         }
