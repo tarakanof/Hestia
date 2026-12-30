@@ -175,8 +175,8 @@ extension LivingSkyTests {
         let day = timeline.days[0]
         touch.play()
         let run = Task { await touch.run(timeline, day: day) }
-        try await Task.sleep(nanoseconds: 700_000_000)
-        #expect(touch.isPlaying && touch.chosen.value != nil)
+        #expect(try await comesTrue { touch.chosen.value != nil })
+        #expect(touch.isPlaying)
         let point = Self.place(Self.now.addingTimeInterval(12 * 3600), timeline, day, .frame)
         Self.move(touch, point, from: point, timeline, day, .frame)
         #expect(!touch.isPlaying)
@@ -315,13 +315,12 @@ extension LivingSkyTests {
         let touch = LivingSkyTouch()
         let show = try Self.show(.frame, before, touch)
         defer { show.window.isHidden = true }
-        try await Task.sleep(nanoseconds: 700_000_000)
+        #expect(try await comesTrue { touch.hasHandles })
         guard case .moon = after.body(at: now).kind else { Issue.record("no Moon"); return }
         let picture = try #require(LivingHandle.picture(after.body(at: now).kind, light: .night, theme: .frame, scale: show.window.traitCollection.displayScale))
         #expect(touch.hasHandles && touch.handles.tile(picture) == nil)
         (show.window.rootViewController as? UIHostingController<AnyView>)?.rootView = Self.page(.frame, after, touch)
-        try await Task.sleep(nanoseconds: 700_000_000)
-        #expect(touch.handles.tile(picture) != nil)
+        #expect(try await comesTrue { touch.handles.tile(picture) != nil })
     }
 
     // MARK: The graph
@@ -494,7 +493,6 @@ extension LivingSkyTests {
         view.show(touch.push, tile: tile)
         view.show(touch.push, tile: tile)
         #expect(view.crossing == 1)
-        try await Task.sleep(nanoseconds: UInt64((SkyPushView.duration + 0.6) * 1_000_000_000))
-        #expect(view.crossing == 0)
+        #expect(try await comesTrue { view.crossing == 0 })
     }
 }
