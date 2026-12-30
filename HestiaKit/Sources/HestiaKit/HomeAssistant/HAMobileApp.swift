@@ -21,26 +21,6 @@ public struct HADeviceInfo: Equatable, Sendable {
         self.model = model
         self.deviceName = deviceName
     }
-
-    /// The action an automation calls to send the panel a message (#90),
-    /// `notify.mobile_app_` and the device name as Home Assistant slugs it.
-    /// Only for a name in Latin letters, as Hestia's is: HA transliterates
-    /// others.
-    public var notifyAction: String { Self.notifyAction(deviceName: deviceName) }
-
-    public static func notifyAction(deviceName: String) -> String {
-        var slug = ""
-        for character in deviceName.lowercased() {
-            if character.isASCII, character.isLetter || character.isNumber {
-                slug.append(character)
-            } else if !slug.hasSuffix("_") {
-                slug.append("_")
-            }
-        }
-        while slug.hasSuffix("_") { slug.removeLast() }
-        while slug.hasPrefix("_") { slug.removeFirst() }
-        return "notify.mobile_app_" + slug
-    }
 }
 
 /// A mobile_app registration: the webhook Hestia reports through. The webhook

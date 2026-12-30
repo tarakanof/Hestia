@@ -92,15 +92,6 @@ public enum WeatherText {
         return (number.string(from: value as NSNumber) ?? String(Int(value))) + "°"
     }
 
-    /// Lowest to highest as one figure: "11–13°", "13°" when they round to
-    /// the same, spaced out below zero so the dash isn't read as a minus.
-    public static func range(_ low: Double, _ high: Double, locale: Locale) -> String {
-        let (from, to) = (temperature(low, locale: locale), temperature(high, locale: locale))
-        if from == to { return to }
-        if to.hasPrefix("-") || from.hasPrefix("-") { return "\(from) – \(to)" }
-        return "\(from.dropLast())–\(to)"
-    }
-
     /// The figure of `rain` without its unit, and the unit on its own: a row
     /// of bars names it once (#171).
     public static func rainParts(_ millimetres: Double, locale: Locale) -> (figure: String, unit: String) {

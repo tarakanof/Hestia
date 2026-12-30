@@ -118,7 +118,7 @@ struct LivingSky: View {
     private func pointer(_ day: WeatherTimeline.Day, _ layout: LivingLayout, falls: [RainOutlook?], layer: LivingPointer.Layer) -> some View {
         LivingPointer(
             chosen: touch.chosen, finger: touch.finger, timeline: timeline, day: day, graph: layout.graph(day, trace: timeline.temperature),
-            isWet: LivingHours.isWet(day, falls: falls), timeZone: calendar.timeZone, layer: layer
+            isWet: LivingHours.isWet(falls), timeZone: calendar.timeZone, layer: layer
         )
         .offset(x: LivingLayout.margin, y: layout.cardTop)
     }
@@ -829,9 +829,10 @@ struct LivingHours: View, Equatable {
         }
     }
 
-    /// Whether anything falls: bars, or the words that it is dry.
-    static func isWet(_ day: WeatherTimeline.Day, falls: [RainOutlook?]) -> Bool {
-        falls.contains { if case .wet = $0 { true } else { false } } || WeatherChart.rainBars(day.hours).contains { $0 > 0 }
+    /// Whether anything falls: bars, or the words that it is dry. An hour with
+    /// a bar is always `.wet` (`WeatherTimeline.rain(of:)`).
+    static func isWet(_ falls: [RainOutlook?]) -> Bool {
+        falls.contains { if case .wet = $0 { true } else { false } }
     }
 
     private func draw(in context: GraphicsContext, _ graph: DayLineLayout) -> [Placed] {
@@ -901,7 +902,7 @@ struct LivingHours: View, Equatable {
     ) {
         let bars = WeatherChart.rainBars(day.hours)
         let isWet = falls.map { rain in if case .wet = rain { true } else { false } }
-        guard Self.isWet(day, falls: falls) else {
+        guard Self.isWet(falls) else {
             // Over the longest dry stretch: hours nobody speaks of aren't in it.
             guard let longest = dry.max(by: { $0.duration < $1.duration }) else { return }
             let text = String(localized: "No rain or snow", bundle: .app, locale: .app)
@@ -911,8 +912,8 @@ struct LivingHours: View, Equatable {
             if box.width <= to - from { put(words, .dry, text, box) }
             return
         }
-        for (index, bar) in bars.enumerated() where bar > 0 || isWet[index] {
-            let kind: Precipitation? = if case .wet(let kind, _, _) = falls[index] { kind } else { day.hours[index].expected }
+        for (index, bar) in bars.enumerated() {
+            guard case .wet(let kind, _, _) = falls[index] else { continue }
             let (from, to) = (graph.x(day.spans[index].start), graph.x(day.spans[index].end))
             // Rain under the sky's word alone, or too little to measure, is a stub.
             let height = bar > 0 ? max(bar * 28, 5) : 3
@@ -938,7 +939,7 @@ struct LivingHours: View, Equatable {
         let unitBox = rect(name, CGPoint(x: graph.leading / 2 - 2, y: y))
         var taken = [unitBox]
         // In the hours' order, so that a wet spell steps down and up again.
-        for index in bars.indices where bars[index] > 0 || isWet[index] {
+        for index in bars.indices where isWet[index] {
             let text: String
             switch figures[index] {
             case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: locale).figure

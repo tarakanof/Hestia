@@ -195,8 +195,8 @@ struct PersonToDo {
     var toggle: (String) -> Void = { _ in }
 }
 
-/// A member's page, opened by one tap on their button on Home, or a long
-/// press on their Calendar chip: today and the next days from their
+/// A member's page, opened by a long press on their button on Home or on
+/// their Calendar chip: today and the next days from their
 /// calendars, and their to-do list. Big & simple (for a child) uses larger
 /// type, puts what's next first in words a child reads, and shows the
 /// chores' bar in their colour.

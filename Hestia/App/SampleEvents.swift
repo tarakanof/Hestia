@@ -31,7 +31,6 @@ enum SampleEvents {
             .filter { $0.end > interval.start && $0.start < interval.end }
     }
 
-    // swiftlint:disable:next function_body_length
     private static func events(onDay offset: Int, today: Date, calendar: Calendar) -> [CalendarEvent] {
         let day = calendar.date(byAdding: .day, value: offset, to: today)!
         func at(_ hour: Int, _ minute: Int = 0, plusDays: Int = 0) -> Date {

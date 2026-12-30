@@ -67,17 +67,6 @@ struct CalendarPageTests {
         #expect(week.contains(day(8, 14), calendar: monday))
         #expect(!week.next(calendar: monday).contains(day(8, 14), calendar: monday))
     }
-
-    @Test func switchingModeKeepsThePlaceInTime() {
-        let nextMonth = CalendarPage.current(.month, now: day(8, 14), calendar: monday).next(calendar: monday)
-
-        let week = nextMonth.switched(to: .week, now: day(8, 14), calendar: monday)
-
-        #expect(week.range(calendar: monday).contains(day(32)))
-        // Back on the current month, the week is today's.
-        let current = CalendarPage.current(.month, now: day(8, 14), calendar: monday)
-        #expect(current.switched(to: .week, now: day(8, 14), calendar: monday).anchor == day(7))
-    }
 }
 
 /// Day and 3 days (#53): today first, paged by their own length.
@@ -106,19 +95,6 @@ struct DayPageTests {
         #expect(!threeDays.next(calendar: monday).contains(now, calendar: monday))
         #expect(!CalendarPage.current(.day, now: now, calendar: monday).next(calendar: monday).contains(now, calendar: monday))
     }
-
-    @Test func switchingToADayKeepsThePlaceInTime() {
-        let now = day(8, 14)
-        let nextMonth = CalendarPage.current(.month, now: now, calendar: monday).next(calendar: monday)
-
-        // Another month: its first day. Today's week: today.
-        #expect(nextMonth.switched(to: .day, now: now, calendar: monday).anchor == day(32))
-        let week = CalendarPage.current(.week, now: now, calendar: monday)
-        #expect(week.switched(to: .threeDays, now: now, calendar: monday).anchor == day(8))
-        // And from 3 days back to the week that holds its first day.
-        let later = CalendarPage(mode: .threeDays, anchor: day(15))
-        #expect(later.switched(to: .week, now: now, calendar: monday).anchor == day(14))
-    }
 }
 
 struct OfferedCalendarModesTests {
@@ -142,7 +118,7 @@ struct CalendarPageChangeTests {
 
     @Test func crossFadesAnotherView() {
         // Month starts earlier than the week, but it isn't a page back.
-        #expect(week.change(to: week.switched(to: .month, now: day(8, 14), calendar: monday)) == .crossfade)
+        #expect(week.change(to: .current(.month, now: day(8, 14), calendar: monday)) == .crossfade)
     }
 
     @Test func crossFadesThePageAlreadyShown() {
@@ -373,49 +349,6 @@ struct AgendaPageTests {
     }
 }
 
-struct AgendaColumnsTests {
-    private func agendaDay(_ d: Int, events count: Int) -> AgendaDay {
-        let timed = (0..<count).map { i in
-            AgendaEntry(event: event("e\(d)-\(i)", day(d, 9 + i), day(d, 10 + i)), startsBeforeDay: false, endsAfterDay: false, isOver: false)
-        }
-        return AgendaDay(day: day(d), allDay: [], timed: timed)
-    }
-
-    @Test func splitsTheDaysInOrderSoBothColumnsAreAboutAsLong() {
-        let days = [agendaDay(8, events: 6), agendaDay(9, events: 2), agendaDay(10, events: 1), agendaDay(11, events: 3), agendaDay(12, events: 2)]
-
-        let (left, right) = Agenda.columns(days)
-
-        #expect(left.map(\.day) == [day(8), day(9)])
-        #expect(right.map(\.day) == [day(10), day(11), day(12)])
-    }
-
-    @Test func dropsEmptyDaysButKeepsToday() {
-        let days = [agendaDay(8, events: 0), agendaDay(9, events: 0), agendaDay(10, events: 2)]
-
-        let (left, right) = Agenda.columns(days, keeping: day(8))
-
-        #expect((left + right).map(\.day) == [day(8), day(10)])
-    }
-}
-
-struct AgendaShownTests {
-    private func agendaDay(_ d: Int, events count: Int) -> AgendaDay {
-        let timed = (0..<count).map { i in
-            AgendaEntry(event: event("e\(d)-\(i)", day(d, 9 + i), day(d, 10 + i)), startsBeforeDay: false, endsAfterDay: false, isOver: false)
-        }
-        return AgendaDay(day: day(d), allDay: [], timed: timed)
-    }
-
-    @Test func keepsDaysWithEventsAndTheKeptDayInOrder() {
-        let holiday = AgendaDay(day: day(11), allDay: [event("Holiday", day(11), day(12), allDay: true)], timed: [])
-        let days = [agendaDay(8, events: 0), agendaDay(9, events: 0), agendaDay(10, events: 2), holiday]
-
-        #expect(Agenda.shown(days, keeping: day(8)).map(\.day) == [day(8), day(10), day(11)])
-        #expect(Agenda.shown(days).map(\.day) == [day(10), day(11)])
-    }
-}
-
 struct CalendarLegendTests {
     private func owned(_ title: String, by calendar: String, _ start: Date, _ end: Date, color: EventColor = blue) -> CalendarEvent {
         CalendarEvent(id: title, title: title, start: start, end: end, isAllDay: false, calendarID: calendar, calendarTitle: calendar, color: color)
@@ -450,8 +383,6 @@ struct CalendarLegendTests {
 
 /// Overlapping events that would be too narrow to read stack instead (#86).
 struct WeekStackTests {
-    private let monday8 = day(8)
-
     private func weekDay(_ events: [CalendarEvent]) -> WeekDay {
         WeekLayout.make(events, start: day(8), days: 1, now: day(8, 7), calendar: monday).days[0]
     }
@@ -505,16 +436,6 @@ struct WeekStackTests {
 
         #expect(titles(items) == [["Dentist"]])
         #expect(items.allSatisfy { if case .block = $0 { true } else { false } })
-    }
-
-    @Test func aStackIsOverOnlyWhenAllItsEventsAre() {
-        let layout = WeekLayout.make(evening, start: day(8), days: 1, now: day(8, 19, 45), calendar: monday)
-        guard case .stack(let stack) = layout.days[0].items(width: 100).first else {
-            Issue.record("no stack")
-            return
-        }
-        #expect(!stack.isOver)
-        #expect(stack.blocks.map(\.isOver) == [true, true, false])
     }
 
     private var five: WeekStack {

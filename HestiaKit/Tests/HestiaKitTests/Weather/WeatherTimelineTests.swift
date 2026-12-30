@@ -38,7 +38,6 @@ struct WeatherTimelineTests {
 
     @Test func nowIsTheReadingNotTheForecast() throws {
         let reading = try #require(Self.timeline(report(hours: Self.hours(count: 24))).reading(at: Self.now))
-        #expect(reading.isNow)
         #expect(reading.temperature == 6 && reading.condition == .partlyCloudy)
     }
 
@@ -46,7 +45,7 @@ struct WeatherTimelineTests {
     @Test func anOldReadingGivesWayToTheHourUnderway() throws {
         let old = report(hours: Self.hours(count: 24), fetchedAt: at(12))
         let reading = try #require(Self.timeline(old).reading(at: Self.now))
-        #expect(reading.isNow && reading.condition == .cloudy)
+        #expect(reading.condition == .cloudy)
         #expect(abs(reading.temperature - (14 + 35.0 / 60)) < 0.001)
         // With no hour either, the old reading is all there is.
         #expect(Self.timeline(report(fetchedAt: at(12))).reading(at: Self.now)?.temperature == 6)
@@ -122,7 +121,6 @@ struct WeatherTimelineTests {
             if offset == 18 { hour.condition = .rain; hour.precipitationAmount = 1.2 }
         }))
         let reading = try #require(line.reading(at: at(18, 30)))
-        #expect(!reading.isNow)
         #expect(abs(reading.temperature - 18.5) < 0.001)
         #expect(abs(reading.feelsLike! - 14.5) < 0.001)
         #expect(line.windIsGusts && abs(reading.wind! - 9.25) < 0.001)

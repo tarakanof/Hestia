@@ -78,13 +78,6 @@ public struct CalendarPage: Hashable, Sendable {
         Self.start(of: mode, containing: now, calendar: calendar) == anchor
     }
 
-    /// The page in another view: today's when this page shows today,
-    /// otherwise the one holding this page's first day.
-    public func switched(to mode: CalendarMode, now: Date, calendar: Calendar) -> CalendarPage {
-        let day = contains(now, calendar: calendar) ? now : anchor
-        return CalendarPage(mode: mode, anchor: Self.start(of: mode, containing: day, calendar: calendar))
-    }
-
     private func moved(_ step: Int, _ calendar: Calendar) -> CalendarPage {
         let next: Date
         switch mode {

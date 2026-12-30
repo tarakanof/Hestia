@@ -57,16 +57,13 @@ struct PresenceDebounceTests {
     @Test func oneFrameWithAPersonIsEnough() {
         var policy = PresencePolicy()
         #expect(policy.record(.person, at: at(12)) == .changed(personSeen: true))
-        #expect(policy.personSeen)
     }
 
     @Test func nobodyNeedsTwoMissesInARow() {
         var policy = PresencePolicy()
         _ = policy.record(.person, at: at(12))
         #expect(policy.record(.nobody, at: at(12, 0, 5)) == .unchanged)
-        #expect(policy.personSeen)
         #expect(policy.record(.nobody, at: at(12, 0, 10)) == .changed(personSeen: false))
-        #expect(!policy.personSeen)
     }
 
     @Test func aHitBetweenMissesStartsTheCountAgain() {
@@ -75,7 +72,6 @@ struct PresenceDebounceTests {
         _ = policy.record(.nobody, at: at(12, 0, 5))
         #expect(policy.record(.person, at: at(12, 0, 10)) == .unchanged)
         #expect(policy.record(.nobody, at: at(12, 0, 15)) == .unchanged)
-        #expect(policy.personSeen)
     }
 
     @Test func nobodyAtTheStartChangesNothing() {
@@ -90,7 +86,8 @@ struct PresenceBrightnessGuardTests {
         var policy = PresencePolicy()
         policy.brightnessChanged(at: at(12))
         #expect(policy.record(.person, at: at(12, 0, 2)) == .ignored)
-        #expect(!policy.personSeen)
+        // Nobody had been seen yet: the next person is news.
+        #expect(policy.record(.person, at: at(12, 0, 3)) == .changed(personSeen: true))
     }
 
     @Test func ignoredFramesDoNotCountAsMisses() {
@@ -99,7 +96,8 @@ struct PresenceBrightnessGuardTests {
         _ = policy.record(.nobody, at: at(12, 0, 5))
         policy.brightnessChanged(at: at(12, 0, 6))
         #expect(policy.record(.nobody, at: at(12, 0, 8)) == .ignored)
-        #expect(policy.personSeen)
+        // Still seen: a person now is no news.
+        #expect(policy.record(.person, at: at(12, 0, 9)) == .unchanged)
     }
 
     @Test func acceptsFramesOnceTheGuardHasPassed() {
@@ -146,7 +144,6 @@ struct PresenceStopTests {
         var policy = PresencePolicy()
         _ = policy.record(.person, at: at(12))
         #expect(policy.stop() == .changed(personSeen: false))
-        #expect(!policy.personSeen)
     }
 
     @Test func stoppingWithNobodySeenChangesNothing() {

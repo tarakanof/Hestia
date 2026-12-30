@@ -4,11 +4,6 @@ import Foundation
 public struct HAWeatherEntity: Equatable, Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String?
-
-    public init(id: String, name: String?) {
-        self.id = id
-        self.name = name
-    }
 }
 
 /// Reads Home Assistant's weather (developers.home-assistant.io: REST API and

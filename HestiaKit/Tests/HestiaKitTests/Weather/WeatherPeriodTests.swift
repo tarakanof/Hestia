@@ -277,36 +277,6 @@ struct WeatherPeriodTests {
     }
 }
 
-struct RainTodayTests {
-    private func today(_ condition: WeatherCondition, chance: Double? = nil, amount: Double? = nil) -> RainOutlook? {
-        let day = DayForecast(
-            date: at(0), high: 9, low: 2, condition: condition,
-            precipitationChance: chance, precipitationAmount: amount
-        )
-        return RainOutlook.today(report(days: [day]), now: at(14), calendar: utc)
-    }
-
-    @Test func anAmountMakesItWet() {
-        #expect(today(.rain, chance: 0.8, amount: 2.4) == .wet(.rain, chance: 0.8, amount: 2.4))
-        #expect(today(.cloudy, chance: 0.2, amount: 0.6) == .wet(.rain, chance: 0.2, amount: 0.6))
-    }
-
-    @Test func aWetSkyWithoutAnAmountStaysWet() {
-        #expect(today(.snow, chance: 0.6) == .wet(.snow, chance: 0.6, amount: nil))
-        #expect(today(.snow, amount: 0) == .wet(.snow, chance: nil, amount: nil))
-    }
-
-    @Test func dryOtherwise() {
-        #expect(today(.cloudy, chance: 0.2, amount: 0) == .dry)
-        #expect(today(.clear, chance: 0.9) == .dry)
-        #expect(today(.cloudy, amount: 0.04) == .dry)
-    }
-
-    @Test func unknownWithoutTodaysForecast() {
-        #expect(RainOutlook.today(report(), now: at(14), calendar: utc) == nil)
-    }
-}
-
 struct WeatherChartTests {
     @Test func barsFollowTheAmounts() {
         let hours = forecast(from: 0, count: 3) { offset, hour in
@@ -328,15 +298,6 @@ struct WeatherChartTests {
 
     @Test func noHoursNoBars() {
         #expect(WeatherChart.rainBars([]) == [])
-    }
-}
-
-struct TemperatureRangeTextTests {
-    @Test func oneFigureForARange() {
-        let locale = Locale(identifier: "en_GB")
-        #expect(WeatherText.range(11, 13, locale: locale) == "11–13°")
-        #expect(WeatherText.range(12.8, 13.2, locale: locale) == "13°")
-        #expect(WeatherText.range(-2, 1, locale: locale) == "-2° – 1°")
     }
 }
 

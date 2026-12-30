@@ -6,7 +6,7 @@ import WeatherKit
 /// Weather from Apple's WeatherKit for a fixed location. Needs the WeatherKit
 /// capability and App Service on the App ID (Apple developer portal), and the
 /// `com.apple.developer.weatherkit` entitlement (`Config/Hestia.entitlements`).
-struct AppleWeather: HestiaWeatherSource {
+struct AppleWeather: HestiaKit.WeatherSource {
     /// Where the panel is: a city chosen in Settings, or Home Assistant's home.
     let location: @Sendable () async throws -> WeatherLocation
     var now: @Sendable () -> Date = { Date() }
@@ -34,27 +34,27 @@ struct AppleWeather: HestiaWeatherSource {
         return WeatherReport(
             now: WeatherNow(
                 temperature: current.temperature.celsius,
-                condition: HestiaWeatherCondition(current.condition),
+                condition: HestiaKit.WeatherCondition(current.condition),
                 feelsLike: WeatherAmount.celsius(current.apparentTemperature.celsius),
                 isDaylight: current.isDaylight,
                 cloudCover: WeatherAmount.share(current.cloudCover),
-                wind: HestiaWeatherWind(current.wind)
+                wind: HestiaKit.WeatherWind(current.wind)
             ),
             hours: hourly.forecast.map {
                 HourForecast(
                     date: $0.date, temperature: $0.temperature.celsius,
-                    condition: HestiaWeatherCondition($0.condition),
+                    condition: HestiaKit.WeatherCondition($0.condition),
                     precipitationChance: $0.precipitationChance, isDaylight: $0.isDaylight,
                     precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value),
                     feelsLike: WeatherAmount.celsius($0.apparentTemperature.celsius),
                     cloudCover: WeatherAmount.share($0.cloudCover),
-                    wind: HestiaWeatherWind($0.wind)
+                    wind: HestiaKit.WeatherWind($0.wind)
                 )
             },
             days: daily.forecast.map {
                 DayForecast(
                     date: $0.date, high: $0.highTemperature.celsius, low: $0.lowTemperature.celsius,
-                    condition: HestiaWeatherCondition($0.condition),
+                    condition: HestiaKit.WeatherCondition($0.condition),
                     precipitationChance: $0.precipitationChance,
                     sunrise: $0.sun.sunrise, sunset: $0.sun.sunset,
                     precipitationAmount: WeatherAmount.millimetres($0.precipitationAmount.converted(to: .millimeters).value)
@@ -62,7 +62,7 @@ struct AppleWeather: HestiaWeatherSource {
             },
             provider: .apple,
             fetchedAt: now(),
-            attribution: HestiaWeatherAttribution(
+            attribution: HestiaKit.WeatherAttribution(
                 text: attribution?.serviceName ?? "Apple Weather",
                 markLight: attribution?.combinedMarkLightURL,
                 markDark: attribution?.combinedMarkDarkURL,
@@ -89,7 +89,7 @@ private extension Measurement where UnitType == UnitTemperature {
     var celsius: Double { converted(to: .celsius).value }
 }
 
-extension HestiaWeatherWind {
+extension HestiaKit.WeatherWind {
     init?(_ wind: Wind) {
         self.init(
             speed: wind.speed.converted(to: .metersPerSecond).value,
@@ -100,7 +100,7 @@ extension HestiaWeatherWind {
     }
 }
 
-extension HestiaWeatherCondition {
+extension HestiaKit.WeatherCondition {
     init(_ condition: WeatherKit.WeatherCondition) {
         switch condition {
         case .clear, .mostlyClear, .hot, .frigid: self = .clear

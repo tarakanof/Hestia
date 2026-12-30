@@ -33,9 +33,7 @@ extension RailAction {
 /// `RailLayout` shows it.
 struct PanelRail: View {
     @Environment(\.pageLook) private var look
-    /// Icons only (owner, #91): the labels are for VoiceOver.
-    static let width: CGFloat = 64
-    /// Each item: a square the width of the rail.
+    /// Each item, icons only (owner, #91): the labels are for VoiceOver.
     static let itemHeight: CGFloat = 64
 
     let selected: PanelScreen

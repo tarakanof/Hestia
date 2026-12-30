@@ -11,7 +11,7 @@ import UIKit
 struct ThemedHomeTests {
     /// The wall iPad, and what Active leaves beside the rail.
     private static let glance = CGSize(width: 1024, height: 768)
-    private static let active = CGSize(width: 1024 - PanelRail.width, height: 768)
+    private static let active = CGSize(width: 1024 - RailMetrics.width(screen: 1024), height: 768)
 
     @Test(.tags(.good), arguments: Theme.allCases, [0, 1, 4, 8])
     func homeShowsAButtonForEveryMember(theme: Theme, count: Int) async throws {

@@ -71,7 +71,6 @@ public struct PresencePolicy: Equatable, Sendable {
     /// The result last given; nil after the camera was off with the panel
     /// unlocked, so that the next one is given whatever it is.
     private var result: Bool? = false
-    public var personSeen: Bool { result ?? false }
     private var misses = 0
     private var lastWasDark = false
     private var lastBrightnessChange: Date?

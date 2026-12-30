@@ -387,8 +387,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   standing, the windsock too.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
-  Its principal phases are within 15 minutes of the US Naval Observatory's,
-  which the tests check; no screen shows a phase's date. A silver lit part on a
+  The tests check its name and lit share at the US Naval Observatory's principal
+  phases; no screen shows a phase's date. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
   from north of the equator, not tilted by latitude or hour). On every
   theme's Home and Weather screen, in its own drawing.

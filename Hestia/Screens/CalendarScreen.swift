@@ -491,10 +491,6 @@ struct CalendarHeader: View {
         }
     }
 
-    /// The title's least room before it is too small to read; the header
-    /// tests check the buttons leave it this much.
-    static let titleRoom: CGFloat = 200
-
     private var title: some View {
         Text(shown.title)
             .font(look.serif(50))
