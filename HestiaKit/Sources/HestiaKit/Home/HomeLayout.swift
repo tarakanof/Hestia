@@ -54,23 +54,6 @@ public enum HomeLayout {
         return HomeColumnWidths(agenda: agenda, side: total - spacing - agenda)
     }
 
-    // MARK: Short lists
-
-    /// `day` cut to `limit` rows, all-day events first: finished events give
-    /// way first, the earliest one before the rest, then the latest to come.
-    public static func trimmed(_ day: AgendaDay, limit: Int) -> AgendaDay {
-        var excess = day.allDay.count + day.timed.count - limit
-        var trimmed = day
-        trimmed.timed.removeAll { entry in
-            guard entry.isOver, excess > 0 else { return false }
-            excess -= 1
-            return true
-        }
-        trimmed.timed = Array(trimmed.timed.prefix(max(limit - trimmed.allDay.count, 0)))
-        trimmed.allDay = Array(trimmed.allDay.prefix(max(limit, 0)))
-        return trimmed
-    }
-
     // MARK: Home's list
 
     /// The events on now or still to come.
