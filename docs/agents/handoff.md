@@ -14,7 +14,8 @@
   package and 561 app tests). After it, all 12 screensaver cases passed
   in English and Russian, along with the app language check. After enabling
   motion, all 11 targeted tests passed, including start and stop checks in
-  every theme and the 12 screensaver renders.
+  every theme and the 12 screensaver renders. After review, all 18 renders
+  passed with clear-day and moonlit scenes added.
 - Risks: readability at wall distance and sustained power use on iPadOS 16
   were not measured.
 - Next action: review the three screensaver layouts.

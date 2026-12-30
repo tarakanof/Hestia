@@ -46,7 +46,8 @@ struct AmbientScreen: View {
             words: size.height * 0.59, edge: size.width
         )
         return HeaderScenery(
-            scene: scene, height: size.height, theme: stage.theme, stage: stage, name: "screensaver"
+            scene: scene, height: size.height, theme: stage.theme, stage: stage, name: "screensaver",
+            behindCity: AnyView(skyDisc(scene, stage: stage))
         )
         .overlay {
             if theme == .dial {
@@ -69,6 +70,30 @@ struct AmbientScreen: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// Living sky normally puts its draggable handle here. On the locked
+    /// panel the disc follows the horizon without controls.
+    @ViewBuilder private func skyDisc(_ scene: HeaderScene, stage: LivingStage) -> some View {
+        if let sun = scene.sun {
+            let progress = sun.progress ?? 0.5
+            Circle()
+                .fill(theme == .paper ? Paper.paper : HeaderColor(0xFFDF88).color)
+                .overlay(Circle().stroke(theme == .paper ? Paper.mute : .clear, lineWidth: 1.5))
+                .frame(width: 54, height: 54)
+                .opacity(0.35 + 0.65 * sun.strength)
+                .position(
+                    x: stage.size.width * (0.1 + 0.8 * progress),
+                    y: stage.ground - LivingLayout.horizon - LivingLayout.climb * sin(progress * .pi)
+                )
+        } else if let moon = scene.moon {
+            MoonDisc(phase: moon.phase, size: 48)
+                .opacity(0.35 + 0.65 * moon.strength)
+                .position(
+                    x: stage.size.width * (0.1 + 0.8 * moon.across),
+                    y: stage.ground - LivingLayout.horizon - LivingLayout.climb * moon.height
+                )
+        }
     }
 
     private func page(scene: HeaderScene, height: CGFloat) -> some View {
@@ -94,7 +119,7 @@ struct AmbientScreen: View {
             .frame(height: height * 0.19)
             Group {
                 if theme == .frame {
-                    Text(time).rollingDigits(time).font(Frame.number(height * 0.43))
+                    FrameClock(time: time, size: height * 0.43)
                 } else {
                     Text(time).rollingDigits(time).font(Paper.serif(height * 0.43)).tracking(-8)
                 }

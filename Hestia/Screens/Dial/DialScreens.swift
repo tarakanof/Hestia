@@ -9,8 +9,8 @@ struct DialPalette {
     let ink: Color
     let dim: Color
     let track: Color
-    let tick: Color
-    let label: Color
+    var tick: Color
+    var label: Color
     let now: Color
     /// Event colours are dimmed at night.
     let eventOpacity: Double
@@ -25,6 +25,14 @@ struct DialPalette {
         now: .white,
         eventOpacity: 1
     )
+
+    /// The horizon behind the lower ticks is lighter than Dial's plain page.
+    @MainActor static let ambient: DialPalette = {
+        var palette = day
+        palette.tick = DialHomeSky.mute
+        palette.label = day.ink
+        return palette
+    }()
 
     static let night = DialPalette(
         background: .black,
@@ -120,7 +128,7 @@ struct DialAmbient: View {
             let diameter = min(geometry.size.width, geometry.size.height) - 120
             let time = DialPalette.time(now)
             ZStack {
-                DialRing(now: now, spans: today.map { DialLayout.ring($0, calendar: calendar) } ?? [], palette: .day)
+                DialRing(now: now, spans: today.map { DialLayout.ring($0, calendar: calendar) } ?? [], palette: .ambient)
                 VStack(spacing: 12) {
                     Text(Paper.longDate(now)).font(DialPalette.font(26, weight: .regular))
                         .foregroundColor(DialHomeSky.mute)

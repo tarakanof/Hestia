@@ -1277,13 +1277,29 @@ struct ThemeSnapshotTests {
         ), theme: .dial)),
     ] }
 
-    @Test(arguments: Theme.allCases, ["", "-bare", "-stale-wide", "-rain-evening"])
+    @Test(arguments: Theme.allCases, ["", "-bare", "-stale-wide", "-rain-evening", "-clear", "-moon"])
     func drawsScreensaver(theme: Theme, variant: String) throws {
         let name = "\(theme.rawValue)-ambient\(variant)"
         let bare = variant == "-bare"
         let evening = variant == "-rain-evening"
-        let now = evening ? Self.now.addingTimeInterval(8 * 3600) : Self.now
-        var report = SampleWeather.report(now: now)
+        let moon = variant == "-moon"
+        // The sample location is Greenwich. Keep the full Moon above its
+        // horizon even when the simulator runs in another time zone.
+        var calendar = Calendar.current
+        if moon { calendar.timeZone = TimeZone(secondsFromGMT: 0)! }
+        let now = switch variant {
+        case "-moon": Date(timeIntervalSince1970: 1_798_153_200) // 24 Dec 2026, 23:00 UTC
+        case "-rain-evening": Self.now.addingTimeInterval(8 * 3600)
+        default: Self.now
+        }
+        var report = SampleWeather.report(now: now, calendar: calendar)
+        if moon || variant == "-clear" {
+            report.now.condition = .clear
+            report.now.cloudCover = 0
+            report.now.isDaylight = !moon
+            let scene = HeaderScene(report, now: now)
+            #expect(moon ? scene.moon != nil : scene.sun != nil)
+        }
         if evening {
             report.now.isDaylight = false
             report.now.condition = .rain

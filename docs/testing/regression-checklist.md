@@ -13,8 +13,8 @@
 ## Screensaver
 
 `ThemeSnapshotTests.drawsScreensaver` renders Frame, Paper and Dial at
-1024 × 768 with and without calendar and weather data, in evening rain, and on a
-wider iPad with stale weather. Inspect the rendered images for clipped clock digits,
+1024 × 768 with and without calendar and weather data, in evening rain, with
+sun and Moon over the waterfront, and on a wider iPad with stale weather. Inspect the rendered images for clipped clock digits,
 low contrast against the sky, text covering the waterfront and a missing age on stale readings.
 
 `HeaderSceneryTests` checks that each theme's screensaver moves in All
