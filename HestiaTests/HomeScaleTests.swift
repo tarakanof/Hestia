@@ -66,7 +66,7 @@ struct HomeScaleTests {
                 GlanceContent(
                     now: page.now, access: .granted, coverage: page.coverage,
                     days: Agenda.days(
-                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
+                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member),
                         from: page.day, count: 1, now: page.now, calendar: utc
                     ),
                     calendar: utc, weather: page.weather,

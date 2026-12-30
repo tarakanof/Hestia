@@ -219,7 +219,7 @@ struct ThemeSnapshotTests {
         report: WeatherReport? = nil, weatherAge: WeatherRefresh.Age? = nil, day offset: Int = 0, scale: Bool = true,
         theme: Theme = .frame
     ) -> AnyView {
-        let shown = FamilySample.family.events(events ? sample ?? GlanceSample.events : [], for: filter, shared: .hidden)
+        let shown = FamilySample.family.events(events ? sample ?? GlanceSample.events : [], for: filter)
         let day = Calendar.current.date(byAdding: .day, value: offset, to: time)!
         return AnyView(GlanceContent(
             now: time, access: access, coverage: coverage,
@@ -889,7 +889,7 @@ struct ThemeSnapshotTests {
         let sample = CalendarSample.shown(mode, now: now, calendar: .current)
         let shown = CalendarShown(
             page: sample.page, now: now,
-            events: FamilySample.family.events(sample.events, for: member?.id, shared: .hidden),
+            events: FamilySample.family.events(sample.events, for: member?.id),
             access: .granted, calendar: .current,
             family: FamilySample.family, filter: member?.id
         )

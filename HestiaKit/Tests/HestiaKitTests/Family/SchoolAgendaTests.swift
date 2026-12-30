@@ -45,6 +45,7 @@ private let timetable = SchoolTimetable(first: first, second: second, referenceW
 private let mila = FamilyMember(name: "Mila", color: 2, picture: .default, calendars: ["mila"])
 private let leo = FamilyMember(name: "Leo", color: 3, picture: .default)
 private let dad = FamilyMember(name: "Dad", color: 0, picture: .default, calendars: ["dad"])
+private let noSchool = HomeSchool(family: Family(), member: nil, day: september(7), showsWeek: true)
 
 private func family(_ timetables: [(FamilyMember, SchoolTimetable)] = [(mila, timetable)]) -> Family {
     var family = Family(members: [dad, mila, leo], sharedCalendars: ["home"])
@@ -124,14 +125,13 @@ struct SchoolAgendaTests {
 
     @Test func todayDropsWhatIsOverAndADayGoneByKeepsIt() {
         let today = home(for: mila.id, now: moment(8, 11, 10))
-        #expect(rows(HomeLayout.listed(today, now: moment(8, 11, 10), calendar: zulu)[0]) == ["11:00 Drama"])
+        #expect(rows(HomeLayout.ahead(today)[0]) == ["11:00 Drama"])
         #expect(HomeLayout.today(today)?.title == "Drama")
 
         // Mila's page is a child's, which drops what is over; Home's day isn't.
         let yesterday = home(for: mila.id, browsed: moment(7), now: moment(8, 11, 10))
         #expect(yesterday.count == 1)
-        #expect(rows(HomeLayout.listed(yesterday, now: moment(8, 11, 10), calendar: zulu)[0])
-            == ["09:00 Pottery", "09:50 Pottery", "11:00 Botany"])
+        #expect(rows(yesterday[0]) == ["09:00 Pottery", "09:50 Pottery", "11:00 Botany"])
     }
 
     /// Frame lists the day in the date row and no other (#118).
@@ -247,7 +247,7 @@ struct HomeSchoolTests {
 
         // On, but blank: as if there were none.
         let blank = family([(mila, SchoolTimetable(referenceWeek: september(7)))])
-        #expect(school(7, of: blank, week: true) == .empty)
+        #expect(school(7, of: blank, week: true) == noSchool)
         #expect(!HomeSchool.isAvailable(in: blank, for: nil))
         #expect(HomeSchool.isAvailable(in: rare, for: nil) && !HomeSchool.isAvailable(in: rare, for: dad.id))
     }
@@ -258,7 +258,7 @@ struct HomeSchoolTests {
         // A free day is only worth a line on the student's own view.
         #expect(school(10).today.isEmpty)
         #expect(school(10, for: mila.id).today.first?.day.lessons.isEmpty == true)
-        #expect(school(10, for: dad.id) == .empty)
+        #expect(school(10, for: dad.id) == noSchool)
     }
 
     @Test func theWeekFollowsTheDayAndSwitchesShift() {

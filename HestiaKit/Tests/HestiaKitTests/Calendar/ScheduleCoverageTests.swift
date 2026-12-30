@@ -87,9 +87,6 @@ struct ScheduleCoverageTests {
         #expect(coverage(entries, only: family.calendars(for: dad.id), family: family).isConfirmed)
         #expect(!coverage(entries, only: family.calendars(for: mila.id), family: family).isConfirmed)
         #expect(!coverage(entries, only: family.calendars(for: nil), family: family).isConfirmed)
-        // Big & simple leaves the shared calendars out.
-        #expect(PersonAgenda.calendars(of: mila, family: family) == ["calendar.mila"])
-        #expect(PersonAgenda.calendars(of: dad, family: family) == ["calendar.work", "calendar.home"])
     }
 
     @Test func nobodysDayIsFreeWithoutACalendar() {

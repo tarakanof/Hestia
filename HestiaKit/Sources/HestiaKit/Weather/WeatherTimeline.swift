@@ -66,11 +66,6 @@ public struct WeatherTrace: Equatable, Sendable {
     /// The stretches it covers.
     var spans: [DateInterval] { runs.map { DateInterval(start: $0[0].date, end: $0[$0.count - 1].end) } }
 
-    /// Whether it says anything in `window`.
-    public func reaches(into window: DateInterval) -> Bool {
-        spans.contains { ($0.intersection(with: window)?.duration ?? 0) > 0 }
-    }
-
     /// The parts of `window` it says nothing about.
     public func gaps(in window: DateInterval) -> [DateInterval] {
         var from = window.start

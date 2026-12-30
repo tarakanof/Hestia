@@ -42,12 +42,6 @@ struct CalendarPageTests {
         #expect(page.range(calendar: monday) == DateInterval(start: day(0), end: day(35)))
     }
 
-    @Test func showsTheAgendaFromTodayForAWeek() {
-        let page = CalendarPage.current(.agenda, now: day(8, 14, 35), calendar: monday)
-
-        #expect(page.range(calendar: monday) == DateInterval(start: day(8), end: day(15)))
-    }
-
     @Test func pagesByAWeekOrAMonthAndBack() {
         let week = CalendarPage.current(.week, now: day(8, 14), calendar: monday)
         #expect(week.next(calendar: monday).anchor == day(14))
@@ -56,9 +50,6 @@ struct CalendarPageTests {
         let month = CalendarPage.current(.month, now: day(8, 14), calendar: monday)
         #expect(month.next(calendar: monday).anchor == day(32))  // 1 January 2027
         #expect(month.previous(calendar: monday).anchor == day(-29))  // 1 November
-
-        let agenda = CalendarPage.current(.agenda, now: day(8, 14), calendar: monday)
-        #expect(agenda.next(calendar: monday).anchor == day(15))
     }
 
     @Test func knowsWhetherItShowsToday() {
@@ -99,12 +90,7 @@ struct DayPageTests {
 
 struct OfferedCalendarModesTests {
     @Test func theCalendarOffersDayThreeDaysWeekAndMonth() {
-        #expect(CalendarMode.offered == [.day, .threeDays, .week, .month])
-        #expect(CalendarMode.offered.allSatisfy { $0.shown == $0 })
-    }
-
-    @Test func aSavedAgendaShowsAsTheWeek() {
-        #expect(CalendarMode.agenda.shown == .week)
+        #expect(CalendarMode.allCases == [.day, .threeDays, .week, .month])
     }
 }
 

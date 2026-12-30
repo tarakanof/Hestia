@@ -48,10 +48,6 @@ final class HeaderArtStore {
     /// `keeps`: how many scenes' pictures stay, at least two.
     init(keeps: Int = 2) { self.keeps = keeps }
 
-    func tile(_ part: HeaderArt.Part, height: CGFloat, scale: CGFloat) -> HeaderArt.Tile? {
-        tile(HeaderArt.picture(part, height: height, scale: scale))
-    }
-
     func tile(_ picture: HeaderArt.Picture) -> HeaderArt.Tile? { tiles[picture] }
 
     func prepare(_ parts: [HeaderArt.Part], height: CGFloat, scale: CGFloat, settle: Double = 0) async -> Bool {

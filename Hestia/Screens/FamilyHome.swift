@@ -241,11 +241,6 @@ private struct ChoresBadge: View {
         .foregroundColor(.white)
     }
 
-    /// "2 left".
-    static func left(_ chores: ChoreProgress) -> String {
-        String(localized: "\(chores.left) left", bundle: .app, locale: .app, comment: "Chores still open, on a child's button on Home")
-    }
-
     static func spoken(_ chores: ChoreProgress) -> String {
         chores.isComplete
             ? String(localized: "All chores done", bundle: .app, locale: .app)
