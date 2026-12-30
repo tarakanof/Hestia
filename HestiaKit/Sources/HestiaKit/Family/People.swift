@@ -34,8 +34,9 @@ public enum PersonPlace: Equatable, Sendable {
 
     private static func isControl(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
-        case .control, .format, .lineSeparator, .paragraphSeparator: true
-        default: false
+        case .control, .lineSeparator, .paragraphSeparator: true
+        // Emoji need the joiner and tags; only what reorders text is refused.
+        default: PanelCommand.bidiControls.contains(scalar.value)
         }
     }
 

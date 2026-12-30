@@ -15,7 +15,14 @@ public enum SchoolSubject: CaseIterable, Sendable {
             .split { !$0.isLetter && !$0.isNumber }
             // The space ends a word, for the stems that are whole words.
             .map { $0 + " " }
-        guard !words.isEmpty, let found = Self.stems.first(where: { _, stems in
+        guard !words.isEmpty else { return nil }
+        // Two words that together mean something else than the first stem found.
+        let joined = " " + words.joined()
+        if let phrase = Self.phrases.first(where: { joined.contains($0.words) }) {
+            self = phrase.subject
+            return
+        }
+        guard let found = Self.stems.first(where: { _, stems in
             words.contains { word in stems.contains { word.hasPrefix($0) } }
         }) else { return nil }
         self = found.subject
@@ -55,6 +62,10 @@ public enum SchoolSubject: CaseIterable, Sendable {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .replacingOccurrences(of: "đ", with: "dj")
     }
+
+    private static let phrases: [(words: String, subject: SchoolSubject)] = [
+        (" language arts ", .language), (" physical scien", .science),
+    ]
 
     private static let stems = allCases.map { subject in
         (subject: subject, stems: subject.names.components(separatedBy: "|").map(folded))

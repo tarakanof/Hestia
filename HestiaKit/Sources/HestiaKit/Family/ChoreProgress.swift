@@ -51,7 +51,9 @@ public struct ChoreCelebration: Equatable, Sendable {
 
     /// Feeds one change of the page; true when to celebrate now.
     public mutating func update(from old: Reading, to new: Reading) -> Bool {
+        // Deleting the last open chore completes the list with nothing ticked.
         let finishing = old.live && old.progress.total > 0 && !old.progress.isComplete
+            && new.progress.done > old.progress.done
         armed = new.progress.isComplete && new.live && (armed || finishing)
         guard armed, new.settled else { return false }
         armed = false
