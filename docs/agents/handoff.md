@@ -16,7 +16,7 @@
   #132 (text tests in Russian), #136 (main-thread monitoring), #143 (follow the
   room's light), #166 and #167 (weather and Home text fixes), #183 (Living sky
   redraws). Time together, schedule conflicts and the school walk's forecast are
-  on `feat/family-time`.
+  merged as #190.
 - Files changed: in each PR.
 - Tests run: in each PR; `./scripts/check.sh` is the local gate.
 - Risks, not yet seen or measured on the wall iPad: the audit's fixes; how Time
@@ -32,9 +32,7 @@
   it up to date and review it. #11 waits for the owner's restart test
   (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
-  - HestiaKit code that only its tests use (`DialLayout`'s timeline parts,
-    `Agenda.columns` and `shown`, `HomeLayout.trimmed`,
-    `SharedInPersonalView.dimmed`).
+  - HestiaKit code that only its tests use: `SharedInPersonalView.dimmed`.
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s
     `entities`.
   - Launched before the iPad's first unlock, the sign-in recovers but commands and
