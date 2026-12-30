@@ -121,10 +121,24 @@ struct HAButtonActionTests {
         #expect(entity("binary_sensor.door", "on").tapAction == nil)
     }
 
-    @Test(arguments: ["unavailable", "unknown"])
-    func anUnavailableEntityCannotBeTapped(state: String) {
-        #expect(entity("light.kitchen", state).tapAction == nil)
-        #expect(entity("scene.movie", state).tapAction == nil)
+    @Test(arguments: ["light", "switch", "fan", "input_boolean", "scene", "script", "cover"])
+    func anUnavailableEntityCannotBeTapped(domain: String) {
+        #expect(entity("\(domain).a", "unavailable").tapAction == nil)
+    }
+
+    /// A scene is `unknown` until its first start, and a switch that reports
+    /// no state until its first use.
+    @Test(arguments: [
+        ("scene", "turn_on"), ("script", "turn_on"), ("light", "toggle"), ("switch", "toggle"),
+        ("fan", "toggle"), ("input_boolean", "toggle"),
+    ])
+    func anUnknownStateCanStillBeTapped(domain: String, service: String) {
+        #expect(entity("\(domain).a", "unknown").tapAction?.service == service)
+    }
+
+    /// One tap can't tell which way to move it: it could open a garage door.
+    @Test func aCoverInAnUnknownPositionCannotBeTapped() {
+        #expect(entity("cover.garage", "unknown").tapAction == nil)
     }
 }
 
