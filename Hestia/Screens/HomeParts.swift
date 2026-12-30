@@ -406,6 +406,7 @@ struct HomeDayList<Lead: View>: View {
     @ViewBuilder private func events(
         _ day: AgendaDay, featured: String?, focus: HomeFocus?, alongside: Set<String>
     ) -> some View {
+        let conflicts = days.first?.conflicts(in: family, calendar: calendar) ?? []
         ForEach(day.allDay) { event in
             HomeDayRow(event: event, time: .allDay, family: family)
         }
@@ -417,6 +418,7 @@ struct HomeDayList<Lead: View>: View {
                     ? HomeDayRow.lead(entry.event, now: now, calendar: calendar)
                     : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place, coverage: coverage) : nil },
                 isAlongside: alongside.contains(entry.event.id),
+                hasConflict: conflicts.contains(entry.event.id),
                 namesStudent: isEveryone,
                 choose: choose.map { choose in { choose(entry.event, day.day) } }
             )
@@ -474,6 +476,7 @@ struct HomeDayRow: View {
     var lead: String?
     /// On at the same time as the lit row.
     var isAlongside = false
+    var hasConflict = false
     /// Everyone's plans are listed, so a lesson says whose it is.
     var namesStudent = false
     var choose: (() -> Void)?
@@ -537,6 +540,11 @@ struct HomeDayRow: View {
                 owner: family.whose(event), color: event.color.color, size: 22,
                 symbol: event.schoolSymbol
             )
+            if hasConflict {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(look.accent)
+                    .accessibilityLabel(Text("Schedule conflict"))
+            }
             // The place only where it can be read, never squeezed to a stub. A
             // lesson always says whose it is; its subject gives way.
             if let school {
