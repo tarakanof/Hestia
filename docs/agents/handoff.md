@@ -32,7 +32,6 @@
   it up to date and review it. #11 waits for the owner's restart test
   (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
-  - HestiaKit code that only its tests use: `SharedInPersonalView.dimmed`.
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s
     `entities`.
   - Launched before the iPad's first unlock, the sign-in recovers but commands and
