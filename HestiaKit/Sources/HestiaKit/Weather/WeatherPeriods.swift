@@ -153,11 +153,11 @@ extension WeatherTimeline {
 
     /// A day told by its hours alone. Nil unless they are all there: the high
     /// of some of them isn't the day's.
-    static func outline(of date: Date, from start: Date, to end: Date, entries: [Entry]) -> DayForecast? {
+    static func outline(of date: Date, isToday: Bool, from start: Date, to end: Date, entries: [Entry]) -> DayForecast? {
         let known = entries.filter { $0.end > start && $0.hour.date < end }
         guard let first = known.first else { return nil }
         // Today a source may begin with the next hour.
-        let begins = start == date ? start : min(max(first.hour.date, start), start.addingTimeInterval(3600))
+        let begins = isToday ? min(max(first.hour.date, start), start.addingTimeInterval(3600)) : start
         guard begins < end, cover(of: DateInterval(start: begins, end: end), by: known) >= end.timeIntervalSince(begins) else { return nil }
         let hours = known.map(\.hour)
         let amounts = known.compactMap { entry in

@@ -106,12 +106,20 @@ public struct WeatherReading: Equatable, Sendable {
     public var temperature: Double
     public var condition: WeatherCondition
     public var feelsLike: Double?
-    /// In m/s: gusts or the wind, by `WeatherTimeline.windIsGusts`.
+    /// In m/s: gusts or the wind, by `isGusts`.
     public var wind: Double?
+    /// `wind` is a gust. Not every hour has one, even from a source with gusts.
+    public var isGusts: Bool { air?.gust != nil }
     /// The whole wind, its direction too.
     public var air: WeatherWind?
     /// What falls in its hour; nil when nobody says.
     public var rain: RainOutlook?
+}
+
+/// Rain or snow over a while.
+public struct WetStretch: Equatable, Sendable {
+    public var falls: Precipitation
+    public var hours: DateInterval
 }
 
 /// A sunrise or a sunset inside a day's window.
@@ -212,7 +220,7 @@ public struct WeatherTimeline: Equatable, Sendable {
             guard index == 0 || summary != nil || isDrawn else { return nil }
             return Day(
                 index: index, date: date, window: window, summary: summary,
-                outline: summary ?? Self.outline(of: date, from: index == 0 ? thisHour : date, to: next, entries: entries),
+                outline: summary ?? Self.outline(of: date, isToday: index == 0, from: index == 0 ? thisHour : date, to: next, entries: entries),
                 hours: isDrawn ? known.map(\.hour) : [],
                 spans: isDrawn ? spans : [],
                 nights: sun.nights(in: window), turns: sun.turns(in: window)
@@ -226,20 +234,22 @@ public struct WeatherTimeline: Equatable, Sendable {
         let isNow = date <= now
         let date = max(date, now)
         let hour = hour(at: date)
-        let wind = wind.value(at: date)
+        let forecastGust = windIsGusts ? wind.value(at: date) : nil
+        let forecastSpeed = speed.value(at: date)
         /// The same figure as `wind` says, so the two never disagree.
-        func air(_ now: WeatherWind?, shown: Double?) -> WeatherWind? {
+        func air(_ now: WeatherWind?, gust: Double?, shown: Double?) -> WeatherWind? {
             WeatherWind(
-                speed: windIsGusts ? now?.speed ?? speed.value(at: date) : shown, gust: windIsGusts ? shown : nil,
+                speed: gust != nil ? now?.speed ?? forecastSpeed : shown, gust: gust,
                 direction: now?.direction ?? hour?.wind?.direction
             )
         }
         if isNow, !isStale || hour == nil {
             let current = report.now
             // The forecast's gust can't be weaker than the wind that blows.
-            let measured = windIsGusts
-                ? current.wind?.gust ?? current.wind?.speed.flatMap { speed in wind.map { max($0, speed) } }
-                : current.wind?.speed
+            let gust = windIsGusts
+                ? current.wind?.gust ?? forecastGust.map { max($0, current.wind?.speed ?? $0) }
+                : nil
+            let shown = gust ?? current.wind?.speed ?? forecastSpeed
             var rain = hour.flatMap(Self.rain)
             // The sky now has the last word on whether anything falls.
             if let kind = current.condition.precipitation, rain == nil || rain == .dry {
@@ -247,14 +257,15 @@ public struct WeatherTimeline: Equatable, Sendable {
             }
             return WeatherReading(
                 date: date, isNow: true, isDaylight: current.isDaylight ?? sun.isUp(at: date), temperature: current.temperature, condition: current.condition,
-                feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: measured ?? wind,
-                air: air(current.wind, shown: measured ?? wind), rain: rain
+                feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: shown,
+                air: air(current.wind, gust: gust, shown: shown), rain: rain
             )
         }
         guard let hour, let temperature = temperature.value(at: date) else { return nil }
         return WeatherReading(
             date: date, isNow: isNow, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
-            feelsLike: feelsLike.value(at: date), wind: wind, air: air(nil, shown: wind),
+            feelsLike: feelsLike.value(at: date), wind: forecastGust ?? forecastSpeed,
+            air: air(nil, gust: forecastGust, shown: forecastGust ?? forecastSpeed),
             rain: Self.rain(hour)
         )
     }
@@ -283,6 +294,18 @@ public struct WeatherTimeline: Equatable, Sendable {
                   let kind = report.now.condition.precipitation
             else { return rain }
             return .wet(kind, chance: nil, amount: nil)
+        }
+    }
+
+    /// Hours of the same rain or snow as one stretch.
+    public func wetStretches(of day: Day) -> [WetStretch] {
+        zip(rain(of: day), day.spans).reduce(into: []) { stretches, next in
+            guard case .wet(let falls, _, _) = next.0 else { return }
+            if let last = stretches.last, last.falls == falls, last.hours.end >= next.1.start {
+                stretches[stretches.count - 1].hours.end = next.1.end
+            } else {
+                stretches.append(WetStretch(falls: falls, hours: next.1))
+            }
         }
     }
 

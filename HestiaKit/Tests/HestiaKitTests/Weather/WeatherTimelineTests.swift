@@ -70,6 +70,36 @@ struct WeatherTimelineTests {
         #expect(strong.wind == 30 && strong.air?.gust == 30 && strong.air?.speed == 30)
     }
 
+    /// Gusts given for some hours only: the others still have their wind.
+    @Test func anHourWithoutAGustSaysTheWind() throws {
+        var weather = report(hours: Self.hours(count: 24) { offset, hour in
+            hour.wind = WeatherWind(speed: 5, gust: offset == 20 ? 12 : nil)
+        })
+        weather.now.wind = WeatherWind(speed: 5, gust: nil)
+        let line = Self.timeline(weather)
+
+        for date in [Self.now, at(17)] {
+            let reading = try #require(line.reading(at: date))
+            #expect(reading.wind == 5 && reading.air?.speed == 5 && reading.air?.gust == nil && !reading.isGusts)
+        }
+        let gusty = try #require(line.reading(at: at(20)))
+        #expect(gusty.wind == 12 && gusty.air?.gust == 12 && gusty.air?.speed == 5 && gusty.isGusts)
+    }
+
+    /// The sky now has the last word on the hour underway.
+    @Test func rainFallingNowIsAWetStretch() throws {
+        var weather = report(hours: Self.hours(count: 24) { offset, hour in
+            if offset == 18 || offset == 19 { hour.condition = .rain }
+        })
+        weather.now.condition = .rain
+        let line = Self.timeline(weather)
+
+        #expect(line.wetStretches(of: try #require(line.days.first)) == [
+            WetStretch(falls: .rain, hours: DateInterval(start: at(14), end: at(15))),
+            WetStretch(falls: .rain, hours: DateInterval(start: at(18), end: at(20))),
+        ])
+    }
+
     @Test func betweenTwoHoursItLiesBetweenThem() throws {
         let line = Self.timeline(report(hours: Self.hours(count: 24) { offset, hour in
             hour.feelsLike = Double(offset) - 4

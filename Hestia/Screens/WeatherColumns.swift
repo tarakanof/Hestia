@@ -45,7 +45,7 @@ struct WeatherColumns: View {
         let open = choice.open(in: timeline)
         let signs = WarningDays.levels(warnings, timeline: timeline, calendar: calendar)
         ZStack(alignment: .topLeading) {
-            WeatherColumnsNow(reading: timeline.reading(at: timeline.now), isGusts: timeline.windIsGusts, age: age)
+            WeatherColumnsNow(reading: timeline.reading(at: timeline.now), age: age)
                 .frame(height: 54)
                 .padding(.leading, 34)
                 // Clear of the close button.
@@ -172,7 +172,6 @@ struct WeatherColumnsLayout: Equatable {
 private struct WeatherColumnsNow: View {
     @Environment(\.weatherLook) private var look
     let reading: WeatherReading?
-    let isGusts: Bool
     let age: WeatherRefresh.Age?
 
     var body: some View {
@@ -198,7 +197,7 @@ private struct WeatherColumnsNow: View {
             if let wind = reading.wind {
                 HStack(spacing: 7) {
                     if let air = reading.air { WindsockView(wind: air, stripe: look.line, line: look.ink, height: 36, isFine: look.isRuled) }
-                    Text(verbatim: WeatherColumnsText.wind(wind, isGusts: isGusts)).font(look.text(size, weight: .medium))
+                    Text(verbatim: WeatherColumnsText.wind(wind, isGusts: reading.isGusts)).font(look.text(size, weight: .medium))
                 }
                 .windSign()
                 .padding(.leading, 8)
