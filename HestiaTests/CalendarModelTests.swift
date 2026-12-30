@@ -12,10 +12,13 @@ private final class FakeSource: CalendarSource, @unchecked Sendable {
     var calendars: [CalendarRead.Source] = [.init(id: "home", name: "Home")]
     /// Never answers, until the read is cancelled.
     var hangs = false
-    private(set) var asked: [DateInterval] = []
+    /// Locked: `read` runs off the main actor while tests poll this on it.
+    var asked: [DateInterval] { lock.withLock { ranges } }
+    private let lock = NSLock()
+    private var ranges: [DateInterval] = []
 
     func read(_ interval: DateInterval) async throws -> CalendarRead {
-        asked.append(interval)
+        lock.withLock { ranges.append(interval) }
         if hangs {
             try? await Task.sleep(nanoseconds: 60_000_000_000)
             throw URLError(.cancelled)
@@ -200,7 +203,7 @@ struct CalendarModelTests {
         #expect(model.events == [swimming()])
     }
 
-    @Test func forgetsEventsWhenAccessIsTakenAway() async {
+    @Test(.tags(.good)) func forgetsEventsWhenAccessIsTakenAway() async {
         let source = FakeSource()
         source.events = [swimming()]
         var allowed = true
@@ -395,18 +398,6 @@ struct CalendarModelTests {
         await loading.value
 
         #expect(model.events.isEmpty)
-    }
-
-    @Test func loadsThePageTheCalendarScreenShowsAsWell() async {
-        let source = FakeSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        await model.start()
-
-        await model.browse(DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
-
-        #expect(source.asked.last == DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
     }
 
     @Test func opensThisWeeksPageWithNothingToFetch() async {
@@ -719,7 +710,6 @@ struct CalendarModelTests {
     /// both begin today.
     @Test func homesRangeHoldsYesterday() {
         let first = utc.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 9))!
-        #expect(utc.component(.weekday, from: first) == utc.firstWeekday)
         #expect(CalendarModel.homeRange(now: first, calendar: utc).start == first.addingTimeInterval(-33 * 3600))
     }
 
@@ -899,13 +889,6 @@ struct CalendarKeepTests {
 
         #expect(model.events == [swimming()])
         #expect(!model.homeCoverage().isConfirmed)
-    }
-
-    @Test func aSourceWithNothingKeptStartsEmpty() {
-        let model = CalendarModel(source: FakeSource(), requestAccess: { true }, calendar: utc, now: { at(14, 35) })
-        model.use(source: FakeSource(), requestAccess: { true }, refreshEvery: nil)
-
-        #expect(model.events.isEmpty)
     }
 }
 

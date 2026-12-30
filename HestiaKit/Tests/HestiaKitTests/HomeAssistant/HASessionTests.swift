@@ -63,6 +63,85 @@ private final class StuckStore: HACredentialStore, @unchecked Sendable {
     func clear() throws { throw Refused() }
 }
 
+/// Can't be read the first `failures` times, like the Keychain before the
+/// iPad's first unlock.
+private final class LockedStore: HACredentialStore, @unchecked Sendable {
+    private let saved: HACredentials?
+    private var failures: Int
+    private let error: Error
+    init(_ saved: HACredentials?, failures: Int, error: Error = URLError(.unknown)) {
+        self.saved = saved
+        self.failures = failures
+        self.error = error
+    }
+    func load() throws -> HACredentials? {
+        if failures > 0 {
+            failures -= 1
+            throw error
+        }
+        return saved
+    }
+    func save(_ credentials: HACredentials) throws {}
+    func clear() throws {}
+}
+
+/// Two Home Assistants that give out their own tokens. `beforeRefusing` runs
+/// while the first API request waits for its 401.
+private final class TwoServers: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var requests: [URLRequest] = []
+    var beforeRefusing: (@Sendable () async throws -> Void)?
+
+    var tokensSent: [String] {
+        lock.withLock {
+            requests.compactMap { request in
+                request.value(forHTTPHeaderField: "Authorization").map { "\(request.url!.host!) \($0)" }
+            }
+        }
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        lock.withLock { requests.append(request) }
+        let host = request.url!.host!
+        if request.url!.path == "/auth/token" {
+            return response(200, #"{"access_token":"token-\#(host)","expires_in":1800,"refresh_token":"refresh-\#(host)","token_type":"Bearer"}"#)
+        }
+        if request.url!.path == "/api/calendars" {
+            let meanwhile = lock.withLock { () -> (@Sendable () async throws -> Void)? in
+                defer { beforeRefusing = nil }
+                return beforeRefusing
+            }
+            try await meanwhile?()
+            return response(401, "")
+        }
+        return response(200, "")
+    }
+}
+
+/// Never answers a revoke until it is let go, like a Home Assistant that is off.
+private final class SilentRevoke: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var released = false
+    private(set) var asked = false
+
+    func release() { lock.withLock { released = true } }
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        guard request.url!.path == "/auth/revoke" else { return response(200, signedIn) }
+        lock.withLock { asked = true }
+        while !lock.withLock({ released }) { try await Task.sleep(nanoseconds: 1_000_000) }
+        throw URLError(.timedOut)
+    }
+}
+
+private func eventually(_ condition: () async -> Bool) async throws {
+    for _ in 0..<400 {
+        if await condition() { return }
+        try await Task.sleep(nanoseconds: 5_000_000)
+    }
+    Issue.record("condition never held")
+}
+
 private final class Clock: @unchecked Sendable {
     var now = Date(timeIntervalSince1970: 1_000_000)
 }
@@ -244,9 +323,56 @@ struct HASessionTests {
 
         try await s.signOut()
 
-        #expect(transport.sent(to: "/auth/revoke").count == 1)
         #expect(store.saved == nil)
         #expect(await s.server == nil)
+        try await eventually { transport.sent(to: "/auth/revoke").count == 1 }
+    }
+
+    /// A sign-in made while the old server's revoke hangs must not be undone.
+    @Test func signingOutDoesNotWaitForAServerThatDoesNotAnswer() async throws {
+        let transport = SilentRevoke()
+        defer { transport.release() }
+        let s = HASession(store: MemoryStore(), transport: transport, config: testConfig)
+        try await s.signIn(server: testServer, code: "abc123", verifier: "v1")
+        let done = Task { try await s.signOut(); return true }
+
+        try await eventually { transport.asked }
+        let finished = Finished()
+        Task { finished.value = (try? await done.value) ?? false }
+        try await eventually { finished.value }
+    }
+
+    @Test func readsTheCredentialsAgainAfterTheKeychainFailed() async throws {
+        let kept = HACredentials(server: testServer, refreshToken: "r1", accessToken: "a1", expiresAt: .distantFuture)
+        let s = HASession(store: LockedStore(kept, failures: 2), transport: FakeTransport(), config: testConfig)
+
+        #expect(await s.server == nil)
+        #expect(await s.isUnread)
+
+        #expect(await s.server == testServer)
+        #expect(await !s.isUnread)
+        #expect(try await s.accessToken() == "a1")
+    }
+
+    @Test func credentialsThatMakeNoSenseCountAsSignedOut() async {
+        let damaged = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))
+        let s = HASession(
+            store: LockedStore(nil, failures: 9, error: damaged), transport: FakeTransport(), config: testConfig
+        )
+        #expect(await s.server == nil)
+        #expect(await !s.isUnread)
+    }
+
+    @Test func aTokenAnotherServerRefusedStaysGood() async throws {
+        let (s, transport, _, _) = try await signedInSession()
+        let other = try #require(HAServer("http://192.168.1.99:8123"))
+
+        await s.expireAccessToken(for: other)
+        #expect(try await s.accessToken() == "a1")
+
+        transport.answer("/auth/token", 200, fresh)
+        await s.expireAccessToken(for: testServer)
+        #expect(try await s.accessToken() == "a2")
     }
 
     @Test func staysSignedInWhenTheCredentialsCannotBeDeleted() async throws {
@@ -272,7 +398,32 @@ struct HASessionTests {
     }
 }
 
+private final class Finished: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = false
+    var value: Bool {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
 struct HASessionRequestTests {
+    @Test func aRetryNeverCarriesAnotherServersToken() async throws {
+        let (a, b) = (HAServer("http://a.local:8123")!, HAServer("http://b.local:8123")!)
+        let transport = TwoServers()
+        let s = HASession(store: MemoryStore(), transport: transport, config: testConfig)
+        try await s.signIn(server: a, code: "c", verifier: "v")
+        transport.beforeRefusing = {
+            try await s.signOut()
+            try await s.signIn(server: b, code: "c", verifier: "v")
+        }
+
+        await #expect(throws: HAAuthError.signedOut) { try await s.send(path: "/api/calendars") }
+
+        #expect(transport.tokensSent == ["a.local Bearer token-a.local"])
+        #expect(await s.server == b)
+    }
+
     @Test func sendsTheAccessTokenWithARequest() async throws {
         let (s, transport, _, _) = try await signedInSession()
         transport.answer("/api/", 200, #"{"message":"API running."}"#)

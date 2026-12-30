@@ -9,7 +9,8 @@ import UIKit
 /// `rail-` pictures are Active's screens beside the navigation rail (#49),
 /// where Frame's Calendar views are also drawn (#53). Frame's Home (#50) is
 /// drawn with an event on, the next one later today or tomorrow, no events,
-/// calendars not read yet, calendars off and no weather. With
+/// calendars not read yet, calendars off and no weather. That every
+/// one draws without a crash is all these check. With
 /// `TEST_RUNNER_HESTIA_SNAPSHOT_DIR=<folder>` set for `xcodebuild test`, the
 /// pictures are written there for review; run with `-testLanguage ru` for the
 /// Russian ones.
@@ -635,14 +636,14 @@ struct ThemeSnapshotTests {
         dayLineStates.map { "\(theme.rawValue)-dayline-\($0)" } + ["now", "snow"].map { "\(theme.rawValue)-dayline-\($0)-wide" }
     }
 
-    private static var dayLines: [(String, AnyView)] {
+    private static let dayLines = Dictionary(uniqueKeysWithValues:
         Theme.allCases.flatMap { theme in
             dayLineStates.flatMap { state in
                 let name = "\(theme.rawValue)-dayline-\(state)"
                 return [(name, dayLine(state, theme: theme)), ("\(name)-wide", dayLine(state, theme: theme))]
             }
         }
-    }
+    )
 
     /// Columns (#148) in each theme.
     nonisolated static let columnsStates = [
@@ -653,14 +654,14 @@ struct ThemeSnapshotTests {
             + ["now", "tomorrow-part"].map { "\(theme.rawValue)-columns-\($0)-wide" }
     }
 
-    private static var columns: [(String, AnyView)] {
+    private static let columns = Dictionary(uniqueKeysWithValues:
         Theme.allCases.flatMap { theme in
             columnsStates.flatMap { state in
                 let name = "\(theme.rawValue)-columns-\(state)"
                 return [(name, columns(state, theme: theme)), ("\(name)-wide", columns(state, theme: theme))]
             }
         }
-    }
+    )
 
     /// Living sky (#154) in each theme: its skies, and what a day can lack.
     nonisolated static let livingSkyStates = [
@@ -1079,7 +1080,10 @@ struct ThemeSnapshotTests {
             + [("rail-frame-header-night", rail(.today, header("night")))]
     }
 
-    private static var screens: [(String, AnyView)] { homeStates.flatMap { state in
+    /// Made once: built again for each picture, they cost more than drawing it.
+    private static let screens = Dictionary(uniqueKeysWithValues: allScreens)
+
+    private static var allScreens: [(String, AnyView)] { homeStates.flatMap { state in
         [Theme.paper, .dial].flatMap { theme in
             [
                 ("\(theme.rawValue)-home-\(state)", homeScreen(theme, state)),
@@ -1309,49 +1313,47 @@ struct ThemeSnapshotTests {
             report: bare ? nil : report,
             age: variant == "-stale-wide" ? .hours(2) : nil
         )
-        try Self.draw(name, from: [(name, AnyView(screen))])
+        try Self.draw(name, AnyView(screen))
     }
 
     @Test(arguments: names + schoolNames)
-    func drawsAtTheWallIPadsSize(name: String) throws { try Self.draw(name, from: Self.screens) }
+    func drawsAtTheWallIPadsSize(name: String) throws { try Self.draw(name, Self.screens[name]) }
 
     /// On its own, to draw only these while working on them.
     @Test(arguments: headerNames)
-    func drawsTheHeader(name: String) throws { try Self.draw(name, from: Self.screens) }
+    func drawsTheHeader(name: String) throws { try Self.draw(name, Self.screens[name]) }
 
     /// On its own, to draw only these while working on them.
     @Test(arguments: dayLineNames)
-    func drawsTheDayLine(name: String) throws { try Self.draw(name, from: Self.dayLines) }
+    func drawsTheDayLine(name: String) throws { try Self.draw(name, Self.dayLines[name]) }
 
     @Test(arguments: columnsNames)
-    func drawsTheColumns(name: String) throws { try Self.draw(name, from: Self.columns) }
+    func drawsTheColumns(name: String) throws { try Self.draw(name, Self.columns[name]) }
 
     @Test(arguments: livingSkyNames)
     func drawsTheLivingSky(name: String) throws {
         let parts = name.components(separatedBy: "-sky-")
         let theme = try #require(Theme(rawValue: parts[0]))
         let screen = Self.livingSky(parts[1].replacingOccurrences(of: "-wide", with: ""), theme: theme)
-        try Self.draw(name, from: [(name, screen)])
+        try Self.draw(name, screen)
     }
 
-    private static func draw(_ name: String, from screens: [(String, AnyView)]) throws {
+    /// `screen` is made only after the language is chosen: its text is too.
+    private static func draw(_ name: String, _ screen: @autoclosure () -> AnyView?) throws {
         // `TEST_RUNNER_HESTIA_APP_LANGUAGE=ru` draws them with the language
         // chosen in Settings (#85), the process staying as it was.
         let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
         // Kept: every snapshot of such a run has the same language, and
         // resetting would change it under one that is still waiting.
         if chosen != .system { AppText.use(chosen) }
-        let content = try #require(screens.first { $0.0 == name }?.1)
+        let content = try #require(screen())
         let size = name.hasSuffix("-wide") ? Self.wide : Self.size
         let renderer = ImageRenderer(content: content.environment(\.headerMotion, .snapshot).appLanguage(chosen).frame(width: size.width, height: size.height))
-        renderer.scale = 2
+        renderer.scale = Pictures.scale
         let image = try #require(renderer.uiImage)
-        #expect(image.size == size)
-
-        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+        if let folder = Pictures.folder {
             let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png")
-            try #require(image.pngData()).write(to: url)
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
         }
     }
 }

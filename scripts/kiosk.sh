@@ -62,8 +62,6 @@ need_one_device() {
   [ "$n" = 1 ] || die "connect exactly one device by USB (found ${n:-none})"
 }
 
-new_uuid() { uuidgen; }
-
 xml_escape() {
   sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&apos;/g"
 }
@@ -126,7 +124,7 @@ cmd_wifi() {
   <key>PayloadContent</key><array><dict>
     <key>PayloadType</key><string>com.apple.wifi.managed</string>
     <key>PayloadIdentifier</key><string>$id.wifi.payload</string>
-    <key>PayloadUUID</key><string>$(new_uuid)</string>
+    <key>PayloadUUID</key><string>$(uuidgen)</string>
     <key>PayloadVersion</key><integer>1</integer>
     <key>SSID_STR</key><string>$(printf '%s' "$ssid" | xml_escape)</string>
     <key>EncryptionType</key><string>Any</string>
@@ -136,7 +134,7 @@ cmd_wifi() {
   <key>PayloadDisplayName</key><string>Hestia Wi-Fi</string>
   <key>PayloadIdentifier</key><string>$id.wifi</string>
   <key>PayloadType</key><string>Configuration</string>
-  <key>PayloadUUID</key><string>$(new_uuid)</string>
+  <key>PayloadUUID</key><string>$(uuidgen)</string>
   <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>
 EOF
@@ -155,7 +153,7 @@ cmd_lock() {
   <key>PayloadContent</key><array><dict>
     <key>PayloadType</key><string>com.apple.app.lock</string>
     <key>PayloadIdentifier</key><string>$id.applock.payload</string>
-    <key>PayloadUUID</key><string>$(new_uuid)</string>
+    <key>PayloadUUID</key><string>$(uuidgen)</string>
     <key>PayloadVersion</key><integer>1</integer>
     <key>App</key><dict>
       <key>Identifier</key><string>$id</string>
@@ -165,7 +163,7 @@ cmd_lock() {
   <key>PayloadDisplayName</key><string>Hestia Single App Mode</string>
   <key>PayloadIdentifier</key><string>$id.applock</string>
   <key>PayloadType</key><string>Configuration</string>
-  <key>PayloadUUID</key><string>$(new_uuid)</string>
+  <key>PayloadUUID</key><string>$(uuidgen)</string>
   <key>PayloadVersion</key><integer>1</integer>
 </dict></plist>
 EOF

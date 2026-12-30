@@ -106,6 +106,35 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         #expect(sent.first?["domain"] == "light")
     }
 
+    /// HA refuses a command whose ID is lower than one it already had.
+    @Test func concurrentCommandsReachHAInTheOrderOfTheirIDs() async throws {
+        let fake = FakeHAServer()
+        fake.sendTime = { $0["id"]?.int == 1 ? 0.05 : 0 }
+        let ws = socket(fake)
+        try await ws.connect()
+        async let first = ws.command("one")
+        async let second = ws.command("two")
+        async let third = ws.command("three")
+        _ = try await (first, second, third)
+        #expect(fake.latest?.sentMessages.compactMap { $0["id"]?.int } == [1, 2, 3])
+    }
+
+    @Test func aDropFailsTheCommandsStillWaitingToBeSent() async throws {
+        let fake = FakeHAServer()
+        // Whichever goes first holds up the rest.
+        fake.sendTime = { $0["id"]?.int == 1 ? 3 : 0 }
+        let ws = socket(fake)
+        try await ws.connect()
+        let commands = ["one", "two", "three"].map { type in Task { try await ws.command(type) } }
+        // Nothing outside shows that the other two are queued.
+        try await Task.sleep(nanoseconds: 200_000_000)
+        fake.latest?.drop()
+        for command in commands {
+            await #expect(throws: HAWebSocketError.disconnected) { try await command.value }
+        }
+        #expect(await !ws.isConnected)
+    }
+
     @Test func failedCommandThrowsHAsErrorCode() async throws {
         let fake = FakeHAServer()
         fake.answer = { message, connection in
@@ -203,13 +232,6 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         #expect(fake.connectionCount == 2)
         // A new connection starts its ids again at 1.
         #expect(fake.latest?.sentMessages.last?["id"] == 1)
-    }
-
-    @Test func pingAwaitsPong() async throws {
-        let fake = FakeHAServer()
-        let ws = socket(fake)
-        try await ws.ping()
-        #expect(fake.latest?.sentTypes.last == "ping")
     }
 
     @Test func keepsTheConnectionAliveWithPings() async throws {

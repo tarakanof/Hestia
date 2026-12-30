@@ -72,6 +72,12 @@ struct ChoreProgressTests {
         #expect(!step(&celebration, reading(partly), reading(ChoreProgress(done: 2, total: 4))))
     }
 
+    /// Deleting the last open chore ticks nothing.
+    @Test func removingTheLastOpenChoreDoesNotCelebrate() {
+        var celebration = ChoreCelebration()
+        #expect(!step(&celebration, reading(partly), reading(ChoreProgress(done: 2, total: 2))))
+    }
+
     @Test func celebratesAgainAfterTheListIsReopened() {
         var celebration = ChoreCelebration()
         #expect(step(&celebration, reading(partly), reading(all)))

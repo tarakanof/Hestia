@@ -85,7 +85,7 @@ simulator you test on, delete Hestia there first.
 |---|---|
 | Settings | Настройки |
 | PIN | PIN-код |
-| Ambient / Glance / Active / Night (display states) | Фоновый / Обзор / Активный / Ночной |
+| Screensaver / In use (Settings › Screen) | Заставка / В работе |
 | Home Assistant, Hestia | not translated |
 | Today / Tomorrow | Сегодня / Завтра |
 | Dashboard (Home Assistant's) | Дашборд; «панель» is the iPad |

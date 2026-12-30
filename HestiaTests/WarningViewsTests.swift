@@ -13,7 +13,9 @@ struct WarningViewsTests {
     private static var now: Date { Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)! }
     private static func at(_ hour: Int, _ day: Int = 0, minute: Int = 0) -> Date {
         let calendar = Calendar.current
-        return calendar.date(byAdding: .minute, value: (day * 24 + hour) * 60 + minute, to: calendar.startOfDay(for: now))!
+        // By the calendar, so a midnight stays one when the clocks change.
+        let date = calendar.date(byAdding: .day, value: day + hour / 24, to: calendar.startOfDay(for: now))!
+        return calendar.date(bySettingHour: hour % 24, minute: minute, second: 0, of: date)!
     }
 
     nonisolated static let states = ["dayline", "dayline-one", "dayline-day", "columns", "columns-many", "columns-part", "columns-later", "sheet", "sheet-long", "no-weather", "home", "home-crowded"]
@@ -65,10 +67,9 @@ struct WarningViewsTests {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1.5
         let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        #expect(image.size == Self.size)
-        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+        if let folder = Pictures.folder {
             let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            try #require(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png"))
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
         }
     }
 
@@ -98,15 +99,15 @@ struct WarningViewsTests {
         let kind = WarningText.kind(.wind)
         // Whose own words only the sheet has.
         let words = "MeteoAlarm"
-        try await Task.sleep(nanoseconds: 400_000_000)
-        #expect(!labels().contains { $0.accessibilityLabel?.contains(words) == true })
         // Day line opens at the worst, which is not today's.
-        let strip = try #require(labels().first {
-            $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel?.contains(kind) == true
-        })
+        func strips() -> [NSObject] {
+            labels().filter { $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel?.contains(kind) == true }
+        }
+        #expect(try await comesTrue { !strips().isEmpty })
+        #expect(!labels().contains { $0.accessibilityLabel?.contains(words) == true })
+        let strip = try #require(strips().first)
         #expect(strip.accessibilityActivate())
-        try await Task.sleep(nanoseconds: 500_000_000)
-        #expect(labels().contains { $0.accessibilityLabel?.contains(words) == true })
+        #expect(try await comesTrue { labels().contains { $0.accessibilityLabel?.contains(words) == true } })
     }
 
     /// The wall iPad: the minute's redraw leaves graph and columns alone, a

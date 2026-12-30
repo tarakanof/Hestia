@@ -13,7 +13,7 @@ struct ThemedHomeTests {
     private static let glance = CGSize(width: 1024, height: 768)
     private static let active = CGSize(width: 1024 - PanelRail.width, height: 768)
 
-    @Test(arguments: Theme.allCases, [0, 1, 4, 8])
+    @Test(.tags(.good), arguments: Theme.allCases, [0, 1, 4, 8])
     func homeShowsAButtonForEveryMember(theme: Theme, count: Int) async throws {
         for size in [Self.glance, Self.active] {
             let tiles = MemberSample.tiles(count)

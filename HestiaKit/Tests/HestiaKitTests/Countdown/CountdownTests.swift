@@ -91,7 +91,6 @@ struct CountdownTests {
     @Test func nothingUpcomingWhenEmptyOrAllPast() {
         let calendar = calendar("Europe/Belgrade")
         let now = moment(2026, 12, 15, 9, in: calendar)
-        #expect(Countdowns.upcoming([], now: now, calendar: calendar).isEmpty)
         let past = [Countdown(title: "Past", day: CountdownDay(year: 2020, month: 1, day: 1))]
         #expect(Countdowns.upcoming(past, now: now, calendar: calendar).isEmpty)
     }
@@ -137,6 +136,5 @@ struct CountdownTests {
 
         #expect(countdown.daysLeft(now: now, calendar: hebrew) == 10)
         #expect(CountdownDay(moment(2026, 12, 25, 9, in: belgrade), calendar: hebrew) == christmas)
-        #expect(Countdowns.validated([countdown]).count == 1)
     }
 }

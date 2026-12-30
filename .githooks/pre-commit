@@ -11,9 +11,4 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   exit 0
 fi
 
-# gitleaks >=8.19 uses 'git --staged'; older versions use 'protect --staged'.
-if gitleaks git --help >/dev/null 2>&1; then
-  gitleaks git --staged --no-banner --redact -v
-else
-  gitleaks protect --staged --no-banner --redact -v
-fi
+gitleaks git --staged --no-banner --redact -v

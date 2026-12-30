@@ -568,7 +568,7 @@ private struct DayLineHeader: View {
                 if day.index > 0, day.hours.isEmpty {
                     DayLineSummary(summary: day.summary)
                 } else if let reading = timeline.reading(at: instant) {
-                    DayLineReading(reading: reading, isGusts: timeline.windIsGusts, widest: widest, ink: look.ink)
+                    DayLineReading(reading: reading, widest: widest, ink: look.ink)
                 } else {
                     Text(verbatim: ForecastText.unavailable).font(look.heading(31))
                 }
@@ -604,7 +604,6 @@ private struct DayLineHeader: View {
 private struct DayLineReading: View {
     @Environment(\.weatherLook) private var look
     let reading: WeatherReading
-    let isGusts: Bool
     let widest: String
     let ink: Color
 
@@ -623,7 +622,7 @@ private struct DayLineReading: View {
                     }
                     if let wind = reading.wind {
                         DayLineFact(
-                            label: isGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
+                            label: reading.isGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
                             value: WeatherText.wind(wind, locale: .app),
                             sock: reading.air.map { WindsockView(wind: $0, stripe: look.line, line: ink, height: 36, isFine: look.isRuled) }
                         )

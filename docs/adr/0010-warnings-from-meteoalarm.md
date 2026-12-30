@@ -74,6 +74,8 @@ number to change.
 
 ## Consequences
 
+- The parser has read real warnings only from Croatia's feed, checked by hand:
+  Serbia's was empty on 2026-12-25.
 - Warnings work without Home Assistant, for Serbia only. Another country needs
   its feed, its areas and its service's name.
 - MeteoAlarm calls the Atom feed "legacy". If it goes away, Settings says the

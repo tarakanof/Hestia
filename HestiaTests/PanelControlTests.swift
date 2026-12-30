@@ -151,10 +151,26 @@ struct PanelControlTests {
         #expect(control.banner == nil)
     }
 
-    @Test func reloadChangesNothingYet() {
+    @Test func reloadIsForTheDashboard() {
         let (display, control, _) = rig()
-        control.apply(.reload, to: display)
+        var reloads = 0
+        control.apply(.reload, to: display) { reloads += 1 }
+        #expect(reloads == 1)
         #expect(display.state == .ambient)
         #expect(control.banner == nil)
+    }
+
+    @Test func onlyABrightnessSavedInSettingsReplacesHomeAssistants() {
+        let (display, control, _) = rig()
+        control.apply(.brightness(0.2), to: display)
+        let old = PanelSettings.defaults
+        var new = old
+        new.lockTimeout = 60
+        control.settingsChanged(from: old, to: new)
+        #expect(control.brightness == 0.2)
+
+        new.brightness.active = 0.35
+        control.settingsChanged(from: old, to: new)
+        #expect(control.brightness == nil)
     }
 }

@@ -133,14 +133,15 @@ final class CalendarSources {
     }
 
     /// Points the model at HA or the iPad, following the HA link. True when it
-    /// switched: start the model again then. Sign-in in progress changes nothing.
+    /// switched: start the model again then. Sign-in in progress, or not
+    /// read yet, changes nothing.
     func select(for status: HomeAssistantModel.Status, in model: CalendarModel) -> Bool {
         guard kind != .sample else { return false }
         let wanted: Kind
         switch status {
         case .signedIn: wanted = .homeAssistant
         case .signedOut: wanted = .iPad
-        case .signingIn: return false
+        case .signingIn, .unread: return false
         }
         // Signed out: what Home Assistant's calendars held goes, also on a
         // launch that starts signed out (a sign-out cut short left the file).

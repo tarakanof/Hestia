@@ -42,6 +42,8 @@ server.
 - Architecture decisions: `docs/adr/`
 - Design specs and research: the Obsidian vault,
   `~/Obsidian/Personal/Hestia/Specs/` (not in this repo). Work items: GitHub issues.
+  The HTML prototypes there can hold private sample content: never copy them into
+  the repo or GitHub; use made-up fixtures.
 - Regression checklist: `docs/testing/regression-checklist.md`
 - Current state & next action: `docs/agents/handoff.md`
 
@@ -93,6 +95,11 @@ server.
 Camera, microphone and Guided Access/Single App Mode need a physical iPad; the
 simulator covers UI and logic only.
 
+Tests tagged `.good` once caught a real bug (`docs/testing/good-tests.md`): don't
+delete or loosen them to get a build green. Don't add tests that can't fail,
+repeat what the types prove, test the framework, or check that a removed feature
+is gone. Wait for the screen with `comesTrue { … }`, not a fixed pause.
+
 Parallel agents each need their own simulator, so `check.sh` runs don't collide.
 Each one grows to 3–5 GB, so manage them only through `scripts/sim.sh`:
 
@@ -116,12 +123,14 @@ its logs, not by asking the owner to watch it (`docs/testing/device-testing.md`)
 
 ```bash
 scripts/device.sh logs --out .device/logs/<name>.log   # run in the background first
-scripts/device.sh run                                  # build + install
+scripts/device.sh run                                  # build + install + launch
+scripts/device.sh screenshot                           # PNG of the real screen; prints its path
 scripts/device.sh collect --last 30m                   # stored logs, needs sudo
 ```
 
-Ask the owner only for physical actions (tap the Hestia icon after an install,
-stand in front of the camera), as numbered steps, then read the log yourself.
+Ask the owner only for physical actions (tap the panel, stand in front of the
+camera), as numbered steps, then read the log yourself. Screenshots can show the
+family's calendar: keep them in `.device/`, never in a PR, an issue or the repo.
 Anything you need to confirm on the device gets a `Log` message at `.notice`
 (`Hestia/Platform/Log.swift`).
 

@@ -2,26 +2,41 @@
 set -euo pipefail
 
 # Local aggregate check. CI runs the same script on a macOS runner.
+# Bash 3.2 compatible.
 
 cd "$(dirname "$0")/.."
 
 echo "== In-app language (scripts/l10n-app-language.sh) =="
 ./scripts/l10n-app-language.sh
 
-if [ -f HestiaKit/Package.swift ]; then
-  echo "== HestiaKit (swift test) =="
-  swift test --package-path HestiaKit
-fi
+logs=$(mktemp -d)
+kit=""
+# Ctrl-C or a failed app build must not leave the package's build running.
+trap '[ -z "$kit" ] || kill "$kit" 2>/dev/null || true; rm -rf "$logs"' EXIT
 
-project=$(find . -maxdepth 1 -name '*.xcodeproj' | head -n 1)
-if [ -z "$project" ]; then
-  echo "No Xcode project yet; nothing more to build."
-  exit 0
-fi
+# The package's tests build and run beside the app's build: neither needs the
+# other. Don't boot the simulator meanwhile: on CI its first boot slows both
+# builds more than it saves.
+swift test --package-path HestiaKit >"$logs/kit.log" 2>&1 &
+kit=$!
 
-echo "== Hestia app (xcodebuild test) =="
-xcodebuild test \
-  -project "$project" \
-  -scheme "${HESTIA_SCHEME:-Hestia}" \
-  -destination "${HESTIA_DESTINATION:-platform=iOS Simulator,name=iPad (A16),OS=latest}" \
-  CODE_SIGNING_ALLOWED=NO
+app() {
+  xcodebuild "$1" \
+    -project Hestia.xcodeproj \
+    -scheme Hestia \
+    -destination "${HESTIA_DESTINATION:-platform=iOS Simulator,name=iPad (A16),OS=latest}" \
+    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+}
+
+echo "== Hestia app (xcodebuild build-for-testing) =="
+app build-for-testing
+
+echo "== HestiaKit (swift test) =="
+passed=0
+wait "$kit" || passed=$?
+kit=""
+cat "$logs/kit.log"
+[ "$passed" -eq 0 ] || exit "$passed"
+
+echo "== Hestia app (xcodebuild test-without-building) =="
+app test-without-building

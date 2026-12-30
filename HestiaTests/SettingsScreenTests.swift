@@ -172,7 +172,7 @@ struct SettingsScreenTests {
     /// Above the wall iPad's keyboard there is less room than the areas need.
     /// They must not make Settings taller than it: Cancel and Save would leave
     /// the top of the screen.
-    @Test func settingsFitTheRoomAboveTheKeyboard() async throws {
+    @Test(.tags(.good)) func settingsFitTheRoomAboveTheKeyboard() async throws {
         let context = try await SettingsSample.context()
         let host = UIHostingController(rootView: SettingsBrowser(context: context))
         let room = CGSize(width: 1024, height: 340)

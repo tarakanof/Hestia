@@ -82,7 +82,7 @@ struct DisplayModelTests {
     /// One tap on a member's button on Home opens their page over Home (#78),
     /// from Glance too; it closes with its ✕, with any rail tap, and when
     /// Active ends, so the panel never sits on a child's page.
-    @Test func oneTapOnAMemberOpensTheirPageUntilActiveEnds() {
+    @Test(.tags(.good)) func oneTapOnAMemberOpensTheirPageUntilActiveEnds() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)
@@ -149,7 +149,7 @@ struct DisplayModelTests {
         #expect(screen.railItem == item)
     }
 
-    @Test func reportsEachStateChangeWithItsCause() {
+    @Test(.tags(.good)) func reportsEachStateChangeWithItsCause() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)

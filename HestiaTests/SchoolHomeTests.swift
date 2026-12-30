@@ -54,7 +54,7 @@ struct SchoolHomeTests {
 
     /// Whatever a theme's inset, no subject goes under the menu button, however
     /// the lines break (#106).
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func theNextSchoolDayStopsShortOfTheMenuButton(theme: Theme) throws {
         let next = try #require(Self.school().next.first)
         let look = PageLook(theme)
