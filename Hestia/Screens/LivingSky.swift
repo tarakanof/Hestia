@@ -927,17 +927,21 @@ struct LivingHours: View, Equatable {
         let amounts = day.hours.indices.compactMap { index -> Double? in
             if case .millimetres(let amount) = figures[index] { amount } else { nil }
         }
-        let unit = amounts.first.map { WeatherText.rainParts($0, locale: .app).unit } ?? "%"
+        let unit = amounts.first.map { WeatherText.rainParts($0, locale: locale).unit } ?? "%"
         func words(_ text: String, _ color: Color) -> GraphicsContext.ResolvedText {
             context.resolve(Text(verbatim: text).font(look.text(15, weight: .medium)).foregroundColor(color))
         }
         let y = graph.base + 12
-        var taken: [CGRect] = []
+        // A wide unit (Russian inches, for example) can reach into the
+        // first hour. Reserve it before choosing a row for each figure.
+        let name = words(unit, look.mute)
+        let unitBox = rect(name, CGPoint(x: graph.leading / 2 - 2, y: y))
+        var taken = [unitBox]
         // In the hours' order, so that a wet spell steps down and up again.
         for index in bars.indices where bars[index] > 0 || isWet[index] {
             let text: String
             switch figures[index] {
-            case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: .app).figure
+            case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: locale).figure
             // Among millimetres a chance says what it is.
             case .chance(let chance): text = amounts.isEmpty ? "\(Int((chance * 100).rounded()))" : DayLineText.percent(chance)
             case nil: continue
@@ -951,10 +955,7 @@ struct LivingHours: View, Equatable {
             taken.append(box)
             put(figure, .figure, text, box)
         }
-        guard !taken.isEmpty else { return }
-        let name = words(unit, look.mute)
-        let box = rect(name, CGPoint(x: graph.leading / 2 - 2, y: y))
-        put(name, .unit, unit, box)
+        if taken.count > 1 { put(name, .unit, unit, unitBox) }
     }
 }
 

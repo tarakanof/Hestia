@@ -368,17 +368,19 @@ extension LivingSkyTests {
             LivingHours.plan.seen = nil
             AppText.use(.system)
         }
-        for language in [AppLanguage.english, .russian] {
+        for (language, region) in [(AppLanguage.english, "RS"), (.russian, "RS"), (.english, "US"), (.russian, "US")] {
+            let locale = language.locale(over: Locale(identifier: "en_\(region)"))
+            let expectedUnit = WeatherText.rainParts(1, locale: locale).unit
             AppText.use(language)
             let strip = LivingHours(
                 look: WeatherLook(theme), layout: layout, day: day, trace: timeline.temperature, falls: timeline.rain(of: day),
                 dry: timeline.dryStretches(of: day),
-                bands: [band], calendar: .current, locale: .app
+                bands: [band], calendar: .current, locale: locale
             )
             found = []
             let renderer = ImageRenderer(content: strip.appLanguage(language).frame(width: layout.cardWidth, height: LivingLayout.cardHeight))
             #expect(renderer.uiImage != nil)
-            let note = "\(theme.rawValue) \(name) \(language)"
+            let note = "\(theme.rawValue) \(name) \(language) \(region)"
             let card = CGRect(x: 0, y: 0, width: layout.cardWidth, height: LivingLayout.cardHeight)
             let words = found.filter { $0.kind != .bar && $0.kind != .band }
             #expect(words.contains { $0.kind == .temperature } && words.contains { $0.kind == .hour }, "\(note)")
@@ -425,7 +427,7 @@ extension LivingSkyTests {
             case "dry", "frost", "flat", "steep", "missing-hours": #expect(dry == 1 && figures.isEmpty && units.isEmpty, "\(note)")
             case "one-wet-hour": #expect(dry == 0 && figures.count == 1 && units.count == 1, "\(note): \(figures)")
             case "chance-only": #expect(dry == 0 && units == ["%"] && figures.count > 12, "\(note): \(figures)")
-            default: #expect(dry == 0 && units == [language == .russian ? "мм" : "mm"] && figures.count > 8, "\(note): \(units) \(figures)")
+            default: #expect(dry == 0 && units == [expectedUnit] && figures.count > 8, "\(note): \(units) \(figures)")
             }
         }
     }

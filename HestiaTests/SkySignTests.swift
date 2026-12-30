@@ -216,7 +216,9 @@ struct SkySignTests {
 
     @Test func aTapSaysWhatIsKnown() throws {
         let whole = SkySignText.wind(try #require(WeatherWind(speed: 4, gust: 7, direction: 225)))
-        #expect(whole.count == 3 && whole[0].contains("4") && whole[1].contains("7"))
+        try #require(whole.count == 3)
+        #expect(whole[0].contains(WeatherText.wind(4, locale: .app)))
+        #expect(whole[1].contains(WeatherText.wind(7, locale: .app)))
         #expect(whole[2] == String(localized: "From the south-west", bundle: .app, locale: .app))
         // No word about a way nobody told, nor about a calm's.
         #expect(SkySignText.wind(try #require(WeatherWind(speed: 4, gust: nil))).count == 1)

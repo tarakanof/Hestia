@@ -7,18 +7,22 @@
 
 - Summary: Ambient animates the full-screen Belgrade panorama using Home's
   weather effects in all three themes. Dial keeps its event ring above the skyline.
-  Night, brightness and wake behavior are unchanged.
+  Night, brightness and wake behavior are unchanged. The CI follow-up
+  reserves room for the rain unit in Living sky, including Russian inches.
 - Files changed: AmbientScreen, ThemedScreens, WeatherOnScreens, PaperScreens,
-  DialScreens, Motion, HeaderSceneryTests and ThemeSnapshotTests.
+  DialScreens, Motion, HeaderSceneryTests, ThemeSnapshotTests, LivingSky,
+  LivingSkyTests, DayLineTests and SkySignTests.
 - Tests run: scripts/check.sh passed before the full-screen change (1002
   package and 561 app tests). After it, all 12 screensaver cases passed
   in English and Russian, along with the app language check. After enabling
   motion, all 11 targeted tests passed, including start and stop checks in
   every theme and the 12 screensaver renders. After review, all 18 renders
-  passed with clear-day and moonlit scenes added.
+  passed with clear-day and moonlit scenes added. Reproduced all 20 CI
+  issues with the US region. After the fix, the three affected tests
+  passed with both US and Serbian regions.
 - Risks: readability at wall distance and sustained power use on iPadOS 16
   were not measured.
-- Next action: review the three screensaver layouts.
+- Next action: merge #181 after review and green CI.
 - Follow-ups: none planned.
 - Docs updated: CONTEXT.md, regression checklist and this handoff.
 
