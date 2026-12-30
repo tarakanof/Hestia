@@ -3,6 +3,22 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Screenshots and launching on the wall iPad (2026-12-30)
+
+- Summary: `scripts/device.sh` has `screenshot` and `launch`, and `run` launches
+  Hestia after installing, so nobody taps the icon. `install` stops the old copy
+  and waits for the new one: the iPad holds an install back while Hestia runs,
+  which is why some builds seemed not to install.
+- Files changed: `scripts/device.sh`, AGENTS.md, `docs/testing/device-testing.md`.
+- Tests run: on the wall iPad, `run` with Hestia open, then `install` and
+  `launch` with it closed; failure cases with stand-in tools; `check.sh`.
+- Risks: `pymobiledevice3` (GPL 3.0, a tool on the Mac, not in the app) doesn't
+  name iPadOS 16 as tested; a later version could drop it. Without it the script
+  works as before, with a tap on the icon.
+- Next action: review and merge the branch `feat/device-screenshot-launch`.
+- Follow-ups: nothing taps or swipes on the wall iPad.
+- Docs updated: AGENTS.md, device testing guide and this handoff.
+
 ## Test purge (2026-12-30)
 
 - Summary: 20 tests that couldn't fail or repeated others are gone; 39 that

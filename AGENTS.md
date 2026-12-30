@@ -121,12 +121,14 @@ its logs, not by asking the owner to watch it (`docs/testing/device-testing.md`)
 
 ```bash
 scripts/device.sh logs --out .device/logs/<name>.log   # run in the background first
-scripts/device.sh run                                  # build + install
+scripts/device.sh run                                  # build + install + launch
+scripts/device.sh screenshot                           # PNG of the real screen; prints its path
 scripts/device.sh collect --last 30m                   # stored logs, needs sudo
 ```
 
-Ask the owner only for physical actions (tap the Hestia icon after an install,
-stand in front of the camera), as numbered steps, then read the log yourself.
+Ask the owner only for physical actions (tap the panel, stand in front of the
+camera), as numbered steps, then read the log yourself. Screenshots can show the
+family's calendar: keep them in `.device/`, never in a PR, an issue or the repo.
 Anything you need to confirm on the device gets a `Log` message at `.notice`
 (`Hestia/Platform/Log.swift`).
 

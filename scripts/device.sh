@@ -1,6 +1,7 @@
 #!/bin/bash
 # Device loop for the wall iPad without Xcode debugging (Xcode 27 can't debug
-# iPadOS 16). Uses Apple Configurator's cfgutil and macOS's log tool.
+# iPadOS 16). Uses Apple Configurator's cfgutil and macOS's log tool, and
+# pymobiledevice3 (optional) for screenshots and launching.
 # See docs/testing/device-testing.md. Bash 3.2 compatible.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,6 +9,8 @@ cd "$(dirname "$0")/.."
 CFG="${CFGUTIL:-/Applications/Apple Configurator.app/Contents/MacOS/cfgutil}"
 OUT="${HESTIA_DEVICE_OUT:-.device}" # git-ignored
 IPA="$OUT/export/Hestia.ipa"
+# uv's tool folder isn't on every agent's PATH.
+PMD="${PYMOBILEDEVICE3:-$(command -v pymobiledevice3 || echo "$HOME/.local/bin/pymobiledevice3")}"
 
 usage() {
   cat <<'EOF'
@@ -15,8 +18,13 @@ usage: scripts/device.sh <command>
 
   build                      archive and export an ad hoc IPA (the iPad needs
                              Developer Mode on; see device-testing.md)
-  install [ipa]              install the IPA on the attached iPad
-  run                        build, then install
+  install [ipa]              install the IPA on the attached iPad; leaves
+                             Hestia closed (start it with launch)
+  run                        build, install, then launch (without
+                             pymobiledevice3, someone taps the icon)
+  launch                     start Hestia, stopping a running copy first
+  screenshot [file]          save the iPad's screen as a PNG and print its path
+                             (default: .device/screens/<time>.png)
   logs [--system|--all] [--out FILE]
                              stream the iPad's log to the terminal and FILE;
                              no password; Ctrl-C stops. Default: Hestia's own
@@ -33,6 +41,38 @@ die() { echo "device.sh: $*" >&2; exit 1; }
 
 need_cfgutil() {
   [ -x "$CFG" ] || die "cfgutil not found at $CFG (install Apple Configurator)"
+}
+
+need_pmd() {
+  [ -x "$PMD" ] || die "pymobiledevice3 not found" \
+    "(run: uv tool install --managed-python pymobiledevice3)"
+}
+
+# The attached iPad. pymobiledevice3 also sees other people's iPads over Wi-Fi,
+# so every call to it names this one.
+udid() {
+  command -v jq >/dev/null || die "needs jq"
+  local ids
+  # cfgutil get exits 1 on a supervised iPad even when it answers.
+  ids="$({ "$CFG" --format JSON get UDID || true; } \
+    | jq -r '.Output | to_entries[] | select(.key != "Errors") | .value.UDID' || true)"
+  [ -n "$ids" ] || die "no iPad attached"
+  [ "$(echo "$ids" | wc -l)" -eq 1 ] || die "more than one device attached; unplug the others"
+  echo "$ids"
+}
+
+bundle_id() {
+  local prefix
+  prefix="$(sed -n 's/^[[:space:]]*HESTIA_BUNDLE_ID_PREFIX[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' \
+    Config/Local.xcconfig Config/Base.xcconfig 2>/dev/null | head -1 || true)"
+  [ -n "$prefix" ] || die "HESTIA_BUNDLE_ID_PREFIX not found in Config/"
+  echo "$prefix.hestia"
+}
+
+# Apple's developer disk image, which launching and screenshots need. The iPad
+# drops it on every restart; loading it again when it is there does nothing.
+mount_image() {
+  "$PMD" mounter auto-mount --udid "$1" >&2 || die "couldn't load the developer disk image"
 }
 
 team() {
@@ -71,13 +111,81 @@ EOF
   echo "$IPA"
 }
 
+# Where the iPad keeps the installed app; every install moves it. Empty when
+# Hestia isn't installed.
+app_path() {
+  "$PMD" apps query --udid "$1" "$2" 2>/dev/null | jq -r '.[].Path' || true
+}
+
+# The iPad holds an install back for as long as the old copy runs, though cfgutil
+# has reported it done: stop Hestia, then wait for the new copy.
+finish_install() {
+  local id="$1" app="$2" old="$3" pid now end
+  mount_image "$id"
+  pid="$("$PMD" developer dvt process-id-for-bundle-id --udid "$id" "$app" | tail -1)" \
+    || die "couldn't look for the old copy; swipe Hestia away to finish the install"
+  if [ "$pid" != 0 ]; then
+    "$PMD" developer dvt kill --udid "$id" "$pid" >&2 \
+      || die "couldn't stop the old copy; swipe Hestia away to finish the install"
+  fi
+  end=$((SECONDS + 30))
+  while [ "$SECONDS" -lt "$end" ]; do
+    now="$(app_path "$id" "$app")"
+    [ -z "$now" ] || [ "$now" = "$old" ] || return 0
+    sleep 1
+  done
+  die "the iPad still has the old copy; install again"
+}
+
 cmd_install() {
   need_cfgutil
   local ipa="${1:-$IPA}"
   [ -f "$ipa" ] || die "no IPA at $ipa (run: scripts/device.sh build)"
+  local id="" app="" old=""
+  if [ -x "$PMD" ]; then
+    id="$(udid)" || exit 1
+    app="$(bundle_id)" || exit 1
+    old="$(app_path "$id" "$app")"
+  fi
   "$CFG" install-app "$ipa"
-  echo "Installed. iPadOS stops the old copy; someone taps the Hestia icon" \
-    "to start it." >&2
+  [ -z "$id" ] || finish_install "$id" "$app" "$old"
+  if [ -n "$id" ]; then
+    echo "Installed." >&2
+  else
+    echo "Installed. Someone swipes Hestia away if it is open, waits ten" \
+      "seconds and taps its icon." >&2
+  fi
+}
+
+cmd_launch() {
+  need_cfgutil
+  need_pmd
+  local id app
+  id="$(udid)" || exit 1
+  app="$(bundle_id)" || exit 1
+  mount_image "$id"
+  "$PMD" developer dvt launch --udid "$id" --kill-existing "$app" >&2 \
+    || die "couldn't launch $app"
+}
+
+cmd_screenshot() {
+  need_cfgutil
+  need_pmd
+  local id out
+  id="$(udid)" || exit 1
+  out="${1:-$OUT/screens/$(date +%Y%m%d-%H%M%S).png}"
+  mkdir -p "$(dirname "$out")"
+  mount_image "$id"
+  "$PMD" developer dvt screenshot --udid "$id" "$out" >&2 || die "couldn't take a screenshot"
+  echo "$out"
+}
+
+cmd_run() {
+  cmd_build >/dev/null
+  cmd_install
+  # The install worked, so a launch that doesn't is a warning. The parentheses
+  # keep its die from ending the script.
+  (cmd_launch) || echo "Not launched: tap the Hestia icon on the iPad." >&2
 }
 
 # Hestia's own messages, plus the system's lines about it ending: termination,
@@ -112,7 +220,6 @@ cmd_logs() {
 
 cmd_collect() {
   need_cfgutil
-  command -v jq >/dev/null || die "needs jq"
   local last="30m"
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -121,18 +228,16 @@ cmd_collect() {
     esac
     shift
   done
-  local udid dir
-  udid="$({ "$CFG" --format JSON get UDID || true; } \
-    | jq -r '.Output | to_entries[] | select(.key != "Errors") | .value.UDID' | head -1 || true)"
-  [ -n "$udid" ] || die "no iPad attached"
+  local id dir
+  id="$(udid)" || exit 1
   dir="$OUT/collect-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$dir"
   # log collect from a device must run as root.
   if [ -n "${HESTIA_SUDO_PASSWORD_FILE:-}" ]; then
-    sudo -S -p '' /usr/bin/log collect --device-udid "$udid" --last "$last" \
+    sudo -S -p '' /usr/bin/log collect --device-udid "$id" --last "$last" \
       --output "$dir/device.logarchive" <"$HESTIA_SUDO_PASSWORD_FILE"
   else
-    sudo /usr/bin/log collect --device-udid "$udid" --last "$last" \
+    sudo /usr/bin/log collect --device-udid "$id" --last "$last" \
       --output "$dir/device.logarchive"
   fi
   /usr/bin/log show --archive "$dir/device.logarchive" --info --debug --style compact \
@@ -151,7 +256,9 @@ cmd_info() {
 case "${1:-}" in
   build) shift; cmd_build "$@" ;;
   install) shift; cmd_install "$@" ;;
-  run) shift; cmd_build >/dev/null && cmd_install ;;
+  run) shift; cmd_run ;;
+  launch) shift; cmd_launch ;;
+  screenshot) shift; cmd_screenshot "$@" ;;
   logs) shift; cmd_logs "$@" ;;
   collect) shift; cmd_collect "$@" ;;
   info) shift; cmd_info "$@" ;;
