@@ -3,6 +3,24 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Test purge (2026-12-30)
+
+- Summary: 20 tests that couldn't fail or repeated others are gone; 39 that
+  caught real bugs are tagged `.good`. The picture tests build each screen once
+  and the contrast tests read pixels quickly. CI builds the package beside the
+  app and boots the simulator meanwhile. Three flaky tests are fixed.
+- Files changed: `HestiaTests`, `HestiaKit/Tests`, `scripts/check.sh`,
+  `.github/workflows/ci.yml`. No app code.
+- Tests run: the old suite ten times, the new one repeatedly; numbers in the PR.
+- Risks: a run still depends on GitHub having a macOS runner. In December 83
+  jobs were cancelled after waiting about 15 minutes for one.
+- Next action: merge the PR after review and green CI.
+- Follow-ups: starting or stopping Living sky's play sometimes redraws the graph
+  and the days once more; the cause is unknown. #179 changes some of the same
+  tests, so the second of the two to merge will need a rebase.
+- Docs updated: AGENTS.md, `docs/testing/good-tests.md`, regression checklist and
+  this handoff.
+
 ## Themed screensaver (2026-12-30)
 
 - Summary: Ambient animates the full-screen Belgrade panorama using Home's

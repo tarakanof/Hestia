@@ -1,3 +1,4 @@
+import Accelerate
 import HestiaKit
 import SwiftUI
 import Testing
@@ -221,9 +222,13 @@ struct HeaderSceneryTests {
 
     // MARK: Colours
 
+    private static func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+
+    /// `linear` of every byte: a `pow` for each pixel took minutes on CI.
+    private static let linearBytes = (0...255).map { linear(Double($0) / 255) }
+
     private static func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
-        func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
     static func luminance(_ color: Color) -> Double {
@@ -235,7 +240,9 @@ struct HeaderSceneryTests {
     /// The lowest contrast of `color` over `shades`.
     static func worst(_ color: Color, over shades: [Double]) -> Double {
         let text = luminance(color)
-        let ratios = shades.map { (max($0, text) + 0.05) / (min($0, text) + 0.05) }.sorted()
+        var ratios = shades.map { (max($0, text) + 0.05) / (min($0, text) + 0.05) }
+        // Quick in a debug build too, which `sorted()` isn't.
+        vDSP_vsortD(&ratios, vDSP_Length(ratios.count), 1)
         // A star or the edge of a flake here and there does no harm.
         return ratios[ratios.count / 50]
     }
@@ -252,8 +259,9 @@ struct HeaderSceneryTests {
             let cut = try #require(picture.cropping(to: area))
             context.draw(cut, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
+        let linear = linearBytes
         return stride(from: 0, to: bytes.count, by: 4).map {
-            luminance(Double(bytes[$0]) / 255, Double(bytes[$0 + 1]) / 255, Double(bytes[$0 + 2]) / 255)
+            0.2126 * linear[Int(bytes[$0])] + 0.7152 * linear[Int(bytes[$0 + 1])] + 0.0722 * linear[Int(bytes[$0 + 2])]
         }
     }
 }
