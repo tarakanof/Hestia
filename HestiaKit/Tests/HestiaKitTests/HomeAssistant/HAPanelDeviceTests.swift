@@ -310,6 +310,18 @@ private final class StatusLog: @unchecked Sendable {
         #expect(rig.clock.sleeps.isEmpty)
     }
 
+    @Test func aClockSetBackDoesNotHoldUpTheNextReport() async throws {
+        let rig = Rig()
+        await rig.device.report(ambient)
+        await rig.device.idle()
+        rig.clock.advance(-600)
+        var night = ambient
+        night.display = .night
+        await rig.device.report(night)
+        await rig.device.idle()
+        #expect(rig.clock.sleeps == [5])
+    }
+
     @Test func aKeptRegistrationIsUpdatedNotMadeAgain() async throws {
         let rig = Rig(registration: HARegistration(server: home, webhookID: "kept"))
         await rig.device.report(ambient)
@@ -528,10 +540,99 @@ private final class StatusLog: @unchecked Sendable {
     }
 }
 
+/// The push channel wired to the device and the session as in the app.
+@Suite struct HAPushChannelTests {
+    private func eventually(_ condition: () async -> Bool) async throws {
+        for _ in 0..<400 {
+            if await condition() { return }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        Issue.record("condition never held")
+    }
+
+    private func webhooks(_ socket: FakeHAServer) -> [JSONValue] {
+        socket.all.flatMap(\.sentMessages)
+            .filter { $0["type"] == "mobile_app/push_notification_channel" }
+            .compactMap { $0["webhook_id"] }
+    }
+
+    @Test func followsThePanelToItsNewWebhook() async throws {
+        let ha = FakeHA()
+        let session = HASession(
+            store: Credentials(HACredentials(server: home, refreshToken: "r", accessToken: "a1", expiresAt: .distantFuture)),
+            transport: ha
+        )
+        let registrations = Registrations()
+        registrations.saved = HARegistration(server: home, webhookID: "deleted")
+        let box = ListenerBox()
+        let device = HAPanelDevice(
+            session: session, transport: ha, store: registrations, info: info, sleep: { _ in },
+            onRegistered: { Task { await box.listener?.registrationChanged() } }
+        )
+        let socket = FakeHAServer()
+        let listener = HAPushListener(
+            device: device, session: session, connector: socket,
+            sleep: { _ in try await Task.sleep(nanoseconds: 1_000_000) }
+        )
+        box.listener = listener
+        let running = Task { await listener.run { _ in } }
+        defer { running.cancel() }
+        try await eventually { webhooks(socket) == ["deleted"] }
+
+        // The owner deleted the panel's device in Home Assistant.
+        ha.route = { request, ha in
+            request.url!.path == "/api/webhook/deleted" ? (410, "") : try FakeHA.standard(request, ha)
+        }
+        await device.report(ambient)
+
+        try await eventually { webhooks(socket) == ["deleted", "hook1"] }
+        #expect(socket.all.first?.isClosed == true)
+    }
+
+    /// HA ended the sign-in to one server and the owner signed in to another:
+    /// until the device registers there, it still holds the old registration.
+    @Test func neverSendsATokenToTheServerSignedInToBefore() async throws {
+        let other = HAServer("http://192.168.1.99:8123")!
+        let ha = FakeHA()
+        let session = HASession(
+            store: Credentials(HACredentials(server: other, refreshToken: "r", accessToken: "a1", expiresAt: .distantFuture)),
+            transport: ha
+        )
+        let registrations = Registrations()
+        registrations.saved = HARegistration(server: home, webhookID: "old")
+        let device = HAPanelDevice(session: session, transport: ha, store: registrations, info: info)
+        let socket = FakeHAServer()
+        let tries = Counter()
+        let listener = HAPushListener(
+            device: device, session: session, connector: socket,
+            sleep: { _ in
+                _ = tries.next()
+                try await Task.sleep(nanoseconds: 1_000_000)
+            }
+        )
+
+        let running = Task { await listener.run { _ in } }
+        defer { running.cancel() }
+        try await eventually { tries.current > 2 || !socket.all.flatMap(\.sentMessages).isEmpty }
+
+        #expect(socket.all.flatMap(\.sentMessages).isEmpty)
+    }
+}
+
+private final class ListenerBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: HAPushListener?
+    var listener: HAPushListener? {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
+}
+
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     func next() -> Int { lock.withLock { count += 1; return count } }
+    var current: Int { lock.withLock { count } }
 }
 
 private final class Flag: @unchecked Sendable {

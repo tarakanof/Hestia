@@ -9,6 +9,12 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
     private var answers: [String: [(Int, String)]] = [:]
     private(set) var paths: [String] = []
     private(set) var forms: [String: [String: String]] = [:]
+    /// Requests to this path wait until it is set to nil, then fail.
+    var silent: String? {
+        get { lock.withLock { held } }
+        set { lock.withLock { held = newValue } }
+    }
+    private var held: String?
 
     func answer(_ path: String, _ status: Int, _ body: String) {
         lock.withLock { answers[path, default: []].append((status, body)) }
@@ -32,6 +38,7 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
             answers[path] = queue
             return first
         }
+        while silent == path { try await Task.sleep(nanoseconds: 1_000_000) }
         guard let (status, body) = next else { throw URLError(.cannotConnectToHost) }
         let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         return (Data(body.utf8), http)
@@ -40,9 +47,18 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
 
 private final class Store: HACredentialStore, @unchecked Sendable {
     var saved: HACredentials?
-    func load() throws -> HACredentials? { saved }
+    /// The Keychain can't be read for now, or won't delete.
+    var isLocked = false
+    var keeps = false
+    func load() throws -> HACredentials? {
+        if isLocked { throw KeychainError(status: errSecInteractionNotAllowed) }
+        return saved
+    }
     func save(_ credentials: HACredentials) throws { saved = credentials }
-    func clear() throws { saved = nil }
+    func clear() throws {
+        if keeps { throw KeychainError(status: errSecInteractionNotAllowed) }
+        saved = nil
+    }
 }
 
 /// Plays the login page: answers with a code and the state it was sent, or
@@ -219,7 +235,7 @@ struct HomeAssistantModelTests {
         #expect(model.status == .signedOut)
     }
 
-    @Test func signsOut() async {
+    @Test func signsOut() async throws {
         let model = model()
         transport.answer("/auth/token", 200, tokens)
         transport.answer("/api/", 200, running)
@@ -230,7 +246,76 @@ struct HomeAssistantModelTests {
 
         #expect(model.status == .signedOut)
         #expect(store.saved == nil)
-        #expect(transport.paths.last == "/auth/revoke")
+        #expect(try await comesTrue { transport.paths.last == "/auth/revoke" })
+    }
+
+    /// The old server is off: its revoke hangs while the owner signs in to
+    /// another one, and must not undo that when it gives up.
+    @Test func aSlowSignOutLeavesANewerSignInAlone() async throws {
+        let model = model()
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+        await model.signIn(address: "192.168.0.36:8123")
+        transport.silent = "/auth/revoke"
+        let signingOut = Task { await model.signOut() }
+        #expect(try await comesTrue { transport.paths.last == "/auth/revoke" })
+        // What a WebSocket that finds no sign-in asks for.
+        await model.recheck()
+        #expect(model.status == .signedOut)
+
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, running)
+        await model.signIn(address: "192.168.0.99:8123")
+        transport.silent = nil
+        await signingOut.value
+
+        #expect(model.status == .signedIn(HAServer("http://192.168.0.99:8123")!))
+        #expect(store.saved?.server == HAServer("http://192.168.0.99:8123")!)
+    }
+
+    @Test func staysSignedInWhenAFailedSignInCannotBeUndone() async {
+        let model = model()
+        transport.answer("/auth/token", 200, tokens)
+        transport.answer("/api/", 200, "<html>")
+        store.keeps = true
+
+        await model.signIn(address: "192.168.0.36:8123")
+
+        // The credentials are still there: Settings must offer Sign Out.
+        #expect(model.status == .signedIn(HAServer("http://192.168.0.36:8123")!))
+        #expect(model.problem == .couldNotSave)
+    }
+
+    @Test func waitsForAKeychainItCannotReadAtLaunch() async {
+        store.saved = HACredentials(
+            server: HAServer("http://192.168.0.36:8123")!, refreshToken: "r1",
+            accessToken: "a1", expiresAt: .distantFuture
+        )
+        store.isLocked = true
+        let model = model()
+        await model.load()
+        #expect(model.status == .unread)
+
+        var waits = 0
+        await model.readAgain {
+            waits += 1
+            // The iPad is unlocked during the second wait.
+            if waits == 2 { store.isLocked = false }
+        }
+
+        #expect(waits == 2)
+        #expect(model.status == .signedIn(HAServer("http://192.168.0.36:8123")!))
+    }
+
+    @Test func aCancelledSignInGoesBackToTheSignInNotYetRead() async {
+        store.isLocked = true
+        let model = model()
+        await model.load()
+        page.outcome = .cancel
+
+        await model.signIn(address: "192.168.0.36:8123")
+
+        #expect(model.status == .unread)
     }
 
     // MARK: - The panel as a device (#9 part 2)

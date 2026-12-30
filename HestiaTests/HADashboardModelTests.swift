@@ -1,5 +1,6 @@
 import Foundation
 import HestiaKit
+import OSLog
 import Testing
 @testable import Hestia
 
@@ -85,6 +86,47 @@ struct HADashboardModelTests {
         model.hide(at: start, by: new)
         model.tick(now: start + 600)
         #expect(model.webView == nil)
+    }
+
+    @Test func reloadsTheOpenDashboard() {
+        let model = model()
+        model.show(server: server)
+        let first = model.webView
+        model.reload()
+        #expect(model.webView != nil)
+        #expect(model.webView !== first)
+        #expect(model.load == .loading)
+    }
+
+    /// Home Assistant's `reload` must not open a dashboard nobody looks at.
+    @Test func reloadOpensNoDashboardThatIsNotInSight() {
+        let model = model()
+        model.reload()
+        #expect(model.webView == nil)
+
+        model.show(server: server)
+        model.hide(at: Date())
+        model.reload()
+        #expect(model.webView == nil)
+
+        model.reload()
+        #expect(model.webView == nil)
+    }
+
+    @Test func theLogNeverHoldsTheServersAddress() async throws {
+        let address = "http://ha-\(UUID().uuidString.lowercased()).local:8123/auth/token"
+        let model = model(grant: { _, _ in
+            throw URLError(.cannotConnectToHost, userInfo: [NSURLErrorFailingURLStringErrorKey: address])
+        })
+        let start = Date()
+        model.show(server: server)
+        _ = await model.answer(.getToken(callback: "cb", force: false))
+
+        let log = try OSLogStore(scope: .currentProcessIdentifier)
+        let lines = try log.getEntries(at: log.position(date: start), matching: NSPredicate(format: "category == 'ha'"))
+            .map(\.composedMessage)
+        #expect(lines.contains("dashboard token refused: network -1004"))
+        #expect(!lines.contains { $0.contains(address) })
     }
 
     @Test func keepsATidyDashboardPath() {

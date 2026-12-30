@@ -70,6 +70,13 @@ struct HADashboardTests {
         #expect(HADashboard.isServer(scheme: "https", host: "ha.example.com", port: 443, https))
     }
 
+    /// WebKit reports an empty scheme and host for a sandboxed page.
+    @Test func refusesAnOriginWithoutAnAddress() {
+        #expect(!HADashboard.isServer(scheme: "", host: "", port: 0, server))
+        #expect(!HADashboard.isServer(scheme: "", host: "192.168.1.10", port: 8123, server))
+        #expect(!HADashboard.isServer(scheme: "not a scheme", host: "192.168.1.10", port: 8123, server))
+    }
+
     @Test func navigatesOnlyWithinTheServer() throws {
         #expect(HADashboard.allows(URL(string: "http://192.168.1.10:8123/lovelace/0")!, on: server))
         #expect(HADashboard.allows(URL(string: "about:blank")!, on: server))
@@ -95,6 +102,15 @@ struct HADashboardRetentionTests {
         #expect(retention.shouldRelease(now: start + 120))
         retention.shown()
         #expect(!retention.shouldRelease(now: start + 600))
+    }
+
+    @Test func knowsWhetherTheDashboardIsInSight() {
+        var retention = HADashboardRetention()
+        #expect(!retention.isHidden)
+        retention.hidden(at: start)
+        #expect(retention.isHidden)
+        retention.shown()
+        #expect(!retention.isHidden)
     }
 
     @Test func aSecondHideKeepsTheFirstTime() {

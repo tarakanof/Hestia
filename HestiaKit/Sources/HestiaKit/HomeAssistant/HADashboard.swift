@@ -78,16 +78,24 @@ public enum HADashboard {
     /// Whether a frame's origin (as WebKit reports it, port 0 for the
     /// scheme's default) is the server: only its own page gets the token.
     public static func isServer(scheme: String, host: String, port: Int, _ server: HAServer) -> Bool {
-        var parts = URLComponents()
-        parts.scheme = scheme
-        parts.host = host
-        parts.port = port == 0 ? nil : port
-        guard let url = parts.url else { return false }
-        return allows(url, on: server) && url.absoluteString != "about:blank"
+        // Compared part by part: building a URL from an empty scheme (a
+        // sandboxed page's) traps.
+        guard scheme.lowercased() == server.url.scheme, let own = server.url.host else { return false }
+        let brackets = CharacterSet(charactersIn: "[]")
+        return host.lowercased().trimmingCharacters(in: brackets) == own.trimmingCharacters(in: brackets)
+            && (port == 0 ? defaultPort(of: scheme) : port) == self.port(of: server.url)
     }
 
     private static func port(of url: URL) -> Int? {
-        url.port ?? (url.scheme?.lowercased() == "https" ? 443 : url.scheme?.lowercased() == "http" ? 80 : nil)
+        url.port ?? defaultPort(of: url.scheme)
+    }
+
+    private static func defaultPort(of scheme: String?) -> Int? {
+        switch scheme?.lowercased() {
+        case "https": 443
+        case "http": 80
+        default: nil
+        }
     }
 }
 
@@ -100,6 +108,8 @@ public struct HADashboardRetention: Equatable, Sendable {
     public init(releaseAfter: TimeInterval = 120) {
         self.releaseAfter = releaseAfter
     }
+
+    public var isHidden: Bool { hiddenSince != nil }
 
     public mutating func shown() {
         hiddenSince = nil

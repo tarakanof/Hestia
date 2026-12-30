@@ -39,6 +39,7 @@ public actor HAPanelDevice {
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let onStatus: @Sendable (Status) -> Void
     private let onSent: @Sendable (PanelReadings) -> Void
+    private let onRegistered: @Sendable () -> Void
 
     private var registration: HARegistration?
     private var latest: PanelReadings?
@@ -56,6 +57,8 @@ public actor HAPanelDevice {
         didSet { if status != oldValue { onStatus(status) } }
     }
 
+    /// - Parameter onRegistered: HA gave the panel a new webhook ID, such as
+    ///   for `HAPushListener.registrationChanged`.
     public init(
         session: HASession,
         transport: HTTPTransport,
@@ -66,7 +69,8 @@ public actor HAPanelDevice {
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
         onStatus: @escaping @Sendable (Status) -> Void = { _ in },
-        onSent: @escaping @Sendable (PanelReadings) -> Void = { _ in }
+        onSent: @escaping @Sendable (PanelReadings) -> Void = { _ in },
+        onRegistered: @escaping @Sendable () -> Void = {}
     ) {
         self.session = session
         self.transport = transport
@@ -78,6 +82,7 @@ public actor HAPanelDevice {
         self.sleep = sleep
         self.onStatus = onStatus
         self.onSent = onSent
+        self.onRegistered = onRegistered
         registration = try? store.load()
     }
 
@@ -166,7 +171,8 @@ public actor HAPanelDevice {
         var retriedGone = false
         while hasWork, !Task.isCancelled {
             if let lastAttempt {
-                let wait = lastAttempt.addingTimeInterval(throttle).timeIntervalSince(now())
+                // Never longer than the throttle, should the clock be set back.
+                let wait = min(throttle, lastAttempt.addingTimeInterval(throttle).timeIntervalSince(now()))
                 if wait > 0 {
                     do { try await sleep(wait) } catch { break }
                 }
@@ -257,6 +263,7 @@ public actor HAPanelDevice {
         sensorsRegistered = false
         // A new registration carries the current versions already.
         registrationUpdated = true
+        onRegistered()
         return made
     }
 

@@ -179,7 +179,11 @@ struct RootView: View {
             } else {
                 settingsIdle?.signInEnded(at: Date())
             }
-            if Self.calendarSources.select(for: status, in: calendar) {
+            let switched = Self.calendarSources.select(for: status, in: calendar)
+            // Not started at launch, when the sign-in couldn't be read.
+            let waited = !calendarStarted && status != .unread && status != .signingIn
+            if switched || waited {
+                calendarStarted = true
                 Task { await calendar.start() }
             }
         }
@@ -198,9 +202,11 @@ struct RootView: View {
             // switches the calendar back to the iPad's.
             let link = homeAssistant
             calendar.onSignedOut = { Task { await link.recheck() } }
-            calendarStarted = true
+            // Not known yet whether it is HA or the iPad: the calendar starts
+            // once it is (`onChange(of: homeAssistant.status)`).
+            calendarStarted = homeAssistant.status != .unread
             // One permission prompt at a time: the calendar's, then the camera's.
-            await calendar.start()
+            if calendarStarted { await calendar.start() }
             await presence.start()
         }
         .task {
@@ -232,13 +238,14 @@ struct RootView: View {
         )) {
             await toDo.follow(lists: panelSettings.settings.family.toDoLists, starLists: panelSettings.settings.family.choreLists)
         }
+        .task(id: homeAssistant.status) { await homeAssistant.readAgain() }
         .task(id: homeAssistant.status) {
             let signIn = homeAssistant.status
-            await homeAssistant.listen { [model, control, homeAssistant] command in
+            await homeAssistant.listen { [model, control, homeAssistant, haDashboard] command in
                 // A command from the listener of an earlier sign-in, still
                 // finishing, is dropped (#90 review).
                 guard homeAssistant.status == signIn else { return }
-                control.apply(command, to: model)
+                control.apply(command, to: model, reload: haDashboard.reload)
             }
         }
         .task {
@@ -268,9 +275,8 @@ struct RootView: View {
             model.apply(panelSettings.settings.display)
             applyBrightness(in: scenePhase)
         }
-        .onChange(of: panelSettings.settings) { settings in
-            // A brightness saved in Settings replaces Home Assistant's.
-            control.displayChanged()
+        .onChange(of: panelSettings.settings) { [old = panelSettings.settings] settings in
+            control.settingsChanged(from: old, to: settings)
             model.apply(settings.display)
             applyBrightness(in: scenePhase)
         }

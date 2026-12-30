@@ -39,6 +39,10 @@ public actor HASession {
     private let config: HAAuthConfig
     private let now: @Sendable () -> Date
     private var credentials: HACredentials?
+    /// The credentials couldn't be read (the Keychain before the iPad's first
+    /// unlock): nobody knows yet whether the panel is signed in. Each look at
+    /// `server` reads them again.
+    public private(set) var isUnread = false
     private var refreshing: Task<String, Error>?
 
     public init(
@@ -51,11 +55,26 @@ public actor HASession {
         self.transport = transport
         self.config = config
         self.now = now
-        credentials = try? store.load()
+        (credentials, isUnread) = Self.read(store)
     }
 
     /// The server this panel is signed in to, or nil.
-    public var server: HAServer? { credentials?.server }
+    public var server: HAServer? {
+        if isUnread { (credentials, isUnread) = Self.read(store) }
+        return credentials?.server
+    }
+
+    /// A store that can't be read isn't an empty one; credentials that make
+    /// no sense are as good as none.
+    private static func read(_ store: HACredentialStore) -> (HACredentials?, isUnread: Bool) {
+        do {
+            return (try store.load(), false)
+        } catch is DecodingError {
+            return (nil, false)
+        } catch {
+            return (nil, true)
+        }
+    }
 
     /// Swaps the login page's code for tokens and keeps them.
     public func signIn(server: HAServer, code: String, verifier: String) async throws {
@@ -77,11 +96,12 @@ public actor HASession {
         refreshing?.cancel()
         refreshing = nil
         credentials = signedIn
+        isUnread = false
     }
 
     /// A valid access token, renewed first when it is about to run out.
     public func accessToken() async throws -> String {
-        guard let credentials else { throw HAAuthError.signedOut }
+        guard server != nil, let credentials else { throw HAAuthError.signedOut }
         if credentials.expiresAt.timeIntervalSince(now()) > Self.margin {
             return credentials.accessToken
         }
@@ -105,6 +125,13 @@ public actor HASession {
         credentials?.expiresAt = .distantPast
     }
 
+    /// `expireAccessToken()`, when `server` is the one signed in to: a
+    /// connection to another server says nothing about this one's token.
+    public func expireAccessToken(for server: HAServer) {
+        guard credentials?.server == server else { return }
+        expireAccessToken()
+    }
+
     /// The access token and how long it has left, for the dashboard page of
     /// `server`; `renew` asks HA for a new one first. Throws `.signedOut` when
     /// the session belongs to another server, so a page left open after
@@ -117,7 +144,8 @@ public actor HASession {
     }
 
     /// Sends a request to an API path with the access token; after a 401 it
-    /// renews the token once and tries again.
+    /// renews the token once and tries again. Signed in to another server
+    /// meanwhile, it throws `signedOut`: the request is for the first one.
     public func send(path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
         guard let server else { throw HAAuthError.signedOut }
         var request = URLRequest(url: server.url(path: path))
@@ -126,15 +154,15 @@ public actor HASession {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        request.setValue("Bearer \(try await accessToken())", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(try await accessToken(for: server))", forHTTPHeaderField: "Authorization")
         let answer = try await transport.data(for: request)
         guard answer.1.statusCode == 401 else { return answer }
-        request.setValue("Bearer \(try await refresh())", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(try await accessGrant(for: server, renew: true).token)", forHTTPHeaderField: "Authorization")
         return try await transport.data(for: request)
     }
 
     /// Deletes the stored credentials, then revokes them on the server when it
-    /// can be reached. Throws `.storage`, still signed in, when the Keychain
+    /// can be reached, without waiting for its answer. Throws `.storage`, still signed in, when the Keychain
     /// keeps them: otherwise they'd come back on the next launch.
     public func signOut() async throws {
         let signedIn = credentials
@@ -146,7 +174,7 @@ public actor HASession {
         forget()
         if let signedIn {
             let request = HAAuth.revokeRequest(server: signedIn.server, refreshToken: signedIn.refreshToken)
-            _ = try? await transport.data(for: request)
+            Task { _ = try? await transport.data(for: request) }
         }
     }
 
@@ -196,6 +224,7 @@ public actor HASession {
         refreshing?.cancel()
         refreshing = nil
         credentials = nil
+        isUnread = false
         try? store.clear()
     }
 }

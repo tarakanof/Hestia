@@ -72,6 +72,13 @@ final class HADashboardModel: NSObject, ObservableObject {
         open(server)
     }
 
+    /// Home Assistant's `reload`. Out of sight the page only goes, so the next
+    /// opening loads it afresh; one nobody has open stays closed.
+    func reload() {
+        guard webView != nil else { return }
+        if retention.isHidden { release(reason: "reload") } else { retry() }
+    }
+
     /// Takes a typed path; false when it isn't usable.
     func setPath(_ input: String) -> Bool {
         guard let tidy = HADashboard.path(input) else { return false }
@@ -140,7 +147,8 @@ final class HADashboardModel: NSObject, ObservableObject {
                 return HAExternalAuth.tokenAnswer(callback: callback, token: token, expiresIn: expiresIn)
             } catch {
                 if case HAAuthError.signedOut = error { onSignedOut() }
-                Log.homeAssistant.error("dashboard token refused: \(String(describing: error), privacy: .public)")
+                // The kind only: a network error's description holds the address.
+                Log.homeAssistant.error("dashboard token refused: \(CalendarModel.kind(of: error), privacy: .public)")
                 return HAExternalAuth.failure(callback: callback)
             }
         case .revoke(let callback):

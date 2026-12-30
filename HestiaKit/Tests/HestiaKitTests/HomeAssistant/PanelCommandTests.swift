@@ -218,7 +218,7 @@ struct HAPushListenerTests {
         let listener = HAPushListener(
             registration: { HARegistration(server: home, webhookID: "hook1") },
             makeSocket: { HAWebSocket(server: $0, connector: fake, keepAlive: nil, token: { current.value }) },
-            tokenRejected: {
+            tokenRejected: { _ in
                 rejections.value += 1
                 current.value = "a2"
             },
@@ -229,6 +229,39 @@ struct HAPushListenerTests {
         try await eventually { events.all.contains(.connected) }
         #expect(rejections.value == 1)
         #expect(fake.connectionCount == 2)
+    }
+
+    /// A renewed token refused as well: trying on would get the panel's
+    /// address banned.
+    @Test func stopsAfterTwoRefusedTokensInARow() async throws {
+        let fake = FakeHAServer()
+        fake.token = "none of ours"
+        let events = Events()
+        let sleeps = Sleeps()
+        let running = Task { await listener(fake, sleeps: sleeps).run { events.append($0) } }
+        defer { running.cancel() }
+        try await eventually { events.all.contains(.refused) || sleeps.all.count > 3 }
+        #expect(events.all == [.dropped, .refused])
+        #expect(fake.connectionCount == 2)
+    }
+
+    @Test func aChannelThatOpenedStartsTheCountOfRefusalsAgain() async throws {
+        let fake = FakeHAServer()
+        let events = Events()
+        let running = Task { await listener(fake, sleeps: Sleeps()).run { events.append($0) } }
+        defer { running.cancel() }
+        for round in 1...2 {
+            try await eventually { events.all.filter { $0 == .connected }.count == round }
+            // Refused once, then taken again.
+            fake.answer = { message, connection in
+                guard message["type"] == "auth" else { return FakeHAServer.standard(message, connection) }
+                connection.server.answer = FakeHAServer.standard
+                return [["type": "auth_invalid"]]
+            }
+            fake.latest?.drop()
+        }
+        try await eventually { events.all.filter { $0 == .connected }.count == 3 }
+        #expect(!events.all.contains(.refused))
     }
 
     @Test func waitsWhileThereIsNoRegistration() async throws {
