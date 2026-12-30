@@ -16,7 +16,7 @@
   jobs were cancelled after waiting about 15 minutes for one.
 - Next action: merge the PR after review and green CI.
 - Follow-ups: starting or stopping Living sky's play sometimes redraws the graph
-  and the days once more; the cause is unknown. #179 changes some of the same
+  and the days once more; the cause is unknown (#183). #179 changes some of the same
   tests, so the second of the two to merge will need a rebase.
 - Docs updated: AGENTS.md, `docs/testing/good-tests.md`, regression checklist and
   this handoff.

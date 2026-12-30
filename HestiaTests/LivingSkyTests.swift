@@ -193,15 +193,18 @@ extension LivingSkyTests {
         weak var store: HeaderArtStore?
         weak var held: LivingSkyTouch?
         do {
-            let touch = LivingSkyTouch()
+            let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
             (store, held) = (touch.store, touch)
-            let show = try Self.show(.frame, Self.timeline(), touch)
+            let show = try Self.show(.frame, timeline, touch)
             #expect(try await comesTrue { touch.store.count > 0 })
             touch.play()
             #expect(try await comesTrue { touch.chosen.value != nil })
             #expect(touch.isPlaying)
             show.window.rootViewController = UIViewController()
             #expect(try await comesTrue { !touch.isPlaying })
+            // Stopped by the closing: left alone, it plays on to the day's end.
+            let reached = try #require(touch.chosen.value)
+            #expect(reached < timeline.days[0].window.end.addingTimeInterval(-3 * 3600))
             show.window.isHidden = true
         }
         #expect(try await comesTrue { store == nil && held == nil })
@@ -269,13 +272,16 @@ extension LivingSkyTests {
         #expect(touch.store.drawn == seen)
         #expect(graphs == 0)
         touch.play()
-        try await Task.sleep(nanoseconds: 2_500_000_000)
+        // Its start and its stop sometimes draw the graph and the days once
+        // more (#183); its steps in between never may.
+        try await Task.sleep(nanoseconds: 700_000_000)
+        let started = graphs
+        try await Task.sleep(nanoseconds: 1_800_000_000)
         #expect(touch.isPlaying)
+        #expect(graphs == started)
         touch.stop()
         try await Task.sleep(nanoseconds: 400_000_000)
         #expect(touch.store.drawn == seen)
-        // Its start and its stop may each draw the graph and the days again;
-        // its seventy steps in between may not.
         #expect(graphs <= 4)
         #expect(touch.handles.drawn == handles)
     }
