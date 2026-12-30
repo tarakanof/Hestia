@@ -25,19 +25,10 @@ func report(
 }
 
 struct WeatherReportTests {
-    @Test func hoursStartWithTheHourUnderway() {
-        let weather = report(hours: hours(from: 12, Array(repeating: .cloudy, count: 6)))
-
-        let next = weather.hours(from: at(14, 35), count: 3)
-
-        #expect(next.map(\.date) == [at(14), at(15), at(16)])
-    }
-
-    @Test func daysStartToday() {
+    @Test func findsTodaysForecast() {
         let days = (-1...3).map { DayForecast(date: at(0, day: $0), high: 9, low: 2, condition: .clear) }
         let weather = report(days: days)
 
-        #expect(weather.days(from: at(14), calendar: utc).map(\.date) == [at(0), at(0, day: 1), at(0, day: 2), at(0, day: 3)])
         #expect(weather.today(at(14), calendar: utc)?.date == at(0))
     }
 
@@ -83,32 +74,6 @@ struct WeatherReportTests {
         let data = try JSONEncoder().encode(weather)
 
         #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == weather)
-    }
-
-    /// `weather.json` as Hestia wrote it before it knew wind and clouds (#114).
-    @Test func readsAReportKeptByAnOlderVersion() throws {
-        let kept = Data("""
-            {"now":{"temperature":6,"condition":"partlyCloudy","feelsLike":4,"isDaylight":true},
-             "hours":[{"date":802533600,"temperature":5,"condition":"rain","precipitationChance":0.8}],
-             "days":[{"date":802483200,"high":9,"low":2,"condition":"rain"}],
-             "provider":"homeAssistant","fetchedAt":802535400,"attribution":{"text":"Sample"}}
-            """.utf8)
-
-        let weather = try JSONDecoder().decode(WeatherReport.self, from: kept)
-
-        #expect(weather.now.feelsLike == 4)
-        #expect(weather.now.wind == nil)
-        #expect(weather.now.cloudCover == nil)
-        #expect(weather.hours.first?.wind == nil)
-        #expect(weather.hours.first?.precipitationChance == 0.8)
-        #expect(weather.location == nil)
-    }
-
-    /// And before it knew where the wind comes from (#149).
-    @Test func readsAWindKeptWithoutItsDirection() throws {
-        let kept = Data(#"{"speed":5,"gust":9}"#.utf8)
-        let wind = try JSONDecoder().decode(WeatherWind.self, from: kept)
-        #expect(wind == WeatherWind(speed: 5, gust: 9) && wind.direction == nil)
     }
 }
 

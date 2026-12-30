@@ -46,18 +46,6 @@ public enum RainOutlook: Equatable, Sendable {
 
     /// Less than this (mm) is no rain worth naming.
     static let trace = 0.1
-
-    /// Today as a whole, from its daily forecast; nil when there is none.
-    public static func today(_ report: WeatherReport, now: Date, calendar: Calendar) -> RainOutlook? {
-        guard let day = report.today(now, calendar: calendar) else { return nil }
-        let amount = day.precipitationAmount.flatMap { $0 >= trace ? $0 : nil }
-        let chance = day.precipitationChance
-        // As for an hour: the sky says so, or an even chance under a sky that
-        // isn't clear.
-        let expected = day.condition.precipitation != nil || (day.condition != .clear && (chance ?? 0) >= 0.5)
-        guard expected || amount != nil else { return .dry }
-        return .wet(day.condition.precipitation ?? .rain, chance: chance, amount: amount)
-    }
 }
 
 /// A part of a day and what it brings: Columns (#148) tells a day by these.

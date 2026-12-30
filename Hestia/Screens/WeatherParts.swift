@@ -7,7 +7,6 @@ extension Frame {
     static let rain = Color(red: 0.243, green: 0.435, blue: 0.961)  // #3E6FF5
     static let rainFill = Color(red: 0.863, green: 0.902, blue: 0.984)  // #DCE6FB
     static let hairline = Color(red: 0.863, green: 0.835, blue: 0.784)  // #DCD5C8
-    static let cold = Color(red: 0.357, green: 0.553, blue: 0.937)  // #5B8DEF
     static let warm = Color(red: 0.933, green: 0.604, blue: 0.302)  // #EE9A4D
 }
 
@@ -406,98 +405,5 @@ final class SFSafariViewControllerHost: SFSafariViewController {
         configuration.entersReaderIfAvailable = false
         super.init(url: url, configuration: configuration)
         dismissButtonStyle = .close
-    }
-}
-
-/// Hours side by side: time, symbol, temperature; rain hours shaded.
-struct HourlyStrip: View {
-    let hours: [HourForecast]
-    var width: CGFloat = 64
-    var showsChance = false
-    /// Text and symbol sizes grow by this.
-    var scale: CGFloat = 1
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(hours, id: \.date) { hour in
-                let wet = hour.precipitation != nil
-                VStack(spacing: 4 * scale) {
-                    // "06:00 PM" stays on its line.
-                    Text(hourText(hour.date)).font(Frame.caps(12 * scale)).lineLimit(1).minimumScaleFactor(0.7)
-                    Image(systemName: hour.condition.symbol(daylight: hour.isDaylight))
-                        .font(.system(size: 20 * scale))
-                        .foregroundColor(wet ? Frame.rain : Frame.ink)
-                        .frame(height: 24 * scale)
-                    Text(degrees(hour.temperature)).font(Frame.caps(15 * scale))
-                    if showsChance {
-                        Text(verbatim: hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" } ?? " ")
-                            .font(Frame.text(12 * scale, weight: .semibold))
-                            .foregroundColor(wet ? Frame.rain : Frame.mute)
-                    }
-                }
-                .padding(.vertical, 5 * scale)
-                .frame(width: width)
-                .background(wet ? Frame.rainFill : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-            }
-        }
-    }
-}
-
-/// One day: name, symbol, low, a bar on the week's scale, high.
-struct DayBarRow: View {
-    let day: DayForecast
-    let range: ClosedRange<Double>
-    let isToday: Bool
-    var size: CGFloat = 16
-    var showsChance = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(isToday ? String(localized: "Today", bundle: .app, locale: .app) : day.date.formatted(.appDateTime.weekday(.abbreviated)))
-                .font(Frame.text(size))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: size * 3.4, alignment: .leading)
-            Image(systemName: day.condition.symbol())
-                .font(.system(size: size + 3))
-                .foregroundColor(day.condition.precipitation != nil ? Frame.rain : Frame.ink)
-                .frame(width: size * 1.8)
-            if showsChance {
-                Text(verbatim: day.precipitationChance.map { $0 >= 0.2 ? "\(Int(($0 * 100).rounded()))%" : "" } ?? "")
-                    .font(Frame.text(size - 3, weight: .semibold))
-                    .foregroundColor(Frame.rain)
-                    .frame(width: size * 2.6, alignment: .leading)
-            }
-            Text(day.low.map(degrees) ?? "")
-                .font(Frame.caps(size - 1)).foregroundColor(Frame.mute)
-                .frame(width: size * 2.4, alignment: .trailing)
-            TemperatureBar(low: day.low ?? day.high, high: day.high, range: range)
-            Text(degrees(day.high))
-                .font(Frame.caps(size - 1))
-                .frame(width: size * 2.4, alignment: .leading)
-        }
-    }
-}
-
-struct TemperatureBar: View {
-    let low: Double
-    let high: Double
-    let range: ClosedRange<Double>
-
-    var body: some View {
-        GeometryReader { geometry in
-            let span = max(range.upperBound - range.lowerBound, 1)
-            let start = (low - range.lowerBound) / span * geometry.size.width
-            let end = (high - range.lowerBound) / span * geometry.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(Frame.fill)
-                Capsule()
-                    .fill(LinearGradient(colors: [Frame.cold, Frame.warm], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(end - start, 6))
-                    .offset(x: start)
-            }
-        }
-        .frame(height: 6)
     }
 }
