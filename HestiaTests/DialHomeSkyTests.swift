@@ -175,8 +175,7 @@ struct DialHomeSkyTests {
                 if size > heaviest.megabytes { heaviest = (size, "\(light) \(condition) \(String(describing: flight))") }
             }
         }
-        print("COST dial home: \(heaviest.megabytes) MB, \(heaviest.name)")
-        #expect(heaviest.megabytes < 9)
+        #expect(heaviest.megabytes < 9, "\(heaviest.megabytes) MB, \(heaviest.name)")
     }
 
     // MARK: Looked at
