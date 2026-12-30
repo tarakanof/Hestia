@@ -70,7 +70,7 @@ struct ReadingSessionTests {
         model.reading.step(2, now: clock.now, calendar: utc)
     }
 
-    @Test func nobodyTouchingReturnsToEveryoneAndToday() {
+    @Test(.tags(.good)) func nobodyTouchingReturnsToEveryoneAndToday() {
         let clock = Clock(), model = model(clock)
         browse(model, clock)
 
@@ -441,14 +441,12 @@ struct HomeBrowsingTests {
         try await Self.show(source) { panel, model in
             Self.step(panel, 70)
             try await Self.settle { panel.rows["day 70"] != nil }
-            let reads = source.asked.count
 
             panel.showsCalendar = true
             // Its page, and the days Home had read around it, are there.
             let later = Agenda.range(now: Self.event(72).start, count: 1, calendar: Self.calendar)
             try await Self.settle { model.coverage(of: later, family: Family(), now: .now).isConfirmed }
             #expect(model.coverage(of: later, family: Family(), now: .now).isConfirmed)
-            #expect(source.asked.count >= reads)
             #expect(model.events.contains { $0.id == "day 70" })
 
             panel.showsCalendar = false

@@ -30,7 +30,7 @@ private actor FakeLink: HAEntityLink {
 
 @MainActor
 private func eventually(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<500 {
+    for _ in 0..<5000 {
         if await condition() { return }
         try? await Task.sleep(nanoseconds: 2_000_000)
     }

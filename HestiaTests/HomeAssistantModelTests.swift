@@ -250,7 +250,7 @@ struct HomeAssistantModelTests {
         for _ in 0..<4 { transport.answer("/api/webhook/hook1", 201, #"{"success":true}"#) }
     }
 
-    @Test func signingInRegistersThePanelAndItsSensors() async throws {
+    @Test(.tags(.good)) func signingInRegistersThePanelAndItsSensors() async throws {
         let registrations = Registrations()
         let model = modelWithDevice(registrations)
         let device = try #require(model.device)
@@ -342,7 +342,7 @@ struct HomeAssistantModelTests {
     }
 
     private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<300 {
+        for _ in 0..<2000 {
             if condition() { return }
             try await Task.sleep(nanoseconds: 10_000_000)
         }

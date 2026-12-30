@@ -1,3 +1,4 @@
+import Accelerate
 import HestiaKit
 import SwiftUI
 import Testing
@@ -40,7 +41,7 @@ struct HeaderSceneryTests {
 
     /// The clock and the weather's small print keep 4.5:1 over whatever is
     /// drawn behind them, the coloured temperature 3:1 (WCAG AA).
-    @Test(arguments: looks)
+    @Test(.tags(.good), arguments: looks)
     func theTextStandsOutFromTheScene(light: HeaderScene.Light, condition: WeatherCondition) throws {
         let scene = Self.scene(light, condition)
         #expect(scene.light == light)
@@ -162,7 +163,7 @@ struct HeaderSceneryTests {
         #expect(motion(.glance, front: false) == .paused)
     }
 
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func screensaverWeatherStartsAndStops(theme: Theme) async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -221,9 +222,13 @@ struct HeaderSceneryTests {
 
     // MARK: Colours
 
+    private static func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+
+    /// `linear` of every byte: a `pow` for each pixel took minutes on CI.
+    private static let linearBytes = (0...255).map { linear(Double($0) / 255) }
+
     private static func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
-        func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
     static func luminance(_ color: Color) -> Double {
@@ -235,7 +240,9 @@ struct HeaderSceneryTests {
     /// The lowest contrast of `color` over `shades`.
     static func worst(_ color: Color, over shades: [Double]) -> Double {
         let text = luminance(color)
-        let ratios = shades.map { (max($0, text) + 0.05) / (min($0, text) + 0.05) }.sorted()
+        var ratios = shades.map { (max($0, text) + 0.05) / (min($0, text) + 0.05) }
+        // Quick in a debug build too, which `sorted()` isn't.
+        vDSP_vsortD(&ratios, vDSP_Length(ratios.count), 1)
         // A star or the edge of a flake here and there does no harm.
         return ratios[ratios.count / 50]
     }
@@ -252,8 +259,13 @@ struct HeaderSceneryTests {
             let cut = try #require(picture.cropping(to: area))
             context.draw(cut, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        return stride(from: 0, to: bytes.count, by: 4).map {
-            luminance(Double(bytes[$0]) / 255, Double(bytes[$0 + 1]) / 255, Double(bytes[$0 + 2]) / 255)
+        let linear = linearBytes
+        // In steps: CI's Swift can't type-check it as one expression.
+        return stride(from: 0, to: bytes.count, by: 4).map { (pixel: Int) -> Double in
+            let red: Double = linear[Int(bytes[pixel])]
+            let green: Double = linear[Int(bytes[pixel + 1])]
+            let blue: Double = linear[Int(bytes[pixel + 2])]
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue
         }
     }
 }

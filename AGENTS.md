@@ -93,6 +93,11 @@ server.
 Camera, microphone and Guided Access/Single App Mode need a physical iPad; the
 simulator covers UI and logic only.
 
+Tests tagged `.good` once caught a real bug (`docs/testing/good-tests.md`): don't
+delete or loosen them to get a build green. Don't add tests that can't fail,
+repeat what the types prove, test the framework, or check that a removed feature
+is gone. Wait for the screen with `comesTrue { … }`, not a fixed pause.
+
 Parallel agents each need their own simulator, so `check.sh` runs don't collide.
 Each one grows to 3–5 GB, so manage them only through `scripts/sim.sh`:
 

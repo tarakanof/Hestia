@@ -132,7 +132,7 @@ struct HomeChoresTests {
 
     /// The next person's list takes the place at once: nothing of the earlier
     /// one stays, and their finished list is no celebration.
-    @Test func switchingPeopleDropsTheEarlierList() async throws {
+    @Test(.tags(.good)) func switchingPeopleDropsTheEarlierList() async throws {
         let tree = try AccessibilityTree()
         defer { tree.close() }
         let switcher = Switcher(Self.home(Self.list(Self.three)))

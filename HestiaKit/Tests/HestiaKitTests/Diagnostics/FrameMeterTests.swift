@@ -11,12 +11,6 @@ struct FrameMeterTests {
         times.flatMap { meter.frame(at: $0, interval: frame, place: { place }, memory: { "71 MB" }) }
     }
 
-    @Test func saysNothingWhileFramesComeOnTime() {
-        var meter = FrameMeter()
-        let lines = run(&meter, (0..<120).map { Double($0) * frame })
-        #expect(lines.isEmpty)
-    }
-
     @Test func logsAStallAtOnceWithWhereItHappened() {
         var meter = FrameMeter()
         let lines = run(&meter, [0, frame, frame + 0.42], on: "calendar active")

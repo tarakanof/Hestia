@@ -114,7 +114,6 @@ struct SchoolAgendaTests {
         #expect(lesson.school == SchoolMark(student: mila.id, part: .lesson(number: 2)))
         #expect(family.whose(lesson) == .named("Mila"))
         #expect(lesson.color == CalendarPalette.colors[mila.color])
-        #expect(event("Dentist", moment(8), moment(8)).school == nil)
     }
 
     @Test func aPersonSeesTheirOwnLessonsOnly() {

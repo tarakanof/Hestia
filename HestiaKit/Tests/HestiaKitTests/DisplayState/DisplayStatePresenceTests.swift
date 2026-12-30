@@ -10,10 +10,6 @@ private func machine(at start: Date, _ settings: DisplaySettings) -> DisplayStat
 struct DisplayStateWithoutPresenceTests {
     private let off = DisplaySettings(presence: .off)
 
-    @Test func presenceIsOnByDefault() {
-        #expect(DisplaySettings().presence == .day)
-    }
-
     @Test func activeFallsBackStraightToAmbient() {
         var m = machine(at: at(12), off)
         m.handle(.touch, at: at(12))

@@ -65,10 +65,9 @@ struct WarningViewsTests {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1.5
         let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        #expect(image.size == Self.size)
-        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+        if let folder = Pictures.folder {
             let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            try #require(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png"))
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
         }
     }
 
@@ -98,15 +97,15 @@ struct WarningViewsTests {
         let kind = WarningText.kind(.wind)
         // Whose own words only the sheet has.
         let words = "MeteoAlarm"
-        try await Task.sleep(nanoseconds: 400_000_000)
-        #expect(!labels().contains { $0.accessibilityLabel?.contains(words) == true })
         // Day line opens at the worst, which is not today's.
-        let strip = try #require(labels().first {
-            $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel?.contains(kind) == true
-        })
+        func strips() -> [NSObject] {
+            labels().filter { $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel?.contains(kind) == true }
+        }
+        #expect(try await comesTrue { !strips().isEmpty })
+        #expect(!labels().contains { $0.accessibilityLabel?.contains(words) == true })
+        let strip = try #require(strips().first)
         #expect(strip.accessibilityActivate())
-        try await Task.sleep(nanoseconds: 500_000_000)
-        #expect(labels().contains { $0.accessibilityLabel?.contains(words) == true })
+        #expect(try await comesTrue { labels().contains { $0.accessibilityLabel?.contains(words) == true } })
     }
 
     /// The wall iPad: the minute's redraw leaves graph and columns alone, a

@@ -7,17 +7,8 @@ private func machine(at start: Date) -> DisplayStateMachine {
 }
 
 struct DisplayStateStartTests {
-    @Test func startsAmbientByDay() {
-        #expect(machine(at: at(12)).state == .ambient)
-    }
-
     @Test func startsInNightDuringNightHours() {
         #expect(machine(at: at(2)).state == .night)
-    }
-
-    @Test func nightHoursDefault() {
-        let settings = DisplaySettings()
-        #expect(settings.nightHours == .default)
     }
 }
 

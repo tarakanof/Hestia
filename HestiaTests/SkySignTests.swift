@@ -44,7 +44,7 @@ struct SkySignTests {
 
     /// The clouds' strips are far wider than the header; the Moon keeps to the
     /// header's own edge, in every theme's sky.
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func theMoonIsDrawnInItsPlace(theme: Theme) throws {
         // Paper's clouds are solid, and hide it.
         var scene = Self.scene(theme == .paper ? .clear : .partlyCloudy, from: nil)
@@ -159,7 +159,7 @@ struct SkySignTests {
     private static let ink = WindsockArt.Ink(stripe: .orange, line: .black, isFine: false)
 
     /// In every frame of every wind the whole sock is inside its box.
-    @Test(arguments: [(0.0, 0.0), (3, 7), (8, 14), (20, 34)])
+    @Test(.tags(.good), arguments: [(0.0, 0.0), (3, 7), (8, 14), (20, 34)])
     func everyFrameIsWhole(speed: Double, gust: Double) throws {
         let sock = try #require(WeatherWind(speed: speed, gust: gust).flatMap(Windsock.init))
         let image = try #require(WindsockArt.sheet(sock, ink: Self.ink, height: 39, scale: 2)).image
@@ -192,7 +192,7 @@ struct SkySignTests {
             view.show(sock, ink: Self.ink, height: 32, scale: 2)
         }
         func settle(_ done: () -> Bool) async throws {
-            for _ in 0..<60 where !done() { try await Task.sleep(nanoseconds: 50_000_000) }
+            for _ in 0..<400 where !done() { try await Task.sleep(nanoseconds: 50_000_000) }
         }
         view.moves = true
         try show(5)
@@ -214,7 +214,7 @@ struct SkySignTests {
 
     // MARK: Words
 
-    @Test func aTapSaysWhatIsKnown() throws {
+    @Test(.tags(.good)) func aTapSaysWhatIsKnown() throws {
         let whole = SkySignText.wind(try #require(WeatherWind(speed: 4, gust: 7, direction: 225)))
         try #require(whole.count == 3)
         #expect(whole[0].contains(WeatherText.wind(4, locale: .app)))

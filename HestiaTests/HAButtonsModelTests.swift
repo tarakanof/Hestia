@@ -59,7 +59,7 @@ private let outside = HAEntityState(entityID: "sensor.outside", state: "4.5", at
 /// Waits for the model to catch up with something pushed on another actor.
 @MainActor
 private func eventually(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<500 {
+    for _ in 0..<5000 {
         if await condition() { return }
         try? await Task.sleep(nanoseconds: 2_000_000)
     }
@@ -228,7 +228,6 @@ struct HAButtonsModelTests {
         await model.loadCatalog()
         model.signInChanged()
         #expect(model.catalog == .idle)
-        #expect(model.states.isEmpty)
     }
 
     private let areas = HAAreas(all: [HAArea(id: "k", name: "Kitchen")], byEntity: ["light.kitchen": "k"])

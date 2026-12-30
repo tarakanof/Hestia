@@ -60,6 +60,8 @@ Pictures, on the Mac:
 4. Run `TEST_RUNNER_HESTIA_SNAPSHOT_DIR="$PWD/.device/pictures" xcodebuild test -project Hestia.xcodeproj -scheme Hestia -destination id=$id -testLanguage ru CODE_SIGNING_ALLOWED=NO`.
    Some older text tests compare English and fail under `ru` (#132); the
    pictures are still written.
+   Only this variable makes the tests write pictures, draw them at 2x and run
+   the `aSheet…` tests, which check nothing by themselves.
 5. Run `open .device/pictures`. Look at the `frame-` and `household-` pictures:
    no clipped or overlapping text.
 6. Run `scripts/sim.sh down pictures`.

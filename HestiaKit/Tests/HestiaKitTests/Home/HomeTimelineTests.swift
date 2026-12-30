@@ -263,7 +263,6 @@ struct ReadingMomentTests {
 
     @Test func startsLive() {
         #expect(ReadingContext().isLive(now: now, calendar: gmt))
-        #expect(ReadingContext().moment == nil)
     }
 
     @Test func movingTheScaleReadsThatInstantsDay() {
