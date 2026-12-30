@@ -31,16 +31,6 @@ struct FileCalendarKeepTests {
         #expect(FileCalendarKeep(url: url).load() == kept)
     }
 
-    /// A file from before #111 has no times of confirmation.
-    @Test func readsAFileFromAnEarlierVersion() throws {
-        var old = kept
-        old.calendars = nil
-        FileCalendarKeep(url: url).save(old)
-        #expect(!(try String(contentsOf: url, encoding: .utf8)).contains("\"calendars\""))
-
-        #expect(FileCalendarKeep(url: url).load() == old)
-    }
-
     @Test func readsNothingFromAFileThatIsMalformed() throws {
         FileCalendarKeep(url: url).save(kept)
         let text = try String(contentsOf: url, encoding: .utf8)

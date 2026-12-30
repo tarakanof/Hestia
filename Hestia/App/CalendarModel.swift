@@ -130,25 +130,13 @@ final class CalendarModel: ObservableObject {
         // A calendar that keeps failing is written again with the others:
         // its own events still go once they are too old.
         let oldest = now().addingTimeInterval(-Self.keptFor)
-        let calendars = kept.calendars?.clipped(to: [shown]).restored(savedAt: kept.savedAt)
-        let expired = calendars?.expired(before: oldest) ?? [:]
+        let calendars = kept.calendars.clipped(to: [shown]).restored(savedAt: kept.savedAt)
+        let expired = calendars.expired(before: oldest)
         events = kept.events.filter { event in
             event.falls(in: shown) && !(expired[event.calendarID] ?? []).contains { event.falls(in: $0) }
         }
-        ledger = calendars?.dropping(before: oldest) ?? Self.unconfirmed(events, in: shown)
+        ledger = calendars.dropping(before: oldest)
         Log.calendar.notice("showing \(self.events.count, privacy: .public) kept events from \(Int(age / 60), privacy: .public) min ago")
-    }
-
-    /// For events kept before Hestia kept when they were confirmed: their
-    /// calendars, as of an unknown time.
-    private static func unconfirmed(_ events: [CalendarEvent], in range: DateInterval) -> CalendarLedger {
-        var ledger = CalendarLedger()
-        for event in events where !ledger.entries.contains(where: { $0.id == event.calendarID }) {
-            ledger.entries.append(.init(
-                id: event.calendarID, name: event.calendarTitle, spans: [.init(range: range, readAt: nil)]
-            ))
-        }
-        return ledger
     }
 
     /// How far `range` on a screen can be trusted to show every plan: from

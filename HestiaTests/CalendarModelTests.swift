@@ -1308,16 +1308,4 @@ struct CalendarCoverageTests {
         ledger.entries[1].spans[0].readAt = at(14, day: -6)
         #expect(model(FakeSource(), keep: FakeKeep(kept())).events.count == 2)
     }
-
-    @Test func eventsKeptByAnEarlierVersionShowWithoutATime() async {
-        let source = FakeSource()
-        source.fails = true
-        let kept = KeptEvents(owner: "ha1", savedAt: at(13, 35), range: home(), events: [swimming()])
-        let model = model(source, keep: FakeKeep(kept))
-
-        await model.start()
-
-        #expect(model.events == [swimming()])
-        #expect(model.homeCoverage().notices == [.old([], asOf: nil)])
-    }
 }
