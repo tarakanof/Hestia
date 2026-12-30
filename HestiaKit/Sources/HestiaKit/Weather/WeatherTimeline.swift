@@ -120,6 +120,9 @@ public struct WeatherReading: Equatable, Sendable {
 public struct WetStretch: Equatable, Sendable {
     public var falls: Precipitation
     public var hours: DateInterval
+    /// The hours in it forecast to be wet, the ones with figures of their own:
+    /// an hour wet only by the sky now has a forecast for dry weather.
+    public var forecast: [HourForecast]
 }
 
 /// A sunrise or a sunset inside a day's window.
@@ -262,10 +265,12 @@ public struct WeatherTimeline: Equatable, Sendable {
             )
         }
         guard let hour, let temperature = temperature.value(at: date) else { return nil }
+        // The wind may have passed the last known gust: that is no gust then.
+        let gust = forecastGust.flatMap { $0 >= forecastSpeed ?? $0 ? $0 : nil }
         return WeatherReading(
             date: date, isNow: isNow, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
-            feelsLike: feelsLike.value(at: date), wind: forecastGust ?? forecastSpeed,
-            air: air(nil, gust: forecastGust, shown: forecastGust ?? forecastSpeed),
+            feelsLike: feelsLike.value(at: date), wind: gust ?? forecastSpeed,
+            air: air(nil, gust: gust, shown: gust ?? forecastSpeed),
             rain: Self.rain(hour)
         )
     }
@@ -299,12 +304,15 @@ public struct WeatherTimeline: Equatable, Sendable {
 
     /// Hours of the same rain or snow as one stretch.
     public func wetStretches(of day: Day) -> [WetStretch] {
-        zip(rain(of: day), day.spans).reduce(into: []) { stretches, next in
-            guard case .wet(let falls, _, _) = next.0 else { return }
-            if let last = stretches.last, last.falls == falls, last.hours.end >= next.1.start {
-                stretches[stretches.count - 1].hours.end = next.1.end
+        zip(rain(of: day), zip(day.hours, day.spans)).reduce(into: []) { stretches, next in
+            let (rain, (hour, span)) = next
+            guard case .wet(let falls, _, _) = rain else { return }
+            let forecast = hour.expected == nil ? [] : [hour]
+            if let last = stretches.last, last.falls == falls, last.hours.end >= span.start {
+                stretches[stretches.count - 1].hours.end = span.end
+                stretches[stretches.count - 1].forecast += forecast
             } else {
-                stretches.append(WetStretch(falls: falls, hours: next.1))
+                stretches.append(WetStretch(falls: falls, hours: span, forecast: forecast))
             }
         }
     }

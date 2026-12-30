@@ -1078,7 +1078,7 @@ struct LivingRing: View, Equatable {
         context.stroke(arc(DateInterval(start: day.window.start, duration: 90_000)), with: .color(look.hairline), style: track)
         for light in daylight { context.stroke(arc(light), with: .color(look.line.opacity(0.72)), style: track) }
         for spell in wet { context.stroke(arc(spell.hours), with: .color(spell.falls == .snow ? look.snow : look.rain), style: track) }
-        for spell in wet { name(spell.hours, in: context) }
+        for spell in wet { name(spell, in: context) }
         for band in bands {
             context.stroke(arc(band.hours, radius: layout.radius + 21), with: .color(band.level.color), style: StrokeStyle(lineWidth: 7, lineCap: .round))
         }
@@ -1097,9 +1097,9 @@ struct LivingRing: View, Equatable {
 
     /// The spell's largest figure on its arc, along the
     /// ring and never on its head.
-    private func name(_ hours: DateInterval, in context: GraphicsContext) {
-        let inside = day.spans.indices.filter { hours.start <= day.spans[$0].start && day.spans[$0].start < hours.end }
-        guard let peak = WeatherChart.peakFigure(inside.map { day.hours[$0] }) else { return }
+    private func name(_ spell: WetStretch, in context: GraphicsContext) {
+        let hours = spell.hours
+        guard let peak = WeatherChart.peakFigure(spell.forecast) else { return }
         let words = context.resolve(Text(verbatim: DayLineText.figure(peak)).font(look.text(15, weight: .semibold)).foregroundColor(look.page))
         let sweep = min(ring.sweep(hours), 1)
         let width = words.measure(in: layout.size).width
