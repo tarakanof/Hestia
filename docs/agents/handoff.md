@@ -3,6 +3,19 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## App icon (2026-12-30)
+
+- Summary: Hestia has its own icon, a sun clock: a clock face whose twelve hour
+  marks are sun rays. The owner chose it from several variants (no fire in a
+  house).
+- Files changed: `AppIcon.appiconset` (one 1024 px PNG); its source,
+  `docs/design/app-icon.svg`.
+- Tests run: see the PR. Installed on the wall iPad.
+- Risks: none known; no code changed.
+- Next action: merge the icon PR.
+- Follow-ups: none.
+- Docs updated: this file.
+
 ## Day line · one time axis (2026-12-26)
 
 - Summary: the owner chose the combined graph for Day line only. The
