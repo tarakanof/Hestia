@@ -13,7 +13,9 @@ struct WarningViewsTests {
     private static var now: Date { Calendar.current.date(bySettingHour: 14, minute: 35, second: 0, of: .now)! }
     private static func at(_ hour: Int, _ day: Int = 0, minute: Int = 0) -> Date {
         let calendar = Calendar.current
-        return calendar.date(byAdding: .minute, value: (day * 24 + hour) * 60 + minute, to: calendar.startOfDay(for: now))!
+        // By the calendar, so a midnight stays one when the clocks change.
+        let date = calendar.date(byAdding: .day, value: day + hour / 24, to: calendar.startOfDay(for: now))!
+        return calendar.date(bySettingHour: hour % 24, minute: minute, second: 0, of: date)!
     }
 
     nonisolated static let states = ["dayline", "dayline-one", "dayline-day", "columns", "columns-many", "columns-part", "columns-later", "sheet", "sheet-long", "no-weather", "home", "home-crowded"]

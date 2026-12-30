@@ -12,10 +12,13 @@ private final class FakeSource: CalendarSource, @unchecked Sendable {
     var calendars: [CalendarRead.Source] = [.init(id: "home", name: "Home")]
     /// Never answers, until the read is cancelled.
     var hangs = false
-    private(set) var asked: [DateInterval] = []
+    /// Locked: `read` runs off the main actor while tests poll this on it.
+    var asked: [DateInterval] { lock.withLock { ranges } }
+    private let lock = NSLock()
+    private var ranges: [DateInterval] = []
 
     func read(_ interval: DateInterval) async throws -> CalendarRead {
-        asked.append(interval)
+        lock.withLock { ranges.append(interval) }
         if hangs {
             try? await Task.sleep(nanoseconds: 60_000_000_000)
             throw URLError(.cancelled)

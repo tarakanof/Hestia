@@ -166,11 +166,15 @@ struct SkySignTests {
         let (wide, high) = (image.width / WindsockArt.columns, image.height / WindsockArt.rows)
         #expect(wide == 80 && high == 78)
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let context = try #require(CGContext(
-            data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        try bytes.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        // A blank picture would have nothing cut off.
+        #expect(bytes.contains { $0 != 0 })
         var cut = Set<Int>()
         for y in 0..<image.height {
             for x in 0..<image.width where x % wide == 0 || x % wide == wide - 1 || y % high == 0 || y % high == high - 1 {
