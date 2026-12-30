@@ -198,7 +198,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
   temperature line with precipitation bars and wind speed on the same time
   axis, and six days as cards. Speeds are labelled every third hour when
-  available. The header keeps gusts when supplied. A complete series of
+  available. The header keeps gusts when supplied, and an hour without one says
+  its wind. A complete series of
   precipitation probabilities with a nonzero chance uses a percentage scale.
   With partial probabilities, use amounts and a peak label if supplied.
   When only probabilities are available, leave unknown intervals blank.

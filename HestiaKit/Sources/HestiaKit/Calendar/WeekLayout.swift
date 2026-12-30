@@ -121,10 +121,12 @@ public struct WeekLayout: Equatable, Sendable {
 
             for block in blocks {
                 low = min(low, calendar.component(.hour, from: block.start))
-                // Ending at (or after) the next midnight fills the day to 24.
-                let endHour = block.endsAfterDay || block.end >= next
+                // A short block is drawn as long as the shortest one. Ending
+                // at (or after) the next midnight fills the day to 24.
+                let end = max(block.end, block.start.addingTimeInterval(shortest))
+                let endHour = block.endsAfterDay || end >= next
                     ? 24
-                    : calendar.component(.hour, from: block.end) + (calendar.component(.minute, from: block.end) > 0 ? 1 : 0)
+                    : calendar.component(.hour, from: end) + (calendar.component(.minute, from: end) > 0 ? 1 : 0)
                 high = max(high, endHour)
             }
             return WeekDay(

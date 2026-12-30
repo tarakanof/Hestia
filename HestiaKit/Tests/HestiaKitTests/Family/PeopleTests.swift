@@ -44,6 +44,15 @@ struct PersonPlaceTests {
         #expect(PersonPlace(person("zone.anna", "home")) == .unknown)
     }
 
+    /// Joined emoji hold a zero-width joiner; only reordering marks are refused.
+    @Test func aZoneWithAJoinedEmojiKeepsItsName() {
+        let name = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} Grandma"
+        #expect(PersonPlace(person("person.anna", name)) == .zone(name))
+        for mark in ["\u{202A}", "\u{202E}", "\u{2066}", "\u{2069}"] {
+            #expect(PersonPlace(person("person.anna", "Work\(mark)")) == .unknown)
+        }
+    }
+
     @Test func aLongZoneNameIsCut() {
         let long = String(repeating: "z", count: 100)
         #expect(PersonPlace(person("person.anna", long)) == .zone(String(repeating: "z", count: PersonPlace.maxZoneLength)))

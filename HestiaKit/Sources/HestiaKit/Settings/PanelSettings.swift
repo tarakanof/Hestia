@@ -69,11 +69,12 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = Self.defaults
-        brightness = try values.decodeIfPresent(DisplayBrightness.self, forKey: .brightness) ?? defaults.brightness
-        nightHours = try values.decodeIfPresent(NightHours.self, forKey: .nightHours) ?? defaults.nightHours
+        // A damaged value loses only itself, not the other settings.
+        brightness = (try? values.decodeIfPresent(DisplayBrightness.self, forKey: .brightness)) ?? defaults.brightness
+        nightHours = (try? values.decodeIfPresent(NightHours.self, forKey: .nightHours)) ?? defaults.nightHours
         // The separate Active and Glance times of earlier versions are left
         // behind: a panel that had them gets the default.
-        lockTimeout = try values.decodeIfPresent(TimeInterval.self, forKey: .lockTimeout) ?? defaults.lockTimeout
+        lockTimeout = (try? values.decodeIfPresent(TimeInterval.self, forKey: .lockTimeout)) ?? defaults.lockTimeout
         // A theme this version doesn't know (from a later one) gives the default.
         theme = (try? values.decodeIfPresent(Theme.self, forKey: .theme)) ?? defaults.theme
         // A damaged family loses only the family, not the other settings.

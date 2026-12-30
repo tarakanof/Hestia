@@ -189,6 +189,13 @@ struct WeatherPeriodTests {
         #expect(WeatherTimeline(report(hours: hours, days: week()), now: at(14, 35), calendar: utc).days[1].outline == week()[1])
     }
 
+    /// A source may begin with the next hour, during the day's first hour too.
+    @Test func todayIsOutlinedAfterMidnightFromTheNextHour() {
+        let days = WeatherTimeline(report(hours: forecast(from: 1, count: 23)), now: at(0, 30), calendar: utc).days
+
+        #expect(days[0].outline != nil)
+    }
+
     @Test func theWorstWetSkyNamesThePart() throws {
         let hours = forecast(from: 18, count: 6) { offset, hour in
             hour.condition = offset == 21 ? .thunderstorm : .drizzle

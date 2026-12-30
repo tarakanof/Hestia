@@ -178,6 +178,14 @@ struct WeekLayoutTests {
         #expect(layout.days[0].allDay.map(\.title) == ["Recycling"])
     }
 
+    /// A block takes at least a quarter of an hour, so the grid needs room for it.
+    @Test(arguments: [((23, 0), (23, 0)), ((22, 55), (23, 0))])
+    func widensTheHoursForAShortEventAtTheLastLine(from: (Int, Int), to: (Int, Int)) {
+        let events = [event("Pills", day(8, from.0, from.1), day(8, to.0, to.1))]
+
+        #expect(WeekLayout.make(events, start: day(8), days: 1, now: day(8, 9), calendar: monday).hours == 7...24)
+    }
+
     @Test func laysOutThreeDaysFromAnyWeekday() {
         let layout = WeekLayout.make([
             event("Choir", day(9, 18), day(9, 19)),

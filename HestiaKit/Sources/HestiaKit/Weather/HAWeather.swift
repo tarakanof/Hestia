@@ -265,12 +265,16 @@ public enum HAWeather {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: text) { return date }
-        // A full date alone: the start of that day in the panel's calendar.
+        // A full date alone: the start of that day in the panel's time zone. ISO
+        // dates are Gregorian, whatever calendar the iPad shows.
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
-        guard let calendar, text.count == 10, parts.count == 3,
+        guard let panel = calendar, text.count == 10, parts.count == 3,
               parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
-              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
-              let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
+        else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = panel.timeZone
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
         else { return nil }
         // Refuse dates the calendar had to roll over (2026-13-08, 2026-02-30).
         let read = calendar.dateComponents([.year, .month, .day], from: date)
