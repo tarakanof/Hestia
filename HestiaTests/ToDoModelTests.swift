@@ -443,6 +443,20 @@ struct ToDoModelTests {
         #expect(model.catalog == .idle)
     }
 
+    @Test func aCancelledCatalogIsNoFailure() async {
+        // The link ends a cancelled request as an unreachable one.
+        await link.set(catalog: .failure(.unreachable))
+        await link.holdTheCatalog()
+        let model = ToDoModel(link: link)
+        let loading = Task { await model.loadCatalog() }
+        await eventually { await link.catalogHeld }
+
+        loading.cancel()
+        await link.answerCatalog()
+        await loading.value
+        #expect(model.catalog == .loading)
+    }
+
     @Test func listsHAsToDoListsForSettings() async {
         let family = HAToDoList(entityID: "todo.family", name: "Family")
         await link.set(catalog: .success([family]))

@@ -10,7 +10,20 @@ private actor FakeLink: HAEntityLink {
     private var feeds: [AsyncStream<HAEntityFeed>.Continuation] = []
     private var catalog: Result<[HAEntityState], HALinkError> = .success([])
 
-    func states() async throws -> [HAEntityState] { try catalog.get() }
+    private(set) var catalogReads = 0
+    /// While held, `states()` doesn't answer.
+    private var held = false
+
+    /// Like the real link, a cancelled request ends as an unreachable one.
+    func states() async throws -> [HAEntityState] {
+        catalogReads += 1
+        while held {
+            if Task.isCancelled { throw HALinkError.unreachable }
+            try? await Task.sleep(nanoseconds: 2_000_000)
+        }
+        return try catalog.get()
+    }
+    func hold(_ on: Bool) { held = on }
     func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
     func callService(_ call: HAServiceCall) async throws {}
 
@@ -195,6 +208,27 @@ struct PeopleModelTests {
         #expect(model.rows(for: family, at: .now).map(\.place) == [.home, .zone("Work")])
         first.cancel()
         second.cancel()
+    }
+
+    @Test func aCancelledListOfPersonsIsNoFailure() async {
+        let anna = person("person.anna", "home")
+        await link.set(catalog: .success([anna]))
+        await link.hold(true)
+        let model = PeopleModel(link: link)
+        let first = Task { await model.loadCatalog() }
+        await eventually { await link.catalogReads == 1 }
+        first.cancel()
+        await first.value
+        #expect(model.catalog == .loading)
+
+        await link.hold(false)
+        await model.loadCatalog()
+        await link.hold(true)
+        let refresh = Task { await model.loadCatalog() }
+        await eventually { await link.catalogReads == 3 }
+        refresh.cancel()
+        await refresh.value
+        #expect(model.catalog == .loaded([anna]))
     }
 
     @Test func settingsListsHAsPersonsByName() async {
