@@ -16,7 +16,8 @@ kit=""
 trap '[ -z "$kit" ] || kill "$kit" 2>/dev/null || true; rm -rf "$logs"' EXIT
 
 # The package's tests build and run beside the app's build: neither needs the
-# other, and one after the other they cost CI two minutes more.
+# other. Don't boot the simulator meanwhile: on CI its first boot slows both
+# builds more than it saves.
 if [ -f HestiaKit/Package.swift ]; then
   swift test --package-path HestiaKit >"$logs/kit.log" 2>&1 &
   kit=$!

@@ -7,10 +7,10 @@
 
 - Summary: 20 tests that couldn't fail or repeated others are gone; 39 that
   caught real bugs are tagged `.good`. The picture tests build each screen once
-  and the contrast tests read pixels quickly. CI builds the package beside the
-  app and boots the simulator meanwhile. Three flaky tests are fixed.
-- Files changed: `HestiaTests`, `HestiaKit/Tests`, `scripts/check.sh`,
-  `.github/workflows/ci.yml`. No app code.
+  and the contrast tests read pixels quickly. `check.sh` builds the package
+  beside the app. Five flaky tests are fixed.
+- Files changed: `HestiaTests`, `HestiaKit/Tests`, `scripts/check.sh`.
+  No app code.
 - Tests run: the old suite ten times, the new one repeatedly; numbers in the PR.
 - Risks: a run still depends on GitHub having a macOS runner. In December 83
   jobs were cancelled after waiting about 15 minutes for one.
