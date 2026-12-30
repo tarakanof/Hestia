@@ -235,7 +235,7 @@ extension LivingSkyTests {
         let day = timeline.days[0]
         let show = try Self.show(theme, timeline, touch)
         defer { show.window.isHidden = true }
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        #expect(try await comesTrue { touch.hasHandles && touch.store.drawn > 0 })
         // Rest on every look of the day.
         var rested: [[HeaderArt.Part]] = []
         for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {

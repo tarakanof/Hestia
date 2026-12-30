@@ -142,13 +142,13 @@ struct DayLineTests {
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
-        try await Task.sleep(nanoseconds: 1_500_000_000)
+        #expect(try await comesTrue { touch.store.drawn > 0 })
+        try await Task.sleep(nanoseconds: 500_000_000)
 
         var graphs = 0
         DayLineGraph.draws.seen = { _ in graphs += 1 }
         defer { DayLineGraph.draws.seen = nil }
         let looks = touch.store.drawn
-        #expect(looks > 0)
         let layout = Self.layout(timeline)
         let day = timeline.days[0]
         let xs = stride(from: CGFloat(60), to: 930, by: 12)
