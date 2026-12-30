@@ -112,9 +112,9 @@ EOF
 }
 
 # Where the iPad keeps the installed app; every install moves it. Empty when
-# Hestia isn't installed.
+# Hestia isn't installed; fails when the iPad doesn't answer.
 app_path() {
-  "$PMD" apps query --udid "$1" "$2" 2>/dev/null | jq -r '.[].Path' || true
+  "$PMD" apps query --udid "$1" "$2" 2>/dev/null | jq -r '.[].Path'
 }
 
 # The iPad holds an install back for as long as the old copy runs, though cfgutil
@@ -130,7 +130,7 @@ finish_install() {
   fi
   end=$((SECONDS + 30))
   while [ "$SECONDS" -lt "$end" ]; do
-    now="$(app_path "$id" "$app")"
+    now="$(app_path "$id" "$app")" || now=""
     [ -z "$now" ] || [ "$now" = "$old" ] || return 0
     sleep 1
   done
@@ -145,7 +145,8 @@ cmd_install() {
   if [ -x "$PMD" ]; then
     id="$(udid)" || exit 1
     app="$(bundle_id)" || exit 1
-    old="$(app_path "$id" "$app")"
+    # An unknown old copy would pass for the new one later.
+    old="$(app_path "$id" "$app")" || die "the iPad doesn't say which copy it has; try again"
   fi
   "$CFG" install-app "$ipa"
   [ -z "$id" ] || finish_install "$id" "$app" "$old"
