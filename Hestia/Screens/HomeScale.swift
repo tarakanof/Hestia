@@ -432,8 +432,8 @@ struct ScaleMarks: View, Equatable {
     var look = PageLook(.frame)
 
     var width: CGFloat {
-        guard let first = midnights.first, let last = midnights.last else { return 0 }
-        return CGFloat(axis.x(of: calendar.date(byAdding: .day, value: 1, to: last) ?? last) - axis.x(of: first))
+        let last = midnights[midnights.count - 1]
+        return CGFloat(axis.x(of: calendar.date(byAdding: .day, value: 1, to: last) ?? last) - axis.x(of: midnights[0]))
     }
 
     var body: some View {
@@ -480,7 +480,7 @@ struct ScaleMarks: View, Equatable {
 
     /// The real time, wherever the scale has gone.
     @ViewBuilder private var nowMarker: some View {
-        if let first = midnights.first, now >= first, CGFloat(axis.x(of: now)) <= width {
+        if now >= midnights[0], CGFloat(axis.x(of: now)) <= width {
             let x = x(now), top = layout.lane.top
             Rectangle()
                 .fill(look.ink)
