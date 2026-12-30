@@ -16,12 +16,12 @@
   #132 (text tests in Russian), #136 (main-thread monitoring), #143 (follow the
   room's light), #166 and #167 (weather and Home text fixes), #183 (Living sky
   redraws). Time together, schedule conflicts and the school walk's forecast are
-  on `feat/family-time`.
+  merged (#190); shared all-day entries no longer block Time together.
 - Files changed: in each PR.
 - Tests run: in each PR; `./scripts/check.sh` is the local gate.
 - Risks, not yet seen or measured on the wall iPad: the audit's fixes; how Time
-  together reads from across the room, and whether counting shared plans and
-  all-day events as busy hides real gaps; the screensaver's readability at wall
+  together reads from across the room, and whether counting shared
+  plans with a time as busy hides real gaps; the screensaver's readability at wall
   distance and its power use over days; Paper's weather screens, fog and a real
   warning in force. `pymobiledevice3` doesn't name iPadOS 16 as tested: a later
   version could drop it, and `device.sh` then needs a tap on the icon again.

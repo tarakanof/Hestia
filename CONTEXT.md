@@ -495,8 +495,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Time together**: from Everyone on Active Home, compare two or more
   members on the displayed day. The side card lists gaps in recorded plans
   of at least 30, 60 or 90 minutes until 21:00, starting now today or at
-  08:00 on future days. Past days have no future gaps. Household plans (including unassigned
-  calendars) and selected members' all-day entries block time. No suggestions
+  08:00 on future days. Past days have no future gaps. Household plans
+  (including unassigned calendars) with a time and selected members' plans,
+  all-day ones too, block time; a household all-day entry (a reminder, a
+  holiday) doesn't. No suggestions
   with incomplete coverage or a selected member without a schedule.
   A triangle marks a personal appointment that overlaps school or another
   appointment for the same person. Household events imply no particular
