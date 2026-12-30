@@ -39,8 +39,9 @@ public actor HAEntityClient: HAEntityLink {
     /// Subscriptions and commands in progress.
     private var users = 0
     private var followers: [UUID: Task<Void, Never>] = [:]
-    /// Subscriptions waiting to try again: a command then fails at once, so a
-    /// tap on a greyed button doesn't wait out a handshake.
+    /// Subscriptions waiting to try again, or refused: while the socket is
+    /// closed a command then fails at once, so a tap on a greyed button doesn't
+    /// wait out a handshake or send a refused token again.
     private var down: Set<UUID> = []
 
     /// - Parameters:
@@ -188,6 +189,9 @@ public actor HAEntityClient: HAEntityLink {
         guard let follower = followers.removeValue(forKey: key) else { return }
         follower.cancel()
         down.remove(key)
+        // It may still wait for a handshake, which others can share: the socket
+        // can close only after that.
+        await follower.value
         users -= 1
         await closeIfUnused()
     }
@@ -196,31 +200,40 @@ public actor HAEntityClient: HAEntityLink {
 
     func command(_ type: String, _ fields: [String: JSONValue] = [:]) async throws -> JSONValue {
         guard let server = await server() else { throw HALinkError.signedOut }
-        guard down.isEmpty else { throw HALinkError.offline }
         let socket = socket(for: server)
+        if !down.isEmpty, await !socket.isConnected { throw HALinkError.offline }
+        // Not a task group, which would wait for the handshake after the timeout.
+        let (outcomes, outcome) = AsyncStream<Result<JSONValue, HALinkError>>.makeStream()
         users += 1
+        let work = Task { outcome.yield(await self.run(type, fields, on: socket)) }
+        let limit = commandTimeout
+        let timer = Task {
+            try await Task.sleep(nanoseconds: UInt64(limit * 1e9))
+            outcome.yield(.failure(.timeout))
+        }
+        defer {
+            work.cancel()
+            timer.cancel()
+        }
+        for await first in outcomes { return try first.get() }
+        // The caller was cancelled.
+        throw HALinkError.unreachable
+    }
+
+    /// Runs to its end even when the caller has given up: a token refused
+    /// after that is still expired, and the socket closes if unused.
+    private func run(
+        _ type: String, _ fields: [String: JSONValue], on socket: HAWebSocket
+    ) async -> Result<JSONValue, HALinkError> {
         let outcome: Result<JSONValue, HALinkError>
         do {
-            outcome = .success(try await withTimeout { try await socket.command(type, fields) })
+            outcome = .success(try await socket.command(type, fields))
         } catch {
             outcome = .failure(await linkError(error))
         }
         users -= 1
         await closeIfUnused()
-        return try outcome.get()
-    }
-
-    private func withTimeout(_ work: @escaping @Sendable () async throws -> JSONValue) async throws -> JSONValue {
-        let limit = commandTimeout
-        return try await withThrowingTaskGroup(of: JSONValue.self) { group in
-            group.addTask { try await work() }
-            group.addTask {
-                try await Task.sleep(nanoseconds: UInt64(limit * 1e9))
-                throw HALinkError.timeout
-            }
-            defer { group.cancelAll() }
-            return try await group.next()!
-        }
+        return outcome
     }
 
     // MARK: Connection

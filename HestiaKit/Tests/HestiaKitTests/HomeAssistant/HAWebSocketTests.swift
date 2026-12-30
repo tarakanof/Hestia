@@ -106,6 +106,33 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         #expect(sent.first?["domain"] == "light")
     }
 
+    /// HA refuses a command whose ID is lower than one it already had.
+    @Test func concurrentCommandsReachHAInTheOrderOfTheirIDs() async throws {
+        let fake = FakeHAServer()
+        fake.sendTime = { $0["id"]?.int == 1 ? 0.05 : 0 }
+        let ws = socket(fake)
+        try await ws.connect()
+        async let first = ws.command("one")
+        async let second = ws.command("two")
+        async let third = ws.command("three")
+        _ = try await (first, second, third)
+        #expect(fake.latest?.sentMessages.compactMap { $0["id"]?.int } == [1, 2, 3])
+    }
+
+    @Test func aDropFailsTheCommandsStillWaitingToBeSent() async throws {
+        let fake = FakeHAServer()
+        fake.sendTime = { $0["type"] == "stuck" ? 3 : 0 }
+        let ws = socket(fake)
+        try await ws.connect()
+        let commands = ["stuck", "behind", "last"].map { type in Task { try await ws.command(type) } }
+        try await Task.sleep(nanoseconds: 20_000_000)
+        fake.latest?.drop()
+        for command in commands {
+            await #expect(throws: HAWebSocketError.disconnected) { try await command.value }
+        }
+        #expect(await !ws.isConnected)
+    }
+
     @Test func failedCommandThrowsHAsErrorCode() async throws {
         let fake = FakeHAServer()
         fake.answer = { message, connection in
