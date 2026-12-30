@@ -21,11 +21,12 @@
 - Tests run: in each PR; `./scripts/check.sh` is the local gate.
 - Risks, not yet seen or measured on the wall iPad: the audit's fixes; how Time
   together reads from across the room, and whether counting shared plans and
-  all-day events as busy hides real gaps; the screensaver's readability at wall distance and its power use over days; Paper's
-  weather screens, fog and a real warning in force. `pymobiledevice3` doesn't
-  name iPadOS 16 as tested: a later version could drop it, and `device.sh` then
-  needs a tap on the icon again. GitHub cancels CI jobs that wait too long for a
-  macOS runner, so check locally.
+  all-day events as busy hides real gaps; the screensaver's readability at wall
+  distance and its power use over days; Paper's weather screens, fog and a real
+  warning in force. `pymobiledevice3` doesn't name iPadOS 16 as tested: a later
+  version could drop it, and `device.sh` then needs a tap on the icon again.
+  GitHub cancels CI jobs that wait too long for a macOS runner, so check
+  locally.
 - Next action: the audit's second round, dead code, then the tests' repeated
   setup. #179 (Belgrade on Dial's Home) is open and conflicts with `main`: bring
   it up to date and review it. #11 waits for the owner's restart test
