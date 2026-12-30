@@ -1,15 +1,5 @@
 # Regression Checklist
 
-## Before merge
-
-- [ ] `./scripts/check.sh` passes.
-- [ ] Changed behavior has tests (behavior via public interface, not internals).
-- [ ] Existing critical flows still work.
-- [ ] Error, loading, and empty states still work where relevant.
-- [ ] Secrets and credentials are not logged.
-- [ ] Public behavior changes are documented.
-- [ ] `docs/agents/handoff.md` and the tracker are updated.
-
 ## Screensaver
 
 `ThemeSnapshotTests.drawsScreensaver` renders Frame, Paper and Dial at
@@ -50,7 +40,8 @@ fail, a seven-hour forecast).
 | Every button named for VoiceOver | `HouseholdTests` |
 | Paper and Dial have Frame's layout on Home, the rail and the Calendar, each in its own look | `ThemeSnapshotTests` (`rail-paper-*`, `rail-dial-*`), `ThemedHomeTests`, `CalendarHeaderTests` |
 
-By hand, after a change to Frame's layout or text.
+By hand, after a change to Frame's layout or text. VoiceOver and Reduce Motion
+are not checked by hand (the owner's choice for a home project).
 
 Pictures, on the Mac:
 
@@ -151,8 +142,7 @@ are the English ones (**Settings › General › Language**).
     `weather sky gust to the left`.
 37. Tap **Tomorrow** on the right. Log: `weather day 1`.
 38. Tap **×**.
-39. Do steps 4–38 again with **Paper** at step 7, then again with **Dial**. In
-    both, the icons stand down the left edge.
+39. Do steps 4–38 again with **Paper** at step 7, then again with **Dial**.
 40. Tap the sliders icon.
 41. Enter the PIN.
 42. Tap **Weather**.

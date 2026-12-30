@@ -166,7 +166,8 @@ An automation can put a message on the panel:
 
 - Call `notify.mobile_app_hestia` with a `title` and a `message`. With more than
   one Hestia in Home Assistant, use `notify.send_message` with that panel's
-  notify entity instead.
+  notify entity instead: a second Hestia would take `notify.mobile_app_hestia`
+  over.
 - It stays on Home until someone taps **Done**.
 - Add `data: { tag: … }` to replace the message later. Send
   `clear_notification` as the message with the same tag to take it away.
@@ -221,6 +222,8 @@ cut someone may have to start it again.
 6. To leave: triple-click again, enter the passcode and tap **End**.
 
 ## Part 7. Protect the battery (optional)
+
+This automation is not yet tried with a real plug.
 
 A panel that is always on a charger ages its battery. With Home Assistant and a
 smart plug between the charger and the wall, keep it between 30% and 80% using

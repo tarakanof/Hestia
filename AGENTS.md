@@ -42,6 +42,8 @@ server.
 - Architecture decisions: `docs/adr/`
 - Design specs and research: the Obsidian vault,
   `~/Obsidian/Personal/Hestia/Specs/` (not in this repo). Work items: GitHub issues.
+  The HTML prototypes there can hold private sample content: never copy them into
+  the repo or GitHub; use made-up fixtures.
 - Regression checklist: `docs/testing/regression-checklist.md`
 - Current state & next action: `docs/agents/handoff.md`
 
