@@ -122,17 +122,25 @@ struct PresenceModelTests {
     }
 
     @Test func turningItOffForgetsThePersonSeen() async {
-        let display = display()
+        var time = noon
+        let display = DisplayModel(calendar: utc, now: { time }, onChange: { _ in })
         let presence = presence(Permission(.granted))
         presence.connect(display)
         await presence.start()
         _ = await presence.monitor.step()
         #expect(display.state == .glance)
+        // Locked again, the person seen still stands.
+        time += 3600
+        display.send(.tick)
+        #expect(display.state == .ambient && display.personSeen)
 
         await presence.setEnabled(false)
         #expect(display.presence == .off)
         #expect(!presence.monitor.settings.enabled)
         _ = await presence.monitor.step()
+
+        // On again, before the camera has looked.
+        await presence.setEnabled(true)
         #expect(!display.personSeen)
     }
 
