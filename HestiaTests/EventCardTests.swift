@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import HestiaKit
 import Testing
@@ -50,6 +51,30 @@ struct EventCardTests {
         #expect(Self.when(Self.event(Self.date(9), Self.date(10), allDay: true)) == "Wednesday 9 December · \(allDay)")
         #expect(Self.when(Self.event(Self.date(9), Self.date(12), allDay: true))
             == "Wednesday 9 December – Friday 11 December · \(allDay)")
+    }
+
+    /// EventKit ends an all-day event at 23:59:59 of its last day; Hestia's
+    /// events end at the next midnight, as Home Assistant's do.
+    @Test func namesTheLastDayOfAnAllDayEventFromTheIPadsCalendars() {
+        let calendar = Calendar.current
+        func local(_ day: Int, _ hour: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+        }
+        let kept = EKEvent(eventStore: EKEventStore())
+        kept.isAllDay = true
+        kept.startDate = local(9)
+        kept.endDate = local(11, 13)
+
+        let event = EventKitCalendar.event(kept)
+
+        #expect(event.start == local(9))
+        #expect(event.end == local(12))
+    }
+
+    /// A block beside the last line still has all its height on the page.
+    @Test func keepsAShortBlockOnTheGridsPage() {
+        #expect(WeekGrid.top(590, height: 16, page: 600) == 584)
+        #expect(WeekGrid.top(100, height: 40, page: 600) == 100)
     }
 
     @Test func namesTheFamilyMemberWhoseCalendarItIsElseTheCalendar() {

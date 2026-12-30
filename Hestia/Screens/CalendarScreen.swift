@@ -265,7 +265,9 @@ struct CalendarShown {
         if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today", bundle: .app, locale: .app) }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
         if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow", bundle: .app, locale: .app) }
-        return day.formatted(.appDateTime.weekday(.wide))
+        // Russian weekdays are lower case; "Today" beside them isn't.
+        let name = day.formatted(.appDateTime.weekday(.wide))
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 }
 
@@ -677,8 +679,9 @@ private struct TimeGridPage: View {
                     ForEach(day.items(width: Double(width - 6))) { item in
                         switch item {
                         case .block(let block):
-                            let top = y(block.start, day.day)
-                            let height = max(16, y(block.end, day.day) - top)
+                            let start = y(block.start, day.day)
+                            let height = max(16, y(block.end, day.day) - start)
+                            let top = WeekGrid.top(start, height: height, page: geometry.size.height)
                             let columnWidth = (width - 6) / CGFloat(block.columns)
                             Button { shown.open(.event(block.event.id)) } label: {
                                 WeekBlockView(block: block, height: height, showsPlace: count == 1)
@@ -687,8 +690,9 @@ private struct TimeGridPage: View {
                             .buttonStyle(.plain)
                             .offset(x: left + 3 + CGFloat(block.column) * columnWidth, y: top + 1)
                         case .stack(let stack):
-                            let top = y(stack.start, day.day)
-                            let height = max(16, y(stack.end, day.day) - top)
+                            let start = y(stack.start, day.day)
+                            let height = max(16, y(stack.end, day.day) - start)
+                            let top = WeekGrid.top(start, height: height, page: geometry.size.height)
                             WeekStackView(stack: stack, height: height - 2) {
                                 shown.open(.group(day: day.day, ids: stack.blocks.map(\.id)))
                             }
@@ -1040,5 +1044,14 @@ enum CalendarSample {
             events: SampleEvents.events(in: page.range(calendar: calendar), now: now, calendar: calendar),
             access: access, calendar: calendar
         )
+    }
+}
+
+/// Where the time grid puts a block.
+enum WeekGrid {
+    /// A block is never shorter than its title, so one in the day's last
+    /// minutes moves up to stay on the page.
+    static func top(_ y: CGFloat, height: CGFloat, page: CGFloat) -> CGFloat {
+        max(min(y, page - height), 0)
     }
 }

@@ -49,13 +49,22 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
             id: "\(event.calendarItemIdentifier)@\(start.timeIntervalSinceReferenceDate)",
             title: event.title ?? "",
             start: start,
-            end: event.endDate ?? start,
+            end: end(event.endDate ?? start, isAllDay: event.isAllDay),
             isAllDay: event.isAllDay,
             calendarID: event.calendar?.calendarIdentifier ?? "",
             calendarTitle: event.calendar?.title ?? "",
             color: color(event.calendar?.cgColor),
             location: event.location
         )
+    }
+
+    /// EventKit ends an all-day event at 23:59:59 of its last day. Hestia's
+    /// events end at the next midnight, as Home Assistant's do.
+    private static func end(_ end: Date, isAllDay: Bool) -> Date {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: end)
+        guard isAllDay, day < end, let next = calendar.date(byAdding: .day, value: 1, to: day) else { return end }
+        return calendar.startOfDay(for: next)
     }
 
     /// The calendar's colour in sRGB; grey when there is none.
