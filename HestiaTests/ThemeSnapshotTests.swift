@@ -38,8 +38,8 @@ struct ThemeSnapshotTests {
         "frame-glance-note-windy-rain", "frame-glance-note-rain-to-snow", "frame-glance-note-out-of-date",
         "frame-glance-note-no-hours", "frame-note-ambient-size", "rail-frame-note-rain-to-snow",
         "frame-glance-countdown", "frame-glance-countdown-today", "frame-glance-countdown-no-weather",
-        "frame-glance-busy", "rail-frame-today-busy", "rail-frame-today-over", "frame-night", "paper-ambient", "paper-glance", "paper-night",
-        "dial-ambient", "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
+        "frame-glance-busy", "rail-frame-today-busy", "rail-frame-today-over", "frame-night", "paper-glance", "paper-night",
+        "dial-glance", "dial-night", "paper-glance-calendars-off", "dial-glance-calendars-off",
         "frame-day", "frame-three-days", "frame-week", "frame-week-across-months", "frame-month",
         "frame-event-card", "frame-event-card-all-day", "paper-day", "paper-week", "paper-month",
         "dial-three-days", "dial-week", "dial-month", "frame-calendar-off", "paper-calendar-off", "dial-calendar-off",
@@ -64,7 +64,7 @@ struct ThemeSnapshotTests {
         "frame-glance-members-chores-done", "rail-frame-today-members-4", "rail-frame-today-members-8",
         "rail-frame-today-members-long", "frame-glance-messages", "rail-frame-today-messages", "frame-person-big-now", "rail-frame-person-big",
         "frame-person-big-stars", "frame-person-big-goal-reached", "rail-frame-today-picked-stars",
-        "frame-ambient", "frame-page-bare", "frame-page-bare-wide", "frame-page-long", "rail-frame-page-long", "frame-page-long-wide",
+        "frame-page-bare", "frame-page-bare-wide", "frame-page-long", "rail-frame-page-long", "frame-page-long-wide",
         "frame-glance-members-4-wide", "rail-frame-today-members-8-wide",
         "frame-glance-empty-missing", "frame-glance-empty-offline", "rail-frame-today-old", "rail-frame-week-missing",
         "rail-frame-month-checking", "frame-calendar-offline", "paper-day-missing", "dial-week-old",
@@ -1127,13 +1127,11 @@ struct ThemeSnapshotTests {
         ))),
         ("rail-frame-today-over", rail(.today, home(at: lateEvening))),
         ("frame-night", AnyView(NightScreen())),
-        ("paper-ambient", AnyView(PaperAmbient(now: now, next: Agenda.next(GlanceSample.events, now: now), calendar: .current))),
         ("paper-glance", home(at: now, theme: .paper)),
         ("paper-glance-stale", home(at: now, weatherAge: .hours(5), theme: .paper)),
         ("dial-glance-stale", home(at: now, weatherAge: .hours(5), theme: .dial)),
         ("paper-glance-no-weather", home(at: now, weather: false, theme: .paper)),
         ("paper-night", AnyView(PaperNight(now: now))),
-        ("dial-ambient", AnyView(DialAmbient(now: now, today: days(1).first, calendar: .current))),
         ("dial-glance", home(at: now, theme: .dial)),
         ("dial-glance-no-weather", home(at: now, weather: false, theme: .dial)),
         ("dial-night", AnyView(DialNight(now: now))),
@@ -1201,9 +1199,6 @@ struct ThemeSnapshotTests {
             at: now, members: MemberSample.tiles(3), filter: FamilySample.mila.id,
             chores: PersonToDo(items: FamilySample.items, status: nil, pending: [], canTick: true,
                                stars: ChoreStars(banked: 6, today: 1, goal: 20, reward: "Cinema"))
-        ))),
-        ("frame-ambient", AnyView(AmbientScreen(
-            calendar: CalendarModel(source: SampleCalendar(), requestAccess: { true }), weather: .preview
         ))),
         ("frame-page-bare", home(at: now, events: false, weather: false)),
         ("frame-page-bare-wide", home(at: now, events: false, weather: false)),
@@ -1281,6 +1276,41 @@ struct ThemeSnapshotTests {
             ThemedCalendar(theme: .dial, shown: CalendarSample.shown(.week, now: acrossMonths, calendar: .current))
         ), theme: .dial)),
     ] }
+
+    @Test(arguments: Theme.allCases, ["", "-bare", "-stale-wide", "-rain-evening", "-clear", "-moon"])
+    func drawsScreensaver(theme: Theme, variant: String) throws {
+        let name = "\(theme.rawValue)-ambient\(variant)"
+        let bare = variant == "-bare"
+        let evening = variant == "-rain-evening"
+        let moon = variant == "-moon"
+        // The sample location is Greenwich. Keep the full Moon above its
+        // horizon even when the simulator runs in another time zone.
+        var calendar = Calendar.current
+        if moon { calendar.timeZone = TimeZone(secondsFromGMT: 0)! }
+        let now = switch variant {
+        case "-moon": Date(timeIntervalSince1970: 1_798_153_200) // 24 Dec 2026, 23:00 UTC
+        case "-rain-evening": Self.now.addingTimeInterval(8 * 3600)
+        default: Self.now
+        }
+        var report = SampleWeather.report(now: now, calendar: calendar)
+        if moon || variant == "-clear" {
+            report.now.condition = .clear
+            report.now.cloudCover = 0
+            report.now.isDaylight = !moon
+            let scene = HeaderScene(report, now: now)
+            #expect(moon ? scene.moon != nil : scene.sun != nil)
+        }
+        if evening {
+            report.now.isDaylight = false
+            report.now.condition = .rain
+        }
+        let screen = AmbientScreen(
+            theme: theme, now: now, events: bare ? [] : GlanceSample.events, calendar: .current,
+            report: bare ? nil : report,
+            age: variant == "-stale-wide" ? .hours(2) : nil
+        )
+        try Self.draw(name, from: [(name, AnyView(screen))])
+    }
 
     @Test(arguments: names + schoolNames)
     func drawsAtTheWallIPadsSize(name: String) throws { try Self.draw(name, from: Self.screens) }

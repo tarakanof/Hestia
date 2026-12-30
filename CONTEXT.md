@@ -301,9 +301,13 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   rules in place of cards, square corners, an event as a tint with a thin mark
   of its colour) and **Dial** (soft dark cards, pills, SF Rounded, rings round
   the members' pictures and the countdown). Chosen in Settings › Screen and
-  applied at once. Ambient and Night have a view per theme, with a layout of
-  their own (Dial's is a 24-hour ring); the Weather screen has `WeatherLook`,
-  and Settings are the system's.
+  applied at once. Ambient's full-screen Belgrade scene follows Home's
+  weather effects and pauses under Settings, in the background, with
+  Reduce Motion or in Low Power Mode. Frame and Paper put the clock above
+  the waterfront and the next event below it. Frame adds the weather note.
+  Dial darkens the panorama and puts the weather inside its 24-hour ring.
+  Night keeps a dim clock in each theme. The Weather screen has
+  `WeatherLook`, and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
 - **Calendar views** (`CalendarMode.offered`), the same in every theme: **Day** and **3 days** (from the day shown,
   paged by one or three days), **Week** and **Month**, all but Month on one

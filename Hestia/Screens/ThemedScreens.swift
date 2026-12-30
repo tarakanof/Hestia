@@ -5,32 +5,16 @@ import SwiftUI
 struct ThemedAmbient: View {
     let theme: Theme
     @ObservedObject var calendar: CalendarModel
-    /// Frame shows the weather; Paper and Dial show the temperature.
-    let weather: WeatherModel
+    @ObservedObject var weather: WeatherModel
 
     var body: some View {
-        content.liveAnimation(calendar.events)
-    }
-
-    @ViewBuilder private var content: some View {
-        switch theme {
-        case .frame: AmbientScreen(calendar: calendar, weather: weather)
-        case .paper, .dial:
-            TimelineView(.everyMinute) { context in
-                if theme == .paper {
-                    PaperAmbient(
-                        now: context.date, next: Agenda.next(calendar.events, now: context.date),
-                        calendar: calendar.calendar
-                    )
-                } else {
-                    DialAmbient(
-                        now: context.date,
-                        today: Agenda.days(calendar.events, now: context.date, count: 1, calendar: calendar.calendar).first,
-                        calendar: calendar.calendar
-                    )
-                }
-            }
+        TimelineView(.everyMinute) { context in
+            AmbientScreen(
+                theme: theme, now: context.date, events: calendar.events, calendar: calendar.calendar,
+                report: weather.shown(at: context.date), age: weather.age(at: context.date)
+            )
         }
+        .liveAnimation(calendar.events)
     }
 }
 
@@ -86,20 +70,8 @@ struct ThemedNight: View {
     }
 }
 
-#Preview("Paper Ambient") {
-    PaperAmbient(now: Date.now, next: Agenda.next(GlanceSample.events, now: Date.now), calendar: .current)
-}
-
 #Preview("Paper Night") {
     PaperNight(now: Date.now)
-}
-
-#Preview("Dial Ambient") {
-    DialAmbient(
-        now: Date.now,
-        today: Agenda.days(GlanceSample.events, now: Date.now, count: 1, calendar: .current).first,
-        calendar: .current
-    )
 }
 
 #Preview("Dial Night") {

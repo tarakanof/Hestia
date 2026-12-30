@@ -237,7 +237,7 @@ struct DayLineTests {
     }
 
     @Test func whatFallsIsSaidOnlyWithAFigure() {
-        #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: 1.2))?.value.contains("2") == true)
+        #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: 1.2))?.value == WeatherText.rain(1.2, locale: .app))
         #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: nil))?.value == "80%")
         #expect(DayLineText.rain(.wet(.snow, chance: nil, amount: nil)) == nil)
         #expect(DayLineText.rain(nil) == nil && DayLineText.rain(.dry) != nil)

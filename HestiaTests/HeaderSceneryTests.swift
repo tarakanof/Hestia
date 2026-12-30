@@ -144,7 +144,7 @@ struct HeaderSceneryTests {
         #expect(!HeaderScenery.moves(.paused, reduceMotion: false, savesPower: false))
     }
 
-    @Test func theSkyMovesOnlyWhileHomeIsInSight() {
+    @Test func theSkyMovesWhileHomeOrTheScreensaverIsVisible() {
         func motion(
             _ state: DisplayState, _ screen: PanelScreen = .today, member: Bool = false, settings: Bool = false, front: Bool = true
         ) -> HeaderMotion {
@@ -152,11 +152,48 @@ struct HeaderSceneryTests {
         }
         #expect(motion(.glance) == .live)
         #expect(motion(.active) == .live)
-        for state in [DisplayState.ambient, .night] { #expect(motion(state) == .paused) }
+        #expect(motion(.ambient) == .live)
+        #expect(motion(.ambient, settings: true) == .paused)
+        #expect(motion(.ambient, front: false) == .paused)
+        #expect(motion(.night) == .paused)
         for screen in [PanelScreen.weather, .calendar, .dashboard] { #expect(motion(.active, screen) == .paused) }
         #expect(motion(.active, member: true) == .paused)
         #expect(motion(.active, settings: true) == .paused)
         #expect(motion(.glance, front: false) == .paused)
+    }
+
+    @Test(arguments: Theme.allCases)
+    func screensaverWeatherStartsAndStops(theme: Theme) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let now = Date.now
+        var report = SampleWeather.report(now: now)
+        report.now.condition = .rain
+        func screen(_ motion: HeaderMotion, _ effects: WeatherEffects) -> some View {
+            AmbientScreen(theme: theme, now: now, events: [], calendar: .current, report: report, age: .fresh)
+                .environment(\.headerMotion, motion)
+                .weatherEffects(effects)
+        }
+        let host = UIHostingController(rootView: screen(.live, .all))
+        window.rootViewController = host
+        window.isHidden = false
+
+        func moving(_ view: UIView) -> Bool {
+            if let stream = view as? TileStreamView { return stream.isGliding }
+            return view.subviews.contains(where: moving)
+        }
+        func reaches(_ expected: Bool) async throws -> Bool {
+            for _ in 0..<50 where moving(window) != expected { try await Task.sleep(nanoseconds: 100_000_000) }
+            return moving(window) == expected
+        }
+        try #require(await reaches(true))
+        host.rootView = screen(.paused, .all)
+        #expect(try await reaches(false))
+        host.rootView = screen(.live, .calm)
+        #expect(try await reaches(true))
+        host.rootView = screen(.live, .still)
+        #expect(try await reaches(false))
     }
 
     // MARK: Drawing
