@@ -262,6 +262,10 @@ struct GlanceContent: View {
     private static let dateRow = HomeDateRow.height
     /// Counts taps on Now, each of which brings the agenda back to its top.
     @State private var restored = 0
+    @State private var comparing = false
+    private var canCompare: Bool {
+        scaleMoves && filter == nil && family.members.count >= 2 && day >= calendar.startOfDay(for: now)
+    }
     /// Not observed here: only the cursor and the agenda follow the finger.
     @State private var finger = HomeScrub()
 
@@ -282,7 +286,7 @@ struct GlanceContent: View {
             family: family, member: family.member(filter)?.id, day: CountdownDay(day, calendar: calendar),
             showsWeek: showsSchoolWeek
         )
-        let hasSide = choresShown || countdownShown || !messages.isEmpty || !school.next.isEmpty
+        let hasSide = (canCompare && comparing) || choresShown || countdownShown || !messages.isEmpty || !school.next.isEmpty
         GeometryReader { page in
             let headerHeight = HomeLayout.headerHeight(screen: page.size.height)
             // Paper's city stands on a rule, with the date under it.
@@ -320,7 +324,13 @@ struct GlanceContent: View {
                         HStack(alignment: .top, spacing: Self.spacing) {
                             agenda(school, hasSide: hasSide).frame(width: columns.agenda)
                             if let side = columns.side {
-                                sideColumn(school).frame(width: side)
+                                if canCompare, comparing, let shown = days.first {
+                                    FamilyTimeCard(day: shown, family: family, coverage: coverage,
+                                                   now: now, calendar: calendar, close: { comparing = false })
+                                        .frame(width: side)
+                                } else {
+                                    sideColumn(school).frame(width: side)
+                                }
                             }
                         }
                     } else {
@@ -340,6 +350,8 @@ struct GlanceContent: View {
                 look: WeatherLook(look.theme), isOn: openWeather != nil
             )
         }
+        .onChange(of: filter) { _ in comparing = false }
+        .onChange(of: showsSchoolWeek) { _ in comparing = false }
         .background(look.page.ignoresSafeArea())
         .foregroundColor(look.ink)
         .tint(look.accent)
@@ -467,10 +479,30 @@ struct GlanceContent: View {
     /// Whose plans these are and the day's school; then calendars off, or a day
     /// with nothing left or nothing at all (or whose plans may be missing).
     @ViewBuilder private func agendaLead(_ school: HomeSchool) -> some View {
-        HomeWhose(member: family.member(filter), hasMembers: !members.isEmpty)
+        HStack {
+            HomeWhose(member: family.member(filter), hasMembers: !members.isEmpty)
+            if canCompare && !comparing {
+                Button {
+                    comparing = true
+                } label: {
+                    Label("Time together", systemImage: "person.2")
+                        .font(look.text(16))
+                        .foregroundColor(look.accent)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                // Use the card's top inset for the touch target, keeping seven rows.
+                .padding(.top, -8).padding(.bottom, -2)
+            }
+        }
         if !school.today.isEmpty {
             // Tight: seven rows fit under it and the household's lanes (#118).
-            SchoolSummary(students: school.today, named: filter == nil)
+            SchoolSummary(
+                students: school.today, named: filter == nil,
+                walks: family.schoolWalks(on: day, calendar: calendar),
+                forecast: weather.map { HomeForecastTrack($0, now: now, calendar: calendar) },
+                age: weatherAge, now: now, calendar: calendar
+            )
                 .padding(.vertical, 2)
         }
         // Lessons are there with the calendars off: a line says so over them.

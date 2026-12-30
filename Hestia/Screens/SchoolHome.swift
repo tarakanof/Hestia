@@ -25,6 +25,11 @@ struct SchoolSummary: View {
     @Environment(\.pageLook) private var look
     let students: [StudentDay]
     let named: Bool
+    var walks: [UUID: DateInterval] = [:]
+    var forecast: HomeForecastTrack?
+    var age: WeatherRefresh.Age?
+    var now = Date()
+    var calendar = Calendar.current
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -36,11 +41,37 @@ struct SchoolSummary: View {
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                    if let walk = walks[student.id], walk.end >= now {
+                        let journey = SchoolJourney(walk: walk, forecast: forecast, age: age, now: now)
+                        if now <= walk.start {
+                            stop("Leave by", walk.start, journey.outbound)
+                        }
+                        if journey.returning != nil {
+                            stop("Dismissal", walk.end, journey.returning)
+                        }
+                    }
                 }
                 .foregroundColor(look.mute)
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func stop(_ label: LocalizedStringKey, _ date: Date, _ hour: HomeForecastTrack.Hour?) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+            Text(verbatim: ClockText.time(date, locale: .app, timeZone: calendar.timeZone))
+            if let hour {
+                let sky = hour.journeyCondition
+                Image(systemName: sky.symbol(daylight: hour.isDaylight))
+                    .accessibilityLabel(Text(verbatim: sky.title))
+                Text(verbatim: degrees(hour.temperature))
+            }
+        }
+        .font(look.text(15, weight: .semibold))
+        .foregroundColor(look.accent)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 }
 
@@ -322,5 +353,25 @@ extension CalendarEvent {
             let time = end.formatted(.appDateTime.hour().minute())
             return "\(shift.title) · \(String(localized: "until \(time)", bundle: .app, locale: .app))"
         }
+    }
+}
+
+/// Use only forecast intervals covering the actual journeys.
+struct SchoolJourney {
+    let walk: DateInterval
+    let outbound: HomeForecastTrack.Hour?
+    let returning: HomeForecastTrack.Hour?
+
+    init(walk: DateInterval, forecast: HomeForecastTrack?, age: WeatherRefresh.Age?, now: Date) {
+        self.walk = walk
+        outbound = age == .fresh && now <= walk.start ? forecast?.hour(at: walk.start) : nil
+        returning = age == .fresh && now <= walk.end ? forecast?.hour(at: walk.end) : nil
+    }
+}
+
+private extension HomeForecastTrack.Hour {
+    var journeyCondition: WeatherCondition {
+        guard condition.precipitation == nil, condition != .lightning, let wet else { return condition }
+        return wet == .snow ? .snow : .rain
     }
 }

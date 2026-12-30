@@ -486,6 +486,19 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `input_text.<name>_star_reward` and `input_button.<name>_reward_given`, pressed
   when the reward is given: HA resets the counter, and today's stars count from
   the press.
+- **Time together**: from Everyone on Active Home, compare two or more
+  members on the displayed day. The side card lists gaps in recorded plans
+  of at least 30, 60 or 90 minutes until 21:00, starting now today or at
+  08:00 on future days. Past days have no future gaps. Household plans (including unassigned
+  calendars) and selected members' all-day entries block time. No suggestions
+  with incomplete coverage or a selected member without a schedule.
+  A triangle marks a personal appointment that overlaps school or another
+  appointment for the same person. Household events imply no particular
+  attendee. The comparison changes neither the calendar nor the agenda filter.
+- **School walk**: ten minutes before the first actual lesson through
+  dismissal, including breaks. This interval blocks suggestions. The school
+  line adds the departure time until it passes and the forecast at each
+  upcoming endpoint when fresh and covered. A missing hour stays blank.
 - **School timetable**: a student's lessons, set in Settings › Family ›
   School Timetables (a member's page opens it too) and kept in the panel settings by member ID, so a new name,
   colour or order never moves it and removing the member removes it. One grid

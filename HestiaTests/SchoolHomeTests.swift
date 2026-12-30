@@ -201,3 +201,46 @@ private struct NoToDoLists: HAToDoLink {
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
     func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }
+
+extension SchoolHomeTests {
+    @Test func everyoneCanCompareTheDayWithoutChangingTheAgenda() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let now = Calendar.current.startOfDay(for: Date())
+        let days = Agenda.days([], now: now, count: 1, calendar: .current)
+        let home = GlanceContent(now: now, access: .granted, days: days, calendar: .current,
+                                 family: FamilySample.family, countdowns: [])
+        try await Self.hosted(home, CGSize(width: 1024, height: 768)) { view in
+            @MainActor func element(_ key: String.LocalizationValue) -> NSObject? {
+                let name = String(localized: key, bundle: .app, locale: .app)
+                return AccessibilityTree.elements(in: view).first { $0.accessibilityLabel == name }
+            }
+            let button = try #require(element("Time together"))
+            #expect(button.accessibilityActivate())
+            try await Task.sleep(nanoseconds: 400_000_000)
+            #expect(element("No plans recorded") != nil)
+            #expect(element("Done")?.accessibilityActivate() == true)
+        }
+    }
+}
+
+extension SchoolHomeTests {
+    @Test func stormAtDismissalKeepsItsName() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let next = try #require(Self.school().next.first)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = start.addingTimeInterval(4 * 3600)
+        let report = WeatherReport(now: .init(temperature: 8, condition: .clear), hours: [
+            .init(date: end, temperature: 6, condition: .thunderstorm)
+        ], days: [], provider: .sample, fetchedAt: start)
+        let line = SchoolSummary(students: [next], named: true,
+                                 walks: [next.id: DateInterval(start: start, end: end)],
+                                 forecast: HomeForecastTrack(report, now: start, calendar: .current),
+                                 age: .fresh, now: start)
+        try await Self.hosted(line, CGSize(width: 540, height: 60)) { view in
+            let labels = AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
+            #expect(labels.contains { $0.contains(WeatherCondition.thunderstorm.title) })
+        }
+    }
+}

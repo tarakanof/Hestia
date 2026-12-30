@@ -1,6 +1,106 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Time together" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время вместе"
+          }
+        }
+      }
+    },
+    "Leave by" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти до"
+          }
+        }
+      }
+    },
+    "Dismissal" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Конец уроков"
+          }
+        }
+      }
+    },
+    "Schedule conflict" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы пересекаются"
+          }
+        }
+      }
+    },
+    "No plans recorded" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет записанных планов"
+          }
+        }
+      }
+    },
+    "Choose at least two people" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите хотя бы двоих"
+          }
+        }
+      }
+    },
+    "No gap this long" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет такого перерыва"
+          }
+        }
+      }
+    },
+    "Some schedules are unavailable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не все расписания доступны"
+          }
+        }
+      }
+    },
+    "Minimum duration" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Минимальная длительность"
+          }
+        }
+      }
+    },
+    "Includes shared plans and school" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Учитываем общие планы и школу"
+          }
+        }
+      }
+    },
     "%@ from %@" : {
       "localizations" : {
         "ru" : {

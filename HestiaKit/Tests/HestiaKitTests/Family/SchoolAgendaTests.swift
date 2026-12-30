@@ -274,3 +274,50 @@ struct HomeSchoolTests {
         #expect(school(9, of: family([(mila, timetable), (leo, timetable)]), week: true).weeks.map(\.member) == [mila, leo])
     }
 }
+
+@Test func FamilyTimeWalkUsesFirstActualLesson() throws {
+    let walk = try #require(family().schoolWalks(on: moment(8), calendar: zulu)[mila.id])
+    #expect(walk.start == moment(8, 9, 40))
+    #expect(walk.end == moment(8, 11, 40))
+    #expect(family().schoolWalks(on: moment(10), calendar: zulu).isEmpty)
+}
+
+@Test func FamilyTimeGapsRespectSchoolSharedPlansAndCoverage() throws {
+    let plans = [
+        event("Work", moment(8, 8), moment(8, 21), "dad"),
+        event("Lunch", moment(8, 12), moment(8, 13), "home"),
+        event("Trip", moment(8, 12, 30), moment(8, 20, 45))
+    ]
+    let day = try #require(Agenda.days(plans, now: moment(8), count: 1, calendar: zulu).first)
+    func gaps(_ coverage: ScheduleCoverage) -> [DateInterval]? {
+        day.gaps(in: family(), selected: [mila.id], minimumMinutes: 30, coverage: coverage,
+                 now: moment(8, 8, 30), calendar: zulu)
+    }
+    #expect(gaps(.confirmed) == [DateInterval(start: moment(8, 8, 30), end: moment(8, 9, 40))])
+    #expect(gaps(.checking) == nil)
+    #expect(gaps(.init(parts: [.init(name: "Mila", standing: .old(asOf: nil))])) == nil)
+}
+
+@Test func FamilyTimeConflictsStayWithOnePerson() throws {
+    let plans = [
+        event("School visit", moment(8, 10, 40), moment(8, 10, 55)),
+        event("Work", moment(8, 10), moment(8, 11), "dad"),
+        event("Meeting", moment(8, 10, 30), moment(8, 11), "dad"),
+        event("Next", moment(8, 11), moment(8, 12), "dad"),
+        event("House", moment(8, 10), moment(8, 12), "home")
+    ]
+    let day = try #require(Agenda.days(plans, now: moment(8), count: 1, calendar: zulu).first)
+    #expect(day.conflicts(in: family(), calendar: zulu) == ["School visit", "Work", "Meeting"])
+}
+
+@Test func FamilyTimeIncludesSecondCalendarOwnerBeforeEight() throws {
+    var household = family()
+    household.members[1].calendars.append("dad")
+    let plans = [event("Joint", moment(8, 7), moment(8, 11), "dad")]
+    let day = try #require(Agenda.days(plans, now: moment(8), count: 1, calendar: zulu).first)
+    let gaps = day.gaps(in: household, selected: [mila.id], minimumMinutes: 30,
+                        coverage: .confirmed, now: moment(8, 6, 30), calendar: zulu)
+    #expect(gaps == [DateInterval(start: moment(8, 6, 30), end: moment(8, 7)),
+                     DateInterval(start: moment(8, 11, 40), end: moment(8, 21))])
+    #expect(day.conflicts(in: household, calendar: zulu) == ["Joint"])
+}
