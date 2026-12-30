@@ -265,7 +265,8 @@ final class ToDoModel: ObservableObject {
             catalog = .loaded(all)
             Log.toDo.notice("lists found: \(all.count, privacy: .public)")
         } catch {
-            guard generation == started else { return }
+            // Cancelled: the page went away, HA didn't fail.
+            guard generation == started, !Task.isCancelled else { return }
             catalog = .failed
             if case HALinkError.signedOut = error { onSignedOut() }
             Log.toDo.error("lists not found: \(String(describing: error), privacy: .public)")

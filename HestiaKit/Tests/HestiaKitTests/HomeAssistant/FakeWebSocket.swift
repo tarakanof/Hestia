@@ -12,6 +12,8 @@ final class FakeHAServer: WebSocketConnector, @unchecked Sendable {
     /// empty success for every command.
     var answer: @Sendable (JSONValue, FakeConnection) -> [JSONValue] = FakeHAServer.standard
     var token = "a1"
+    /// How long sending one message takes: a slow one lets a later overtake it.
+    var sendTime: @Sendable (JSONValue) -> TimeInterval = { _ in 0 }
     private(set) var urls: [URL] = []
 
     var connectionCount: Int { lock.withLock { connections.count } }
@@ -59,6 +61,7 @@ final class FakeConnection: WebSocketConnection, @unchecked Sendable {
     private var waiting: CheckedContinuation<String, Error>?
     private(set) var sent: [JSONValue] = []
     private(set) var closed = false
+    private var lastID = 0
 
     init(server: FakeHAServer) {
         self.server = server
@@ -70,11 +73,21 @@ final class FakeConnection: WebSocketConnection, @unchecked Sendable {
 
     func send(_ text: String) async throws {
         guard let message = JSONValue(text: text) else { throw URLError(.cannotParseResponse) }
-        let isClosed = lock.withLock { () -> Bool in
+        let time = server.sendTime(message)
+        if time > 0 { try await Task.sleep(nanoseconds: UInt64(time * 1e9)) }
+        let (isClosed, reused) = lock.withLock { () -> (Bool, Bool) in
             sent.append(message)
-            return closed
+            guard let id = message["id"]?.int else { return (closed, false) }
+            defer { lastID = max(lastID, id) }
+            return (closed, id <= lastID)
         }
         if isClosed { throw URLError(.networkConnectionLost) }
+        // HA refuses an ID that isn't higher than the one before.
+        if reused {
+            push(["id": message["id"] ?? nil, "type": "result", "success": false,
+                  "error": ["code": "id_reuse", "message": "Identifier values have to increase."]])
+            return
+        }
         for reply in server.answer(message, self) { push(reply) }
     }
 

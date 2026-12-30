@@ -72,12 +72,14 @@ public struct HAEntityState: Equatable, Sendable, Identifiable {
 
     /// What a tap does, or nil when the button only shows the state.
     public var tapAction: HAServiceCall? {
-        guard isAvailable else { return nil }
+        // `unknown` is a scene never started, or a switch HA hasn't heard from.
+        guard state != "unavailable" else { return nil }
         let service: String
         switch domain {
         case _ where Self.toggled.contains(domain): service = "toggle"
         case "scene", "script": service = "turn_on"
-        case "cover": service = isOn ? "close_cover" : "open_cover"
+        // Which way an unknown cover would go can't be told.
+        case "cover" where state != "unknown": service = isOn ? "close_cover" : "open_cover"
         default: return nil
         }
         return HAServiceCall(domain: domain, service: service, entityID: entityID)

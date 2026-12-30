@@ -160,11 +160,15 @@ final class HAButtonsModel: ObservableObject {
     /// Fetches HA's entity list; an earlier list stays on screen meanwhile.
     func loadCatalog() async {
         if case .loaded = catalog {} else { catalog = .loading }
+        let asked = signIn
         do {
             let all = try await link.states()
+            guard asked == signIn else { return }
             catalog = .loaded(all)
             Log.haButtons.notice("entities listed: \(all.count, privacy: .public)")
         } catch {
+            // Cancelled: the page went away, HA didn't fail.
+            guard asked == signIn, !Task.isCancelled else { return }
             catalog = .failed
             if case HALinkError.signedOut = error { onSignedOut() }
             Log.haButtons.error("entities not listed: \(String(describing: error), privacy: .public)")
@@ -177,6 +181,7 @@ final class HAButtonsModel: ObservableObject {
         signIn += 1
         catalog = .idle
         states = [:]
+        connection = .connecting
         areas = nil
     }
 

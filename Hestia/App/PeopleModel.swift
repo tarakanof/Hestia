@@ -130,7 +130,8 @@ final class PeopleModel: ObservableObject {
             catalog = .loaded(persons)
             Log.people.notice("persons found: \(persons.count, privacy: .public)")
         } catch {
-            guard generation == started else { return }
+            // Cancelled: the page went away, HA didn't fail.
+            guard generation == started, !Task.isCancelled else { return }
             catalog = .failed
             if case HALinkError.signedOut = error { onSignedOut() }
             Log.people.error("persons not found: \(String(describing: error), privacy: .public)")
