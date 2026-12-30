@@ -147,6 +147,18 @@ struct CalendarSourcesTests {
         #expect(keep.kept == nil)
     }
 
+    /// The Keychain couldn't be read at launch: that isn't signed out.
+    @Test func keepsTheKeptEventsWhileTheSignInIsUnread() {
+        let range = CalendarModel.homeRange(now: Date(), calendar: .autoupdatingCurrent)
+        let keep = FakeKeep(KeptEvents(owner: server.url.absoluteString, savedAt: Date(), range: range, events: []))
+        let sources = sources(keep: keep)
+        let model = sources.makeModel()
+
+        #expect(!sources.select(for: .unread, in: model))
+
+        #expect(keep.kept != nil)
+    }
+
     @Test func forgetsTheKeptEventsOnALaunchThatStartsSignedOut() {
         // A sign-out cut short (Hestia stopped after the Keychain was cleared)
         // leaves the file; the next launch, signed out from the start, drops it.

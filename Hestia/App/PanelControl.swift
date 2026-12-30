@@ -29,7 +29,8 @@ final class PanelControl: ObservableObject {
         self.now = now
     }
 
-    func apply(_ command: PanelCommand, to display: DisplayModel) {
+    /// - Parameter reload: reloads the dashboard, when it is open.
+    func apply(_ command: PanelCommand, to display: DisplayModel, reload: () -> Void = {}) {
         Log.homeAssistant.notice("command \(command.logName, privacy: .public)")
         switch command {
         case .wake(let screen):
@@ -38,9 +39,7 @@ final class PanelControl: ObservableObject {
         case .night: display.send(.startNight)
         case .day: display.send(.endNight)
         case .brightness(let level): brightness = level
-        case .reload:
-            // The dashboard web view comes with #10.
-            break
+        case .reload: reload()
         case .banner(let title, let message, let tag):
             banner = Banner(title: title, message: message, tag: tag, until: now().addingTimeInterval(Self.bannerTime))
             let added = messages.receive(title: title, message: message, tag: tag, at: now())
@@ -66,6 +65,11 @@ final class PanelControl: ObservableObject {
     /// The display state changed: HA's brightness no longer applies.
     func displayChanged() {
         brightness = nil
+    }
+
+    /// A brightness saved in Settings replaces HA's; other settings don't.
+    func settingsChanged(from old: PanelSettings, to new: PanelSettings) {
+        if old.brightness != new.brightness { displayChanged() }
     }
 
     /// Takes an expired banner away; called every second.

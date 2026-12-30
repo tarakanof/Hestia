@@ -19,6 +19,9 @@ final class HomeAssistantModel: ObservableObject {
         case signedOut
         case signingIn
         case signedIn(HAServer)
+        /// The Keychain couldn't be read, such as before the iPad's first
+        /// unlock: not known yet. Nothing kept for the sign-in may go.
+        case unread
     }
 
     enum Problem: Equatable {
@@ -69,20 +72,43 @@ final class HomeAssistantModel: ObservableObject {
 
     /// Shows a sign-in kept from an earlier launch, and reports to it.
     func load() async {
-        if let server = await session.server {
-            status = .signedIn(server)
-            await device?.start()
+        let now = await sessionStatus()
+        guard status != .signingIn else { return }
+        if now == .unread, status != .unread {
+            Log.homeAssistant.error("sign-in not read: keychain; trying again")
         }
+        status = now
+        if case .signedIn = now { await device?.start() }
+    }
+
+    /// Reads the sign-in again every few seconds until the Keychain answers.
+    func readAgain(
+        wait: () async -> Void = { try? await Task.sleep(nanoseconds: 5_000_000_000) }
+    ) async {
+        while status == .unread {
+            await wait()
+            if Task.isCancelled { return }
+            await load()
+            if status != .unread { Log.homeAssistant.notice("sign-in read") }
+        }
+    }
+
+    private func sessionStatus() async -> Status {
+        if let server = await session.server { return .signedIn(server) }
+        return await session.isUnread ? .unread : .signedOut
     }
 
     /// Catches up with a sign-out that happened elsewhere: HA refused the
     /// refresh token while the buttons' WebSocket used the session.
     func recheck() async {
         guard status != .signingIn else { return }
-        if let server = await session.server {
-            status = .signedIn(server)
-        } else if status != .signedOut {
-            status = .signedOut
+        // Only `load()` also starts the device.
+        if status == .unread { return await load() }
+        let now = await sessionStatus()
+        // A sign-in may have started meanwhile.
+        guard status != .signingIn, status != now else { return }
+        status = now
+        if now == .signedOut {
             Log.homeAssistant.notice("signed out by Home Assistant")
         }
     }
@@ -103,26 +129,32 @@ final class HomeAssistantModel: ObservableObject {
         Log.homeAssistant.notice("sign-in started")
         let state = UUID().uuidString
         let pkce = HAPKCE.make()
+        var hasTokens = false
         do {
             let url = HAAuth.authorizeURL(server: server, config: config, state: state, pkce: pkce)
             let callback = try await web.signIn(at: url, callbackScheme: config.redirectURI.scheme ?? "hestia")
             Log.homeAssistant.notice("login page returned")
             let code = try HAAuth.code(fromCallback: callback, config: config, state: state)
             try await session.signIn(server: server, code: code, verifier: pkce.verifier)
-            guard try await answersLikeHomeAssistant() else {
-                try? await session.signOut()
-                throw HAAuthError.malformedResponse
-            }
+            hasTokens = true
+            guard try await answersLikeHomeAssistant() else { throw HAAuthError.malformedResponse }
             status = .signedIn(server)
             Log.homeAssistant.notice("signed in")
             await device?.start()
         } catch is WebSignInCancelled {
-            status = .signedOut
+            status = await sessionStatus()
             Log.homeAssistant.notice("sign-in cancelled")
         } catch {
-            if await session.server != nil { try? await session.signOut() }
-            status = .signedOut
             problem = Self.problem(for: error)
+            if hasTokens {
+                do {
+                    try await session.signOut()
+                } catch {
+                    // Still signed in: Settings must offer Sign Out.
+                    problem = .couldNotSave
+                }
+            }
+            status = await sessionStatus()
             Log.homeAssistant.error("sign-in failed: \(String(describing: self.problem!), privacy: .public)")
         }
     }
@@ -164,6 +196,8 @@ final class HomeAssistantModel: ObservableObject {
                 await device.registerAgain()
             case .dropped:
                 Log.homeAssistant.notice("push channel closed")
+            case .refused:
+                Log.homeAssistant.error("push channel stopped: token refused twice")
             }
         }
     }
@@ -208,15 +242,11 @@ extension HomeAssistantModel {
                 Log.homeAssistant.notice("device \(status.logName, privacy: .public)")
                 Task { @MainActor in box.model?.deviceStatus = status }
             },
-            onSent: Log.sensorsSent
+            onSent: Log.sensorsSent,
+            onRegistered: { Task { @MainActor in await box.model?.listener?.registrationChanged() } }
         ) }
-        let connector = URLSessionWebSocketConnector()
-        let listener = device.map { device in
-            HAPushListener(
-                registration: { await device.currentRegistration },
-                makeSocket: { HAWebSocket(server: $0, connector: connector, token: { try await session.accessToken() }) },
-                tokenRejected: { await session.expireAccessToken() }
-            )
+        let listener = device.map {
+            HAPushListener(device: $0, session: session, connector: URLSessionWebSocketConnector())
         }
         let model = HomeAssistantModel(session: session, web: SystemWebSignIn(), device: device, listener: listener)
         box.model = model
