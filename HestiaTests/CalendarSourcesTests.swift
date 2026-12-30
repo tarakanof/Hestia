@@ -86,7 +86,7 @@ struct CalendarSourcesTests {
         _ = sources.select(for: .signedIn(server), in: sources.makeModel())
 
         let day = DateInterval(start: Date(timeIntervalSince1970: 1_797_206_400), duration: 86400)
-        let events = try await sources.homeAssistant.events(in: day)
+        let events = try await sources.homeAssistant.read(day).events
 
         #expect(events.map(\.title) == ["Swimming"])
         #expect(events.first?.color == CalendarPalette.colors[6])
