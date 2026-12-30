@@ -29,8 +29,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   to its mobile_app device: wake, sleep, night, day, brightness, reload. Any
   other notification text shows as a **banner** for 30 s. HA's `night` holds
   Night until night hours end; `day` ends Night until the next night hours.
-  `reload` does nothing yet. A banner at night shows at Night's brightness and
-  may be hard to read.
+  `reload` reloads the dashboard when it is open. A banner at night shows at
+  Night's brightness and may be hard to read.
 - **Lock timeout** (default 15 min): the unlocked panel goes straight to the
   screensaver that long after it was unlocked or last touched. The camera, a
   person leaving and a person staying don't change it. A touch on Glance makes

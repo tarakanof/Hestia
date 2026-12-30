@@ -3,7 +3,7 @@
 The target iPad (5th generation, iPadOS 16.7) can't be debugged by Xcode 27,
 which supports on-device debugging only for iOS 17 and later. Apple's
 Configurator tools still work with it, so the loop on the device is
-**build → install → read the log**, all from `scripts/device.sh`.
+**build → install → launch → read the log**, all from `scripts/device.sh`.
 
 ## One-time setup
 
@@ -15,7 +15,9 @@ application`). It can only be switched on at the iPad.
 
 For the rest, follow the [setup guide](../setup-guide.md)'s Parts 1, 3 and 4.
 Skip Part 2: it erases the iPad, and testing needs no supervision. When the iPad
-is first connected by USB, tap **Trust** on it.
+is first connected by USB, tap **Trust** on it. For `launch` and `screenshot`,
+also run `uv tool install --managed-python pymobiledevice3` on the Mac (GPL 3.0; a
+tool beside the project, never part of the app).
 
 ## The script
 
@@ -24,7 +26,9 @@ is first connected by USB, tap **Trust** on it.
 tool. Builds and pulled logs go to `.device/` (git-ignored).
 
 ```bash
-scripts/device.sh run                  # build an ad hoc IPA and install it
+scripts/device.sh run                  # build an ad hoc IPA, install and launch it
+scripts/device.sh launch               # start Hestia, stopping a running copy first
+scripts/device.sh screenshot [FILE]    # PNG of the iPad's screen in .device/screens/; prints its path
 scripts/device.sh logs                 # stream Hestia's messages; Ctrl-C stops
 scripts/device.sh logs --out FILE      # same, appended to FILE (agents run this in the background)
 scripts/device.sh logs --system        # every line naming Hestia (UIKit, SpringBoard, RunningBoard)
@@ -41,12 +45,20 @@ scripts/device.sh info                 # iPadOS version, battery, charging, supe
 - `collect` runs `log collect --device-udid`, which macOS allows only as root.
   An agent asks the owner for the password with a secret prompt and passes it
   as a file in `HESTIA_SUDO_PASSWORD_FILE`.
-- After `install`, iPadOS stops the running copy and doesn't restart it:
-  someone taps the Hestia icon once. That tap is the only thing to ask the
-  owner for. Until that tap Hestia stays closed and the screen keeps iPadOS's own
-  brightness. Keep Single App Mode off while developing: on 2026-12-08 Hestia
+- The iPad holds an install back for as long as the old copy of Hestia runs,
+  though `cfgutil` has reported it done. With `pymobiledevice3`, `install` stops
+  Hestia, waits for the new copy and fails if it doesn't come; `run` then
+  launches it, and after `install` alone you run `launch`. Without it, someone
+  swipes Hestia away, waits ten seconds and taps the icon. While Hestia is closed
+  the screen keeps iPadOS's own brightness.
+- Keep Single App Mode off while developing: on 2026-12-08 Hestia
   did not come back under it after a reinstall or a restart, and removing it
   left the screen frozen until `cfgutil restart` (details in #11).
+- `install`, `launch` and `screenshot` load Apple's developer disk image first,
+  downloading it once. The iPad drops it on every restart.
+- Screenshots can show the family's calendar: keep them in `.device/`. They don't
+  show how bright the screen is; the `brightness` log lines do.
+- Nothing here taps or swipes on the iPad: do that in the simulator.
 
 ## What the app logs
 
@@ -216,9 +228,10 @@ Xcode's Devices window can't read them from an iOS 16 device with Xcode 27.
 
 ## What only the screen shows
 
-What the screen looks like comes back as numbered check steps in the PR, plus a
-photo when layout matters. There is no iPadOS 16 simulator here, so what iOS 16
-does differently shows only on the iPad.
+Check the layout yourself with `scripts/device.sh screenshot`. How it reads from
+across the room comes back as numbered check steps in the PR. Ask the owner only
+for physical actions and for what only a person can judge. There is no iPadOS 16
+simulator here, so what iOS 16 does differently shows only on the iPad.
 
 ## Don't
 
