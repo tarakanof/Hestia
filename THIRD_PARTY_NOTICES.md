@@ -45,8 +45,6 @@ says how they are met. None are included in this repository.
 
 ## Fonts
 
-The Paper and Dial themes use system fonts (New York, SF, SF Rounded).
-
 Frame bundles these faces, unmodified, under the SIL Open Font License 1.1.
 Each licence ships with the app (`Hestia/Fonts/<family>-OFL.txt`).
 

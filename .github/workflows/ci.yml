@@ -1,8 +1,5 @@
 name: CI
 
-# Swift needs macOS. Enable "Require status checks to pass" in
-# Settings -> Branches for `main` and mark this job required.
-
 on:
   pull_request:
     branches: [main]

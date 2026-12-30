@@ -15,8 +15,8 @@ It uses only the report Hestia already has, from the source chosen in Settings
 | Feels like | now, and by the hour when the integration gives it | now and by the hour |
 | Wind and gusts | in any unit HA has; left out when the entity names no unit | always a speed, gusts when known |
 | Cloud cover | when the integration gives it | always |
-| Daylight | from `sunny`, `clear-night` or the hour's `is_daytime` | always |
-| Sunrise and sunset | none: a weather entity has no such field | by the day |
+| Daylight | from `sunny`, `clear-night` or the hour's `is_daytime`, else `sun.sun` | always |
+| Sunrise and sunset | the next of each from `sun.sun`, when Home Assistant has it | by the day |
 
 An impossible or unreadable wind, cloud cover or feels-like is left out and the
 rest is kept. A temperature, time, rain chance or amount that can't be one still

@@ -6,37 +6,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IDLE_HOURS=24
-case "${1:-}" in
-"") ;;
---sims-idle-hours)
-  case "${2:-}" in
-  "" | *[!0-9]*) echo "usage: scripts/tidy.sh [--sims-idle-hours N]" >&2; exit 2 ;;
-  esac
-  IDLE_HOURS="$2"
-  ;;
-*)
-  echo "usage: scripts/tidy.sh [--sims-idle-hours N]" >&2
-  exit 2
-  ;;
-esac
+# No options: anything else, --help included, must not start the cleanup.
+[ $# -eq 0 ] || { echo "usage: scripts/tidy.sh" >&2; exit 2; }
 
 git worktree prune
-
-# Branches kept even when merged: main, the Pages branch and design prototypes.
-keep() {
-  case "$1" in
-  main | gh-pages | prototype/*) return 0 ;;
-  esac
-  return 1
-}
 
 current="$(git branch --show-current)"
 git for-each-ref --merged main --format='%(refname:short)' refs/heads |
   while read -r branch; do
-    if keep "$branch" || [ "$branch" = "$current" ]; then
-      continue
-    fi
+    # Kept even when merged: main, the Pages branch, design prototypes and the
+    # current branch.
+    case "$branch" in
+    main | gh-pages | prototype/* | "$current") continue ;;
+    esac
     # -d deletes only branches merged into HEAD (or their upstream) and refuses
     # one checked out in a worktree; print git's reason when it refuses.
     if out=$(git branch -d "$branch" 2>&1); then
@@ -46,6 +28,4 @@ git for-each-ref --merged main --format='%(refname:short)' refs/heads |
     fi
   done
 
-if command -v xcrun >/dev/null 2>&1; then
-  scripts/sim.sh prune --idle-hours "$IDLE_HOURS"
-fi
+scripts/sim.sh prune --idle-hours 24

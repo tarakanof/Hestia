@@ -18,7 +18,3 @@ is also where Pocock's engineering skills look for prior decisions.
 
 Decisions are versioned with the code. Superseded ADRs are kept and marked
 `Superseded by ADR-XXXX` rather than deleted.
-
-## Revisit when
-
-The team adopts a dedicated ADR tool, or the directory becomes unwieldy.
