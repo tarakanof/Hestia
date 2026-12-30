@@ -3,6 +3,25 @@
 > The durable, committed pointer to where work stands. Agents read this at session
 > start and update it at session end. Format: AGENTS.md → Handoff format.
 
+## Family time and school journeys (2026-12-30)
+
+- Summary: Installed local feature commit `7ed43bd` on the iPad. On Active
+  Home, Everyone opens Time together beside the agenda. Personal conflicts
+  get a triangle. The school line uses ten minutes for the 5–10 minute walk
+  and shows fresh weather at departure and dismissal.
+- Files changed: FamilyTime, FamilyTimeCard, GlanceScreen, HomeParts,
+  SchoolHome, Localizable and the school and family time tests.
+- Tests run: final scripts/check.sh passed (1006 package, 565 app). All
+  19 focused tests passed, including seven rows at both sizes. Gitleaks clean.
+  Local review found and fixed lost storm detail, second calendar owners
+  and early-morning gaps.
+- Risks: conservative whole-day coverage, shared plans and all-day events
+  may hide possible gaps. Readability on the physical wall remains unmeasured.
+- Next action: confirm post-install launch from USB logs, then try
+  Time together from Everyone on Active Home.
+- Follow-ups: local branch only. Preserve the unrelated Xcode project edits.
+- Docs updated: CONTEXT.md, regression checklist, vault design and this handoff.
+
 ## Themed screensaver (2026-12-30)
 
 - Summary: Ambient animates the full-screen Belgrade panorama using Home's
