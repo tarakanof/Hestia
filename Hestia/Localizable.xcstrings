@@ -315,59 +315,6 @@
         }
       }
     },
-    "%lld left" : {
-      "comment" : "Chores still open, on a child's button on Home",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld left"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld left"
-                }
-              }
-            }
-          }
-        },
-        "ru" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ещё %lld дела"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ещё %lld дел"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ещё %lld дело"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "ещё %lld дела"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld min" : {
       "localizations" : {
         "ru" : {
@@ -400,12 +347,6 @@
     },
     "%lld of %lld chosen." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld chosen."
-          }
-        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -554,16 +495,6 @@
         }
       }
     },
-    "Agenda" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Список"
-          }
-        }
-      }
-    },
     "All" : {
       "localizations" : {
         "ru" : {
@@ -650,16 +581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "И ночью"
-          }
-        }
-      }
-    },
-    "Ambient" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Фоновый"
           }
         }
       }
@@ -829,7 +750,6 @@
       }
     },
     "Calendar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -1155,39 +1075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Колонки"
-          }
-        }
-      }
-    },
-    "Coming soon: Agenda, Week and Month." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скоро: список, неделя и месяц."
-          }
-        }
-      }
-    },
-    "Coming soon: now, today by the hour, and the week." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скоро: сейчас, сегодня по часам и неделя."
-          }
-        }
-      }
-    },
-    "Coming soon: your Home Assistant dashboard, signed in from Settings." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скоро: ваша панель Home Assistant со входом из настроек."
           }
         }
       }
@@ -1531,9 +1418,6 @@
           }
         }
       }
-    },
-    "English" : {
-      "shouldTranslate" : false
     },
     "Enter the current PIN" : {
       "localizations" : {
@@ -2765,16 +2649,6 @@
         }
       }
     },
-    "Next 7 days" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ближайшие 7 дней"
-          }
-        }
-      }
-    },
     "Next day" : {
       "localizations" : {
         "ru" : {
@@ -2801,16 +2675,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Следующая неделя"
-          }
-        }
-      }
-    },
-    "Night" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ночной"
           }
         }
       }
@@ -3041,17 +2905,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для этой сборки Hestia ещё не настроено (WeatherKit выключен для её App ID)."
-          }
-        }
-      }
-    },
-    "Nothing coming up" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Впереди ничего нет"
           }
         }
       }
@@ -3346,17 +3199,6 @@
         }
       }
     },
-    "Page" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Страница"
-          }
-        }
-      }
-    },
     "Panel device" : {
       "localizations" : {
         "ru" : {
@@ -3383,16 +3225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Переменная облачность"
-          }
-        }
-      }
-    },
-    "Person" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Человек"
           }
         }
       }
@@ -3873,16 +3705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Несколько человек"
-          }
-        }
-      }
-    },
-    "Shift" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Смена"
           }
         }
       }
@@ -4387,16 +4209,6 @@
         }
       }
     },
-    "Temperature" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Температура"
-          }
-        }
-      }
-    },
     "That address didn't answer like Home Assistant." : {
       "localizations" : {
         "ru" : {
@@ -4413,17 +4225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Команда не дошла до Home Assistant. Попробуйте ещё раз."
-          }
-        }
-      }
-    },
-    "The calendars are clear for the next few days." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В календарях пусто на ближайшие дни."
           }
         }
       }
@@ -4973,67 +4774,12 @@
         }
       }
     },
-    "up to %@" : {
-      "comment" : "Dial's Home: the strongest gust, beside the windsock",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "до %@"
-          }
-        }
-      }
-    },
     "up to date" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "актуально"
-          }
-        }
-      }
-    },
-    "updated %lld d ago" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "обновлено %lld дн. назад"
-          }
-        }
-      }
-    },
-    "Updated %lld days ago" : {
-      "localizations" : {
-        "ru" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Обновлено %lld дня назад"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Обновлено %lld дней назад"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Обновлено %lld день назад"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Обновлено %lld дня назад"
-                }
-              }
-            }
           }
         }
       }
@@ -5098,16 +4844,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обновлено %lld мин назад"
-          }
-        }
-      }
-    },
-    "Updated 1 day ago" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Обновлено 1 день назад"
           }
         }
       }
@@ -5787,9 +5523,6 @@
           }
         }
       }
-    },
-    "Русский" : {
-      "shouldTranslate" : false
     }
   },
   "version" : "1.0"
