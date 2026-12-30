@@ -133,7 +133,7 @@ struct PresenceModelTests {
         #expect(display.presence == .off)
         #expect(!presence.monitor.settings.enabled)
         _ = await presence.monitor.step()
-        #expect(!presence.personSeen)
+        #expect(!display.personSeen)
     }
 
     @Test func settingsOutliveALaunch() async {

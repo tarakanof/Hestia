@@ -132,9 +132,6 @@ struct RootView: View {
         // It fades in, but goes at once: closing locks it, and a page still
         // fading out would show the PIN prompt and bring the keyboard up.
         .animation(showsSettings ? .easeInOut(duration: Motion.tab) : nil, value: showsSettings)
-        .overlay(alignment: .bottomLeading) {
-            if DebugOptions.current.presenceOverlay { PresenceOverlay(presence: presence) }
-        }
         .onPreferenceChange(MemberFrames.self) { memberFrames = $0 }
         .onPreferenceChange(MessageDoneFrames.self) { messageDoneFrames = $0 }
         .onPreferenceChange(DayStepFrames.self) { dayStepFrames = $0 }
@@ -421,7 +418,6 @@ struct RootView: View {
     /// Home is on screen and shows HA's messages as cards (#90):
     /// no banner over it as well.
     private var homeShowsMessages: Bool {
-        guard !showsSettings else { return false }
         switch model.state {
         case .glance: return true
         case .active: return model.screen == .today && model.member == nil
