@@ -121,11 +121,13 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
 
     @Test func aDropFailsTheCommandsStillWaitingToBeSent() async throws {
         let fake = FakeHAServer()
-        fake.sendTime = { $0["type"] == "stuck" ? 3 : 0 }
+        // Whichever goes first holds up the rest.
+        fake.sendTime = { $0["id"]?.int == 1 ? 3 : 0 }
         let ws = socket(fake)
         try await ws.connect()
-        let commands = ["stuck", "behind", "last"].map { type in Task { try await ws.command(type) } }
-        try await Task.sleep(nanoseconds: 20_000_000)
+        let commands = ["one", "two", "three"].map { type in Task { try await ws.command(type) } }
+        // Nothing outside shows that the other two are queued.
+        try await Task.sleep(nanoseconds: 200_000_000)
         fake.latest?.drop()
         for command in commands {
             await #expect(throws: HAWebSocketError.disconnected) { try await command.value }
