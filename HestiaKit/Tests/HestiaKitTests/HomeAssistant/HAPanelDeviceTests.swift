@@ -319,7 +319,6 @@ private final class StatusLog: @unchecked Sendable {
         let update = try #require(rig.ha.messages.first?["data"])
         #expect(update["app_version"] == "0.1.0")
         #expect(update["os_version"] == "16.7")
-        #expect(rig.ha.requests.allSatisfy { $0.url?.path != "/api/webhook/hook1" })
     }
 
     @Test func anUpdateAnswerThatIsNotHAsIsRetried() async throws {

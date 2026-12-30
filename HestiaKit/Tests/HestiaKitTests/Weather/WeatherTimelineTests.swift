@@ -236,7 +236,7 @@ struct WeatherTimelineTests {
 
     // MARK: The sky
 
-    @Test func theSkyFollowsTheHourAndTheDaysSummary() {
+    @Test(.tags(.good)) func theSkyFollowsTheHourAndTheDaysSummary() {
         let line = Self.timeline(report(
             now: WeatherNow(temperature: 6, condition: .clear), hours: Self.hours(count: 24) { offset, hour in
                 if offset >= 15 { hour.condition = .snow }

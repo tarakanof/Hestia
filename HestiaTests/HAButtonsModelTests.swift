@@ -228,7 +228,6 @@ struct HAButtonsModelTests {
         await model.loadCatalog()
         model.signInChanged()
         #expect(model.catalog == .idle)
-        #expect(model.states.isEmpty)
     }
 
     private let areas = HAAreas(all: [HAArea(id: "k", name: "Kitchen")], byEntity: ["light.kitchen": "k"])

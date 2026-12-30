@@ -5,7 +5,6 @@ import Testing
 struct CalendarPaletteTests {
     @Test func prefersTheSameColourForAnEntityOnEveryLaunch() {
         // FNV-1a, not Swift's per-process seeded `Hasher`: these stay fixed.
-        #expect(CalendarPalette.preferredIndex(for: "calendar.family") == CalendarPalette.preferredIndex(for: "calendar.family"))
         #expect(CalendarPalette.preferredIndex(for: "calendar.family") == 3)
         #expect(CalendarPalette.preferredIndex(for: "calendar.mila") == 2)
     }

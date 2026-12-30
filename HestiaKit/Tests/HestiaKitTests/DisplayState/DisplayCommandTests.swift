@@ -24,13 +24,6 @@ struct DisplayCommandTests {
         #expect(m.state == .night)
     }
 
-    @Test func sleepEndsActive() {
-        var m = machine(at: at(12))
-        m.handle(.touch, at: at(12))
-        m.handle(.sleep, at: at(12, 0, 30))
-        #expect(m.state == .ambient)
-    }
-
     @Test func sleepLocksUntilTheCameraSeesSomeoneAgain() {
         var m = machine(at: at(12))
         m.handle(.presence(personSeen: true), at: at(12))

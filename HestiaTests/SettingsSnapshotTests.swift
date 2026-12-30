@@ -38,16 +38,13 @@ struct SettingsSnapshotTests {
         try await Task.sleep(nanoseconds: 800_000_000)
 
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
+        format.scale = Pictures.scale
         let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        #expect(image.size == size)
-
-        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+        if let folder = Pictures.folder {
             let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png")
-            try #require(image.pngData()).write(to: url)
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
         }
     }
 

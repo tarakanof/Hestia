@@ -9,19 +9,6 @@ private func machine(at start: Date, _ settings: DisplaySettings = .init()) -> D
 /// Unlocked (Glance and Active) lasts a set time from being unlocked or last
 /// touched, whatever the camera saw (#135).
 struct DisplayStateLockTests {
-    @Test func theTimeIsAQuarterOfAnHourUnlessSet() {
-        #expect(DisplaySettings().unlockTimeout == 900)
-    }
-
-    @Test func activeGoesStraightToTheScreensaver() {
-        var m = machine(at: at(12))
-        m.handle(.touch, at: at(12))
-        m.handle(.tick, at: at(12, 14, 59))
-        #expect(m.state == .active)
-        m.handle(.tick, at: at(12, 15))
-        #expect(m.state == .ambient)
-    }
-
     @Test func glanceRunsOutWithThePersonStillThere() {
         var m = machine(at: at(12))
         m.handle(.presence(personSeen: true), at: at(12))

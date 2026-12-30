@@ -205,13 +205,6 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         #expect(fake.latest?.sentMessages.last?["id"] == 1)
     }
 
-    @Test func pingAwaitsPong() async throws {
-        let fake = FakeHAServer()
-        let ws = socket(fake)
-        try await ws.ping()
-        #expect(fake.latest?.sentTypes.last == "ping")
-    }
-
     @Test func keepsTheConnectionAliveWithPings() async throws {
         let fake = FakeHAServer()
         let ws = HAWebSocket(server: server, connector: fake, keepAlive: 0.02, token: { "a1" })

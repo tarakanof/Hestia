@@ -131,7 +131,7 @@ struct SeasonTests {
     }
 
     /// In both drawings (#174).
-    @Test func treesAndChimneysStandClearOfTheWaterfront() {
+    @Test(.tags(.good)) func treesAndChimneysStandClearOfTheWaterfront() {
         for (bank, waterfront) in [(SeasonWays.Bank.frame, HeaderArt.waterfront), (PaperHomeArt.bank, PaperHomeArt.waterfront)] {
             for tree in bank.trees { #expect(!waterfront.contains(tree.x - 6) && !waterfront.contains(tree.x + 6), "\(tree.x)") }
             for chimney in bank.chimneys { #expect(!waterfront.contains(chimney.x), "\(chimney.x)") }
@@ -141,7 +141,7 @@ struct SeasonTests {
     }
 
     /// Nor does a storm lay the smoke over it, from either side.
-    @Test(arguments: [false, true])
+    @Test(.tags(.good), arguments: [false, true])
     func smokeStaysClearOfTheWaterfront(left: Bool) throws {
         let land = Landscape(season: .winter, wind: 20, smoke: 1)
         let tile = try #require(Self.tiles([Self.scene(.winterBare).puffPart].compactMap { $0 }).first)
@@ -163,7 +163,7 @@ struct SeasonTests {
 
     /// The tower is higher than the clock's foot: it stands beside the widest
     /// time, and under a 12-hour one, which is wider and lower (#174).
-    @Test func theTowerStandsBetweenTheClockAndTheWeather() {
+    @Test(.tags(.good)) func theTowerStandsBetweenTheClockAndTheWeather() {
         func size(_ view: some View) -> CGSize {
             UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 900, height: 900))
         }
@@ -257,13 +257,12 @@ struct SeasonTests {
     private static func write(_ view: some View, _ name: String) throws {
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
+        let url = try #require(Pictures.folder).appendingPathComponent("\(name).png")
         try #require(renderer.uiImage?.pngData()).write(to: url)
-        print("SHEET \(url.path)")
     }
 
     /// Looked at: every season on Frame's Home by each light.
-    @Test(arguments: [HeaderScene.Light.day, .dusk, .night])
+    @Test(.enabled(if: Pictures.areWanted), arguments: [HeaderScene.Light.day, .dusk, .night])
     func aSheetOfTheYear(light: HeaderScene.Light) throws {
         try Self.write(VStack(spacing: 4) {
             ForEach(Look.allCases, id: \.self) { look in
@@ -276,7 +275,7 @@ struct SeasonTests {
     }
 
     /// Looked at: what flies on Paper's and Dial's weather screens.
-    @Test(arguments: Theme.allCases)
+    @Test(.enabled(if: Pictures.areWanted), arguments: Theme.allCases)
     func aSheetOfWhatFlies(theme: Theme) throws {
         try Self.write(VStack(spacing: 4) {
             ForEach([Look.summer, .autumn, .winterSnow], id: \.self) { look in
@@ -287,7 +286,7 @@ struct SeasonTests {
 
     /// The layers Core Animation moves, a moment into their ways, where the
     /// drawn picture has them.
-    @Test func aSheetOfTheMovingScene() async throws {
+    @Test func theSceneMoves() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let looks: [Look] = [.summer, .autumn, .winterSnow]
@@ -313,10 +312,10 @@ struct SeasonTests {
         let before = places()
         try await Task.sleep(nanoseconds: 1_200_000_000)
         #expect(before != places())
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("live.png")
-        try #require(image.pngData()).write(to: url)
-        print("SHEET \(url.path)")
+        if let folder = Pictures.folder {
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("season-live.png"))
+        }
     }
 
     // MARK: Cost

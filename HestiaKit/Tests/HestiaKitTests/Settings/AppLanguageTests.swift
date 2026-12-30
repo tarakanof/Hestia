@@ -9,7 +9,7 @@ struct AppLanguageTests {
         #expect(AppLanguage.system.locale(over: british) == british)
     }
 
-    @Test(arguments: [(AppLanguage.english, "en"), (.russian, "ru")])
+    @Test(.tags(.good), arguments: [(AppLanguage.english, "en"), (.russian, "ru")])
     func aChosenLanguageKeepsTheIPadsRegion(language: AppLanguage, code: String) {
         let locale = language.locale(over: Locale(identifier: "de_DE"))
         #expect(locale.language.languageCode?.identifier == code)

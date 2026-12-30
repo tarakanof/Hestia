@@ -23,5 +23,16 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      # A cold simulator takes three minutes to boot. It does that while the
+      # app builds, not after.
+      - name: Start the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS"))
+              | .key as $os | .value[] | select(.name == "iPad (A16)")
+              | {id: .udid, os: ($os | split("iOS-")[1] | split("-") | map(tonumber))}]
+            | max_by(.os).id')
+          echo "HESTIA_DESTINATION=id=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
       - name: Check
         run: ./scripts/check.sh

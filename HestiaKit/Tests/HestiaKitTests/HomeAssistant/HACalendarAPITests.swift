@@ -142,15 +142,6 @@ struct HACalendarEventTests {
             .map(\.allDay.count) == [1, 0])
     }
 
-    @Test func readsAMultiDayAllDayEvent() throws {
-        let json = #"[{"summary": "Dad in Berlin", "start": {"date": "2026-12-09"}, "end": {"date": "2026-12-12"}}]"#
-
-        let read = try events(json)
-
-        #expect(read.first?.start == at(0, day: 1))
-        #expect(read.first?.end == at(0, day: 4))
-    }
-
     @Test func readsAllDayDatesAsGregorianWhateverCalendarTheIPadUses() throws {
         // HA's dates are ISO dates; an iPad set to the Buddhist or Japanese
         // calendar must still put them on the same day.

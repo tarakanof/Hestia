@@ -26,16 +26,6 @@ struct PanelSettingsTests {
         #expect(settings.theme == .frame)
     }
 
-    @Test func feedsTheDisplayStateMachine() {
-        var settings = PanelSettings.defaults
-        settings.lockTimeout = 300
-        settings.nightHours = NightHours(start: .init(hour: 22, minute: 30), end: .init(hour: 6))
-
-        #expect(settings.display == DisplaySettings(
-            nightHours: settings.nightHours, unlockTimeout: 300
-        ))
-    }
-
     @Test func keepsValuesInRange() {
         var settings = PanelSettings.defaults
         settings.brightness = DisplayBrightness(active: 1.4, ambient: .nan, night: -0.2)

@@ -40,7 +40,7 @@ struct HeaderSceneryTests {
 
     /// The clock and the weather's small print keep 4.5:1 over whatever is
     /// drawn behind them, the coloured temperature 3:1 (WCAG AA).
-    @Test(arguments: looks)
+    @Test(.tags(.good), arguments: looks)
     func theTextStandsOutFromTheScene(light: HeaderScene.Light, condition: WeatherCondition) throws {
         let scene = Self.scene(light, condition)
         #expect(scene.light == light)
@@ -162,7 +162,7 @@ struct HeaderSceneryTests {
         #expect(motion(.glance, front: false) == .paused)
     }
 
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func screensaverWeatherStartsAndStops(theme: Theme) async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)

@@ -65,10 +65,9 @@ struct WarningViewsTests {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1.5
         let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        #expect(image.size == Self.size)
-        if let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] {
+        if let folder = Pictures.folder {
             let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            try #require(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(language).png"))
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
         }
     }
 

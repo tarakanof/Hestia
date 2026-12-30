@@ -127,7 +127,7 @@ struct DayLineTests {
 
     /// Across the whole day the graph isn't drawn again, and each look of the
     /// sky at most once, however often the finger comes back to it.
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func aDragRedrawsNeitherTheGraphNorASkyItHasSeen(theme: Theme) async throws {
         let timeline = Self.timeline()
         let touch = DayLineTouch()
@@ -236,7 +236,7 @@ struct DayLineTests {
         #expect(AppleWeather.hours(from: autumn, calendar: berlin).end == berlin.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 6)))
     }
 
-    @Test func whatFallsIsSaidOnlyWithAFigure() {
+    @Test(.tags(.good)) func whatFallsIsSaidOnlyWithAFigure() {
         #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: 1.2))?.value == WeatherText.rain(1.2, locale: .app))
         #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: nil))?.value == "80%")
         #expect(DayLineText.rain(.wet(.snow, chance: nil, amount: nil)) == nil)
@@ -280,7 +280,7 @@ struct DayLineTests {
     }
 
     /// The words keep 4.5:1 over Paper's engraving and Dial's light too.
-    @Test(arguments: [Theme.paper, .dial], HeaderSceneryTests.looks.indices)
+    @Test(.tags(.good), arguments: [Theme.paper, .dial], HeaderSceneryTests.looks.indices)
     func theReadingStandsOutFromAThemesSky(theme: Theme, index: Int) throws {
         let (light, condition) = HeaderSceneryTests.looks[index]
         let look = WeatherLook(theme)
@@ -304,7 +304,7 @@ struct DayLineTests {
     }
 
     /// The sky alone, as used in Columns. Day line measures the live cache above.
-    @Test func allOfPapersPicturesAreSmall() throws {
+    @Test(.tags(.good)) func allOfPapersPicturesAreSmall() throws {
         let scenes = [false, true].flatMap { isWindy in
             HeaderSceneryTests.looks.map { HeaderSceneryTests.scene($0.0, $0.1, wind: isWindy ? 12 : 1) }
         }

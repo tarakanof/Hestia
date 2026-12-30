@@ -128,7 +128,7 @@ struct PaperHomeSceneTests {
 
     /// Behind the clock and the weather's words there is paper, whatever the weather: no
     /// line there is darker than a light grey, and hardly any is seen.
-    @Test(arguments: looks, [1024.0, 928])
+    @Test(.tags(.good), arguments: looks, [1024.0, 928])
     func thePaperIsClearBehindTheWords(look: (HeaderScene.Light, WeatherCondition), width: Double) throws {
         var scene = Self.scene(look.0, look.1, wind: 15)
         scene.landscape = SeasonTests.scene(.winterSnowfall, look.0, speed: 15).landscape
@@ -236,13 +236,13 @@ struct PaperHomeSceneTests {
         if chosen != .system { AppText.use(chosen) }
         let renderer = ImageRenderer(content: view.appLanguage(chosen))
         renderer.scale = 2
-        let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory
+        let folder = try #require(Pictures.folder)
         let language = Locale.current.language.languageCode?.identifier ?? "en"
         try #require(renderer.uiImage?.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
     }
 
     /// Every condition by each light, the wind from either side.
-    @Test(arguments: lights)
+    @Test(.enabled(if: Pictures.areWanted), arguments: lights)
     func aSheetOfEveryCondition(light: HeaderScene.Light) throws {
         try Self.write(VStack(spacing: 6) {
             ForEach(WeatherCondition.allCases, id: \.self) { condition in
@@ -252,7 +252,7 @@ struct PaperHomeSceneTests {
     }
 
     /// Every season, and the narrow page beside the rail.
-    @Test(arguments: [HeaderScene.Light.day, .night])
+    @Test(.enabled(if: Pictures.areWanted), arguments: [HeaderScene.Light.day, .night])
     func aSheetOfTheYear(light: HeaderScene.Light) throws {
         try Self.write(VStack(spacing: 6) {
             ForEach(SeasonTests.Look.allCases, id: \.self) { look in

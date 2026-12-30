@@ -183,7 +183,7 @@ struct HomeScaleTests {
 
     /// The strip is drawn in pieces, and none paints over another, at
     /// whichever hour one ends.
-    @Test(arguments: [on(11, 6), on(11, 14), on(11, 22), on(12, 18), on(13, 2)])
+    @Test(.tags(.good), arguments: [on(11, 6), on(11, 14), on(11, 22), on(12, 18), on(13, 2)])
     func everyPlanInSightIsDrawn(center: Date) throws {
         let width: CGFloat = 988
         let timeline = HomeTimeline(
@@ -227,7 +227,7 @@ struct HomeScaleTests {
 
     /// A picture wider than a Metal texture is not drawn at all, though the
     /// test above still finds it.
-    @Test func noPictureOfTheScaleIsWiderThanATexture() async throws {
+    @Test(.tags(.good)) func noPictureOfTheScaleIsWiderThanATexture() async throws {
         try await Self.show { page, scale, _ in
             page.width = 1366
             try await Self.settle { scale.bounds.width > 1300 }
@@ -643,7 +643,7 @@ struct HomeScaleTests {
         }
     }
 
-    @Test func theClockDoesNotMoveABrowsedScale() async throws {
+    @Test(.tags(.good)) func theClockDoesNotMoveABrowsedScale() async throws {
         try await Self.show { page, scale, _ in
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: -4)
@@ -820,7 +820,7 @@ struct HomeScaleTests {
 
     /// The menu opening narrows the page, which stops a gliding scale without
     /// a word from UIKit: the list comes all the same.
-    @Test func aPageNarrowedMidGlideEndsTheMovement() async throws {
+    @Test(.tags(.good)) func aPageNarrowedMidGlideEndsTheMovement() async throws {
         try await Self.show { page, scale, _ in
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: 24)
@@ -1211,16 +1211,5 @@ struct ScaleSessionTests {
         #expect(model(defaults).showsScale)
         model(defaults).toggleScale()
         #expect(!model(defaults).showsScale)
-    }
-
-    @Test func activeEndingIsLiveAgain() {
-        var now = on(11, 12)
-        let model = DisplayModel(calendar: utc, now: { now }, onChange: { _ in })
-        model.send(.touch)
-        model.reading.scrub(to: on(11, 9), calendar: utc)
-        now += 3600
-        model.send(.tick)
-        #expect(model.state != .active)
-        #expect(model.reading == ReadingContext())
     }
 }

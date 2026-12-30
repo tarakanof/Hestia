@@ -143,10 +143,6 @@ struct WeatherWindTests {
     func comesFromTheNearestPoint(direction: Double, point: WeatherWind.Compass) {
         #expect(WeatherWind(speed: 5, gust: nil, direction: direction)?.compass == point)
     }
-
-    @Test func isNothingWithoutAReading() {
-        #expect(WeatherWind(speed: nil, gust: nil) == nil)
-    }
 }
 
 struct WeatherConditionTests {

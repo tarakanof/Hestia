@@ -189,7 +189,7 @@ extension LivingSkyTests {
     }
 
     /// Closing the screen ends the play and lets its pictures go.
-    @Test func closingStopsThePlayAndFreesThePictures() async throws {
+    @Test(.tags(.good)) func closingStopsThePlayAndFreesThePictures() async throws {
         weak var store: HeaderArtStore?
         weak var held: LivingSkyTouch?
         do {
@@ -301,7 +301,7 @@ extension LivingSkyTests {
     }
 
     /// The next report may bring the place, and with it the Moon.
-    @Test func aNewReportsMoonIsDrawnWhileTheScreenIsOpen() async throws {
+    @Test(.tags(.good)) func aNewReportsMoonIsDrawnWhileTheScreenIsOpen() async throws {
         let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
         let full = SampleWeather.report(now: now, hours: 150)
         let without = WeatherReport(now: full.now, hours: full.hours, days: full.days, provider: full.provider, fetchedAt: now, attribution: full.attribution)
@@ -355,7 +355,7 @@ extension LivingSkyTests {
     }
 
     /// Every word, bar and band of the strip, and the mark wherever it goes.
-    @Test(arguments: Theme.allCases.filter { $0 != .dial }, graphs)
+    @Test(.tags(.good), arguments: Theme.allCases.filter { $0 != .dial }, graphs)
     func nothingInTheGraphLiesOverAnother(theme: Theme, name: String) throws {
         let timeline = Self.graph(name)
         let day = timeline.days[0]

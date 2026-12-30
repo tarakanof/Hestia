@@ -105,7 +105,7 @@ struct DialHomeSkyTests {
     // MARK: Readable
 
     /// The clock and the words keep 4.5:1 over everything drawn behind them.
-    @Test(arguments: HeaderSceneryTests.looks.indices)
+    @Test(.tags(.good), arguments: HeaderSceneryTests.looks.indices)
     func theWordsStandOutFromTheSky(index: Int) throws {
         let (light, condition) = HeaderSceneryTests.looks[index]
         let scene = Self.scene(light, condition)
@@ -183,8 +183,9 @@ struct DialHomeSkyTests {
 
     /// The warning's sign (#155) beside the temperature, with the gusts in the
     /// words, and without weather; for the PR.
-    @Test func aSheetWithAWarning() throws {
-        guard let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] else { return }
+    @Test(.enabled(if: Pictures.areWanted))
+    func aSheetWithAWarning() throws {
+        let folder = try #require(Pictures.folder)
         let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
         if chosen != .system { AppText.use(chosen) }
         let looks: [(WeatherReport?, WeatherWarning.Level)] = [
@@ -209,13 +210,13 @@ struct DialHomeSkyTests {
         let renderer = ImageRenderer(content: sheet.environment(\.headerMotion, .snapshot).appLanguage(chosen))
         let image = try #require(renderer.uiImage)
         let name = "dial-home-warning-\(chosen == .system ? "en" : chosen.rawValue).png"
-        try #require(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        try #require(image.pngData()).write(to: folder.appendingPathComponent(name))
     }
 
     /// Every condition by day and by night, for the PR.
-    @Test(arguments: [HeaderScene.Light.day, .night])
+    @Test(.enabled(if: Pictures.areWanted), arguments: [HeaderScene.Light.day, .night])
     func aSheetOfEveryCondition(light: HeaderScene.Light) throws {
-        guard let folder = ProcessInfo.processInfo.environment["HESTIA_SNAPSHOT_DIR"] else { return }
+        let folder = try #require(Pictures.folder)
         let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
         if chosen != .system { AppText.use(chosen) }
         let conditions = WeatherCondition.allCases
@@ -234,6 +235,6 @@ struct DialHomeSkyTests {
         renderer.scale = 1
         let image = try #require(renderer.uiImage)
         let name = "dial-home-sky-\(light.rawValue)-\(chosen == .system ? "en" : chosen.rawValue).png"
-        try #require(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        try #require(image.pngData()).write(to: folder.appendingPathComponent(name))
     }
 }

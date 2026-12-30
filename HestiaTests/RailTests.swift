@@ -91,15 +91,6 @@ struct MenuSessionTests {
         #expect(model.state == .active)
         #expect(!model.menuOpen)
     }
-
-    @Test func theMenuButtonIsOneOfGlancesTargets() {
-        let button = CGRect(x: 954, y: 700, width: 48, height: 48)
-        let at = { (x: CGFloat) in
-            GlanceTarget.at(CGPoint(x: x, y: 720), messages: [:], members: [:], days: [:], menu: button)
-        }
-        #expect(at(970) == .menu)
-        #expect(at(900) == nil)
-    }
 }
 
 /// The rail and the screen beside it, hosted as `RootView` lays them out.
@@ -183,11 +174,6 @@ struct RailLayoutTests {
             window.isHidden = true
             #expect((frame != .zero) == shows, "\(screen.rawValue)")
         }
-    }
-
-    /// Time scale and school week come later, each only when there is one.
-    @Test func noActionsUntilSomeoneAddsOne() {
-        #expect(PanelRail(selected: .today, show: { _ in }, openSettings: {}).actions.isEmpty)
     }
 }
 

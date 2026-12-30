@@ -51,7 +51,7 @@ struct CalendarTitleTests {
         return shown.title
     }
 
-    @Test func oneMonthWeek() throws {
+    @Test(.tags(.good)) func oneMonthWeek() throws {
         let start = DateComponents(year: 2026, month: 12, day: 13)
         #expect(try Self.title("en_US", from: start) == "December 13\u{2009}–\u{2009}19")
         #expect(try Self.title("ru_RU", from: start) == "13—19 декабря")
