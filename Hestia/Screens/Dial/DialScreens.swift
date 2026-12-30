@@ -107,26 +107,39 @@ struct DialRing: View {
     }
 }
 
-/// Dial Ambient: the ring with today's events, the date and clock inside it.
-/// Weather joins the centre with #5.
+/// Dial Ambient keeps the weather and time inside today's event arcs.
 struct DialAmbient: View {
     let now: Date
     let today: AgendaDay?
     let calendar: Calendar
+    let report: WeatherReport?
+    let age: WeatherRefresh.Age?
 
     var body: some View {
-        ZStack {
-            DialRing(now: now, spans: today.map { DialLayout.ring($0, calendar: calendar) } ?? [], palette: .day)
-            VStack(spacing: 8) {
-                Text(DialPalette.shortDate(now)).font(DialPalette.font(22, weight: .regular))
-                    .foregroundColor(DialPalette.day.dim)
-                Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(132)).tracking(-2)
-                    .lineLimit(1).minimumScaleFactor(0.5)
+        GeometryReader { geometry in
+            let diameter = min(geometry.size.width, geometry.size.height) - 120
+            let time = DialPalette.time(now)
+            ZStack {
+                DialRing(now: now, spans: today.map { DialLayout.ring($0, calendar: calendar) } ?? [], palette: .day)
+                VStack(spacing: 12) {
+                    Text(Paper.longDate(now)).font(DialPalette.font(26, weight: .regular))
+                        .foregroundColor(DialHomeSky.mute)
+                    Text(time).rollingDigits(time).font(DialPalette.font(diameter * 0.27)).tracking(-2)
+                    if let report {
+                        HStack(spacing: 16) {
+                            Text(degrees(report.now.temperature))
+                                .font(DialPalette.font(40, weight: .medium))
+                                .foregroundColor(PageLook(.dial).accent)
+                            ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight)
+                        }
+                        WeatherAgeMark(age: age, size: 15, tint: DialHomeSky.mute)
+                    }
+                }
+                .lineLimit(1).minimumScaleFactor(0.45)
+                .frame(width: diameter * 0.8)
             }
-            .foregroundColor(DialPalette.day.ink)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DialPalette.day.background.ignoresSafeArea())
+        .padding(16)
     }
 }
 

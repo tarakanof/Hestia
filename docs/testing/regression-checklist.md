@@ -10,6 +10,17 @@
 - [ ] Public behavior changes are documented.
 - [ ] `docs/agents/handoff.md` and the tracker are updated.
 
+## Screensaver
+
+`ThemeSnapshotTests.drawsScreensaver` renders Frame, Paper and Dial at
+1024 × 768 with and without calendar and weather data, in evening rain, and on a
+wider iPad with stale weather. Inspect the rendered images for clipped clock digits,
+low contrast against the sky, text covering the waterfront and a missing age on stale readings.
+
+`HeaderSceneryTests` checks that each theme's screensaver moves in All
+and Calm, pauses when covered or set to Still, and respects Reduce Motion
+and Low Power Mode. Night keeps its dim clock.
+
 ## Frame Home (#104)
 
 `./scripts/check.sh` runs these. `HouseholdTests` walks the whole page over the
