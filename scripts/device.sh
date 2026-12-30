@@ -118,11 +118,11 @@ app_path() {
 }
 
 # The iPad holds an install back for as long as the old copy runs, though cfgutil
-# has reported it done: stop Hestia, then wait for the new copy.
+# has reported it done: stop Hestia, then wait for the new copy. Needs the
+# developer disk image when there was an old copy.
 finish_install() {
-  local id="$1" app="$2" old="$3" pid now end
-  mount_image "$id"
-  pid="$("$PMD" developer dvt process-id-for-bundle-id --udid "$id" "$app" | tail -1)" \
+  local id="$1" app="$2" old="$3" pid=0 now end
+  [ -z "$old" ] || pid="$("$PMD" developer dvt process-id-for-bundle-id --udid "$id" "$app" | tail -1)" \
     || die "couldn't look for the old copy; swipe Hestia away to finish the install"
   if [ "$pid" != 0 ]; then
     "$PMD" developer dvt kill --udid "$id" "$pid" >&2 \
@@ -147,6 +147,9 @@ cmd_install() {
     app="$(bundle_id)" || exit 1
     # An unknown old copy would pass for the new one later.
     old="$(app_path "$id" "$app")" || die "the iPad doesn't say which copy it has; try again"
+    # Before the install, so a failure leaves nothing half done. A first install
+    # has nothing to stop, and may come before Developer Mode is on.
+    [ -z "$old" ] || mount_image "$id"
   fi
   "$CFG" install-app "$ipa"
   [ -z "$id" ] || finish_install "$id" "$app" "$old"

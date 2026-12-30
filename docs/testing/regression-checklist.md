@@ -68,11 +68,12 @@ Pictures, on the Mac:
 
 The wall iPad, plugged into the Mac by USB:
 
-1. In Terminal, in the repo's folder, run `scripts/device.sh run`; wait for
-   "Installed.".
-2. Keep the log: `.device/logs/wall.log` if the log agent runs, else run
-   `scripts/device.sh logs --out .device/logs/check.log` in a second window.
-3. On the iPad, tap the **Hestia** icon.
+1. Keep the log: `.device/logs/wall.log` if the log agent runs, else run
+   `scripts/device.sh logs --out .device/logs/check.log` in Terminal, in the
+   repo's folder, and leave it running.
+2. In a second window, run `scripts/device.sh run`; wait for "Installed.".
+3. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+   away, wait ten seconds and tap its icon.
 4. Leave the panel until it shows the clock alone, then tap once. Home comes
    up; nothing else opens.
 5. Tap the round menu button at the bottom right. The column of icons opens.
@@ -93,12 +94,13 @@ The wall iPad, plugged into the Mac by USB:
 
 ## Weather on the wall iPad (#145)
 
-Start with the new build installed: on the Mac, run `scripts/device.sh run` and
-wait for "Installed.". Keep the log (`.device/logs/wall.log` if the log agent
-runs, else `scripts/device.sh logs --out .device/logs/weather.log`). The labels
-are the English ones (**Settings › General › Language**).
+Keep the log (`.device/logs/wall.log` if the log agent runs, else
+`scripts/device.sh logs --out .device/logs/weather.log`). Then install the new
+build: on the Mac, run `scripts/device.sh run` and wait for "Installed.". The
+labels are the English ones (**Settings › General › Language**).
 
-1. On the iPad, tap the **Hestia** icon.
+1. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+   away, wait ten seconds and tap its icon.
 2. Tap the screen.
 3. If there is a round menu button at the bottom right, tap it.
 4. Tap the sliders icon.
@@ -173,7 +175,8 @@ the area: then tap the strip (`weather warnings opened: …`) and read the sheet
 
 1. In Terminal, in the repo's folder, run `scripts/device.sh run`; wait for
    "Installed.".
-2. On the iPad, tap the **Hestia** icon.
+2. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+   away, wait ten seconds and tap its icon.
 3. Open **Settings**, tap **Screen** and set **Screensaver after** to
    **30 seconds**. Tap **Done**.
 4. Stand out of the camera's sight. Within a minute the panel shows the clock

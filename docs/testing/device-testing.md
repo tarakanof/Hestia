@@ -143,7 +143,8 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   1. On the Mac, run `scripts/device.sh logs --out .device/logs/living-sky.log`
      and leave it running.
   2. In a second terminal, run `scripts/device.sh run`.
-  3. On the iPad, tap the Hestia icon.
+  3. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+     away, wait ten seconds and tap its icon.
   4. Open Settings › Weather and set Weather screen to Living sky, Effects to All.
   5. Go back to Home and tap the temperature.
   6. Drag the sun slowly to the right end and back, twice.
@@ -216,7 +217,8 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   1. On the Mac, run `scripts/device.sh logs --out .device/logs/paper-home.log`
      and leave it running.
   2. In a second terminal, run `scripts/device.sh run`.
-  3. On the iPad, tap the Hestia icon.
+  3. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+     away, wait ten seconds and tap its icon.
   4. Open Settings › Weather and set Effects to All.
   5. Open Settings › Screen and set Theme to Paper.
   6. Go back to Home. The city stands on the line above the date. Leave the iPad
