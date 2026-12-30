@@ -260,8 +260,12 @@ struct HeaderSceneryTests {
             context.draw(cut, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
         let linear = linearBytes
-        return stride(from: 0, to: bytes.count, by: 4).map {
-            0.2126 * linear[Int(bytes[$0])] + 0.7152 * linear[Int(bytes[$0 + 1])] + 0.0722 * linear[Int(bytes[$0 + 2])]
+        // In steps: CI's Swift can't type-check it as one expression.
+        return stride(from: 0, to: bytes.count, by: 4).map { (pixel: Int) -> Double in
+            let red: Double = linear[Int(bytes[pixel])]
+            let green: Double = linear[Int(bytes[pixel + 1])]
+            let blue: Double = linear[Int(bytes[pixel + 2])]
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue
         }
     }
 }
