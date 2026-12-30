@@ -501,6 +501,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   A triangle marks a personal appointment that overlaps school or another
   appointment for the same person. Household events imply no particular
   attendee. The comparison changes neither the calendar nor the agenda filter.
+  Home Assistant's newest message stays above the card, the rest counted.
 - **School walk**: ten minutes before the first actual lesson through
   dismissal, including breaks. This interval blocks suggestions. The school
   line adds the departure time until it passes and the forecast at each

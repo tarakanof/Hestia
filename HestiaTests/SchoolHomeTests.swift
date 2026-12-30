@@ -206,21 +206,65 @@ extension SchoolHomeTests {
     @Test func everyoneCanCompareTheDayWithoutChangingTheAgenda() async throws {
         let tree = try AccessibilityTree()
         defer { tree.close() }
-        let now = Calendar.current.startOfDay(for: Date())
-        let days = Agenda.days([], now: now, count: 1, calendar: .current)
-        let home = GlanceContent(now: now, access: .granted, days: days, calendar: .current,
-                                 family: FamilySample.family, countdowns: [])
-        try await Self.hosted(home, CGSize(width: 1024, height: 768)) { view in
-            @MainActor func element(_ key: String.LocalizationValue) -> NSObject? {
-                let name = String(localized: key, bundle: .app, locale: .app)
-                return AccessibilityTree.elements(in: view).first { $0.accessibilityLabel == name }
+        var picks = 0
+        try await Self.hosted(Self.everyone { picks += 1 }, CGSize(width: 1024, height: 768)) { view in
+            @MainActor func rows() -> [String] {
+                Self.labels(in: view).filter { $0.contains("Dentist") || $0.contains("Lunch with Anna") }
             }
-            let button = try #require(element("Time together"))
-            #expect(button.accessibilityActivate())
-            try await Task.sleep(nanoseconds: 400_000_000)
-            #expect(element("No plans recorded") != nil)
-            #expect(element("Done")?.accessibilityActivate() == true)
+            let before = rows()
+            #expect(!before.isEmpty)
+            let compare = try #require(Self.element("Time together", in: view))
+            #expect(compare.accessibilityActivate())
+            #expect(try await comesTrue { Self.cardIsOpen(in: view) })
+            #expect(rows() == before)
+
+            let done = try #require(Self.element("Done", in: view))
+            #expect(done.accessibilityActivate())
+            #expect(try await comesTrue { !Self.cardIsOpen(in: view) })
+            #expect(rows() == before)
+            #expect(picks == 0)
         }
+    }
+
+    /// Home shows no banner over its message cards, so they stay beside the card.
+    @Test func messagesStayWhileComparing() async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        var messages = PanelMessages()
+        for text in ["Dinner is ready", "Water under the sink"] {
+            messages.receive(title: nil, message: text, tag: nil, at: Date())
+        }
+        try await Self.hosted(Self.everyone(messages: messages.all), CGSize(width: 1024, height: 768)) { view in
+            let compare = try #require(Self.element("Time together", in: view))
+            #expect(compare.accessibilityActivate())
+            #expect(try await comesTrue { Self.cardIsOpen(in: view) })
+            #expect(try await comesTrue(within: 3) {
+                Self.labels(in: view).contains { $0.contains("Water under the sink") }
+            })
+        }
+    }
+
+    private static func everyone(messages: [PanelMessage] = [], picked: @escaping () -> Void = {}) -> GlanceContent {
+        let now = Calendar.current.startOfDay(for: Date())
+        let events = SampleEvents.events(in: DateInterval(start: now, duration: 86_400), now: now, calendar: .current)
+        return GlanceContent(
+            now: now, access: .granted, days: Agenda.days(events, now: now, count: 1, calendar: .current),
+            calendar: .current, family: FamilySample.family, countdowns: [], tapMember: { _ in picked() },
+            messages: messages
+        )
+    }
+
+    private static func labels(in view: UIView) -> [String] {
+        AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
+    }
+
+    private static func element(_ key: String.LocalizationValue, in view: UIView) -> NSObject? {
+        let name = String(localized: key, bundle: .app, locale: .app)
+        return AccessibilityTree.elements(in: view).first { $0.accessibilityLabel == name }
+    }
+
+    private static func cardIsOpen(in view: UIView) -> Bool {
+        element("Includes shared plans and school", in: view) != nil
     }
 }
 

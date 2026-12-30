@@ -320,3 +320,12 @@ struct HomeSchoolTests {
                      DateInterval(start: moment(8, 11, 40), end: moment(8, 21))])
     #expect(day.conflicts(in: household, calendar: zulu) == ["Joint"])
 }
+
+@Test(arguments: [("mila", false), ("home", false), ("dad", true)])
+func FamilyTimeAllDayPlansBlockOnlyTheirOwn(calendarID: String, leavesTime: Bool) throws {
+    let trip = event("Trip", moment(8), moment(9), calendarID, allDay: true)
+    let day = try #require(Agenda.days([trip], now: moment(8), count: 1, calendar: zulu).first)
+    let gaps = try #require(day.gaps(in: family(), selected: [mila.id], minimumMinutes: 30,
+                                     coverage: .confirmed, now: moment(8, 8), calendar: zulu))
+    #expect(gaps.isEmpty != leavesTime)
+}

@@ -325,9 +325,17 @@ struct GlanceContent: View {
                             agenda(school, hasSide: hasSide).frame(width: columns.agenda)
                             if let side = columns.side {
                                 if canCompare, comparing, let shown = days.first {
-                                    FamilyTimeCard(day: shown, family: family, coverage: coverage,
-                                                   now: now, calendar: calendar, close: { comparing = false })
-                                        .frame(width: side)
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        // No banner shows over Home, so a message
+                                        // stays here; the rest are counted.
+                                        if !messages.isEmpty {
+                                            messageCard(shown: 1, fills: false)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        FamilyTimeCard(day: shown, family: family, coverage: coverage,
+                                                       now: now, calendar: calendar, close: { comparing = false })
+                                    }
+                                    .frame(width: side)
                                 } else {
                                     sideColumn(school).frame(width: side)
                                 }
@@ -612,10 +620,10 @@ struct GlanceContent: View {
     /// The room the side column's last card keeps under the menu button.
     private var foot: CGFloat { menuButtonShown ? FrameMenuButton.clearance : 0 }
 
-    private func messageCard(shown: Int) -> some View {
+    private func messageCard(shown: Int, fills: Bool = true) -> some View {
         HomeMessages(
             messages: messages, shown: shown, now: now, calendar: calendar,
-            fills: !choresShown, dismiss: dismissMessage
+            fills: fills && !choresShown, dismiss: dismissMessage
         )
     }
 }
