@@ -417,6 +417,7 @@ struct HomeDayList<Lead: View>: View {
                 lead: entry.event.id == featured
                     ? HomeDayRow.lead(entry.event, now: now)
                     : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place, coverage: coverage) : nil },
+                shortLead: entry.event.id == featured ? HomeDayRow.shortLead(entry.event, now: now) : nil,
                 isAlongside: alongside.contains(entry.event.id),
                 hasConflict: conflicts.contains(entry.event.id),
                 namesStudent: isEveryone, height: height,
@@ -474,6 +475,8 @@ struct HomeDayRow: View {
     /// "In 40 min" or "Now, 20 min left", on the featured row only; "At this
     /// time" or "Up next" where the time scale stands.
     var lead: String?
+    /// The same in fewer words, for a row where `lead` would cut the title.
+    var shortLead: String?
     /// On at the same time as the lit row.
     var isAlongside = false
     var hasConflict = false
@@ -516,6 +519,12 @@ struct HomeDayRow: View {
         }
     }
 
+    /// "20 min left", beside a time column that says NOW.
+    static func shortLead(_ event: CalendarEvent, now: Date) -> String? {
+        guard case .now(let left) = HomeLayout.lead(event, now: now) else { return nil }
+        return String(localized: "\(left.text) left", bundle: .app, locale: .app)
+    }
+
     var body: some View {
         if let choose {
             Button(action: choose) { row.contentShape(Rectangle()) }
@@ -528,6 +537,34 @@ struct HomeDayRow: View {
 
     private var light: Color {
         lead != nil ? look.lit.opacity(0.55) : isAlongside ? look.lit.opacity(0.25) : .clear
+    }
+
+    /// The title whole for as long as anything beside it can give way: first
+    /// the place or the lesson's number, then the longer lead. The place only
+    /// where it can be read, never squeezed to a stub; a lesson always says
+    /// whose it is.
+    private var words: some View {
+        ViewThatFits(in: .horizontal) {
+            line(school?.full ?? event.location, lead)
+            line(school?.short, lead)
+            if let shortLead { line(school?.short, shortLead) }
+            line(school?.short, shortLead ?? lead, squeezed: true)
+        }
+    }
+
+    private func line(_ beside: String?, _ lead: String?, squeezed: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            if squeezed { title.minimumScaleFactor(0.75) } else { title.fixedSize() }
+            if let beside { detail(beside) }
+            Spacer(minLength: 0)
+            if let lead {
+                Text(lead)
+                    .font(look.text(14 * scale, weight: .semibold))
+                    .foregroundColor(look.accent)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
     }
 
     private var row: some View {
@@ -547,36 +584,7 @@ struct HomeDayRow: View {
                     .foregroundColor(look.accent)
                     .accessibilityLabel(Text("Schedule conflict"))
             }
-            // The place only where it can be read, never squeezed to a stub. A
-            // lesson always says whose it is; its subject gives way.
-            if let school {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) {
-                        title.fixedSize()
-                        detail(school.full)
-                    }
-                    HStack(spacing: 10) {
-                        title
-                        detail(school.short)
-                    }
-                }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) {
-                        title.fixedSize()
-                        if let place = event.location { detail(place) }
-                    }
-                    title
-                }
-            }
-            Spacer(minLength: 0)
-            if let lead {
-                Text(lead)
-                    .font(look.text(14 * scale, weight: .semibold))
-                    .foregroundColor(look.accent)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
+            words
         }
         .padding(.horizontal, 8)
         .frame(minHeight: height)

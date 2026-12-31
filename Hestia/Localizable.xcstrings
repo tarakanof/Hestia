@@ -111,6 +111,16 @@
         }
       }
     },
+    "%@ left" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осталось %@"
+          }
+        }
+      }
+    },
     "%@ until %@" : {
       "localizations" : {
         "ru" : {
