@@ -45,9 +45,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   front-camera frames run through Vision person detection, on the device. The
   camera looks only on the screensaver; the Home Assistant presence sensor is
   on while the panel is unlocked.
-  One frame every few seconds (start the camera, let exposure settle, keep one
-  frame, stop); one frame with a person is "person seen", two in a row without
-  is "nobody seen". Frames too dark to look at count as nobody; frames taken
+  After capturing and checking a frame, the panel waits one second in
+  Ambient or three seconds in Night when enabled. A dark frame extends
+  either wait to ten seconds. One frame with a person is "person seen",
+  two in a row without are "nobody seen". Dark frames count as nobody. Frames taken
   right after Hestia changes the brightness are ignored, so its own dimming
   never wakes it. Off (turned off in Settings, camera denied or missing):
   touch only, and the sensor stays off. At night the camera

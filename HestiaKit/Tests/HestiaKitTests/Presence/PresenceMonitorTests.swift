@@ -78,7 +78,7 @@ private final class Harness {
 struct PresenceMonitorTests {
     @Test func reportsAPersonSeenAndAsksForTheNextFrameSoon() async {
         let h = Harness([.person])
-        #expect(await h.step() == 3)
+        #expect(await h.step() == 1)
         #expect(h.reports == [true])
         #expect(h.samples.map(\.observation) == [.person])
     }
@@ -153,12 +153,15 @@ struct PresenceMonitorTests {
     }
 
     @Test func ignoresAFrameTakenRightAfterABrightnessChange() async {
-        let h = Harness([.person, .person])
+        let h = Harness([.person, .person, .person])
         h.monitor.brightnessChanged()
         h.time += 1
         await h.step()
         #expect(h.reports.isEmpty)
         #expect(h.samples.map(\.decision) == [.ignored])
+        await h.step()
+        #expect(h.reports.isEmpty)
+        #expect(h.samples.map(\.decision) == [.ignored, .ignored])
         await h.step()
         #expect(h.reports == [true])
     }

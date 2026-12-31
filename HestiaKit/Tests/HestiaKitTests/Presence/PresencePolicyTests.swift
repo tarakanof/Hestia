@@ -3,8 +3,8 @@ import Testing
 @testable import HestiaKit
 
 struct PresenceIntervalTests {
-    @Test func samplesEveryFewSecondsOnTheScreensaver() {
-        #expect(PresencePolicy().interval(in: .ambient) == 3)
+    @Test func ambientWaitsOneSecondAfterEachSample() {
+        #expect(PresencePolicy().interval(in: .ambient) == 1)
     }
 
     @Test func cameraIsOffWhileThePanelIsUnlocked() {
@@ -34,7 +34,7 @@ struct PresenceIntervalTests {
         _ = policy.record(.tooDark, at: at(12))
         #expect(policy.interval(in: .ambient) == 10)
         _ = policy.record(.nobody, at: at(12, 0, 15))
-        #expect(policy.interval(in: .ambient) == 3)
+        #expect(policy.interval(in: .ambient) == 1)
     }
 }
 

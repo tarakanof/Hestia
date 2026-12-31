@@ -24,9 +24,10 @@ public struct PresenceSettings: Equatable, Sendable {
     public var enabled: Bool
     /// Keep looking during Night, so a person seen wakes the panel.
     public var atNight: Bool
-    /// Seconds between frames while Ambient (and Night, when allowed).
-    static let watchingInterval: TimeInterval = 3
-    /// Seconds between frames after a frame that was too dark.
+    /// Seconds to wait after capture and detection finish.
+    static let ambientInterval: TimeInterval = 1
+    static let nightInterval: TimeInterval = 3
+    /// A dark frame slows sampling in either mode.
     static let darkInterval: TimeInterval = 10
     /// Mean brightness (0...1) below which a frame is too dark to look at.
     static let darknessThreshold = 0.06
@@ -71,7 +72,8 @@ public struct PresencePolicy: Equatable, Sendable {
     public func interval(in state: DisplayState) -> TimeInterval? {
         guard settings.enabled, !state.isUnlocked else { return nil }
         if state == .night, !settings.atNight { return nil }
-        return lastWasDark ? PresenceSettings.darkInterval : PresenceSettings.watchingInterval
+        if lastWasDark { return PresenceSettings.darkInterval }
+        return state == .ambient ? PresenceSettings.ambientInterval : PresenceSettings.nightInterval
     }
 
     /// Whether a frame of this mean brightness (0...1) skips person detection.
