@@ -112,7 +112,8 @@ struct HomeHourStrip: View {
     let calendar: Calendar
 
     var body: some View {
-        HStack(spacing: 4) {
+        // No gaps: the rain of neighbouring hours is one patch.
+        HStack(spacing: 0) {
             ForEach(slots, id: \.date) { slot in
                 let hour = slot.hour
                 let isWet = hour?.wet != nil
@@ -130,8 +131,9 @@ struct HomeHourStrip: View {
                         .foregroundColor(look.rain)
                 }
                 .padding(.vertical, 3)
+                .padding(.horizontal, 2)
                 .frame(maxWidth: .infinity)
-                .background(isWet ? look.rainFill.opacity(0.85) : Color.clear, in: look.shape(6))
+                .background(isWet ? look.rainFill.opacity(0.85) : Color.clear)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: [
                     hourText(slot.date, timeZone: calendar.timeZone), ForecastText.spoken(hour),

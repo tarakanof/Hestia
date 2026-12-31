@@ -42,13 +42,14 @@ struct SchoolSummary: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(students) { student in
                 // One size for the whole line; where it is short of room the
-                // shift goes first, then the bell, which the times say too.
+                // shift goes first, then the bell's own words, which the times
+                // say too; the weather on the way back stays.
                 ViewThatFits(in: .horizontal) {
                     line(student, size: 15, day: student.day.summary)
                     line(student, size: 15, day: student.day.times)
                     line(student, size: 14, day: student.day.times)
-                    line(student, size: 14, day: student.day.times, hasDismissal: false)
-                    line(student, size: 13, day: student.day.times, hasDismissal: false).minimumScaleFactor(0.7)
+                    line(student, size: 14, day: student.day.times, namesDismissal: false)
+                    line(student, size: 13, day: student.day.times, namesDismissal: false).minimumScaleFactor(0.7)
                 }
                 .lineLimit(1)
                 .foregroundColor(look.mute)
@@ -57,7 +58,7 @@ struct SchoolSummary: View {
         }
     }
 
-    private func line(_ student: StudentDay, size: CGFloat, day: String, hasDismissal: Bool = true) -> some View {
+    private func line(_ student: StudentDay, size: CGFloat, day: String, namesDismissal: Bool = true) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Image(systemName: SchoolText.symbol).font(.system(size: 12, weight: .semibold))
             Text(verbatim: named ? "\(student.member.name) · \(day)" : day)
@@ -68,9 +69,13 @@ struct SchoolSummary: View {
                 if now <= walk.start {
                     stop("Leave by", walk.start, journey.outbound)
                 }
-                if journey.returning != nil, hasDismissal {
+                if let returning = journey.returning {
                     Spacer(minLength: 5)
-                    stop("Dismissal", walk.end, journey.returning)
+                    if namesDismissal {
+                        stop("Dismissal", walk.end, returning)
+                    } else {
+                        sky(returning).foregroundColor(look.accent)
+                    }
                 }
             }
         }
@@ -81,14 +86,18 @@ struct SchoolSummary: View {
         HStack(spacing: 4) {
             Text(label)
             Text(verbatim: ClockText.time(date, locale: .app, timeZone: calendar.timeZone))
-            if let hour {
-                let sky = hour.journeyCondition
-                Image(systemName: sky.symbol(daylight: hour.isDaylight))
-                    .accessibilityLabel(Text(verbatim: sky.title))
-                Text(verbatim: degrees(hour.temperature))
-            }
+            if let hour { sky(hour) }
         }
         .foregroundColor(look.accent)
+    }
+
+    private func sky(_ hour: HomeForecastTrack.Hour) -> some View {
+        let sky = hour.journeyCondition
+        return HStack(spacing: 4) {
+            Image(systemName: sky.symbol(daylight: hour.isDaylight))
+                .accessibilityLabel(Text(verbatim: sky.title))
+            Text(verbatim: degrees(hour.temperature))
+        }
     }
 }
 

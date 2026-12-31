@@ -9,10 +9,14 @@ import SwiftUI
 struct ScaleLaneLabels: View {
     @Environment(\.pageLook) private var look
     let lanes: [HomeTimeline.Lane]
+    let days: [HomeTimeline.Day]
     /// The day read, among the timeline's.
     let day: Int
+    let stamp: HomeScrub.Stamp
+    let center: Date
     let family: Family
     let layout: ScaleStrip.Layout
+    let page: CGFloat
 
     var body: some View {
         if ScaleLaneText.areNamed(lanes) {
@@ -52,10 +56,10 @@ struct ScaleLaneLabels: View {
         .padding(.trailing, 30)
         .frame(maxHeight: .infinity)
         .background(alignment: .top) {
-            VStack(spacing: 0) {
-                ground(coverage).frame(height: layout.rowHeight)
-                look.page
-            }
+            LaneGround(
+                known: zip(days, lane.coverage).filter { $1.isConfirmed }.map { day, _ in DateInterval(start: day.start, end: day.end) },
+                stamp: stamp, center: center, page: page, height: layout.rowHeight
+            )
             .frame(height: layout.rowHeight + ScaleStrip.Layout.laneGap)
             .mask(LinearGradient(
                 stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
@@ -64,14 +68,36 @@ struct ScaleLaneLabels: View {
         }
     }
 
-    /// What the lane is drawn on: its track, or the page where it has none.
-    private func ground(_ coverage: ScheduleCoverage) -> Color {
-        coverage.isConfirmed ? look.fill : look.page
-    }
-
     private func member(_ lane: HomeTimeline.Lane) -> FamilyMember? {
         if case .member(let id) = lane.owner { return family.member(id) }
         return nil
+    }
+}
+
+/// What a lane is drawn on, again under its name: the track of the days that
+/// are known, where they lie now, and the page beside them.
+struct LaneGround: View {
+    @Environment(\.pageLook) private var look
+    let known: [DateInterval]
+    @ObservedObject var stamp: HomeScrub.Stamp
+    let center: Date
+    let page: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(look.page))
+            for track in Self.tracks(known, at: stamp.instant ?? center, page: page) {
+                context.fill(Path(CGRect(x: track.lowerBound, y: 0, width: track.upperBound - track.lowerBound, height: height)), with: .color(look.fill))
+            }
+        }
+    }
+
+    /// Where the known days lie from the page's left edge, with `instant` in
+    /// its middle.
+    static func tracks(_ known: [DateInterval], at instant: Date, page: CGFloat) -> [ClosedRange<CGFloat>] {
+        let axis = TimeAxis(origin: instant, hourWidth: TimeAxis.hourWidth(page: page))
+        return known.map { page / 2 + CGFloat(axis.x(of: $0.start)) ... page / 2 + CGFloat(axis.x(of: $0.end)) }
     }
 }
 

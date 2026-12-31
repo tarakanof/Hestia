@@ -86,6 +86,16 @@ struct HomeForecastTrackTests {
         #expect(track.hours.count == 15)
     }
 
+    /// Hours neither report told of stay without a forecast.
+    @Test func anHourGoneByReachesNoFurtherThanItWasTold() {
+        let track = HomeForecastTrack(
+            report(from: on(12, 22, 12), count: 4).keepingPast(of: report(from: on(12, 22, 9), count: 1)),
+            now: on(12, 22, 12), calendar: gmt
+        )
+        #expect(track.hours.first?.end == on(12, 22, 10))
+        #expect(track.gaps(in: DateInterval(start: on(12, 22, 9), end: on(12, 22, 13))) == [DateInterval(start: on(12, 22, 10), end: on(12, 22, 12))])
+    }
+
     /// A sparse entry from before midnight still speaks for today's first
     /// hours; one that ends at midnight doesn't.
     @Test func keepsAnEntryThatReachesIntoToday() {

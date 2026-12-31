@@ -40,6 +40,7 @@ struct CountdownCard: View {
                     large(item, scale: 3)
                     large(item, scale: 2.2)
                     large(item, scale: 1.6)
+                    large(item, scale: 1.3)
                     small(item)
                 }
             } else {
@@ -63,17 +64,24 @@ struct CountdownCard: View {
         VStack(alignment: .leading, spacing: 0) {
             caption
             Spacer(minLength: 4)
-            HStack(alignment: .center, spacing: 16) {
-                daysLeft(item.daysLeft, scale: scale)
-                Spacer(minLength: 0)
-                if let emoji = item.countdown.emoji {
-                    Text(verbatim: emoji).font(.system(size: 32 * scale))
-                }
+            // The height chose the scale; "TODAY" may be too wide for it.
+            ViewThatFits(in: .horizontal) {
+                ForEach([3, 2.2, 1.6, 1.3, 1].filter { $0 <= scale }, id: \.self) { figure(item, scale: $0) }
             }
             words(item, scale: 0.9 + scale / 4).padding(.top, 4)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func figure(_ item: Countdowns.Upcoming, scale: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            daysLeft(item.daysLeft, scale: scale)
+            Spacer(minLength: 0)
+            if let emoji = item.countdown.emoji {
+                Text(verbatim: emoji).font(.system(size: 32 * scale))
+            }
+        }
     }
 
     private func small(_ item: Countdowns.Upcoming) -> some View {

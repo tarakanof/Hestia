@@ -254,13 +254,17 @@ struct DayLineLayout: Equatable {
     /// How far the handle goes for one step of the reading.
     var stepWidth: CGFloat { width * WeatherTimeline.step / window.duration }
 
-    /// Where a stretch that begins or ends with the day is drawn to: the card's
-    /// own edge, past the hours' ends.
-    func edge(_ date: Date) -> CGFloat {
-        // A source may begin with the hour after the one underway.
-        if date.timeIntervalSince(window.start) <= 5400 { return 0 }
-        if window.end.timeIntervalSince(date) <= 5400 { return size.width }
-        return x(date)
+    /// A night as drawn: one the day begins or ends in runs on to the card's
+    /// edge, a sunrise or sunset stays at its own time however near that is.
+    func night(_ night: DateInterval) -> (from: CGFloat, to: CGFloat) {
+        (night.start <= window.start ? 0 : x(night.start), night.end >= window.end ? size.width : x(night.end))
+    }
+
+    /// The forecast's line runs on to the card's edges too, where its hours
+    /// reach that end of the day. A source may begin with the hour after the
+    /// one underway.
+    func line(from start: Date, to end: Date) -> (from: CGFloat, to: CGFloat) {
+        (start.timeIntervalSince(window.start) <= 3600 ? 0 : x(start), end >= window.end ? size.width : x(end))
     }
 
     func x(_ date: Date) -> CGFloat { leading + width * date.timeIntervalSince(window.start) / window.duration }
@@ -315,7 +319,7 @@ struct DayLineGraph: View, Equatable {
 
     private func drawNights(in context: GraphicsContext) {
         for night in day.nights {
-            let (from, to) = (layout.edge(night.start), layout.edge(night.end))
+            let (from, to) = layout.night(night)
             let rect = CGRect(x: from, y: 0, width: to - from, height: layout.base)
             context.fill(Path(rect), with: .color(look.night))
         }
@@ -342,7 +346,7 @@ struct DayLineGraph: View, Equatable {
         for piece in trace.pieces(in: layout.window) where piece.count > 1 {
             var line = Path()
             let (first, last) = (piece[0], piece[piece.count - 1])
-            let (from, to) = (layout.edge(first.date), layout.edge(last.date))
+            let (from, to) = layout.line(from: first.date, to: last.date)
             line.addLines(
                 [CGPoint(x: from, y: layout.y(first.value))]
                     + piece.map { CGPoint(x: layout.x($0.date), y: layout.y($0.value)) }

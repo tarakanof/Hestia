@@ -107,7 +107,8 @@ struct HomeScale: View {
                         .clipped()
                 }
                 ScrubbedLaneLabels(
-                    scrub: scrub, window: window, timeline: timeline, day: day.day, family: family, layout: layout
+                    scrub: scrub, window: window, timeline: timeline, day: day.day, center: center, family: family, layout: layout,
+                    page: width
                 )
                 ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
                     .padding(.top, layout.cursorTop)
@@ -342,7 +343,7 @@ struct ScaleStrip: View, Equatable {
                     bars: lane.bars.filter { $0.start < day.end && ($0.end > day.start || $0.start >= day.start) }
                 )
             },
-            forecast: forecast?.slice(near),
+            forecast: forecast?.slice(near), toldFrom: forecast?.hours.first?.date,
             samples: samples.filter { near.contains($0.date) },
             temperatures: forecast?.temperatures,
             hourNames: forecast?.unsampled(day.hours, calendar: calendar) ?? day.hours,
@@ -394,15 +395,20 @@ private struct ScrubbedLaneLabels: View {
     let window: ScaleWindow
     let timeline: HomeTimeline
     let day: Date
+    let center: Date
     let family: Family
     let layout: ScaleStrip.Layout
+    let page: CGFloat
 
     var body: some View {
         let shown = scrub.day ?? day
         let own = timeline.days.contains { $0.start == shown }
         if let timeline = own ? timeline : window.last(for: shown),
            let index = timeline.days.firstIndex(where: { $0.start == shown }) {
-            ScaleLaneLabels(lanes: timeline.lanes, day: index, family: family, layout: layout)
+            ScaleLaneLabels(
+                lanes: timeline.lanes, days: timeline.days, day: index, stamp: scrub.stamp, center: center, family: family,
+                layout: layout, page: page
+            )
         }
     }
 }
@@ -495,6 +501,8 @@ struct ScaleDayStrip: View, Equatable {
     let lanes: [Lane]
     /// The forecast's hours on and beside the day.
     let forecast: HomeForecastTrack?
+    /// The first hour of the whole forecast, on whatever day it is.
+    let toldFrom: Date?
     let samples: [HomeForecastTrack.Hour]
     /// The whole forecast's, so that every day's line has one scale.
     let temperatures: ClosedRange<Double>?
@@ -629,7 +637,7 @@ struct ScaleDayStrip: View, Equatable {
     /// went by before the first hour told is only blank.
     private func drawGaps(of forecast: HomeForecastTrack, in context: GraphicsContext) {
         for gap in forecast.gaps(in: DateInterval(start: day.start, end: day.end)) where gap.duration >= 6 * 3600 {
-            if let first = forecast.hours.first, gap.end <= first.date { continue }
+            if let toldFrom, gap.end <= toldFrom { continue }
             context.draw(
                 Text(verbatim: ForecastText.unavailable).font(look.text(13, weight: .medium)).foregroundColor(look.mute),
                 at: CGPoint(x: x(gap.start.addingTimeInterval(gap.duration / 2)), y: Layout.symbolY + 8)
