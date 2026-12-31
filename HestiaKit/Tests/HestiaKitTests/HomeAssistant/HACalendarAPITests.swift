@@ -85,7 +85,7 @@ struct HACalendarEventTests {
         let json = #"""
         [{"summary": "Swimming", "uid": "abc",
           "start": {"dateTime": "2026-12-08T17:30:00+01:00"},
-          "end": {"dateTime": "2026-12-08T18:30:00+01:00"},
+          "end": {"dateTime": "2026-12-08T19:30:00+02:00"},
           "description": "Bring a towel", "location": "Pool"}]
         """#
 

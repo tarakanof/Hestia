@@ -468,19 +468,24 @@ struct HAPanelDeviceTests {
 
     @Test func resendWakesARetryWait() async throws {
         let waits = Recorded<TimeInterval>()
+        let woken = Recorded<TimeInterval>()
         let rig = Rig(sleep: { seconds in
             waits.append(seconds)
-            // Only the retry wait holds. Left to run out, it ends the retries.
+            // Only the retry wait holds.
             guard waits.all.count == 1 else { return }
-            try await Task.sleep(nanoseconds: 3_000_000_000)
-            throw CancellationError()
+            do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch {
+                woken.append(seconds)
+                throw error
+            }
         })
         rig.ha.route = { _, _ in throw URLError(.notConnectedToInternet) }
         await rig.device.report(ambient)
-        try await eventually { await rig.device.status == .problem(.unreachable) }
+        try await eventually { waits.all.count == 1 }
+        #expect(await rig.device.status == .problem(.unreachable))
         rig.ha.route = nil
         await rig.device.resend()
         await rig.device.idle()
+        #expect(woken.all.count == 1)
         #expect(await rig.device.status == .reporting)
     }
 
