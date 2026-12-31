@@ -184,13 +184,13 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   leaves behind the words, then the trees' sway (they can lean and stand).
 
 - Dial's Home sky (#153): with the Dial theme the same `header` lines come from
-  it, with no trees, smoke or drifting snow among the movers:
+  it, with trees, smoke and drifting snow among the movers, as in Frame:
   `grep -E "header |stall|frames late|memory|thermal" .device/logs/wall.log`.
 
   ```
   Hestia[472] <Notice>: header drew 8 pictures in 0.40 s
-  Hestia[472] <Notice>: header night, clouds 4 of 4, downpour, wind, autumn, moving
-  Hestia[472] <Notice>: header moves 4 layers: clouds 2, gusts 1, falling 1, effects all
+  Hestia[472] <Notice>: header day, clouds 4 of 4, winter, smoke, to the left, moving
+  Hestia[472] <Notice>: header moves 29 layers: clouds 2, trees 12, smoke 15, effects all
   ```
 
 - Paper's Home (#152): the same `header …`, `header moves …` and `header drew`
