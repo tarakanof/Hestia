@@ -85,12 +85,14 @@ struct CountdownCard: View {
     }
 
     /// Too low for the days over the words: bigger, side by side, in the
-    /// middle of the card.
+    /// middle of the card. "TODAY" is as wide as the words beside it can
+    /// spare, so it stays as it is.
     private func wide(_ item: Countdowns.Upcoming) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let isToday = item.daysLeft == 0
+        return VStack(alignment: .leading, spacing: 0) {
             caption
             Spacer(minLength: 4)
-            row(item, scale: 1.6, words: 1.25)
+            row(item, scale: isToday ? 1 : 1.6, words: isToday ? 1 : 1.25)
             Spacer(minLength: 0)
         }
     }
@@ -127,6 +129,7 @@ struct CountdownCard: View {
                     .font(look.text(13 * scale, weight: .regular))
                     .foregroundColor(look.mute)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
     }
