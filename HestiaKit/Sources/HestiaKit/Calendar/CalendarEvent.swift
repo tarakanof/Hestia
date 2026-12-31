@@ -48,21 +48,12 @@ public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
         self.location = place.isEmpty ? nil : place
     }
 
-    /// Whether any part of the event falls in `[start, end)`. A zero-length event
-    /// counts when it starts inside.
-    func overlaps(_ interval: DateInterval) -> Bool {
-        if end <= start {
-            return start >= interval.start && start < interval.end
-        }
-        return start < interval.end && end > interval.start
-    }
-
     /// Under way at `instant`; one with no length lasts its minute.
     public func isOn(at instant: Date) -> Bool {
         start <= instant && max(end, start.addingTimeInterval(60)) > instant
     }
 
-    /// Overlaps `range`, for keeping a loaded range's events: one with no
+    /// Whether any part of the event falls in `[start, end)`: one with no
     /// length counts at its start.
     public func falls(in range: DateInterval) -> Bool {
         start < range.end && (end > range.start || start >= range.start)
