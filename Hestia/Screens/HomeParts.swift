@@ -496,10 +496,11 @@ struct HomeDayRow: View {
     }
 
     /// "Mila · Lesson 3" in everyone's view, "Lesson 3" in the student's own.
-    /// Where there is no room for it all, whose it is matters most.
-    private var school: (full: String, short: String)? {
+    /// Where there is no room for it all, whose it is stays, and a student's
+    /// own row says nothing.
+    private var school: (full: String, short: String?)? {
         guard let caption = event.schoolCaption else { return nil }
-        guard namesStudent, case .named(let name) = family.whose(event) else { return (caption, caption) }
+        guard namesStudent, case .named(let name) = family.whose(event) else { return (caption, nil) }
         return ("\(name) · \(caption)", name.count > 12 ? "\(name.prefix(11))…" : name)
     }
 
@@ -541,8 +542,8 @@ struct HomeDayRow: View {
 
     /// The title whole for as long as anything beside it can give way: first
     /// the place or the lesson's number, then the longer lead. The place only
-    /// where it can be read, never squeezed to a stub; a lesson always says
-    /// whose it is.
+    /// where it can be read, never squeezed to a stub; in everyone's view a
+    /// lesson always says whose it is.
     private var words: some View {
         ViewThatFits(in: .horizontal) {
             line(school?.full ?? event.location, lead)
