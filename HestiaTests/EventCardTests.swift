@@ -1,7 +1,9 @@
 import EventKit
 import Foundation
 import HestiaKit
+import SwiftUI
 import Testing
+import UIKit
 @testable import Hestia
 
 /// The event card's date line (#53), in British English and UTC so it reads
@@ -126,6 +128,18 @@ struct StackCardTests {
         #expect(Self.hours(Self.date(9, 22), Self.date(10, 0)) == "22:00–00:00")
     }
 
+    /// Also an event with hours that covers the day: it stands with them.
+    @Test func saysAllDayForAnEventOfTheWholeDay() {
+        let allDay = CalendarEvent(
+            id: "e", title: "Holiday", start: Self.date(9), end: Self.date(10), isAllDay: true,
+            calendarID: "home", color: EventColor(red: 0.2, green: 0.3, blue: 0.9)
+        )
+        let words = String(localized: "All day", bundle: .app, locale: Self.locale)
+        #expect(EventCardText.hours(allDay, on: Self.date(9), calendar: Self.calendar, locale: Self.locale) == words)
+        #expect(Self.hours(Self.date(9), Self.date(10)) == words)
+        #expect(Self.hours(Self.date(8, 22), Self.date(11, 6)) == words)
+    }
+
     @Test func keepsOnlyTheEventsStillShownAndClosesWithoutAny() {
         let one = Self.event("one", Self.date(9, 18), Self.date(9, 19))
         let two = Self.event("two", Self.date(9, 18), Self.date(9, 20))
@@ -135,5 +149,67 @@ struct StackCardTests {
         #expect(CalendarCard(selection, events: [two]) == .group(day: Self.date(9), events: [two]))
         #expect(CalendarCard(selection, events: []) == nil)
         #expect(CalendarCard(.event("one"), events: [two]) == nil)
+    }
+}
+
+/// The all-day events that don't fit on a time grid, and a stack's card.
+@MainActor
+struct AllDayCardTests {
+    nonisolated private static let titles = ["Autumn fair", "Book week", "Class trip", "Day off"]
+
+    private static func shown(_ mode: CalendarMode, open: @escaping (CalendarSelection?) -> Void) -> CalendarShown {
+        let calendar = Calendar.current
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 14))!
+        let day = calendar.startOfDay(for: now)
+        let events = titles.map { title in
+            CalendarEvent(
+                id: title, title: title, start: day, end: calendar.date(byAdding: .day, value: 1, to: day)!, isAllDay: true,
+                calendarID: "home", color: EventColor(red: 0.2, green: 0.3, blue: 0.9)
+            )
+        }
+        var shown = CalendarShown(
+            page: CalendarPage(mode: mode, anchor: mode == .week ? calendar.dateInterval(of: .weekOfYear, for: now)!.start : day),
+            now: now, events: events, access: .granted, calendar: calendar
+        )
+        shown.open = open
+        return shown
+    }
+
+    /// Taps the button `label` names, in a window of its own.
+    private static func tap(_ shown: CalendarShown, _ label: (String) -> Bool) async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let host = UIHostingController(rootView: ThemedCalendar(theme: .frame, shown: shown))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func button() -> NSObject? {
+            AccessibilityTree.elements(in: host.view).first {
+                $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel.map(label) == true
+            }
+        }
+        #expect(try await comesTrue { button() != nil })
+        _ = try #require(button()).accessibilityActivate()
+    }
+
+    @Test(arguments: [CalendarMode.day, .threeDays, .week])
+    func theRestOfTheAllDayEventsOpenTheDaysList(mode: CalendarMode) async throws {
+        var opened: [CalendarSelection?] = []
+        let shown = Self.shown(mode) { opened.append($0) }
+        let more = String(localized: "+ \(2) more", bundle: .app, locale: .app)
+        try await Self.tap(shown) { $0 == more }
+        #expect(opened == [.group(day: shown.calendar.startOfDay(for: shown.now), ids: Self.titles)])
+    }
+
+    @Test func aRowOfTheListSaysAllDayAndOpensItsEvent() async throws {
+        var opened: [CalendarSelection?] = []
+        var shown = Self.shown(.week) { opened.append($0) }
+        shown.opened = .group(day: shown.calendar.startOfDay(for: shown.now), events: shown.events)
+        let allDay = String(localized: "All day", bundle: .app, locale: .app)
+        try await Self.tap(shown) { $0.contains("Day off") && $0.contains(allDay) }
+        #expect(opened == [.event("Day off")])
     }
 }

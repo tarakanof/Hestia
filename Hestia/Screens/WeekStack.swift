@@ -87,8 +87,8 @@ struct WeekStackView: View {
     }
 }
 
-/// A tapped stack: every event in it with its hours, in full. A row
-/// opens that event's card.
+/// A tapped stack, or a day's all-day events: every event in it with its
+/// hours, in full. A row opens that event's card.
 struct EventGroupCard: View {
     let day: Date
     let events: [CalendarEvent]
