@@ -19,21 +19,17 @@ enum SchoolText {
 
     /// "Mon", for a narrow picker; 0 for Monday.
     static func shortWeekday(_ index: Int) -> String {
-        let name = date(CountdownDay(year: 2024, month: 1, day: 1 + index)).formatted(.appDateTime.weekday(.abbreviated))
-        // Russian writes them small; these are titles.
-        return name.prefix(1).uppercased() + name.dropFirst()
+        date(CountdownDay(year: 2024, month: 1, day: 1 + index)).formatted(.appDateTime.weekday(.abbreviated)).capitalizedFirst
     }
 
     /// "Monday, September 14": a day in full, for a card.
     static func heading(_ day: CountdownDay) -> String {
-        let text = date(day).formatted(.appDateTime.weekday(.wide).day().month(.wide))
-        return text.prefix(1).uppercased() + text.dropFirst()
+        date(day).formatted(.appDateTime.weekday(.wide).day().month(.wide)).capitalizedFirst
     }
 
     /// "Mon 14", over a column of the week.
     static func column(_ day: CountdownDay) -> String {
-        let text = date(day).formatted(.appDateTime.weekday(.abbreviated).day())
-        return text.prefix(1).uppercased() + text.dropFirst()
+        date(day).formatted(.appDateTime.weekday(.abbreviated).day()).capitalizedFirst
     }
 
     static func range(_ lesson: SchoolLesson) -> String { "\(time(lesson.start))–\(time(lesson.end))" }

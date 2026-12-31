@@ -281,7 +281,7 @@ private struct PersonDay: View {
             + day.timed.map { (event: $0.event, time: time(of: $0), isOver: $0.isOver) }
         VStack(alignment: .leading, spacing: big ? 12 : 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(CalendarShown.dayName(day.day, now: shown.now, calendar: shown.calendar))
+                Text(DayLineText.day(day.day, now: shown.now, calendar: shown.calendar))
                     .font(look.text(big ? 34 : (shown.isBig ? 24 : 20), .bold))
                 if !shown.isBig {
                     Text(day.day.formatted(.appDateTime.day().month(.wide)))

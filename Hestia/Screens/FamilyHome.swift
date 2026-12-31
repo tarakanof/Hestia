@@ -151,7 +151,7 @@ private struct HomePersonName: View {
 
     /// Dial's ring: whole in their colour, or filled as far as their chores.
     private func ring(_ tile: MemberTile, size: CGFloat) -> some View {
-        let done = tile.chores.map { $0.total > 0 ? Double($0.done) / Double($0.total) : 1 } ?? 1
+        let done = tile.chores?.fraction ?? 1
         return ZStack {
             Circle().stroke(tile.member.swatch.opacity(0.3), lineWidth: 2)
             Circle().trim(from: 0, to: done)

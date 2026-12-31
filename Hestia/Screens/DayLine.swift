@@ -119,7 +119,7 @@ struct DayLine: View {
                             look: look, layout: layout, day: day, trace: trace, bands: WarningDays.bands(warnings, in: day.window),
                             calendar: calendar, locale: .app
                         ).equatable()
-                        let names = layout.names(calendar: calendar)
+                        let names = DayLineLayout.names(day.window, calendar: calendar)
                         DayLineCovered(chosen: touch.chosen, timeline: timeline, day: day, names: names) { covered in
                             DayLineLabels(look: look, layout: layout, day: day, trace: trace, names: names, covered: covered, locale: .app)
                             .equatable()
@@ -266,7 +266,7 @@ struct DayLineLayout: Equatable {
     }
 
     /// The named hours: every third by the clock.
-    func names(calendar: Calendar) -> [Date] {
+    static func names(_ window: DateInterval, calendar: Calendar) -> [Date] {
         stride(from: window.start, to: window.end, by: 3600).filter { calendar.component(.hour, from: $0).isMultiple(of: 3) }
     }
 }
@@ -361,7 +361,7 @@ struct DayLineGraph: View, Equatable {
         let center = CGPoint(x: 16, y: layout.windY)
         context.draw(symbol, at: center)
         let labelStart = center.x + symbol.size.width / 2 + 6
-        for date in layout.names(calendar: calendar) {
+        for date in DayLineLayout.names(day.window, calendar: calendar) {
             guard let index = layout.index(at: date), let speed = day.hours[index].wind?.speed else { continue }
             let text = WeatherText.wind(speed, locale: locale)
             let label = context.resolve(Text(verbatim: text).font(look.text(16, weight: .medium)).foregroundColor(look.ink))
@@ -385,7 +385,7 @@ struct DayLineGraph: View, Equatable {
             )
         }
         if layout.usesChance {
-            for date in layout.names(calendar: calendar) {
+            for date in DayLineLayout.names(day.window, calendar: calendar) {
                 guard let index = layout.index(at: date), let chance = day.hours[index].precipitationChance else { continue }
                 let x = layout.x(date)
                 context.draw(
@@ -404,7 +404,7 @@ struct DayLineGraph: View, Equatable {
     }
 
     private func drawHours(in context: GraphicsContext) {
-        for date in layout.names(calendar: calendar) {
+        for date in DayLineLayout.names(day.window, calendar: calendar) {
             let isMidnight = date > layout.window.start && calendar.startOfDay(for: date) == date
             if isMidnight {
                 // From the line down: its symbol and figure stand above.
@@ -562,7 +562,7 @@ private struct DayLineHeader: View {
             DayLineSky(scene: scene, height: height, look: look, moonInset: Self.moonInset, store: store)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 16) {
-                    Text(verbatim: time(instant)).font(look.text(21))
+                    Text(verbatim: DayLineText.time(instant, in: day, now: timeline.now, calendar: calendar)).font(look.text(21))
                     WeatherAgeMark(age: age, font: look.text(16), tint: look.ink)
                 }
                 if day.index > 0, day.hours.isEmpty {
@@ -589,16 +589,6 @@ private struct DayLineHeader: View {
 
     /// Clear of the close button.
     private static let moonInset: CGFloat = 92
-
-    /// "Now, 14:35", "Tomorrow, 03:00", "Sunday, 12:00"; a day without hours
-    /// has no time to say.
-    private func time(_ instant: Date) -> String {
-        if instant <= timeline.now {
-            return "\(String(localized: "Now", bundle: .app, locale: .app)), \(hourText(timeline.now, timeZone: calendar.timeZone))"
-        }
-        let name = DayLineText.day(instant, now: timeline.now, calendar: calendar)
-        return day.hours.isEmpty ? name : "\(name), \(hourText(instant, timeZone: calendar.timeZone))"
-    }
 }
 
 private struct DayLineReading: View {
@@ -756,6 +746,11 @@ private struct DayLineDays: View, Equatable {
 
 // MARK: Words
 
+extension String {
+    /// For a weekday that starts its line: Russian writes them in lower case.
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
 enum DayLineText {
     static func figure(_ rain: RainFigure) -> String {
         switch rain {
@@ -771,15 +766,22 @@ enum DayLineText {
         switch RelativeDay(date, now: now, calendar: calendar) {
         case .today: return String(localized: "Today", bundle: .app, locale: .app)
         case .tomorrow: return String(localized: "Tomorrow", bundle: .app, locale: .app)
-        case .yesterday, .other: return capitalized(date.formatted(.appDateTime.weekday(.wide)))
+        case .yesterday, .other: return date.formatted(.appDateTime.weekday(.wide)).capitalizedFirst
         }
     }
 
-    /// "Sun 27".
-    static func shortDay(_ date: Date) -> String { capitalized(date.formatted(.appDateTime.weekday(.abbreviated).day())) }
+    /// "Now, 14:35", "Tomorrow, 03:00", "Sunday, 12:00"; a day without hours
+    /// has no time to say.
+    static func time(_ instant: Date, in day: WeatherTimeline.Day, now: Date, calendar: Calendar) -> String {
+        if instant <= now {
+            return "\(String(localized: "Now", bundle: .app, locale: .app)), \(hourText(now, timeZone: calendar.timeZone))"
+        }
+        let name = Self.day(instant, now: now, calendar: calendar)
+        return day.hours.isEmpty ? name : "\(name), \(hourText(instant, timeZone: calendar.timeZone))"
+    }
 
-    /// Russian writes weekdays in lower case; these start their line.
-    private static func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
+    /// "Sun 27".
+    static func shortDay(_ date: Date) -> String { date.formatted(.appDateTime.weekday(.abbreviated).day()).capitalizedFirst }
 
     static func turn(_ turn: SunTurn) -> String {
         switch (turn.isSunrise, turn.isExact) {
@@ -799,7 +801,7 @@ enum DayLineText {
     static func rain(_ outlook: RainOutlook?) -> (label: String, value: String)? {
         switch outlook {
         case .dry:
-            return (String(localized: "Rain or snow", bundle: .app, locale: .app), String(localized: "weather.none", defaultValue: "None", bundle: .app, locale: .app))
+            return (String(localized: "Rain or snow", bundle: .app, locale: .app), String(localized: "None", bundle: .app, locale: .app))
         case .wet(let kind, _, let amount?):
             let label = kind == .snow ? String(localized: "Snow an hour", bundle: .app, locale: .app) : String(localized: "Rain an hour", bundle: .app, locale: .app)
             return (label, WeatherText.rain(amount, locale: .app))

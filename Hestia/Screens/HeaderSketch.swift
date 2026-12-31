@@ -1,4 +1,3 @@
-import CoreGraphics
 import HestiaKit
 import SwiftUI
 
@@ -75,7 +74,8 @@ enum HeaderSketch {
         case .clouds(let theme, let level, let isNear):
             clouds(theme, level: level, isNear: isNear, width: size(of: part).width, in: context)
         case .fall(let theme, let kind, let isWindy): fall(theme, kind, isWindy: isWindy, tile: size(of: part), in: context)
-        case .gusts: gusts(in: context)
+        case .gusts:
+            HeaderArt.gusts([(40, 134, 120, 6), (270, 9, 110, 0), (430, 131, 140, 7), (560, 12, 80, 0)], width: 1, ink.cg(0.35), in: context)
         case .bolt(let theme, let variant):
             // Paper's is a line of ink with the page round it; Dial's is light.
             HeaderArt.bolt(variant, strokes: theme == .paper
@@ -144,7 +144,7 @@ enum HeaderSketch {
     }
 
     private static func stars(in context: CGContext) {
-        var random = SketchSeeded(41)
+        var random = Seeded(41)
         context.setLineWidth(0.8)
         for _ in 0..<60 {
             let radius = 1.4 + random.next() * 1.6
@@ -219,7 +219,7 @@ enum HeaderSketch {
     /// Paper's clouds are outlined and hatched; Dial's are patches of light.
     /// What crosses the tile's edge is drawn again on the other side.
     private static func clouds(_ theme: Theme, level: Int, isNear: Bool, width: CGFloat, in context: CGContext) {
-        var random = SketchSeeded(isNear ? 1207 : 577)
+        var random = Seeded(isNear ? 1207 : 577)
         let count = [0, 2, 3, 5, 7][min(max(level, 0), 4)]
         let grow = 0.8 + CGFloat(level) * 0.1
         for index in 0..<count {
@@ -268,7 +268,7 @@ enum HeaderSketch {
     }
 
     private static func fall(_ theme: Theme, _ kind: HeaderScene.Fall, isWindy: Bool, tile: CGSize, in context: CGContext) {
-        var random = SketchSeeded(808)
+        var random = Seeded(808)
         let lean = HeaderArt.lean(isWindy: isWindy)
         let across = CGFloat(lean.across) * tile.width / (CGFloat(lean.down) * tile.height)
         let isPaper = theme == .paper
@@ -332,25 +332,6 @@ enum HeaderSketch {
         }
     }
 
-    private static func gusts(in context: CGContext) {
-        context.setLineCap(.round)
-        context.setLineWidth(1)
-        context.setStrokeColor(ink.cg(0.35))
-        for (x, y, length, curl) in [(40.0, 134.0, 120.0, 6.0), (270.0, 9.0, 110.0, 0.0), (430.0, 131.0, 140.0, 7.0), (560.0, 12.0, 80.0, 0.0)] {
-            context.move(to: CGPoint(x: x, y: y))
-            context.addCurve(
-                to: CGPoint(x: x + length, y: y),
-                control1: CGPoint(x: x + length * 0.35, y: y - 4), control2: CGPoint(x: x + length * 0.65, y: y + 4)
-            )
-            if curl > 0 {
-                context.addArc(
-                    center: CGPoint(x: x + length, y: y - curl), radius: curl, startAngle: .pi / 2, endAngle: -.pi * 0.85, clockwise: true
-                )
-            }
-            context.strokePath()
-        }
-    }
-
     private static func glow(_ light: HeaderScene.Light, level: Int, fall: HeaderScene.Fall?, in context: CGContext) {
         let cover = Double(level) / 4
         let (hex, strength): (UInt32, Double) = switch light {
@@ -372,30 +353,6 @@ enum HeaderSketch {
         case .sleet: spot(0x7DA8FF, 0.18, x: 430, y: 130, radius: 440)
         case nil: break
         }
-    }
-
-    private static func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) -> CGRect {
-        CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-    }
-
-    private static func radial(_ colors: [CGColor], at center: CGPoint, radius: CGFloat, in context: CGContext) {
-        guard let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) else { return }
-        context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
-    }
-}
-
-/// The same sequence every time, so a redrawn sky is the same sky.
-private struct SketchSeeded {
-    private var state: UInt64
-
-    init(_ seed: UInt64) { state = seed &* 0x9E37_79B9_7F4A_7C15 | 1 }
-
-    /// 0 up to 1.
-    mutating func next() -> CGFloat {
-        state ^= state << 13
-        state ^= state >> 7
-        state ^= state << 17
-        return CGFloat(state >> 40) / CGFloat(1 << 24)
     }
 }
 

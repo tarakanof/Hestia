@@ -726,11 +726,10 @@ enum ScaleText {
         case .today: return String(localized: "Today", bundle: .app, locale: locale)
         case .tomorrow: return String(localized: "Tomorrow", bundle: .app, locale: locale)
         case .other:
-            let date = day.formatted(
+            return day.formatted(
                 Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
                     .weekday(.abbreviated).day().month(.abbreviated)
-            )
-            return date.prefix(1).uppercased() + date.dropFirst()
+            ).capitalizedFirst
         }
     }
 }

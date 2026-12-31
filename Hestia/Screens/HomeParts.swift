@@ -125,7 +125,7 @@ struct HomeHourStrip: View {
                     )
                         .frame(height: 18)
                     Text(verbatim: hour.map { degrees($0.temperature) } ?? " ").font(look.number(19)).lineLimit(1)
-                    Text(verbatim: isWet ? hour?.precipitationChance.map(percent) ?? " " : " ")
+                    Text(verbatim: isWet ? hour?.precipitationChance.map(DayLineText.percent) ?? " " : " ")
                         .font(look.text(9.5, weight: .bold))
                         .foregroundColor(look.rain)
                 }
@@ -139,10 +139,6 @@ struct HomeHourStrip: View {
             }
         }
         .background(TemperatureCurve(temperatures: slots.map { $0.hour?.temperature }))
-    }
-
-    private func percent(_ chance: Double) -> String {
-        "\(Int((chance * 100).rounded()))%"
     }
 }
 

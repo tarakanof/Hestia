@@ -47,9 +47,9 @@ struct LanguageTests {
 
         model.choose(.russian)
         #expect(SettingsLock.lockedOutMessage(until: until, now: now).hasSuffix("5 минут."))
-        #expect(CalendarShown.dayName(now, now: now, calendar: .current) == "Сегодня")
+        #expect(DayLineText.day(now, now: now, calendar: .current) == "Сегодня")
         // A weekday starts with a capital beside "Сегодня" and "Завтра".
-        let later = CalendarShown.dayName(now.addingTimeInterval(3 * 86400), now: now, calendar: .current)
+        let later = DayLineText.day(now.addingTimeInterval(3 * 86400), now: now, calendar: .current)
         #expect(later.first?.isUppercase == true && Self.cyrillic(later), "\(later)")
         // The unit and its amount, whatever the simulator's region.
         #expect(Self.cyrillic(WeatherText.rain(2.5, locale: .app)), "\(WeatherText.rain(2.5, locale: .app))")

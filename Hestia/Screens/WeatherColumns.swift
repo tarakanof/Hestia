@@ -559,15 +559,13 @@ enum WeatherColumnsText {
     private static func unbroken(_ figure: String) -> String { figure.replacingOccurrences(of: " ", with: "\u{A0}") }
 
     /// "Sun".
-    static func weekday(_ date: Date) -> String { capitalized(date.formatted(.appDateTime.weekday(.abbreviated))) }
+    static func weekday(_ date: Date) -> String { date.formatted(.appDateTime.weekday(.abbreviated)).capitalizedFirst }
 
     /// "Friday, 25 December"; without the weekday where the title says it.
     static func date(_ day: WeatherTimeline.Day) -> String {
         let style = Date.FormatStyle.appDateTime.day().month(.wide)
-        return capitalized(day.date.formatted(day.index < 2 ? style.weekday(.wide) : style))
+        return day.date.formatted(day.index < 2 ? style.weekday(.wide) : style).capitalizedFirst
     }
-
-    private static func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
 
     static func hour(_ date: Date) -> String { date.formatted(.appDateTime.hour(.defaultDigits(amPM: .narrow))) }
 

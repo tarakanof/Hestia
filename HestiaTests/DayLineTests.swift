@@ -56,7 +56,7 @@ struct DayLineTests {
         var report = SampleWeather.report(now: Self.now, hours: 27)
         report.hours = stride(from: 0, to: 27, by: 3).map { report.hours[$0] }
         let layout = Self.layout(WeatherTimeline(report, now: Self.now, calendar: .current))
-        let first = try #require(layout.names(calendar: .current).first)
+        let first = try #require(DayLineLayout.names(layout.window, calendar: .current).first)
         #expect(first > report.hours[0].date)
         #expect(layout.index(at: first) == 0)
         #expect(layout.index(at: report.hours[1].date) == 1)
@@ -95,7 +95,7 @@ struct DayLineTests {
         let date = layout.window.start.addingTimeInterval(9 * 3600)
         #expect(abs(layout.date(at: layout.x(date)).timeIntervalSince(date)) < 1)
         #expect(layout.y(layout.range.upperBound) < layout.y(layout.range.lowerBound))
-        #expect(layout.names(calendar: .current).count == 8)
+        #expect(DayLineLayout.names(layout.window, calendar: .current).count == 8)
     }
 
     @Test func aTapOnTheOpenDayGoesBackToWhereItOpens() {

@@ -1,4 +1,3 @@
-import CoreGraphics
 import HestiaKit
 import SwiftUI
 
@@ -79,12 +78,16 @@ enum PaperHomeArt {
     fileprivate static let ink = HeaderColor(0x1D1B18)
     fileprivate static let page = HeaderColor(0xF3EFE7)
 
+    /// 0 up to 1 for each `index`: a golden ratio `step` spreads sizes without a pattern.
+    fileprivate static func mix(_ index: Int, _ step: Double) -> CGFloat {
+        CGFloat((Double(index) * step + 0.21).truncatingRemainder(dividingBy: 1))
+    }
+
     // MARK: The river
 
     /// Short level strokes, close under the bank and further apart towards the
     /// page, thick where the tower, the pylon and the column are mirrored.
     private static func water(isDark: Bool, in context: CGContext) {
-        func mix(_ index: Int, _ step: Double) -> CGFloat { CGFloat((Double(index) * step + 0.21).truncatingRemainder(dividingBy: 1)) }
         let mirrored: [(x: CGFloat, half: CGFloat, depth: CGFloat)] = [
             (towerX, 12, 24), (towerX - 97, 9, 13), (towerX - 74, 9, 13), (640, 3.5, 21), (1021, 3, 13), (1098, 7, 12),
         ]
@@ -127,8 +130,8 @@ enum PaperHomeArt {
             context.strokeLineSegments(between: [at(x, y), at(toX, toY)])
         }
         context.setStrokeColor(ink.cg(0.75))
+        line(1.9, 0, 0, 0, 0.5)
         if season == .winter {
-            line(1.9, 0, 0, 0, 0.5)
             line(1.3, 0, 0.5, 0.02, 0.96)
             let twist = CGFloat(variant - 1) * 0.04
             for (from, reach, rise) in [(0.32, 0.24, 0.24), (0.46, 0.25, 0.25), (0.6, 0.19, 0.22), (0.74, 0.12, 0.16)] {
@@ -138,7 +141,6 @@ enum PaperHomeArt {
             }
             return
         }
-        line(1.9, 0, 0, 0, 0.5)
         // The few quiet colours: sage, or a washed-out russet.
         let tint = HeaderColor(season == .autumn ? [0xE4C9B0, 0xE0BFA8, 0xE8D3AE][variant % 3] : [0xD3DAC8, 0xCBD5C4, 0xDADDCB][variant % 3])
         let heaps: [(x: CGFloat, y: CGFloat, across: CGFloat, up: CGFloat)] = switch variant {
@@ -213,26 +215,31 @@ private struct City {
         context.addPath(path)
         context.setFillColor(page.cg())
         context.fillPath()
+        lines(path, hatch, tone: tone * (isDark ? 1.4 : 1), by: hatch == .slant ? step * 1.3 : step, width: 0.8)
+        guard outline > 0 else { return }
+        context.addPath(path)
+        context.setStrokeColor(ink.cg(outline))
+        context.setLineWidth(width)
+        context.strokePath()
+    }
+
+    /// Over what is there already, cut to the shape.
+    private func lines(_ path: CGPath, _ hatch: Hatch, tone: Double, by step: CGFloat, width: CGFloat) {
         let box = path.boundingBox
         context.saveGState()
         context.addPath(path)
         context.clip()
-        context.setStrokeColor(ink.cg(min(tone * (isDark ? 1.4 : 1), 0.9)))
-        context.setLineWidth(0.8)
+        context.setStrokeColor(ink.cg(min(tone, 0.9)))
+        context.setLineWidth(width)
         switch hatch {
         case .across:
             for y in stride(from: box.minY + step / 2, to: box.maxY, by: step) { line(box.minX, y, box.maxX, y) }
         case .down:
             for x in stride(from: box.minX + step / 2, to: box.maxX, by: step) { line(x, box.minY, x, box.maxY) }
         case .slant:
-            for x in stride(from: box.minX - box.height, to: box.maxX, by: step * 1.3) { line(x, box.maxY, x + box.height, box.minY) }
+            for x in stride(from: box.minX - box.height, to: box.maxX, by: step) { line(x, box.maxY, x + box.height, box.minY) }
         }
         context.restoreGState()
-        guard outline > 0 else { return }
-        context.addPath(path)
-        context.setStrokeColor(ink.cg(outline))
-        context.setLineWidth(width)
-        context.strokePath()
     }
 
     private func line(_ x: CGFloat, _ y: CGFloat, _ toX: CGFloat, _ toY: CGFloat) {
@@ -271,8 +278,7 @@ private struct City {
 
     /// Low houses along the hairline.
     private func town() {
-        // The golden ratio spreads the sizes without a pattern.
-        func mix(_ index: Int, _ step: Double) -> CGFloat { CGFloat((Double(index) * step + 0.21).truncatingRemainder(dividingBy: 1)) }
+        let mix = PaperHomeArt.mix
         var (x, index): (CGFloat, Int) = (-6, 0)
         while x < PaperHomeArt.citySize.width {
             let (a, b, c) = (mix(index, 0.618_034), mix(index, 0.754_878), mix(index, 0.569_840))
@@ -335,20 +341,8 @@ private struct City {
         if snow { engrave(box(x - 0.8, top - 1, width + 1.6, 2), tone: 0, outline: 0.55, width: 0.7) }
     }
 
-    /// Lines over what is there already.
     private func shade(_ path: CGPath, _ hatch: Hatch, tone: Double, by step: CGFloat) {
-        let box = path.boundingBox
-        context.saveGState()
-        context.addPath(path)
-        context.clip()
-        context.setStrokeColor(ink.cg(min(tone * (isDark ? 1.3 : 1), 0.9)))
-        context.setLineWidth(0.7)
-        if hatch == .down {
-            for x in stride(from: box.minX + step / 2, to: box.maxX, by: step) { line(x, box.minY, x, box.maxY) }
-        } else {
-            for x in stride(from: box.minX - box.height, to: box.maxX, by: step) { line(x, box.maxY, x + box.height, box.minY) }
-        }
-        context.restoreGState()
+        lines(path, hatch, tone: tone * (isDark ? 1.3 : 1), by: step, width: 0.7)
     }
 
     /// Lit windows between the floors, after dark only.

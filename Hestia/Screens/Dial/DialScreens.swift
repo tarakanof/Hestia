@@ -45,10 +45,6 @@ struct DialPalette {
         .system(size: size, weight: weight, design: .rounded).monospacedDigit()
     }
 
-    static func time(_ date: Date) -> String {
-        ClockText.time(date, locale: .app, timeZone: .autoupdatingCurrent)
-    }
-
     /// "Tue 8 Dec", in the iPad's language and region.
     static func shortDate(_ date: Date) -> String {
         date.formatted(.appDateTime.weekday(.abbreviated).day().month(.abbreviated))
@@ -122,7 +118,7 @@ struct DialAmbient: View {
     var body: some View {
         GeometryReader { geometry in
             let diameter = min(geometry.size.width, geometry.size.height) - 120
-            let time = DialPalette.time(now)
+            let time = Paper.time(now)
             ZStack {
                 DialRing(now: now, spans: today.map { DialLayout.ring($0, calendar: calendar) } ?? [], palette: .ambient)
                 VStack(spacing: 12) {
@@ -155,7 +151,7 @@ struct DialNight: View {
         ZStack {
             DialRing(now: now, spans: [], palette: .night, width: 16)
             VStack(spacing: 10) {
-                Text(DialPalette.time(now)).rollingDigits(DialPalette.time(now)).font(DialPalette.font(120))
+                Text(Paper.time(now)).rollingDigits(Paper.time(now)).font(DialPalette.font(120))
                 Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
                     .foregroundColor(DialPalette.night.dim)
             }

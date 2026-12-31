@@ -137,7 +137,7 @@ enum ForecastText {
     static func spoken(_ hour: HomeForecastTrack.Hour?) -> String {
         guard let hour else { return unavailable }
         let falls = hour.condition.precipitation == nil ? hour.wet : nil
-        let chance = hour.wet == nil ? nil : hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" }
+        let chance = hour.wet == nil ? nil : hour.precipitationChance.map(DayLineText.percent)
         return [
             hour.condition == .unknown ? nil : hour.condition.title,
             falls.map { ($0 == .rain ? WeatherCondition.rain : .snow).title },
@@ -186,7 +186,7 @@ extension WeatherNote {
             return wear == .noJacket ? String(localized: "No jacket needed.", bundle: .app, locale: .app) : nil
         }
         let list = things.joined(separator: ", ")
-        return list.prefix(1).uppercased() + list.dropFirst() + "."
+        return list.capitalizedFirst + "."
     }
 
     // Whole sentences: Russian can't be built from a word and a time.
