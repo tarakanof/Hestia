@@ -362,24 +362,17 @@ private struct City {
         let height = PaperHomeArt.towerHeight
         let (foot, turn, body, crown) = (CGFloat(-7), CGFloat(-25), CGFloat(-39), CGFloat(-70))
         let (narrow, wide, top) = (CGFloat(9.2), CGFloat(12.6), CGFloat(11.8))
-        func side(_ path: CGMutablePath, _ sign: CGFloat, up: Bool) {
-            if up {
-                path.move(to: CGPoint(x: sign * narrow, y: foot))
-                path.addLine(to: CGPoint(x: sign * narrow, y: turn))
-                path.addCurve(to: CGPoint(x: sign * wide, y: body), control1: CGPoint(x: sign * narrow, y: turn - 6), control2: CGPoint(x: sign * wide, y: body + 7))
-                path.addLine(to: CGPoint(x: sign * top, y: crown))
-            } else {
-                path.addLine(to: CGPoint(x: sign * wide, y: body))
-                path.addCurve(to: CGPoint(x: sign * narrow, y: turn), control1: CGPoint(x: sign * wide, y: body + 7), control2: CGPoint(x: sign * narrow, y: turn - 6))
-                path.addLine(to: CGPoint(x: sign * narrow, y: foot))
-            }
-        }
         let outline = CGMutablePath()
-        side(outline, -1, up: true)
+        outline.move(to: CGPoint(x: -narrow, y: foot))
+        outline.addLine(to: CGPoint(x: -narrow, y: turn))
+        outline.addCurve(to: CGPoint(x: -wide, y: body), control1: CGPoint(x: -narrow, y: turn - 6), control2: CGPoint(x: -wide, y: body + 7))
+        outline.addLine(to: CGPoint(x: -top, y: crown))
         outline.addCurve(to: CGPoint(x: -top + 6, y: -height + 0.7), control1: CGPoint(x: -top, y: -height + 3.4), control2: CGPoint(x: -top + 1.8, y: -height + 1.2))
         outline.addCurve(to: CGPoint(x: top - 6, y: -height + 0.7), control1: CGPoint(x: -2, y: -height - 0.2), control2: CGPoint(x: 2, y: -height - 0.2))
         outline.addCurve(to: CGPoint(x: top, y: crown), control1: CGPoint(x: top - 1.8, y: -height + 1.2), control2: CGPoint(x: top, y: -height + 3.4))
-        side(outline, 1, up: false)
+        outline.addLine(to: CGPoint(x: wide, y: body))
+        outline.addCurve(to: CGPoint(x: narrow, y: turn), control1: CGPoint(x: wide, y: body + 7), control2: CGPoint(x: narrow, y: turn - 6))
+        outline.addLine(to: CGPoint(x: narrow, y: foot))
         outline.closeSubpath()
         engrave(outline, .across, tone: 0, outline: 0)
 

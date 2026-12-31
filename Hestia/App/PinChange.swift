@@ -31,15 +31,9 @@ final class PinChange: ObservableObject {
         message = nil
         switch stage {
         case .current:
-            let pin: String?
-            do {
-                pin = try store.load()
-            } catch {
-                message = String(localized: "Couldn't read the PIN on this iPad. Try again in a moment.", bundle: .app, locale: .app)
-                return
-            }
-            guard let pin else {
-                // No PIN to change: Settings asks to choose one when it opens next.
+            // Unreadable, or no PIN to change: Settings asks to choose one when
+            // it opens next.
+            guard let pin = try? store.load() else {
                 message = String(localized: "Couldn't read the PIN on this iPad. Try again in a moment.", bundle: .app, locale: .app)
                 return
             }

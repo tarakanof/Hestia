@@ -23,7 +23,6 @@ struct ThemedWeather: View {
 struct WeatherScreen: View {
     @ObservedObject var weather: WeatherModel
     var fixedNow: Date?
-    var calendar = Calendar.autoupdatingCurrent
     let close: () -> Void
 
     var body: some View {
@@ -31,7 +30,7 @@ struct WeatherScreen: View {
             let now = fixedNow ?? context.date
             WeatherScreenContent(
                 now: now, report: weather.shown(at: now), age: weather.age(at: now),
-                isLoading: weather.isLoading, problems: weather.problemLines, calendar: calendar,
+                isLoading: weather.isLoading, problems: weather.problemLines, calendar: .autoupdatingCurrent,
                 style: weather.settings.screen, warnings: weather.warnings.warnings.upcoming(at: now), close: close
             )
         }

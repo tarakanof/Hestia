@@ -100,6 +100,7 @@ struct GlanceScreen: View {
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
+        .liveAnimation(calendar.events)
     }
 
     private struct Browse: Equatable {
@@ -593,7 +594,7 @@ struct GlanceContent: View {
             if choresShown, let chores, let member = family.member(filter) {
                 PersonToDoList(
                     toDo: chores, big: true, compact: true, anotherWeek: isAnotherWeek,
-                    tint: member.swatch, look: .of(look.theme), fills: true
+                    tint: member.swatch, look: .of(look.theme)
                 )
                 .environment(\.cardFoot, above)
                 // The next person's card is a new one: nothing of the earlier
@@ -669,7 +670,7 @@ struct AccessOffCard: View {
 
 #Preview("Home") {
     GlanceContent(
-        now: .now, access: .granted, days: GlanceSample.days,
+        now: .now, access: .granted, days: Agenda.days(GlanceSample.events, now: .now, count: 1, calendar: .autoupdatingCurrent),
         calendar: .autoupdatingCurrent, weather: SampleWeather.report(now: .now),
         family: FamilySample.family
     )
@@ -678,11 +679,7 @@ struct AccessOffCard: View {
 /// Fictional events for previews and screenshots.
 @MainActor
 enum GlanceSample {
-    static let calendar = Calendar.autoupdatingCurrent
     static var events: [CalendarEvent] {
-        SampleEvents.events(in: Agenda.range(now: .now, count: CalendarModel.dayCount, calendar: calendar))
-    }
-    static var days: [AgendaDay] {
-        Agenda.days(events, now: .now, count: 1, calendar: calendar)
+        SampleEvents.events(in: Agenda.range(now: .now, count: CalendarModel.dayCount, calendar: .autoupdatingCurrent))
     }
 }

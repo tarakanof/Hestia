@@ -53,7 +53,6 @@ struct PanelRail: View {
         ("CALENDAR", "calendar", .calendar),
         ("HOUSE", "house", .dashboard),
     ]
-    static let settings: (title: LocalizedStringKey, symbol: String) = ("SETUP", "slider.horizontal.3")
 
     var body: some View {
         VStack(spacing: 0) {
@@ -76,7 +75,7 @@ struct PanelRail: View {
             }
             Spacer(minLength: 0)
             RailItem(
-                title: Self.settings.title, symbol: Self.settings.symbol, hint: "Opens Settings",
+                title: "SETUP", symbol: "slider.horizontal.3", hint: "Opens Settings",
                 selected: false, width: barWidth, action: openSettings
             )
             .keyboardShortcut(",", modifiers: .command)

@@ -44,11 +44,6 @@ struct DialPalette {
     static func font(_ size: CGFloat, weight: Font.Weight = .light) -> Font {
         .system(size: size, weight: weight, design: .rounded).monospacedDigit()
     }
-
-    /// "Tue 8 Dec", in the iPad's language and region.
-    static func shortDate(_ date: Date) -> String {
-        date.formatted(.appDateTime.weekday(.abbreviated).day().month(.abbreviated))
-    }
 }
 
 /// The 24-hour ring: midnight at the top, an hour tick each hour, today's
@@ -152,7 +147,7 @@ struct DialNight: View {
             DialRing(now: now, spans: [], palette: .night, width: 16)
             VStack(spacing: 10) {
                 Text(Paper.time(now)).rollingDigits(Paper.time(now)).font(DialPalette.font(120))
-                Text(DialPalette.shortDate(now)).font(DialPalette.font(20, weight: .regular))
+                Text(now.formatted(.appDateTime.weekday(.abbreviated).day().month(.abbreviated))).font(DialPalette.font(20, weight: .regular))
                     .foregroundColor(DialPalette.night.dim)
             }
             .foregroundColor(DialPalette.night.ink)

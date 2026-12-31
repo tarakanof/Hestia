@@ -366,8 +366,7 @@ enum WarningDays {
 
     /// By the day's index, the worst level it has.
     static func levels(_ warnings: [WeatherWarning], timeline: WeatherTimeline, calendar: Calendar) -> [Int: WeatherWarning.Level] {
-        guard !warnings.isEmpty else { return [:] }
-        return timeline.days.reduce(into: [:]) { $0[$1.index] = warnings.on($1.date, now: timeline.now, calendar: calendar).first?.level }
+        timeline.days.reduce(into: [:]) { $0[$1.index] = warnings.on($1.date, now: timeline.now, calendar: calendar).first?.level }
     }
 
     /// Their hours in `window`, one after another: where some overlap, the worst.

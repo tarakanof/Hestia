@@ -15,7 +15,7 @@ struct HADashboardModelTests {
     }()
 
     private func model(grant: @escaping HADashboardModel.Grant = { _, _ in ("t1", 1800) }) -> HADashboardModel {
-        HADashboardModel(grant: grant, defaults: defaults, releaseAfter: 120)
+        HADashboardModel(grant: grant, defaults: defaults)
     }
 
     @Test func answersTheFrontendWithTheToken() async {

@@ -186,19 +186,14 @@ final class HAButtonsModel: ObservableObject {
         areas = nil
     }
 
-    func add(_ id: String) {
-        guard chosen.add(id) else { return }
-        save()
-    }
-
     /// Adds an entity, or removes it when it is already chosen.
     func toggle(_ id: String) {
         if chosen.ids.contains(id) {
             chosen.remove(id)
-            save()
         } else {
-            add(id)
+            guard chosen.add(id) else { return }
         }
+        save()
     }
 
     func remove(at offsets: IndexSet) {

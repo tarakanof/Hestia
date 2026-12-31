@@ -122,7 +122,7 @@ struct HomeAssistantScreen: View {
 /// Paper's text tabs with an underline, Dial's pills.
 struct HouseModeSwitch: View {
     @Binding var mode: HomeAssistantScreen.Mode
-    var look: HouseLook = .frame
+    let look: HouseLook
 
     var body: some View {
         switch look.theme {

@@ -94,7 +94,7 @@ struct EventGroupCard: View {
     let events: [CalendarEvent]
     let calendar: Calendar
     let look: FamilyLook
-    var open: ((String) -> Void)?
+    let open: (String) -> Void
     let close: () -> Void
 
     var body: some View {
@@ -136,12 +136,8 @@ struct EventGroupCard: View {
     private var list: some View {
         VStack(spacing: 8) {
             ForEach(events) { event in
-                if let open {
-                    Button { open(event.id) } label: { row(event) }
-                        .buttonStyle(.plain)
-                } else {
-                    row(event)
-                }
+                Button { open(event.id) } label: { row(event) }
+                    .buttonStyle(.plain)
             }
         }
     }

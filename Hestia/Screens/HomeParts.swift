@@ -49,7 +49,7 @@ struct HomeWeather: View {
             .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .top, spacing: 9) {
-                    WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
+                    WeatherNoteView(note: WeatherNote(report, now: now), size: 21)
                     if let warning { WarningSign(level: warning, size: 26) }
                 }
                 // Between many people and the Moon it takes two lines, never "…".

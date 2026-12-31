@@ -101,10 +101,10 @@ extension WeatherModel {
     static var preview: WeatherModel {
         WeatherModel(
             makeSource: { _, _ in SampleWeather() },
-            isSignedIn: { false },
+            // So every choice has a source to ask, which is always the sample.
+            isSignedIn: { true },
             settingsStore: DefaultsWeatherSettings(),
-            cache: SampleWeatherCache(),
-            plan: { _, _ in [.sample] }
+            cache: SampleWeatherCache()
         )
     }
 }

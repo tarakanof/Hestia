@@ -95,8 +95,6 @@ enum WeatherProblem: Equatable {
         case .malformed: String(localized: "The weather service answered with something unexpected.", bundle: .app, locale: .app)
         }
     }
-
-    var logName: String { String(describing: self) }
 }
 
 extension WeatherProvider {
@@ -116,8 +114,7 @@ extension WeatherProvider {
 final class WeatherModel: ObservableObject {
     @Published private(set) var report: WeatherReport?
     @Published private(set) var settings: WeatherSettings
-    @Published private(set) var problems: [WeatherProvider: WeatherProblem] = [:]
-    /// The same problems, in the order the sources were tried.
+    /// What went wrong, in the order the sources were tried.
     @Published private(set) var problemList: [(provider: WeatherProvider, problem: WeatherProblem)] = []
     @Published private(set) var isLoading = false
 
@@ -126,7 +123,6 @@ final class WeatherModel: ObservableObject {
     let warnings: WarningsModel
     private let makeSource: (WeatherProvider, WeatherSettings) -> WeatherSource
     private let isSignedIn: () async -> Bool
-    private let plan: (WeatherSourceChoice, Bool) -> [WeatherProvider]
     private let settingsStore: WeatherSettingsStore
     private let cache: WeatherCache
     private let now: () -> Date
@@ -142,12 +138,10 @@ final class WeatherModel: ObservableObject {
         settingsStore: WeatherSettingsStore,
         cache: WeatherCache,
         makeWarnings: @MainActor (WeatherSettings) -> WarningsModel = WarningsModel.sample,
-        plan: @escaping (WeatherSourceChoice, Bool) -> [WeatherProvider] = { $0.order(signedIn: $1) },
         now: @escaping () -> Date = { Date() }
     ) {
         self.makeSource = makeSource
         self.isSignedIn = isSignedIn
-        self.plan = plan
         self.settingsStore = settingsStore
         self.cache = cache
         self.now = now
@@ -192,7 +186,7 @@ final class WeatherModel: ObservableObject {
         let settings = settings
         let signedIn = await isSignedIn()
         signedInAtRefresh = signedIn
-        let order = plan(settings.choice, signedIn)
+        let order = settings.choice.order(signedIn: signedIn)
         var problems: [(provider: WeatherProvider, problem: WeatherProblem)] = []
         if order.isEmpty { problems.append((.homeAssistant, .signedOut)) }
         for provider in order {
@@ -203,28 +197,23 @@ final class WeatherModel: ObservableObject {
                 // The hours gone by, for the snow that lies (#151).
                 let fresh = answer.keepingPast(of: report)
                 report = fresh
-                publish(problems)
+                problemList = problems
                 cache.save(fresh)
                 let windy = fresh.hours.filter { $0.wind != nil }.count
                 let directed = fresh.hours.filter { $0.wind?.direction != nil }.count
                 Log.weather.notice(
-                    "loaded from \(provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours (\(windy, privacy: .public) with wind, \(directed, privacy: .public) with its direction), \(fresh.days.count, privacy: .public) days, \(fresh.past?.count ?? 0, privacy: .public) hours gone by, \(fresh.location == nil ? "no place for the moon" : "a place for the moon", privacy: .public), in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
+                    "loaded from \(fresh.provider.rawValue, privacy: .public): \(fresh.hours.count, privacy: .public) hours (\(windy, privacy: .public) with wind, \(directed, privacy: .public) with its direction), \(fresh.days.count, privacy: .public) days, \(fresh.past?.count ?? 0, privacy: .public) hours gone by, \(fresh.location == nil ? "no place for the moon" : "a place for the moon", privacy: .public), in \(Date().timeIntervalSince(started), format: .fixed(precision: 2), privacy: .public) s"
                 )
                 return
             } catch {
                 let problem = Self.problem(for: error)
                 problems.append((provider, problem))
-                Log.weather.error("\(provider.rawValue, privacy: .public) failed: \(problem.logName, privacy: .public)")
+                Log.weather.error("\(provider.rawValue, privacy: .public) failed: \(String(describing: problem), privacy: .public)")
             }
         }
         guard mine == generation else { return }
         // Keep what is on screen; the policy retries in a few minutes.
-        publish(problems)
-    }
-
-    private func publish(_ list: [(provider: WeatherProvider, problem: WeatherProblem)]) {
-        problemList = list
-        problems = Dictionary(list, uniquingKeysWith: { _, last in last })
+        problemList = problems
     }
 
     /// Changes a setting, keeps it, and fetches again from the right source.

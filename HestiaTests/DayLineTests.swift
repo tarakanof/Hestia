@@ -263,7 +263,7 @@ struct DayLineTests {
         defer { defaults.removePersistentDomain(forName: scratch) }
         let weather = WeatherModel(
             makeSource: { _, _ in SampleWeather() }, isSignedIn: { false },
-            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: Cached(), plan: { _, _ in [.sample] }
+            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: Cached()
         )
         let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: weather, fixedNow: now, close: {})
             .environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height))

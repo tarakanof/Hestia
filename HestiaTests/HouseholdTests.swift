@@ -72,7 +72,7 @@ struct HouseholdTests {
                 menuOpen: display.menuOpen, openMenu: display.openMenu
             ) {
                 ZStack {
-                    ThemedGlance(
+                    GlanceScreen(
                         theme: .frame, calendar: panel.calendar, weather: panel.weather, family: family,
                         people: panel.people, toDo: panel.toDo, reading: $display.reading,
                         showsScale: display.showsScale,

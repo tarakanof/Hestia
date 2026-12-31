@@ -65,7 +65,7 @@ struct LivingSky: View {
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in touch.stop() }, including: touch.isPlaying ? .all : .subviews)
             if !day.hours.isEmpty {
                 LivingPlayButton(isPlaying: touch.isPlaying) { touch.isPlaying ? touch.stop() : touch.play() }
-                    .frame(width: layout.playRoom, alignment: look.theme == .dial ? .leading : .trailing)
+                    .frame(width: layout.cardWidth, alignment: look.theme == .dial ? .leading : .trailing)
                     .offset(x: LivingLayout.margin, y: 20)
             }
         }
@@ -367,7 +367,6 @@ struct LivingLayout: Equatable {
             ? CGRect(x: Self.margin, y: size.height - 18 - WarningStrip.height, width: cardWidth, height: WarningStrip.height)
             : CGRect(x: 38, y: 330, width: edge - 60, height: WarningStrip.height)
     }
-    var playRoom: CGFloat { cardWidth }
 
     /// The graph's first and last hour; on the left the bars' unit stands.
     private var left: CGFloat { 62 }

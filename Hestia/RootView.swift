@@ -326,7 +326,7 @@ struct RootView: View {
         switch model.state {
         case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
         case .glance:
-            ThemedGlance(
+            GlanceScreen(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
@@ -424,7 +424,7 @@ struct RootView: View {
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
         case .today, .weather:
-            ThemedGlance(
+            GlanceScreen(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,

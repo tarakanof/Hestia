@@ -343,15 +343,14 @@ struct PersonToDoList: View {
     let toDo: PersonToDo
     let big: Bool
     /// Home's card for the week (#110): the count beside its name in place of
-    /// the bar, and smaller rows, so three show above the next school day.
+    /// the bar, and smaller rows, so three show above the next school day. It
+    /// takes the height it is offered.
     var compact = false
     /// The day being read is in another week: the card says whose list this is.
     var anotherWeek = false
     /// The member's colour: the bar, the ticks and the celebration take it.
     let tint: Color
     let look: FamilyLook
-    /// Home's side column: the card takes the height it is offered.
-    var fills = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardFoot) private var cardFoot
     @Environment(\.pageLook) private var page
@@ -388,7 +387,7 @@ struct PersonToDoList: View {
         }
         .padding(compact ? 14 : big ? 24 : 18)
         .padding(.bottom, cardFoot)
-        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .topLeading)
         .background(compact ? page.lit.opacity(0.5) : look.fill.opacity(0.6), in: compact ? page.shape(16) : RoundedRectangle(cornerRadius: 16))
         .background(GeometryReader { box in
             Color.clear.preference(key: ChoreCardFrame.self, value: compact ? box.frame(in: .global) : .zero)

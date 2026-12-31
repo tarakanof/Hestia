@@ -140,7 +140,7 @@ struct WeatherColumnsTests {
         defer { defaults.removePersistentDomain(forName: scratch) }
         let weather = WeatherModel(
             makeSource: { _, _ in SampleWeather() }, isSignedIn: { false },
-            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: OneReport(), plan: { _, _ in [.sample] }
+            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: OneReport()
         )
         var columns = 0
         WeatherColumn.draws.seen = { _ in columns += 1 }

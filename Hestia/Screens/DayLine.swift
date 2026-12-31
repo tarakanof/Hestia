@@ -515,16 +515,18 @@ private struct DayLineHandle: View {
 // MARK: Above and below it
 
 struct DayLineSky: View {
+    /// Clear of the close button.
+    static let moonInset: CGFloat = 92
+
     let scene: HeaderScene
     let height: CGFloat
     let look: WeatherLook
-    var moonInset: CGFloat = 92
     var store = HeaderArtStore.shared
 
     var body: some View {
         ZStack {
             HeaderScenery(
-                scene: scene, height: height, showsCity: look.theme != .dial, moonInset: moonInset, theme: look.theme,
+                scene: scene, height: height, showsCity: look.theme != .dial, moonInset: Self.moonInset, theme: look.theme,
                 store: store, name: "weather sky", settle: 0.12
             )
                 .ignoresSafeArea()
@@ -559,7 +561,7 @@ private struct DayLineHeader: View {
         let instant = timeline.shown(chosen.value, in: day)
         let scene = timeline.scene(at: instant, in: day)
         ZStack(alignment: .topLeading) {
-            DayLineSky(scene: scene, height: height, look: look, moonInset: Self.moonInset, store: store)
+            DayLineSky(scene: scene, height: height, look: look, store: store)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 16) {
                     Text(verbatim: DayLineText.time(instant, in: day, now: timeline.now, calendar: calendar)).font(look.text(21))
@@ -568,7 +570,7 @@ private struct DayLineHeader: View {
                 if day.index > 0, day.hours.isEmpty {
                     DayLineSummary(summary: day.summary)
                 } else if let reading = timeline.reading(at: instant) {
-                    DayLineReading(reading: reading, widest: widest, ink: look.ink)
+                    DayLineReading(reading: reading, widest: widest)
                 } else {
                     Text(verbatim: ForecastText.unavailable).font(look.heading(31))
                 }
@@ -582,20 +584,16 @@ private struct DayLineHeader: View {
         }
         .frame(height: height, alignment: .top)
         .skySigns(
-            moon: scene.moon, wind: timeline.reading(at: instant)?.air, height: height, moonInset: Self.moonInset,
+            moon: scene.moon, wind: timeline.reading(at: instant)?.air, height: height, moonInset: DayLineSky.moonInset,
             look: look
         )
     }
-
-    /// Clear of the close button.
-    private static let moonInset: CGFloat = 92
 }
 
 private struct DayLineReading: View {
     @Environment(\.weatherLook) private var look
     let reading: WeatherReading
     let widest: String
-    let ink: Color
 
     var body: some View {
         HStack(alignment: .top, spacing: 26) {
@@ -614,7 +612,7 @@ private struct DayLineReading: View {
                         DayLineFact(
                             label: reading.isGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
                             value: WeatherText.wind(wind, locale: .app),
-                            sock: reading.air.map { WindsockView(wind: $0, stripe: look.line, line: ink, height: 36, isFine: look.isRuled) }
+                            sock: reading.air.map { WindsockView(wind: $0, stripe: look.line, line: look.ink, height: 36, isFine: look.isRuled) }
                         )
                         .windSign()
                     }
