@@ -15,6 +15,11 @@ struct DefaultsButtonStore: HAButtonStore {
     func save(_ ids: [String]) { UserDefaults.standard.set(ids, forKey: key) }
 }
 
+/// What Home Assistant has to choose from in Settings, as far as it has come.
+enum HACatalog<Item: Equatable>: Equatable {
+    case idle, loading, loaded([Item]), failed
+}
+
 /// The Home Assistant screen's buttons: the chosen entities, their live
 /// states, taps, and the list Settings picks from.
 @MainActor
@@ -32,10 +37,6 @@ final class HAButtonsModel: ObservableObject {
         case refused
     }
 
-    enum Catalog: Equatable {
-        case idle, loading, loaded([HAEntityState]), failed
-    }
-
     /// One button: the chosen entity, and its state once HA sent it (nil when
     /// HA has no such entity).
     struct Button: Identifiable, Equatable {
@@ -51,7 +52,7 @@ final class HAButtonsModel: ObservableObject {
     @Published private(set) var pending: Set<String> = []
     @Published private(set) var problem: Problem?
     /// Every entity HA has, for Settings.
-    @Published private(set) var catalog = Catalog.idle
+    @Published private(set) var catalog = HACatalog<HAEntityState>.idle
     /// HA's areas, to group the buttons by; nil until HA answered.
     @Published private(set) var areas: HAAreas?
 

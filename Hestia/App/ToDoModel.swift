@@ -24,10 +24,6 @@ final class ToDoModel: ObservableObject {
         case refused
     }
 
-    enum Catalog: Equatable {
-        case idle, loading, loaded([HAToDoList]), failed
-    }
-
     /// A tick sent to HA: the status it asked for, and whether HA said yes.
     private struct Tick: Equatable {
         let status: HAToDoItem.Status
@@ -46,7 +42,7 @@ final class ToDoModel: ObservableObject {
     /// The last tick that failed, by list.
     @Published private var problems: [String: Problem] = [:]
     /// HA's to-do lists, for Settings.
-    @Published private(set) var catalog = Catalog.idle
+    @Published private(set) var catalog = HACatalog<HAToDoList>.idle
     /// Which sign-in the model's data belongs to: `signInChanged` moves it on,
     /// so work started under an earlier one never publishes. A view that
     /// follows a list keys its task on it, so it follows again after a new

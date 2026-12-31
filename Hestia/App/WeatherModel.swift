@@ -329,20 +329,25 @@ struct DefaultsWeatherSettings: WeatherSettingsStore {
     }
 }
 
-/// The last report as a JSON file in Application Support.
-struct FileWeatherCache: WeatherCache {
+extension JSONFile: WeatherCache where Value == WeatherReport {}
+extension JSONFile: WarningsCache where Value == KeptWarnings {}
+
+/// A value kept as a JSON file in Application Support.
+struct JSONFile<Value: Codable> {
+    let name: String
+
     private var url: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("weather.json")
+            .appendingPathComponent(name)
     }
 
-    func load() -> WeatherReport? {
+    func load() -> Value? {
         guard let url, let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(WeatherReport.self, from: data)
+        return try? JSONDecoder().decode(Value.self, from: data)
     }
 
-    func save(_ report: WeatherReport) {
-        guard let url, let data = try? JSONEncoder().encode(report) else { return }
+    func save(_ value: Value) {
+        guard let url, let data = try? JSONEncoder().encode(value) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

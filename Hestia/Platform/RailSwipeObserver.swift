@@ -12,38 +12,13 @@ struct RailSwipeObserver: UIViewRepresentable {
     let swipe: @MainActor (CGPoint, CGFloat) -> RailSwipe?
     let swiped: @MainActor (RailSwipe.Verdict) -> Void
 
-    func makeUIView(context: Context) -> RailSwipeView {
-        RailSwipeView(swipe: swipe, swiped: swiped)
+    func makeUIView(context: Context) -> WindowRecognizerView<RailSwipeRecognizer> {
+        WindowRecognizerView(RailSwipeRecognizer(swipe: swipe, swiped: swiped))
     }
 
-    func updateUIView(_ view: RailSwipeView, context: Context) {
+    func updateUIView(_ view: WindowRecognizerView<RailSwipeRecognizer>, context: Context) {
         view.recognizer.swipe = swipe
         view.recognizer.swiped = swiped
-    }
-}
-
-/// Invisible view that attaches the recognizer to whatever window it is in.
-final class RailSwipeView: UIView {
-    let recognizer: RailSwipeRecognizer
-
-    init(
-        swipe: @escaping @MainActor (CGPoint, CGFloat) -> RailSwipe?,
-        swiped: @escaping @MainActor (RailSwipe.Verdict) -> Void
-    ) {
-        recognizer = RailSwipeRecognizer(swipe: swipe, swiped: swiped)
-        super.init(frame: .zero)
-        isUserInteractionEnabled = false
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        recognizer.view?.removeGestureRecognizer(recognizer)
-        window?.addGestureRecognizer(recognizer)
     }
 }
 

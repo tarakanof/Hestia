@@ -11,15 +11,7 @@ import HestiaKit
 /// failed logins toward HA's ban.
 @MainActor
 final class PeopleModel: ObservableObject {
-    enum Connection: Equatable {
-        case connecting, live, offline, signedOut
-        /// HA refused the panel's sign-in twice; the link stopped trying.
-        case refused
-    }
-
-    enum Catalog: Equatable {
-        case idle, loading, loaded([HAEntityState]), failed
-    }
+    typealias Connection = HAButtonsModel.Connection
 
     /// Places HA hasn't confirmed for this long show as dashes.
     static let staleAfter: TimeInterval = 5 * 60
@@ -32,7 +24,7 @@ final class PeopleModel: ObservableObject {
     @Published private(set) var states: [String: HAEntityState] = [:]
     @Published private(set) var connection = Connection.connecting
     /// HA's `person.*` entities, for Settings › Family.
-    @Published private(set) var catalog = Catalog.idle
+    @Published private(set) var catalog = HACatalog<HAEntityState>.idle
     /// Which sign-in the model's data belongs to: `signInChanged` moves it on,
     /// so work started under an earlier one never publishes. `RootView` keys
     /// its follow task on it, so it follows again after a new sign-in.

@@ -8,21 +8,21 @@ struct TouchObserver: UIViewRepresentable {
     /// Where the finger landed, in the window's (SwiftUI's global) coordinates.
     let onTouch: @MainActor (CGPoint) -> Void
 
-    func makeUIView(context: Context) -> TouchObserverView {
-        TouchObserverView(onTouch: onTouch)
+    func makeUIView(context: Context) -> WindowRecognizerView<AnyTouchRecognizer> {
+        WindowRecognizerView(AnyTouchRecognizer(onTouch: onTouch))
     }
 
-    func updateUIView(_ view: TouchObserverView, context: Context) {
+    func updateUIView(_ view: WindowRecognizerView<AnyTouchRecognizer>, context: Context) {
         view.recognizer.onTouch = onTouch
     }
 }
 
 /// Invisible view that attaches the recognizer to whatever window it is in.
-final class TouchObserverView: UIView {
-    let recognizer: AnyTouchRecognizer
+final class WindowRecognizerView<Recognizer: UIGestureRecognizer>: UIView {
+    let recognizer: Recognizer
 
-    init(onTouch: @escaping @MainActor (CGPoint) -> Void) {
-        recognizer = AnyTouchRecognizer(onTouch: onTouch)
+    init(_ recognizer: Recognizer) {
+        self.recognizer = recognizer
         super.init(frame: .zero)
         isUserInteractionEnabled = false
     }

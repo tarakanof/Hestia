@@ -165,16 +165,15 @@ struct RootView: View {
         ))
         .onChange(of: homeAssistant.status) { status in
             haDashboard.signInChanged(to: status)
-            if status != .signingIn {
-                haButtons.signInChanged()
-                control.signInChanged()
-                toDo.signInChanged()
-                people.signInChanged()
-            }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {
                 settingsIdle?.signInEnded(at: Date())
+                haButtons.signInChanged()
+                control.signInChanged()
+                toDo.signInChanged()
+                people.signInChanged()
+                Task { await weather.signInChanged() }
             }
             let switched = Self.calendarSources.select(for: status, in: calendar)
             // Not started at launch, when the sign-in couldn't be read.
@@ -183,9 +182,6 @@ struct RootView: View {
                 calendarStarted = true
                 Task { await calendar.start() }
             }
-        }
-        .onChange(of: homeAssistant.status) { status in
-            if status != .signingIn { Task { await weather.signInChanged() } }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
