@@ -43,7 +43,6 @@ public struct DisplayStateMachine: Sendable {
             personPresent = false
         case .sleep:
             state = isNight ? .night : .ambient
-            advance(to: now)
         case .startNight:
             forcedNight = true
             dayOverride = false
@@ -54,7 +53,6 @@ public struct DisplayStateMachine: Sendable {
             forcedNight = false
             dayOverride = settings.nightHours.contains(now, calendar: calendar)
             overridesEnd = dayOverride ? settings.nightHours.nextEnd(after: now, calendar: calendar) : nil
-            if state == .night { state = .ambient }
             advance(to: now)
         case .presence(let personSeen):
             // The camera is off while unlocked: a look that was still

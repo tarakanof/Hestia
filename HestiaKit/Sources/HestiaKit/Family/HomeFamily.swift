@@ -51,15 +51,13 @@ extension Family {
     /// The members' to-do lists, each once, in family order: what the panel
     /// follows while it runs, so Home's counts and the pages stay live.
     public var toDoLists: [String] {
-        var seen = Set<String>()
-        return members.compactMap(\.toDoList).filter { seen.insert($0).inserted }
+        Self.unique(members.compactMap(\.toDoList))
     }
 
     /// The children's chore lists (big & simple with a list), each once, in
     /// family order: the lists whose star helpers the panel follows (#65).
     public var choreLists: [String] {
-        var seen = Set<String>()
-        return members.filter(\.hasChores).compactMap(\.toDoList).filter { seen.insert($0).inserted }
+        Self.unique(members.filter(\.hasChores).compactMap(\.toDoList))
     }
 }
 
@@ -96,8 +94,6 @@ public enum ChildWhen: Equatable, Sendable {
 extension PersonAgenda {
     /// The timed event on now, or else the next to start, among the page's days.
     public static func next(in days: [AgendaDay], now: Date) -> CalendarEvent? {
-        var seen = Set<String>()
-        let events = days.flatMap(\.timed).map(\.event).filter { seen.insert($0.id).inserted }
-        return Agenda.next(events, now: now)
+        Agenda.next(days.flatMap(\.timed).map(\.event), now: now)
     }
 }

@@ -31,7 +31,6 @@ public actor HAEntityClient: HAEntityLink {
     private let makeSocket: @Sendable (HAServer) -> HAWebSocket
     private let tokenRejected: @Sendable () async -> Void
     private let commandTimeout: TimeInterval
-    private let backoff: HABackoff
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let onEvent: @Sendable (Event) -> Void
 
@@ -55,7 +54,6 @@ public actor HAEntityClient: HAEntityLink {
         makeSocket: @escaping @Sendable (HAServer) -> HAWebSocket,
         tokenRejected: @escaping @Sendable () async -> Void,
         commandTimeout: TimeInterval = 10,
-        backoff: HABackoff = HABackoff(first: 1, limit: 30),
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1e9)) },
         onEvent: @escaping @Sendable (Event) -> Void = { _ in }
     ) {
@@ -63,7 +61,6 @@ public actor HAEntityClient: HAEntityLink {
         self.makeSocket = makeSocket
         self.tokenRejected = tokenRejected
         self.commandTimeout = commandTimeout
-        self.backoff = backoff
         self.sleep = sleep
         self.onEvent = onEvent
     }
@@ -95,7 +92,7 @@ public actor HAEntityClient: HAEntityLink {
             return stream
         }
         return start(Subscription<HAEntityStates>(
-            "subscribe_entities", ["entity_ids": .array(ids.map { .string($0) })],
+            type: "subscribe_entities", fields: ["entity_ids": .array(ids.map { .string($0) })],
             connected: .connected(entities: ids.count)
         ))
     }
@@ -109,12 +106,6 @@ public actor HAEntityClient: HAEntityLink {
         let fields: [String: JSONValue]
         /// For the log once HA accepted it.
         let connected: Event
-
-        init(_ type: String, _ fields: [String: JSONValue], connected: Event) {
-            self.type = type
-            self.fields = fields
-            self.connected = connected
-        }
     }
 
     /// Follows a subscription in its own loop until the consumer stops iterating.
@@ -130,7 +121,7 @@ public actor HAEntityClient: HAEntityLink {
     private func follow<Reader: HAEventReader>(
         _ subscription: Subscription<Reader>, key: UUID, feed: AsyncStream<HAFeed<Reader.Value>>.Continuation
     ) async {
-        var backoff = backoff
+        var backoff = HABackoff(first: 1, limit: 30)
         var refusals = 0
         while !Task.isCancelled {
             guard let server = await server() else { return signedOut(feed) }

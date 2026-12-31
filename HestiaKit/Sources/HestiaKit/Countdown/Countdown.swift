@@ -35,12 +35,15 @@ public struct CountdownDay: Equatable, Hashable, Sendable, Codable, Comparable {
     /// 31 February). Noon keeps clear of daylight-saving jumps at midnight.
     public func date(in calendar: Calendar) -> Date? {
         let calendar = Self.gregorian(like: calendar)
-        var parts = DateComponents(year: year, month: month, day: day, hour: 12)
-        parts.calendar = calendar
-        guard let date = calendar.date(from: parts),
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)),
               CountdownDay(date, calendar: calendar) == self
         else { return nil }
         return date
+    }
+
+    /// The day's first instant in `calendar`'s time zone (nil for a day that doesn't exist).
+    func start(in calendar: Calendar) -> Date? {
+        date(in: calendar).map(Self.gregorian(like: calendar).startOfDay)
     }
 }
 

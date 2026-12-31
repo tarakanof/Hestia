@@ -27,7 +27,7 @@ struct CalendarScreen: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = page(mode, now: now)
-            let events = family.events(calendar.events, for: reading.filter.member)
+            let events = family.events(calendar.events, for: reading.member)
             let card = opened.flatMap { CalendarCard($0, events: events) }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
@@ -35,10 +35,10 @@ struct CalendarScreen: View {
                 calendar: calendar.calendar,
                 direction: direction,
                 family: family,
-                filter: reading.filter.member,
+                filter: reading.member,
                 coverage: calendar.coverage(
                     of: shown.range(calendar: calendar.calendar),
-                    only: family.calendars(for: reading.filter.member), family: family, now: now
+                    only: family.calendars(for: reading.member), family: family, now: now
                 ),
                 select: { mode in
                     // The other view holds the same day.
@@ -54,7 +54,7 @@ struct CalendarScreen: View {
                 },
                 tapMember: { id in
                     reading.tap(id, in: family)
-                    Log.calendar.notice("family filter \(reading.filter.member == nil ? "off" : "on", privacy: .public)")
+                    Log.calendar.notice("family filter \(reading.member == nil ? "off" : "on", privacy: .public)")
                 },
                 openMember: { id in
                     person = id

@@ -29,7 +29,7 @@ struct SchoolTimetableEditor: View {
     private let member: UUID
     private let original: SchoolTimetable
     private let isNew: Bool
-    private let today: CountdownDay
+    private let today = CountdownDay(.now, calendar: .autoupdatingCurrent)
     @State private var draft: SchoolTimetable
     @State private var listed: Listed
     @State private var shown: Shown
@@ -37,12 +37,10 @@ struct SchoolTimetableEditor: View {
     @FocusState private var focused: UUID?
 
     init(
-        panel: PanelSettingsModel, member: UUID, listed: Listed = .lessons(.first), shown: Shown = .weekday(0),
-        today: CountdownDay = CountdownDay(.now, calendar: .autoupdatingCurrent)
+        panel: PanelSettingsModel, member: UUID, listed: Listed = .lessons(.first), shown: Shown = .weekday(0)
     ) {
         self.panel = panel
         self.member = member
-        self.today = today
         let saved = panel.settings.family.timetables[member]
         isNew = saved == nil
         original = saved ?? SchoolTimetable(referenceWeek: today)

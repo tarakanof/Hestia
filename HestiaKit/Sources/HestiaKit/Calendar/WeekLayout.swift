@@ -61,12 +61,12 @@ public struct WeekDay: Equatable, Sendable {
 
     /// The day's blocks as a column `width` points wide shows them: an
     /// overlapping group stays side by side while each block gets at least
-    /// `minimumBlockWidth`, and becomes a stack when it wouldn't.
-    public func items(width: Double, minimumBlockWidth: Double = WeekLayout.minimumBlockWidth) -> [WeekItem] {
+    /// `WeekLayout.minimumBlockWidth`, and becomes a stack when it wouldn't.
+    public func items(width: Double) -> [WeekItem] {
         let groups = Dictionary(grouping: blocks, by: \.group)
         return groups.keys.sorted().flatMap { key -> [WeekItem] in
             let group = groups[key]!
-            guard group[0].columns > 1, width / Double(group[0].columns) < minimumBlockWidth else {
+            guard group[0].columns > 1, width / Double(group[0].columns) < WeekLayout.minimumBlockWidth else {
                 return group.map(WeekItem.block)
             }
             return [.stack(WeekStack(

@@ -14,11 +14,8 @@ public struct StarHelpers: Equatable, Sendable {
     public let rewardGiven: String
 
     public init?(list: String) {
-        let parts = list.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 2, parts[0] == "todo", !parts[1].isEmpty,
-              parts[1].allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_") })
-        else { return nil }
-        let name = parts[1]
+        guard list.hasPrefix("todo."), HAEntityState.isValidID(list) else { return nil }
+        let name = list.dropFirst("todo.".count)
         counter = "counter.\(name)_stars"
         goal = "input_number.\(name)_star_goal"
         reward = "input_text.\(name)_star_reward"
@@ -31,7 +28,7 @@ public struct StarHelpers: Equatable, Sendable {
     /// When the reward was last given: the button's state is its press time.
     /// Nil when never pressed, or the state doesn't read.
     public func rewardGiven(in states: [String: HAEntityState]) -> Date? {
-        states[rewardGiven].flatMap { HAToDoItem.time($0.state) }
+        states[rewardGiven].flatMap { Date.iso8601($0.state) }
     }
 }
 

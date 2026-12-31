@@ -84,10 +84,7 @@ public enum WeatherText {
         let unit = UnitTemperature(forLocale: locale, usage: .weather)
         var value = Measurement(value: celsius, unit: UnitTemperature.celsius).converted(to: unit).value.rounded()
         if value == 0 { value = 0 }  // no "-0°"
-        let number = NumberFormatter()
-        number.locale = locale
-        number.maximumFractionDigits = 0
-        return (number.string(from: value as NSNumber) ?? String(Int(value))) + "°"
+        return value.formatted(.number.precision(.fractionLength(0)).locale(locale)) + "°"
     }
 
     /// The figure of `rain` without its unit, and the unit on its own: a row
