@@ -199,8 +199,10 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   that Frame lacks, and one `header drew` for each new light or weather.
 
 - Presence: every ten minutes a summary gives the frames looked at, the average
-  time a frame took and the memory. Before #135 the camera started about every
-  4 s and took about 1.5 s a frame; that cost was never examined.
+  time a frame took and the memory. In steady Ambient with enough light,
+  add one second to that average for the approximate time between samples.
+  On the wall iPad the trial measured about 1.9–2.5 seconds between samples.
+  Time spent unlocked can reduce the count because the camera stops.
 
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at
