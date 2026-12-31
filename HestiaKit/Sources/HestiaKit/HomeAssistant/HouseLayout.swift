@@ -13,12 +13,6 @@ public struct HouseSection: Equatable, Sendable, Identifiable {
     public let id: String
     public let heading: Heading
     public let entityIDs: [String]
-
-    public init(id: String, heading: Heading, entityIDs: [String]) {
-        self.id = id
-        self.heading = heading
-        self.entityIDs = entityIDs
-    }
 }
 
 /// How the House screen arranges the chosen entities.
@@ -33,11 +27,6 @@ public enum HouseLayout {
     public struct Spot: Equatable, Sendable {
         public let column: Int
         public let y: Double
-
-        public init(column: Int, y: Double) {
-            self.column = column
-            self.y = y
-        }
     }
 
     /// One section per area, in HA's order of areas, then those without one;

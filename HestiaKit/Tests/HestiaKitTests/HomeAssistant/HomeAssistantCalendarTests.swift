@@ -313,7 +313,7 @@ struct HomeAssistantCalendarTests {
         clock.now = at(12, 5)
         let second = try await source.read(range)
         // The stand-in keeps the time it was read, not the time it stood in.
-        #expect(second.calendars.last?.outcome == .failed(standIn: [.init(range: range, readAt: at(12), isStandIn: true)]))
+        #expect(second.calendars.last?.outcome == .failed(standIn: [.init(range: range, readAt: at(12))]))
         clock.now = at(12, 10)
         let third = try await source.read(range)
         #expect(third.calendars.map(\.outcome) == [.read, .read])

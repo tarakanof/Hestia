@@ -89,7 +89,7 @@ extension HAEntityClient: HAToDoLink {
     }
 
     public func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {
-        start(Subscription<HAToDoReader>("todo/item/subscribe", ["entity_id": .string(list)], connected: .connectedToList))
+        start(Subscription<HAToDoReader>(type: "todo/item/subscribe", fields: ["entity_id": .string(list)], connected: .connectedToList))
     }
 
     public func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {
