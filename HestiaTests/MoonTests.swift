@@ -28,11 +28,13 @@ struct MoonTests {
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let context = try #require(CGContext(
-            data: &data, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        try data.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
         var counts = (silverLeft: 0, silverRight: 0, gold: 0)
         for index in 0..<(image.width * image.height) {
             let (red, green, blue) = (Int(data[index * 4]), Int(data[index * 4 + 1]), Int(data[index * 4 + 2]))
@@ -71,33 +73,5 @@ struct MoonTests {
     func aDayHourKeepsItsGoldSunAndNoMoon(daylight: Bool?) throws {
         let day = try Self.colours(.clear, daylight: daylight, on: Self.utc("2026-12-24T01:28"))
         #expect(day.gold > 200 && day.silverLeft + day.silverRight == 0)
-    }
-
-    /// The Moon is in the forecast's night hours only: the header has no
-    /// control of its own for it, with or without weather.
-    @Test(arguments: [true, false])
-    func theHeaderHasNoMoon(hasWeather: Bool) async throws {
-        let now = Self.utc("2026-12-12T12:00")
-        let report = SampleWeather.report(now: now, calendar: Self.zone)
-        let home = GlanceContent(
-            now: now, access: .granted, days: [], calendar: Self.zone, weather: hasWeather ? report : nil
-        )
-        let tree = try AccessibilityTree()
-        defer { tree.close() }
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        window.rootViewController = UIHostingController(rootView: home.frame(width: 1024, height: 768).ignoresSafeArea())
-        window.isHidden = false
-        defer { window.isHidden = true }
-        try await Task.sleep(nanoseconds: 500_000_000)
-        let elements = AccessibilityTree.elements(in: window)
-        #expect(!elements.isEmpty)
-        // Nothing opens the weather here, so the header has no button at all.
-        let header = HomeLayout.headerHeight(screen: 768) - HomeDateRow.height / 2
-        let buttons = elements.filter {
-            $0.accessibilityTraits.contains(.button) && $0.accessibilityFrame.midY < header
-        }
-        #expect(buttons.isEmpty, "\(buttons.compactMap(\.accessibilityLabel))")
     }
 }

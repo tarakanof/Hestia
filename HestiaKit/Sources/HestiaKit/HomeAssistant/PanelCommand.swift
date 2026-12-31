@@ -28,7 +28,7 @@ public enum PanelCommand: Equatable, Sendable {
     case day
     /// Screen brightness 0…1 until the display state next changes.
     case brightness(Double)
-    /// Reload the dashboard (nothing yet: #10).
+    /// Reload the dashboard, when it is open.
     case reload
     /// A message: a banner for 30 s, and a card on Home.
     case banner(title: String?, message: String, tag: String? = nil)

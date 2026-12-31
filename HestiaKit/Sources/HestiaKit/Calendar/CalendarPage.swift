@@ -1,24 +1,16 @@
 import Foundation
 
-/// The Calendar screen's views. Agenda is no longer one of them; an iPad may
-/// still have it saved as the last chosen.
+/// The Calendar screen's views, in the order of their buttons (#53).
 public enum CalendarMode: String, CaseIterable, Sendable {
-    case agenda, day, threeDays, week, month
+    case day, threeDays, week, month
 
-    /// The views to choose from, in the order of their buttons (#53).
-    public static let offered: [CalendarMode] = [.day, .threeDays, .week, .month]
-
-    /// The view on screen for the one last chosen.
-    public var shown: CalendarMode { Self.offered.contains(self) ? self : .week }
-
-    /// The days a time-grid view shows side by side; nil for the agenda and
-    /// the month.
+    /// The days a time-grid view shows side by side; nil for the month.
     public var dayCount: Int? {
         switch self {
         case .day: 1
         case .threeDays: 3
         case .week: 7
-        case .agenda, .month: nil
+        case .month: nil
         }
     }
 }
@@ -27,8 +19,7 @@ public enum CalendarMode: String, CaseIterable, Sendable {
 /// start on the locale's first weekday (`Calendar.firstWeekday`).
 public struct CalendarPage: Hashable, Sendable {
     public var mode: CalendarMode
-    /// The first day shown: the day itself for the agenda, Day and 3 days
-    /// (today on the current page), the week's first day, or the month's
+    /// The first day shown: the day itself for Day and 3 days (today on the current page), the week's first day, or the month's
     /// first day.
     public var anchor: Date
 
@@ -62,7 +53,7 @@ public struct CalendarPage: Hashable, Sendable {
     /// whole weeks its grid shows.
     public func range(calendar: Calendar) -> DateInterval {
         switch mode {
-        case .agenda, .day, .threeDays, .week:
+        case .day, .threeDays, .week:
             return DateInterval(start: anchor, end: calendar.date(byAdding: .day, value: length, to: anchor)!)
         case .month:
             let month = calendar.dateInterval(of: .month, for: anchor)!
@@ -78,17 +69,10 @@ public struct CalendarPage: Hashable, Sendable {
         Self.start(of: mode, containing: now, calendar: calendar) == anchor
     }
 
-    /// The page in another view: today's when this page shows today,
-    /// otherwise the one holding this page's first day.
-    public func switched(to mode: CalendarMode, now: Date, calendar: Calendar) -> CalendarPage {
-        let day = contains(now, calendar: calendar) ? now : anchor
-        return CalendarPage(mode: mode, anchor: Self.start(of: mode, containing: day, calendar: calendar))
-    }
-
     private func moved(_ step: Int, _ calendar: Calendar) -> CalendarPage {
         let next: Date
         switch mode {
-        case .agenda, .day, .threeDays, .week: next = calendar.date(byAdding: .day, value: length * step, to: anchor)!
+        case .day, .threeDays, .week: next = calendar.date(byAdding: .day, value: length * step, to: anchor)!
         case .month: next = calendar.date(byAdding: .month, value: step, to: anchor)!
         }
         return CalendarPage(mode: mode, anchor: next)
@@ -99,7 +83,7 @@ public struct CalendarPage: Hashable, Sendable {
 
     private static func start(of mode: CalendarMode, containing date: Date, calendar: Calendar) -> Date {
         switch mode {
-        case .agenda, .day, .threeDays: calendar.startOfDay(for: date)
+        case .day, .threeDays: calendar.startOfDay(for: date)
         case .week: weekStart(date, calendar)
         case .month: calendar.dateInterval(of: .month, for: date)!.start
         }

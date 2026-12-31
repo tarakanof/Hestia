@@ -18,8 +18,48 @@ struct DayLineTests {
 
     private static func layout(_ timeline: WeatherTimeline, _ day: Int = 0) -> DayLineLayout {
         DayLineLayout(
-            size: CGSize(width: 980, height: 358), day: timeline.days[day], trace: timeline.temperature, measure: .temperature
+            size: CGSize(width: 980, height: 358), day: timeline.days[day], trace: timeline.temperature
         )
+    }
+
+    @Test func windAndRainFollowTheSameHourAsTheTemperature() throws {
+        var report = SampleWeather.report(now: Self.now, hours: 30)
+        report.hours[4].wind = WeatherWind(speed: 4, gust: 9)
+        report.hours[4].precipitationChance = 0.35
+        report.hours[5].wind = nil
+        let timeline = WeatherTimeline(report, now: Self.now, calendar: .current)
+        let layout = Self.layout(timeline)
+        let selected = report.hours[4].date
+        let index = try #require(layout.index(at: selected))
+        #expect(timeline.days[0].hours[index].wind?.speed == 4)
+        #expect(layout.bars[index] == 0.35)
+        #expect(layout.date(at: layout.x(selected)) == selected)
+        #expect(timeline.days[0].hours[index + 1].wind == nil)
+        #expect(layout.base < layout.windY)
+        #expect(layout.windY < layout.size.height - 16)
+    }
+
+    @Test func aMissingChanceKeepsAmountBarsAndMissingWindTakesNoRow() {
+        var report = SampleWeather.report(now: Self.now, hours: 24)
+        for i in report.hours.indices { report.hours[i].wind = nil }
+        report.hours[4].precipitationChance = nil
+        report.hours[5].precipitationAmount = nil
+        let timeline = WeatherTimeline(report, now: Self.now, calendar: .current)
+        let layout = Self.layout(timeline)
+        #expect(!layout.usesChance)
+        #expect(layout.bars[4] > 0)
+        #expect(layout.bars[5] == 0)
+        #expect(layout.base == layout.size.height - 34)
+    }
+
+    @Test func aThreeHourForecastCoversTheNamedHourInsideItsInterval() throws {
+        var report = SampleWeather.report(now: Self.now, hours: 27)
+        report.hours = stride(from: 0, to: 27, by: 3).map { report.hours[$0] }
+        let layout = Self.layout(WeatherTimeline(report, now: Self.now, calendar: .current))
+        let first = try #require(layout.names(calendar: .current).first)
+        #expect(first > report.hours[0].date)
+        #expect(layout.index(at: first) == 0)
+        #expect(layout.index(at: report.hours[1].date) == 1)
     }
 
     // MARK: The finger
@@ -87,7 +127,7 @@ struct DayLineTests {
 
     /// Across the whole day the graph isn't drawn again, and each look of the
     /// sky at most once, however often the finger comes back to it.
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func aDragRedrawsNeitherTheGraphNorASkyItHasSeen(theme: Theme) async throws {
         let timeline = Self.timeline()
         let touch = DayLineTouch()
@@ -102,13 +142,13 @@ struct DayLineTests {
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
-        try await Task.sleep(nanoseconds: 1_500_000_000)
+        #expect(try await comesTrue { touch.store.drawn > 0 })
+        try await Task.sleep(nanoseconds: 500_000_000)
 
         var graphs = 0
         DayLineGraph.draws.seen = { _ in graphs += 1 }
         defer { DayLineGraph.draws.seen = nil }
         let looks = touch.store.drawn
-        #expect(looks > 0)
         let layout = Self.layout(timeline)
         let day = timeline.days[0]
         let xs = stride(from: CGFloat(60), to: 930, by: 12)
@@ -125,7 +165,7 @@ struct DayLineTests {
         var rested: [[HeaderArt.Part]] = []
         for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {
             let scene = timeline.scene(at: instant, in: day)
-            let parts = theme == .frame ? scene.skyParts : scene.sketchParts(theme)
+            let parts = theme == .frame ? scene.parts : theme == .paper ? scene.paperHomeParts : scene.sketchParts(theme)
             guard !rested.contains(parts) else { continue }
             rested.append(parts)
             touch.move(to: layout.x(instant), layout: layout, timeline: timeline, day: day)
@@ -133,6 +173,8 @@ struct DayLineTests {
         }
         // More than the store keeps would draw some again; it doesn't count the Moon.
         #expect(Set(rested.map { Set($0.filter { !$0.isMoon }) }).count <= 10)
+        // Include the city, trees and smoke retained by the real ten-look cache.
+        #expect(touch.store.bytes < 100_000_000)
         let seen = touch.store.drawn
         #expect(seen > looks)
         try await drag(xs.reversed())
@@ -194,8 +236,8 @@ struct DayLineTests {
         #expect(AppleWeather.hours(from: autumn, calendar: berlin).end == berlin.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 6)))
     }
 
-    @Test func whatFallsIsSaidOnlyWithAFigure() {
-        #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: 1.2))?.value.contains("2") == true)
+    @Test(.tags(.good)) func whatFallsIsSaidOnlyWithAFigure() {
+        #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: 1.2))?.value == WeatherText.rain(1.2, locale: .app))
         #expect(DayLineText.rain(.wet(.rain, chance: 0.8, amount: nil))?.value == "80%")
         #expect(DayLineText.rain(.wet(.snow, chance: nil, amount: nil)) == nil)
         #expect(DayLineText.rain(nil) == nil && DayLineText.rain(.dry) != nil)
@@ -205,10 +247,10 @@ struct DayLineTests {
     @Test(arguments: HeaderSceneryTests.looks)
     func theReadingStandsOutFromTheSky(light: HeaderScene.Light, condition: WeatherCondition) throws {
         let scene = HeaderSceneryTests.scene(light, condition)
-        let renderer = ImageRenderer(content: HeaderScenery(scene: scene, height: 246, showsCity: false)
+        let renderer = ImageRenderer(content: DayLineSky(scene: scene, height: 246, look: WeatherLook(.frame))
             .environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
-        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
-        #expect(HeaderSceneryTests.worst(scene.ink.text, over: shades) >= 4.5)
+        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 744, height: 156))
+        #expect(HeaderSceneryTests.worst(Frame.ink, over: shades) >= 4.5)
     }
 
     // MARK: Paper and Dial (#147)
@@ -238,12 +280,12 @@ struct DayLineTests {
     }
 
     /// The words keep 4.5:1 over Paper's engraving and Dial's light too.
-    @Test(arguments: [Theme.paper, .dial], HeaderSceneryTests.looks.indices)
+    @Test(.tags(.good), arguments: [Theme.paper, .dial], HeaderSceneryTests.looks.indices)
     func theReadingStandsOutFromAThemesSky(theme: Theme, index: Int) throws {
         let (light, condition) = HeaderSceneryTests.looks[index]
         let look = WeatherLook(theme)
-        let renderer = ImageRenderer(content: HeaderScenery(
-            scene: HeaderSceneryTests.scene(light, condition, wind: 12), height: 246, showsCity: false, theme: theme
+        let renderer = ImageRenderer(content: DayLineSky(
+            scene: HeaderSceneryTests.scene(light, condition, wind: 12), height: 246, look: look
         ).environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
         let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
         #expect(HeaderSceneryTests.worst(look.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition)")
@@ -261,9 +303,8 @@ struct DayLineTests {
         #expect(store.drawn == parts.count && store.count == parts.count)
     }
 
-    /// A changeable day must not fill the wall iPad's 2 GB: Paper's pictures,
-    /// all there are, stay near what Frame's ten looks take.
-    @Test func allOfPapersPicturesAreSmall() throws {
+    /// The sky alone, as used in Columns. Day line measures the live cache above.
+    @Test(.tags(.good)) func allOfPapersPicturesAreSmall() throws {
         let scenes = [false, true].flatMap { isWindy in
             HeaderSceneryTests.looks.map { HeaderSceneryTests.scene($0.0, $0.1, wind: isWindy ? 12 : 1) }
         }

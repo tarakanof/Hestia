@@ -32,46 +32,6 @@ enum Paper {
     }
 }
 
-/// Paper Ambient: the date, a large thin serif clock, a hairline, then what's
-/// next. Weather joins the bottom row with #5.
-struct PaperAmbient: View {
-    let now: Date
-    let next: CalendarEvent?
-    let calendar: Calendar
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(Paper.longDate(now)).font(Paper.text(22)).foregroundColor(Paper.mute)
-            Text(Paper.time(now))
-                .rollingDigits(Paper.time(now))
-                .font(Paper.serif(300))
-                .tracking(-8)
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            Rectangle().fill(Paper.rule).frame(height: 1)
-            HStack(alignment: .top, spacing: 28) {
-                if let next {
-                    Circle().fill(next.color.color).frame(width: 14, height: 14).padding(.top, 14)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(next.title).font(Paper.serif(44, weight: .regular)).lineLimit(1)
-                        Text(PaperWhen.text(Agenda.when(next, now: now, calendar: calendar), calendar: next.calendarTitle))
-                            .font(Paper.text(20)).foregroundColor(Paper.mute)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(height: 150, alignment: .top)
-            .padding(.top, 30)
-        }
-        .padding(.horizontal, 72)
-        .padding(.top, 60)
-        .foregroundColor(Paper.ink)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Paper.paper.ignoresSafeArea())
-    }
-}
-
 /// Paper Night: black, a dim serif clock in the middle and the date under it.
 struct PaperNight: View {
     let now: Date
@@ -89,19 +49,5 @@ struct PaperNight: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
-    }
-}
-
-/// Paper's words for times: lower-case and plain.
-enum PaperWhen {
-    static func text(_ when: AgendaWhen, calendar title: String) -> String {
-        let time = Date.FormatStyle.appDateTime.hour().minute()
-        let when: String = switch when {
-        case .now(let until): String(localized: "Now, until \(until.formatted(time))", bundle: .app, locale: .app)
-        case .today(let at): at.formatted(time)
-        case .tomorrow(let at): String(localized: "Tomorrow \(at.formatted(time))", bundle: .app, locale: .app)
-        case .later(let at): at.formatted(.appDateTime.weekday().day().hour().minute())
-        }
-        return [when, title].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

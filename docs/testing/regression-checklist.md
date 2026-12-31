@@ -1,14 +1,15 @@
 # Regression Checklist
 
-## Before merge
+## Screensaver
 
-- [ ] `./scripts/check.sh` passes.
-- [ ] Changed behavior has tests (behavior via public interface, not internals).
-- [ ] Existing critical flows still work.
-- [ ] Error, loading, and empty states still work where relevant.
-- [ ] Secrets and credentials are not logged.
-- [ ] Public behavior changes are documented.
-- [ ] `docs/agents/handoff.md` and the tracker are updated.
+`ThemeSnapshotTests.drawsScreensaver` renders Frame, Paper and Dial at
+1024 × 768 with and without calendar and weather data, in evening rain, with
+sun and Moon over the waterfront, and on a wider iPad with stale weather. Inspect the rendered images for clipped clock digits,
+low contrast against the sky, text covering the waterfront and a missing age on stale readings.
+
+`HeaderSceneryTests` checks that each theme's screensaver moves in All
+and Calm, pauses when covered or set to Still, and respects Reduce Motion
+and Low Power Mode. Night keeps its dim clock.
 
 ## Frame Home (#104)
 
@@ -22,6 +23,7 @@ fail, a seven-hour forecast).
 | Cold launch with kept and with missing calendars, a missed refresh | `HouseholdTests`, `CalendarModelTests`, `FileCalendarKeepTests` |
 | Waking touch, one-tap person, Everyone, Today, inactivity reset | `HouseholdTests`, `DisplayWiringTests`, `ReadingContextTests` |
 | Menu shut and open, edge swipe, routes to Calendar, House, Settings | `RailTests` (app and HestiaKit), `HouseholdTests` |
+| Time together, shared plans, stale coverage, school walk, overlaps and forecast | `SchoolAgendaTests.swift`, `SchoolHomeTests`, `FamilyTimeTests` |
 | Friday to Monday, next school day, school week | `HouseholdTests`, `SchoolHomeTests`, `HomeScaleTests` |
 | Lanes and household lane | `HomeLaneTests`, `HomeScaleTests` |
 | Chore tick, rollback, recurrence | `HouseholdTests`, `HomeChoresTests`, `ToDoModelTests` |
@@ -39,7 +41,8 @@ fail, a seven-hour forecast).
 | Every button named for VoiceOver | `HouseholdTests` |
 | Paper and Dial have Frame's layout on Home, the rail and the Calendar, each in its own look | `ThemeSnapshotTests` (`rail-paper-*`, `rail-dial-*`), `ThemedHomeTests`, `CalendarHeaderTests` |
 
-By hand, after a change to Frame's layout or text.
+By hand, after a change to Frame's layout or text. VoiceOver and Reduce Motion
+are not checked by hand (the owner's choice for a home project).
 
 Pictures, on the Mac:
 
@@ -49,17 +52,20 @@ Pictures, on the Mac:
 4. Run `TEST_RUNNER_HESTIA_SNAPSHOT_DIR="$PWD/.device/pictures" xcodebuild test -project Hestia.xcodeproj -scheme Hestia -destination id=$id -testLanguage ru CODE_SIGNING_ALLOWED=NO`.
    Some older text tests compare English and fail under `ru` (#132); the
    pictures are still written.
+   Only this variable makes the tests write pictures, draw them at 2x and run
+   the `aSheet…` tests, which check nothing by themselves.
 5. Run `open .device/pictures`. Look at the `frame-` and `household-` pictures:
    no clipped or overlapping text.
 6. Run `scripts/sim.sh down pictures`.
 
 The wall iPad, plugged into the Mac by USB:
 
-1. In Terminal, in the repo's folder, run `scripts/device.sh run`; wait for
-   "Installed.".
-2. Keep the log: `.device/logs/wall.log` if the log agent runs, else run
-   `scripts/device.sh logs --out .device/logs/check.log` in a second window.
-3. On the iPad, tap the **Hestia** icon.
+1. Keep the log: `.device/logs/wall.log` if the log agent runs, else run
+   `scripts/device.sh logs --out .device/logs/check.log` in Terminal, in the
+   repo's folder, and leave it running.
+2. In a second window, run `scripts/device.sh run`; wait for "Installed.".
+3. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+   away, wait ten seconds and tap its icon.
 4. Leave the panel until it shows the clock alone, then tap once. Home comes
    up; nothing else opens.
 5. Tap the round menu button at the bottom right. The column of icons opens.
@@ -80,12 +86,13 @@ The wall iPad, plugged into the Mac by USB:
 
 ## Weather on the wall iPad (#145)
 
-Start with the new build installed: on the Mac, run `scripts/device.sh run` and
-wait for "Installed.". Keep the log (`.device/logs/wall.log` if the log agent
-runs, else `scripts/device.sh logs --out .device/logs/weather.log`). The labels
-are the English ones (**Settings › General › Language**).
+Keep the log (`.device/logs/wall.log` if the log agent runs, else
+`scripts/device.sh logs --out .device/logs/weather.log`). Then install the new
+build: on the Mac, run `scripts/device.sh run` and wait for "Installed.". The
+labels are the English ones (**Settings › General › Language**).
 
-1. On the iPad, tap the **Hestia** icon.
+1. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+   away, wait ten seconds and tap its icon.
 2. Tap the screen.
 3. If there is a round menu button at the bottom right, tap it.
 4. Tap the sliders icon.
@@ -102,8 +109,9 @@ are the English ones (**Settings › General › Language**).
 12. Set **Weather screen** to **Day line**. Log: `weather screen dayLine`, unless
     it was Day line.
 13. Tap **Done**.
-14. Tap the temperature. The day's line opens. Log: `screen weather`.
-15. Drag the handle on the line to the right. The reading above follows.
+14. Tap the temperature. The temperature line opens with precipitation
+    bars for wet hours and a row of wind speeds when available. Log: `screen weather`.
+15. Drag the handle on the line to the right. The highlighted time, reading and sky follow together.
 16. Tap the **Tomorrow** card. Log: `weather day 1`.
 17. Tap **×**. Home is back. Log: `screen today`.
 18. Tap the sliders icon.
@@ -138,8 +146,7 @@ are the English ones (**Settings › General › Language**).
     `weather sky gust to the left`.
 37. Tap **Tomorrow** on the right. Log: `weather day 1`.
 38. Tap **×**.
-39. Do steps 4–38 again with **Paper** at step 7, then again with **Dial**. In
-    both, the icons stand down the left edge.
+39. Do steps 4–38 again with **Paper** at step 7, then again with **Dial**.
 40. Tap the sliders icon.
 41. Enter the PIN.
 42. Tap **Weather**.
@@ -160,7 +167,8 @@ the area: then tap the strip (`weather warnings opened: …`) and read the sheet
 
 1. In Terminal, in the repo's folder, run `scripts/device.sh run`; wait for
    "Installed.".
-2. On the iPad, tap the **Hestia** icon.
+2. Hestia comes up by itself. If the command says "Not launched", swipe Hestia
+   away, wait ten seconds and tap its icon.
 3. Open **Settings**, tap **Screen** and set **Screensaver after** to
    **30 seconds**. Tap **Done**.
 4. Stand out of the camera's sight. Within a minute the panel shows the clock

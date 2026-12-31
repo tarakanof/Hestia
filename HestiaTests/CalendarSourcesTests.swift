@@ -86,7 +86,7 @@ struct CalendarSourcesTests {
         _ = sources.select(for: .signedIn(server), in: sources.makeModel())
 
         let day = DateInterval(start: Date(timeIntervalSince1970: 1_797_206_400), duration: 86400)
-        let events = try await sources.homeAssistant.events(in: day)
+        let events = try await sources.homeAssistant.read(day).events
 
         #expect(events.map(\.title) == ["Swimming"])
         #expect(events.first?.color == CalendarPalette.colors[6])
@@ -145,6 +145,18 @@ struct CalendarSourcesTests {
         _ = sources.select(for: .signedOut, in: model)
 
         #expect(keep.kept == nil)
+    }
+
+    /// The Keychain couldn't be read at launch: that isn't signed out.
+    @Test func keepsTheKeptEventsWhileTheSignInIsUnread() {
+        let range = CalendarModel.homeRange(now: Date(), calendar: .autoupdatingCurrent)
+        let keep = FakeKeep(KeptEvents(owner: server.url.absoluteString, savedAt: Date(), range: range, events: []))
+        let sources = sources(keep: keep)
+        let model = sources.makeModel()
+
+        #expect(!sources.select(for: .unread, in: model))
+
+        #expect(keep.kept != nil)
     }
 
     @Test func forgetsTheKeptEventsOnALaunchThatStartsSignedOut() {

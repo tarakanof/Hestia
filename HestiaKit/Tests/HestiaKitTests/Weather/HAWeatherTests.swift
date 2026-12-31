@@ -137,6 +137,26 @@ struct HAWeatherSourceTests {
         #expect(weather.days.map(\.date) == [at(0), at(0, day: 1)])
     }
 
+    /// ISO dates are Gregorian whatever calendar the iPad shows.
+    @Test func readsDateOnlyEntriesOnAnIPadWithAnotherCalendar() async throws {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":1"#))
+        transport.answer(forecasts, """
+            {"service_response":{"weather.forecast_home":{"forecast":[
+              {"datetime":"2026-12-08","condition":"rainy","temperature":9.0}
+            ]}}}
+            """)
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = utc.timeZone
+        let session = HASession(store: KeptCredentials(signedInCredentials), transport: transport, config: testConfig)
+
+        let weather = try await HAWeatherSource(
+            session: session, entity: "weather.forecast_home", calendar: buddhist, now: { at(14, 30) }
+        ).report()
+
+        #expect(weather.days.map(\.date) == [at(0)])
+    }
+
     @Test(arguments: ["1e100", "-1", "1.5"])
     func failsClosedOnAFeatureFlagThatIsNotOne(_ features: String) async {
         let transport = WeatherTransport()

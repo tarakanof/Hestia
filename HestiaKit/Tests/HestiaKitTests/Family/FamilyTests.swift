@@ -45,82 +45,50 @@ struct FamilyFilterTests {
         #expect(family.events(events, for: nil) == events)
     }
 
-    @Test func showsAMembersOwnCalendarsAndTheSharedOnesDimmed() {
-        let shown = family.events(events, for: dasha.id)
-
-        #expect(shown.map(\.id) == ["lesson", "dinner", "plumber"])
-        #expect(shown.map(\.isDimmed) == [false, true, true])
-    }
-
-    @Test func leavesOutOtherMembersAndCalendarsNobodyShares() {
-        let shown = family.events(events, for: mum.id)
-
-        #expect(shown.map(\.id) == ["dinner", "plumber", "standup"])
-        #expect(!shown.contains { $0.calendarID == "calendar.dasha" || $0.calendarID == "calendar.unknown" })
-    }
-
-    @Test func aSharedCalendarAMemberAlsoOwnsIsTheirsInFull() {
-        var both = family
-        both.members[0].calendars.append("calendar.semia")
-
-        let shown = both.events(events, for: dasha.id)
-
-        #expect(shown.first { $0.id == "dinner" }?.isDimmed == false)
-    }
-
     @Test func showsEveryoneForAMemberWhoIsNoLongerThere() {
         #expect(family.events(events, for: UUID()) == events)
-    }
-
-    @Test func aMemberWithoutCalendarsSeesOnlyTheSharedOnes() {
-        var empty = family
-        empty.members[0].calendars = []
-
-        #expect(empty.events(events, for: dasha.id).map(\.id) == ["dinner", "plumber"])
     }
 }
 
 /// Frame's personal view (#107): a member's own calendars and nothing else.
 struct OwnedOnlyTests {
     @Test func leavesOutTheSharedCalendars() {
-        let shown = family.events(events, for: dasha.id, shared: .hidden)
+        let shown = family.events(events, for: dasha.id)
 
         #expect(shown.map(\.id) == ["lesson"])
-        #expect(family.calendars(for: dasha.id, shared: .hidden) == ["calendar.dasha"])
+        #expect(family.calendars(for: dasha.id) == ["calendar.dasha"])
     }
 
-    @Test func aSharedCalendarTheyOwnIsTheirsOnceAndNotDimmed() {
+    @Test func aSharedCalendarTheyOwnIsTheirsOnce() {
         var both = family
         both.members[0].calendars.append("calendar.semia")
 
-        let shown = both.events(events, for: dasha.id, shared: .hidden)
+        let shown = both.events(events, for: dasha.id)
 
         #expect(shown.map(\.id) == ["lesson", "dinner"])
-        #expect(!shown.contains { $0.isDimmed })
-        #expect(both.events(events, for: nil, shared: .hidden).filter { $0.id == "dinner" }.count == 1)
+        #expect(both.events(events, for: nil).filter { $0.id == "dinner" }.count == 1)
     }
 
     @Test func aMemberWithoutCalendarsHasNothing() {
         var empty = family
         empty.members[0].calendars = []
 
-        #expect(empty.events(events, for: dasha.id, shared: .hidden).isEmpty)
-        #expect(empty.calendars(for: dasha.id, shared: .hidden) == [])
+        #expect(empty.events(events, for: dasha.id).isEmpty)
+        #expect(empty.calendars(for: dasha.id) == [])
     }
 
     @Test func everyoneStillSeesSharedAndUnassignedEventsOnce() {
-        #expect(family.events(events, for: nil, shared: .hidden) == events)
-        #expect(family.calendars(for: nil, shared: .hidden) == nil)
+        #expect(family.events(events, for: nil) == events)
+        #expect(family.calendars(for: nil) == nil)
     }
 
     @Test func thePersonPageFollows() {
         var standard = dasha
         standard.layout = .standard
 
-        let days = PersonAgenda.days(events, member: standard, family: family, shared: .hidden, now: today, calendar: .gmt)
+        let days = PersonAgenda.days(events, member: standard, family: family, now: today, calendar: .gmt)
 
         #expect(days[0].timed.map(\.id) == ["lesson"])
-        #expect(PersonAgenda.calendars(of: standard, family: family, shared: .hidden) == ["calendar.dasha"])
     }
 }
 
@@ -295,7 +263,7 @@ struct PersonAgendaTests {
         event("standup", on: "calendar.work", hour: 9),
     ] }
 
-    @Test func standardShowsTodayAndTheNextDaysWithSharedOnesDimmed() {
+    @Test func standardShowsTodayAndTheNextDays() {
         var standard = dasha
         standard.layout = .standard
 
@@ -303,8 +271,7 @@ struct PersonAgendaTests {
 
         #expect(days.count == PersonAgenda.dayCount(for: .standard))
         #expect(days[0].day == today)
-        #expect(days[0].timed.map(\.event.id) == ["morning", "lesson", "dinner"])
-        #expect(days[0].timed.map(\.event.isDimmed) == [false, false, true])
+        #expect(days[0].timed.map(\.event.id) == ["morning", "lesson"])
         #expect(days[1].timed.map(\.event.id) == ["tomorrow"])
         #expect(days[3].timed.map(\.event.id) == ["later"])
     }

@@ -6,9 +6,8 @@ import Foundation
 ///
 /// The phase is the Moon's geocentric ecliptic longitude less the Sun's, by
 /// the largest terms of the low-precision series in J. Meeus, *Astronomical
-/// Algorithms*, chapters 25 and 47. Against the US Naval Observatory's
-/// principal phases (and Meeus's examples of 1977 and 2044) the times are
-/// within 15 minutes (6 at worst in those).
+/// Algorithms*, chapters 25 and 47. The tests check its name and lit share at
+/// the US Naval Observatory's principal phases.
 public struct MoonPhase: Equatable, Sendable {
     /// The Moon east of the Sun, in degrees from 0 to 360: 0 new, 90 first
     /// quarter, 180 full, 270 last quarter.
@@ -18,25 +17,14 @@ public struct MoonPhase: Equatable, Sendable {
         case new, waxingCrescent, firstQuarter, waxingGibbous, full, waningGibbous, lastQuarter, waningCrescent
     }
 
-    /// One of the four phases that happen at an instant.
-    public struct Principal: Equatable, Sendable {
-        public enum Kind: Int, CaseIterable, Sendable {
-            case new, firstQuarter, full, lastQuarter
-
-            public var phase: MoonPhase { MoonPhase(elongation: Double(rawValue) * 90) }
-        }
-
-        public let kind: Kind
-        public let date: Date
-    }
-
     public init(elongation: Double) {
         let turn = elongation.truncatingRemainder(dividingBy: 360)
         self.elongation = turn < 0 ? turn + 360 : turn
     }
 
     public init(at date: Date) {
-        self.init(elongation: Self.elongation(at: date))
+        let series = MoonSeries(at: date)
+        self.init(elongation: series.longitude - series.sunLongitude)
     }
 
     /// The share of the disc lit, 0 to 1.
@@ -52,40 +40,6 @@ public struct MoonPhase: Equatable, Sendable {
             return [.new, .firstQuarter, .full, .lastQuarter][Int(quarter) % 4]
         }
         return [.waxingCrescent, .waxingGibbous, .waningGibbous, .waningCrescent][Int(elongation / 90) % 4]
-    }
-
-    /// The next `count` principal phases after `date`, in order.
-    public static func principals(_ count: Int, after date: Date) -> [Principal] {
-        var quarter = Int(elongation(at: date) / 90)
-        var guess = date
-        return (0..<max(count, 0)).map { _ in
-            quarter += 1
-            let kind = Principal.Kind(rawValue: quarter % 4)!
-            let found = instant(of: kind.phase.elongation, near: guess)
-            // A quarter of the month on: near enough to start the next from.
-            guess = found.addingTimeInterval(synodicMonth / 4)
-            return Principal(kind: kind, date: found)
-        }
-    }
-
-    private static let synodicMonth: TimeInterval = 29.530589 * 86_400
-
-    /// When the elongation is `target`, searching from no more than half a
-    /// month away. It grows by 11 to 14.5 degrees a day, so steps at the mean
-    /// rate close in fast.
-    private static func instant(of target: Double, near start: Date) -> Date {
-        var date = start
-        for _ in 0..<12 {
-            let missing = (target - elongation(at: date)).remainder(dividingBy: 360)
-            date += missing / 360 * synodicMonth
-        }
-        return date
-    }
-
-    private static func elongation(at date: Date) -> Double {
-        let series = MoonSeries(at: date)
-        let turn = (series.longitude - series.sunLongitude).truncatingRemainder(dividingBy: 360)
-        return turn < 0 ? turn + 360 : turn
     }
 }
 

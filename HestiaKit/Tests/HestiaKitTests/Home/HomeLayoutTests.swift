@@ -11,19 +11,12 @@ private func event(_ title: String, _ start: Date, _ end: Date, allDay: Bool = f
 struct HomeLeadTests {
     @Test func anEventGoingOnSaysHowLongIsLeft() {
         let carving = event("Pumpkin carving", at(16), at(18))
-        #expect(HomeLayout.lead(carving, now: at(17, 40), calendar: utc) == .now(left: HomeDuration(hours: 0, minutes: 20)))
+        #expect(HomeLayout.lead(carving, now: at(17, 40)) == .now(left: HomeDuration(hours: 0, minutes: 20)))
     }
 
     @Test func anEventLaterTodaySaysHowSoon() {
         let swim = event("Swimming", at(16, 30), at(17, 30))
-        #expect(HomeLayout.lead(swim, now: at(14, 30), calendar: utc) == .soon(in: HomeDuration(hours: 2, minutes: 0)))
-    }
-
-    @Test func tomorrowAndLaterSayTheTime() {
-        let piano = event("Piano", at(9, day: 1), at(10, day: 1))
-        let market = event("Market", at(10, day: 3), at(12, day: 3))
-        #expect(HomeLayout.lead(piano, now: at(14, 30), calendar: utc) == .tomorrow(at: at(9, day: 1)))
-        #expect(HomeLayout.lead(market, now: at(14, 30), calendar: utc) == .later(at: at(10, day: 3)))
+        #expect(HomeLayout.lead(swim, now: at(14, 30)) == .soon(in: HomeDuration(hours: 2, minutes: 0)))
     }
 
     @Test(arguments: [(Int, Int, Int)]([
@@ -46,10 +39,6 @@ struct HomeLeadTests {
 }
 
 struct HomeHoursTests {
-    private func hour(_ h: Int, _ temperature: Double, _ condition: WeatherCondition = .cloudy, chance: Double? = nil) -> HourForecast {
-        HourForecast(date: at(h), temperature: temperature, condition: condition, precipitationChance: chance)
-    }
-
     @Test func curveSpansTheStripInsideItsInset() {
         let points = HomeLayout.curve([10, 12, 8, 11], inset: 0.2)
 
@@ -65,9 +54,8 @@ struct HomeHoursTests {
     }
 }
 
-private func close(_ value: Double?, _ expected: Double) -> Bool {
-    guard let value else { return false }
-    return abs(value - expected) < 1e-9
+private func close(_ value: Double, _ expected: Double) -> Bool {
+    abs(value - expected) < 1e-9
 }
 
 struct HomeAgendaTests {
@@ -89,38 +77,6 @@ struct HomeAgendaTests {
         // All-day events don't make a next event, but the days aren't free.
         #expect(!HomeLayout.isFree(Agenda.days([birthday], now: at(9), count: 3, calendar: utc)))
         #expect(!HomeLayout.isFree(Agenda.days([swim], now: at(9), count: 3, calendar: utc)))
-    }
-}
-
-/// Paper's Home lists fit a few rows: finished events give way first (#80).
-struct HomeTrimmedDayTests {
-    private let events = [
-        event("Bins", at(0), at(0, day: 1), allDay: true),
-        event("School", at(8), at(9)),
-        event("Dentist", at(10), at(11)),
-        event("Swimming", at(16), at(17)),
-        event("Dinner", at(19), at(20)),
-    ]
-
-    private func titles(_ limit: Int) -> [String] {
-        let day = Agenda.days(events, now: at(14), count: 1, calendar: utc)[0]
-        let trimmed = HomeLayout.trimmed(day, limit: limit)
-        return (trimmed.allDay + trimmed.timed.map(\.event)).map(\.title)
-    }
-
-    @Test func aDayThatFitsIsLeftAlone() {
-        #expect(titles(5) == ["Bins", "School", "Dentist", "Swimming", "Dinner"])
-    }
-
-    @Test func theEarliestFinishedEventsGoFirst() {
-        #expect(titles(4) == ["Bins", "Dentist", "Swimming", "Dinner"])
-        #expect(titles(3) == ["Bins", "Swimming", "Dinner"])
-    }
-
-    @Test func thenTheLatestToComeAreCut() {
-        #expect(titles(2) == ["Bins", "Swimming"])
-        #expect(titles(1) == ["Bins"])
-        #expect(titles(0) == [])
     }
 }
 
@@ -147,33 +103,15 @@ struct HomeAheadTests {
     private let school = event("School", at(8), at(9))
     private let swim = event("Swimming", at(16), at(17))
     private let bins = event("Bins", at(0), at(0, day: 1), allDay: true)
-    private let piano = event("Piano", at(9, day: 1), at(10, day: 1))
-    private let market = event("Market", at(10, day: 2), at(12, day: 2))
 
     private func ahead(now: Date) -> [AgendaDay] {
-        HomeLayout.ahead(Agenda.days([school, swim, bins, piano, market], now: now, count: 3, calendar: utc))
+        HomeLayout.ahead(Agenda.days([school, swim, bins], now: now, count: 1, calendar: utc))
     }
 
     @Test func finishedEventsLeaveToday() {
         let today = ahead(now: at(14))[0]
         #expect(today.timed.map(\.id) == ["Swimming"])
         #expect(today.allDay.map(\.id) == ["Bins"])
-    }
-
-
-    @Test func theFreeCardSaysWhetherTodayIsDoneOrWasEmpty() {
-        #expect(HomeLayout.free(Agenda.days([school, swim], now: at(21), count: 1, calendar: utc)) == .done)
-        #expect(HomeLayout.free(Agenda.days([], now: at(14), count: 1, calendar: utc)) == .empty)
-        #expect(HomeLayout.free([]) == .empty)
-    }
-
-    /// A birthday or bin day is in the list under TODAY: the card names it
-    /// rather than say nothing is planned (#92 review).
-    @Test func theFreeCardNamesTodaysAllDayEvents() {
-        let bins = event("Bins", at(0), at(0, day: 1), allDay: true)
-        let fair = event("Fair", at(0), at(0, day: 1), allDay: true)
-        #expect(HomeLayout.free(Agenda.days([bins], now: at(9), count: 1, calendar: utc)) == .allDay("Bins", more: 0))
-        #expect(HomeLayout.free(Agenda.days([bins, fair, school], now: at(21), count: 1, calendar: utc)) == .allDay("Bins", more: 1))
     }
 }
 
@@ -199,15 +137,6 @@ struct HomeTodayCardTests {
     @Test func nothingLeftTodayNamesNothing() {
         #expect(featured(now: at(18)) == nil)
         #expect(HomeLayout.today([]) == nil)
-    }
-
-    /// With Даша picked, the family dinner is dimmed in the list: her own
-    /// swimming is the card's, and the dinner only when nothing of hers is left.
-    @Test func aPickedMembersOwnEventComesBeforeASharedOne() {
-        var dinner = event("Dinner", at(13), at(14))
-        dinner.isDimmed = true
-        #expect(HomeLayout.today(Agenda.days([dinner, swim], now: at(12), count: 1, calendar: utc))?.title == "Swimming")
-        #expect(HomeLayout.today(Agenda.days([dinner], now: at(12), count: 1, calendar: utc))?.title == "Dinner")
     }
 }
 

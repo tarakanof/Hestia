@@ -55,9 +55,11 @@ private func makeClient(
 
 /// Waits for something another task does.
 private func until(_ condition: @Sendable () async -> Bool) async {
-    while await !condition() {
+    for _ in 0..<2500 {
+        if await condition() { return }
         try? await Task.sleep(nanoseconds: 2_000_000)
     }
+    Issue.record("condition never held")
 }
 
 /// The ID of the latest connection's `subscribe_entities`, once sent.
@@ -298,6 +300,98 @@ struct HAEntityClientTests {
         await #expect(throws: HALinkError.offline) { try await client.callService(toggle) }
         #expect(ha.connectionCount == 0)
         gate.continuation.finish()
+    }
+
+    @Test func aWaitingFeedDoesNotBlockCommandsOnALinkThatIsBack() async throws {
+        let ha = FakeHAServer()
+        ha.refuseConnections(1)
+        let gate = AsyncStream<Void>.makeStream()
+        let client = makeClient(ha, sleep: { _ in for await _ in gate.stream { return } })
+        var people = await client.subscribe(["person.anna"]).makeAsyncIterator()
+        #expect(await people.next() == .connecting)
+        #expect(await people.next() == .offline(.unreachable))
+
+        var house = await client.subscribe(["light.kitchen"]).makeAsyncIterator()
+        #expect(await house.next() == .connecting)
+        let (connection, id) = await subscription(on: ha)
+        connection.push(event(id, kitchenOn))
+        guard case .live = await house.next() else { Issue.record("not live"); return }
+
+        try await client.callService(toggle)
+        #expect(connection.sentTypes.contains("call_service"))
+        gate.continuation.finish()
+    }
+
+    @Test func aRefusedFeedBlocksCommandsOnlyWhileTheLinkIsDown() async throws {
+        let ha = FakeHAServer()
+        ha.token = "a3"
+        let signIn = FakeSignIn()
+        let client = makeClient(ha, signIn)
+        var people = await client.subscribe(["person.anna"]).makeAsyncIterator()
+        #expect(await people.next() == .connecting)
+        #expect(await people.next() == .offline(.refused))
+        #expect(await people.next() == .connecting)
+        #expect(await people.next() == .refused)
+        // No login of its own: HA counts the refused ones.
+        await #expect(throws: HALinkError.offline) { try await client.callService(toggle) }
+        #expect(ha.connectionCount == 2)
+
+        var house = await client.subscribe(["light.kitchen"]).makeAsyncIterator()
+        #expect(await house.next() == .connecting)
+        let (connection, id) = await subscription(on: ha)
+        connection.push(event(id, kitchenOn))
+        guard case .live = await house.next() else { Issue.record("not live"); return }
+        try await client.callService(toggle)
+        #expect(ha.connectionCount == 3)
+    }
+
+    /// Holds the server's answer to `auth`, for tests of a slow handshake.
+    private func slowToSignIn() -> FakeHAServer {
+        let ha = FakeHAServer()
+        ha.answer = { message, connection in
+            message["type"]?.string == "auth" ? [] : FakeHAServer.standard(message, connection)
+        }
+        return ha
+    }
+
+    @Test func closesWhenTheLastFeedEndsDuringTheHandshake() async throws {
+        let ha = slowToSignIn()
+        let client = makeClient(ha)
+        let following = Task { for await _ in await client.subscribe(["light.kitchen"]) {} }
+        await until { ha.latest?.sentTypes == ["auth"] }
+        following.cancel()
+        await following.value
+        try await Task.sleep(nanoseconds: 20_000_000)
+
+        let connection = try #require(ha.latest)
+        connection.push(["type": "auth_ok"])
+        await until { connection.isClosed }
+        #expect(connection.sentTypes == ["auth"])
+    }
+
+    @Test func aCommandTimesOutWhileConnectingAndIsNeverSent() async throws {
+        let ha = slowToSignIn()
+        let client = makeClient(ha, commandTimeout: 0.05)
+        await #expect(throws: HALinkError.timeout) { try await client.callService(toggle) }
+        let connection = try #require(ha.latest)
+        // The handshake goes on, for whoever else waits for it.
+        #expect(!connection.isClosed)
+
+        // A tap that was reported as failed mustn't switch the light later.
+        connection.push(["type": "auth_ok"])
+        await until { connection.isClosed }
+        #expect(connection.sentTypes == ["auth"])
+    }
+
+    /// HA counts each refused login: one that comes after the command gave up
+    /// must still renew the token, or the next try sends the same one again.
+    @Test func aRefusalAfterTheTimeoutStillExpiresTheToken() async throws {
+        let ha = slowToSignIn()
+        let signIn = FakeSignIn()
+        let client = makeClient(ha, signIn, commandTimeout: 0.05)
+        await #expect(throws: HALinkError.timeout) { try await client.callService(toggle) }
+        ha.latest?.push(["type": "auth_invalid"])
+        await until { await signIn.expired == 1 }
     }
 
     @Test func aCommandThatGetsNoAnswerTimesOut() async throws {

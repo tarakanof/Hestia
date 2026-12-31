@@ -27,13 +27,10 @@ struct WeatherStrikesTests {
 
     @Test(arguments: Theme.allCases)
     func everyPictureCanBeDrawn(theme: Theme) {
-        for condition in WeatherCondition.allCases {
-            for light in HeaderScene.Light.allCases {
-                let scene = Self.scene(condition, light)
-                for part in theme == .frame ? scene.parts : scene.sketchParts(theme) {
-                    #expect(HeaderArt.draw(part, height: 192, scale: 1) != nil, "\(part)")
-                }
-            }
+        let scenes = WeatherCondition.allCases.flatMap { condition in HeaderScene.Light.allCases.map { Self.scene(condition, $0) } }
+        // The skies share many pictures: each once.
+        for part in Set(scenes.flatMap { theme == .frame ? $0.parts : $0.sketchParts(theme) }) {
+            #expect(HeaderArt.draw(part, height: 192, scale: 1) != nil, "\(part)")
         }
     }
 
@@ -204,7 +201,7 @@ struct WeatherStrikesTests {
 
     /// Every condition by day and by night, on Frame's Home and, in Paper and
     /// Dial, on the Day line's sky.
-    @Test(arguments: Theme.allCases, [HeaderScene.Light.day, .night])
+    @Test(.enabled(if: Pictures.areWanted), arguments: Theme.allCases, [HeaderScene.Light.day, .night])
     func aSheetOfEveryCondition(theme: Theme, light: HeaderScene.Light) throws {
         let height: CGFloat = theme == .frame ? 192 : 246
         let sheet = VStack(spacing: 4) {
@@ -225,13 +222,12 @@ struct WeatherStrikesTests {
         .environment(\.headerMotion, .snapshot)
         let renderer = ImageRenderer(content: sheet)
         let png = try #require(renderer.uiImage?.pngData())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sky-\(theme.rawValue)-\(light.rawValue).png")
+        let url = try #require(Pictures.folder).appendingPathComponent("sky-\(theme.rawValue)-\(light.rawValue).png")
         try png.write(to: url)
-        print("SHEET \(url.path)")
     }
 
     /// Columns' open day: the sky on a card, its words on the left (#148).
-    @Test(arguments: Theme.allCases, [HeaderScene.Light.day, .night])
+    @Test(.enabled(if: Pictures.areWanted), arguments: Theme.allCases, [HeaderScene.Light.day, .night])
     func aSheetOfColumnsSkies(theme: Theme, light: HeaderScene.Light) throws {
         let sheet = VStack(spacing: 4) {
             ForEach([WeatherCondition.fog, .lightning, .thunderstorm, .sleet, .hail], id: \.self) { condition in
@@ -251,8 +247,7 @@ struct WeatherStrikesTests {
         .environment(\.headerMotion, .snapshot)
         let renderer = ImageRenderer(content: sheet)
         let png = try #require(renderer.uiImage?.pngData())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sky-columns-\(theme.rawValue)-\(light.rawValue).png")
+        let url = try #require(Pictures.folder).appendingPathComponent("sky-columns-\(theme.rawValue)-\(light.rawValue).png")
         try png.write(to: url)
-        print("SHEET \(url.path)")
     }
 }

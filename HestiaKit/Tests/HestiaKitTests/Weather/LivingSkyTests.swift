@@ -47,17 +47,9 @@ struct LivingSkyTests {
         #expect(Self.timeline(place: false).body(at: at(20)).kind == .none)
     }
 
-    /// The path has no jump where the sun gives way to the Moon.
-    @Test func thePathIsUnbroken() {
-        let timeline = Self.timeline()
-        let heights = stride(from: 0.0, through: 160 * 3600, by: 300).map { timeline.body(at: at(14).addingTimeInterval($0)).height }
-        #expect(heights.allSatisfy { (0...1).contains($0) })
-        #expect(zip(heights, heights.dropFirst()).allSatisfy { abs($0 - $1) < 0.12 })
-    }
-
     /// Summer and winter, with a Moon and without: by the minute the height
     /// neither jumps nor turns a corner.
-    @Test(arguments: [6, 12], [true, false])
+    @Test(.tags(.good), arguments: [6, 12], [true, false])
     func theHandlesHeightHasNoJumpAndNoKink(month: Int, hasMoon: Bool) {
         let (start, days) = (utc.date(from: DateComponents(year: 2026, month: month, day: 1))!, 30)
         let (rise, set) = month == 6 ? (4, 20) : (7, 16)

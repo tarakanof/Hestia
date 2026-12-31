@@ -36,6 +36,20 @@ struct PanelSettingsTests {
         ))
     }
 
+    @Test(arguments: ["brightness", "nightHours", "lockTimeout"])
+    func aDamagedValueLosesOnlyItself(key: String) throws {
+        var saved = PanelSettings.defaults
+        saved.theme = .dial
+        saved.lockTimeout = 300
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        object[key] = "damaged"
+
+        let settings = try JSONDecoder().decode(PanelSettings.self, from: JSONSerialization.data(withJSONObject: object))
+
+        #expect(settings.theme == .dial)
+        #expect(settings.lockTimeout == (key == "lockTimeout" ? PanelSettings.defaults.lockTimeout : 300))
+    }
+
     @Test func keepsValuesInRange() {
         var settings = PanelSettings.defaults
         settings.brightness = DisplayBrightness(active: 1.4, ambient: .nan, night: -0.2)

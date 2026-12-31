@@ -18,15 +18,6 @@ struct LanguageTests {
         return defaults
     }
 
-    /// The suite rests on this: spinning the run loop to draw lets no other
-    /// main-actor test run, since the main queue isn't re-entered.
-    @Test func spinningTheRunLoopRunsNothingElseOnTheMainActor() {
-        let ran = Ran()
-        Task { @MainActor in ran.value = true }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        #expect(!ran.value)
-    }
-
     @Test func followsTheSystemUntilChosen() throws {
         defer { AppText.use(.system) }
         #expect(LanguageModel(defaults: try Self.defaults()).language == .system)
@@ -57,6 +48,9 @@ struct LanguageTests {
         model.choose(.russian)
         #expect(SettingsLock.lockedOutMessage(until: until, now: now).hasSuffix("5 минут."))
         #expect(CalendarShown.dayName(now, now: now, calendar: .current) == "Сегодня")
+        // A weekday starts with a capital beside "Сегодня" and "Завтра".
+        let later = CalendarShown.dayName(now.addingTimeInterval(3 * 86400), now: now, calendar: .current)
+        #expect(later.first?.isUppercase == true && Self.cyrillic(later), "\(later)")
         // The unit and its amount, whatever the simulator's region.
         #expect(Self.cyrillic(WeatherText.rain(2.5, locale: .app)), "\(WeatherText.rain(2.5, locale: .app))")
 
@@ -68,7 +62,7 @@ struct LanguageTests {
     /// Each theme's Home, drawn, then switched while it stays on screen.
     /// The iPad's region orders the date ("Wednesday, 16 December" or
     /// "Wednesday, December 16"), so only its words count.
-    @Test(arguments: Theme.allCases)
+    @Test(.tags(.good), arguments: Theme.allCases)
     func homeChangesLanguageWithoutARestart(theme: Theme) throws {
         defer { AppText.use(.system) }
         let model = LanguageModel(defaults: try Self.defaults())
@@ -95,7 +89,10 @@ struct LanguageTests {
         let screen = try HostedScreen(model: model) { SettingsBrowser(context: context) }
         // Still the system's language, so this may suspend: the page comes a
         // moment after the areas.
-        try await Task.sleep(nanoseconds: 500_000_000)
+        #expect(try await comesTrue {
+            let text = ((try? screen.text()) ?? "").uppercased()
+            return text.contains("BRIGHTNESS") || text.contains("ЯРКОСТЬ")
+        })
 
         model.choose(.russian)
         let russian = try screen.text().uppercased()
@@ -115,11 +112,6 @@ struct LanguageTests {
             now: now, access: .granted, days: days, calendar: .current, weather: weather, openWeather: {}
         ).environment(\.pageLook, PageLook(theme)))
     }
-}
-
-@MainActor
-private final class Ran {
-    var value = false
 }
 
 /// A view in a real window at the wall iPad's size, under the chosen

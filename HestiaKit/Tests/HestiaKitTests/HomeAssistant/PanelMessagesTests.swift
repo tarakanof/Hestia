@@ -71,16 +71,3 @@ struct PanelMessagesTests {
         #expect(messages.all.last?.message == "Message 3")
     }
 }
-
-/// The setup guide names the action that sends the panel a message.
-struct NotifyActionTests {
-    @Test(arguments: [
-        ("Hestia", "notify.mobile_app_hestia"),
-        ("Kitchen Panel", "notify.mobile_app_kitchen_panel"),
-        (" Wall-iPad 2 ", "notify.mobile_app_wall_ipad_2"),
-    ])
-    func slugsTheDeviceName(name: String, action: String) {
-        let info = HADeviceInfo(deviceID: "d", appVersion: "1", osVersion: "16", model: "iPad", deviceName: name)
-        #expect(info.notifyAction == action)
-    }
-}

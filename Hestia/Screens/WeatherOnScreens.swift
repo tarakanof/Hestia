@@ -1,26 +1,26 @@
 import HestiaKit
 import SwiftUI
 
-/// Ambient's weather, bottom left: the temperature, then the condition and
+/// Ambient's weather: the temperature, then the condition and
 /// "High · Low · Feels" and the age once stale.
 struct AmbientWeather: View {
+    @Environment(\.pageLook) private var look
     let report: WeatherReport
     let now: Date
     let age: WeatherRefresh.Age?
+    let ink: Color
 
     var body: some View {
-        HStack(alignment: .top, spacing: 22) {
+        HStack(alignment: .center, spacing: 18) {
             Text(degrees(report.now.temperature))
-                .font(Frame.number(96))
+                .font(look.number(74))
                 .lineLimit(1)
             VStack(alignment: .leading, spacing: 8) {
                 ConditionLabel(condition: report.now.condition, daylight: report.now.isDaylight, size: 18)
                 Text(highLowText(today: report.today(now, calendar: .autoupdatingCurrent), feelsLike: report.now.feelsLike))
-                    .font(Frame.text(19, weight: .regular))
-                    .foregroundColor(Frame.mute)
-                WeatherAgeMark(age: age, size: 13)
+                    .font(look.text(17, weight: .regular))
+                WeatherAgeMark(age: age, size: 13, tint: ink)
             }
-            .padding(.top, 10)
         }
     }
 }

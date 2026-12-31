@@ -5,7 +5,6 @@ import Foundation
 final class FakeKeep: CalendarKeep {
     var kept: KeptEvents?
     private(set) var saves = 0
-    private(set) var clears = 0
 
     init(_ kept: KeptEvents? = nil) { self.kept = kept }
 
@@ -18,6 +17,5 @@ final class FakeKeep: CalendarKeep {
 
     func clear() {
         kept = nil
-        clears += 1
     }
 }

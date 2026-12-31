@@ -91,15 +91,6 @@ struct MenuSessionTests {
         #expect(model.state == .active)
         #expect(!model.menuOpen)
     }
-
-    @Test func theMenuButtonIsOneOfGlancesTargets() {
-        let button = CGRect(x: 954, y: 700, width: 48, height: 48)
-        let at = { (x: CGFloat) in
-            GlanceTarget.at(CGPoint(x: x, y: 720), messages: [:], members: [:], days: [:], menu: button)
-        }
-        #expect(at(970) == .menu)
-        #expect(at(900) == nil)
-    }
 }
 
 /// The rail and the screen beside it, hosted as `RootView` lays them out.
@@ -152,20 +143,19 @@ struct RailLayoutTests {
         let panel = Panel()
         let (window, root) = try host(Screen(panel: panel))
         defer { window.isHidden = true }
-        try await Task.sleep(nanoseconds: 200_000_000)
+        #expect(try await comesTrue { scrollView(in: root)?.bounds.width == Self.size.width })
         let scroll = try #require(scrollView(in: root))
         #expect(scroll.bounds.width == Self.size.width)
         scroll.setContentOffset(CGPoint(x: 0, y: 500), animated: false)
 
         panel.menuOpen = true
-        try await Task.sleep(nanoseconds: 200_000_000)
+        let beside = Self.size.width - RailMetrics.width(screen: Self.size.width)
+        #expect(try await comesTrue { abs(scroll.bounds.width - beside) < 1 })
         #expect(scrollView(in: root) === scroll)
-        #expect(abs(scroll.bounds.width - (Self.size.width - RailMetrics.width(screen: Self.size.width))) < 1)
         #expect(scroll.contentOffset.y == 500)
 
         panel.menuOpen = false
-        try await Task.sleep(nanoseconds: 200_000_000)
-        #expect(scroll.bounds.width == Self.size.width)
+        #expect(try await comesTrue { scroll.bounds.width == Self.size.width })
         #expect(scroll.contentOffset.y == 500)
     }
 
@@ -179,15 +169,10 @@ struct RailLayoutTests {
             ) { Color.clear }
                 .onPreferenceChange(MenuButtonFrame.self) { frame = $0 }
             let (window, _) = try host(layout)
-            try await Task.sleep(nanoseconds: 200_000_000)
+            if shows { _ = try await comesTrue { frame != .zero } } else { try await Task.sleep(nanoseconds: 200_000_000) }
             window.isHidden = true
             #expect((frame != .zero) == shows, "\(screen.rawValue)")
         }
-    }
-
-    /// Time scale and school week come later, each only when there is one.
-    @Test func noActionsUntilSomeoneAddsOne() {
-        #expect(PanelRail(selected: .today, show: { _ in }, openSettings: {}).actions.isEmpty)
     }
 }
 

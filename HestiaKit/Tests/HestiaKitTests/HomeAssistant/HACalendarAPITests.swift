@@ -16,14 +16,14 @@ private func calendar(_ zone: String) -> Calendar {
 }
 
 private func events(_ json: String, in panel: Calendar = utc) throws -> [CalendarEvent] {
-    try HACalendarAPI.events(from: Data(json.utf8), response: ok(), calendar: family, color: violet, panel: panel)
+    try HACalendarAPI.readEvents(from: Data(json.utf8), response: ok(), calendar: family, color: violet, panel: panel).events
 }
 
 struct HACalendarListTests {
     @Test func readsTheCalendarEntitiesAndTheirNames() throws {
         let json = #"[{"entity_id": "calendar.family", "name": "Family"}, {"entity_id": "calendar.mila", "name": "Mila"}]"#
 
-        let calendars = try HACalendarAPI.calendars(from: Data(json.utf8), response: ok())
+        let calendars = try HACalendarAPI.readCalendars(from: Data(json.utf8), response: ok()).calendars
 
         #expect(calendars == [
             HACalendar(entityID: "calendar.family", name: "Family"),
@@ -43,7 +43,7 @@ struct HACalendarListTests {
          "calendar.text"]
         """#
 
-        let calendars = try HACalendarAPI.calendars(from: Data(json.utf8), response: ok())
+        let calendars = try HACalendarAPI.readCalendars(from: Data(json.utf8), response: ok()).calendars
 
         #expect(calendars.map(\.entityID) == ["calendar.family"])
     }
@@ -51,23 +51,23 @@ struct HACalendarListTests {
     @Test func namesACalendarWithoutANameAfterItsEntity() throws {
         let json = #"[{"entity_id": "calendar.school_holidays"}]"#
 
-        let calendars = try HACalendarAPI.calendars(from: Data(json.utf8), response: ok())
+        let calendars = try HACalendarAPI.readCalendars(from: Data(json.utf8), response: ok()).calendars
 
         #expect(calendars.first?.name == "school_holidays")
     }
 
     @Test func refusesAnAnswerThatIsNotAList() {
         #expect(throws: HAAuthError.malformedResponse) {
-            try HACalendarAPI.calendars(from: Data(#"{"message": "API running."}"#.utf8), response: ok())
+            try HACalendarAPI.readCalendars(from: Data(#"{"message": "API running."}"#.utf8), response: ok()).calendars
         }
         #expect(throws: HAAuthError.malformedResponse) {
-            try HACalendarAPI.calendars(from: Data("<html>".utf8), response: ok())
+            try HACalendarAPI.readCalendars(from: Data("<html>".utf8), response: ok()).calendars
         }
     }
 
     @Test func refusesAnErrorStatus() {
         #expect(throws: HAAuthError.server(500)) {
-            try HACalendarAPI.calendars(from: Data("[]".utf8), response: ok(500))
+            try HACalendarAPI.readCalendars(from: Data("[]".utf8), response: ok(500)).calendars
         }
     }
 }
@@ -140,15 +140,6 @@ struct HACalendarEventTests {
         #expect(read.first?.end == berlin.date(byAdding: .day, value: 1, to: midnight))
         #expect(Agenda.days(read, now: midnight.addingTimeInterval(3600), count: 2, calendar: berlin)
             .map(\.allDay.count) == [1, 0])
-    }
-
-    @Test func readsAMultiDayAllDayEvent() throws {
-        let json = #"[{"summary": "Dad in Berlin", "start": {"date": "2026-12-09"}, "end": {"date": "2026-12-12"}}]"#
-
-        let read = try events(json)
-
-        #expect(read.first?.start == at(0, day: 1))
-        #expect(read.first?.end == at(0, day: 4))
     }
 
     @Test func readsAllDayDatesAsGregorianWhateverCalendarTheIPadUses() throws {
@@ -241,7 +232,7 @@ struct HACalendarEventTests {
 
     @Test func refusesAnErrorStatus() {
         #expect(throws: HAAuthError.server(400)) {
-            try HACalendarAPI.events(from: Data("[]".utf8), response: ok(400), calendar: family, color: violet, panel: utc)
+            try HACalendarAPI.readEvents(from: Data("[]".utf8), response: ok(400), calendar: family, color: violet, panel: utc).events
         }
     }
 }

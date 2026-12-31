@@ -29,6 +29,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   to its mobile_app device: wake, sleep, night, day, brightness, reload. Any
   other notification text shows as a **banner** for 30 s. HA's `night` holds
   Night until night hours end; `day` ends Night until the next night hours.
+  `reload` reloads the dashboard when it is open. A banner at night shows at
+  Night's brightness and may be hard to read.
 - **Lock timeout** (default 15 min): the unlocked panel goes straight to the
   screensaver that long after it was unlocked or last touched. The camera, a
   person leaving and a person staying don't change it. A touch on Glance makes
@@ -75,7 +77,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   next), Home Assistant's messages (each until **Done**; those that don't fit
   are counted) or a picked child's chores, and the **next school day** at the
   foot; with none of them the agenda takes
-  the whole width. The chores card on Home is **Chores this week** (#110): the
+  the whole width. There is no media (now playing) card: the owner doesn't want
+  one. The chores card on Home is **Chores this week** (#110): the
   list as it is now, "1/3" done beside the name (only while the list is live),
   why it can't be ticked above the rows, and rows small enough that three show
   above the next school day. A long list scrolls in the card. A day of another
@@ -193,17 +196,24 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Day line. All are in every theme each in its own look: a theme changed in Settings shows the next time
   it opens.
 - **Day line** (#146, `WeatherTimeline` in HestiaKit): one day at a time as a
-  temperature or wind line with the rain under it, and the six days as cards.
+  temperature line with precipitation bars and wind speed on the same time
+  axis, and six days as cards. Speeds are labelled every third hour when
+  available. The header keeps gusts when supplied, and an hour without one says
+  its wind. A complete series of
+  precipitation probabilities with a nonzero chance uses a percentage scale.
+  With partial probabilities, use amounts and a peak label if supplied.
+  When only probabilities are available, leave unknown intervals blank.
   Today is the 24 hours from the hour underway, another day midnight to
   midnight. A handle dragged along the line chooses an instant, in steps of ten
   minutes; the sky and the reading above show that instant, and a tap on Today
   goes back to now. Every figure has one place. A day the source gives fewer
-  than six hours of shows its summary instead of a line; missing hours are a
+  than six hours of shows its summary instead of a line (the owner's Home
+  Assistant entity gives hours for 48 h only); missing hours are a
   gap that says "No forecast", never a guess, and a sunrise or sunset worked out
-  from another day's is drawn without a time. The sky shows the header scene
-  without the city, drawn by each theme its own way (#147): Frame in the sky's
-  colours, **Paper** as an engraving of fine ink lines on its page, **Dial** as
-  soft light on its dark one. Paper has rules where the others have cards, a
+  from another day's is drawn without a time. Frame and Paper show the city
+  behind the reading,
+  fading into the theme’s paper under the text. Dial keeps the soft light on
+  its dark page. Paper has rules where the others have cards, a
   thin line and a heavy rule over the chosen day; Dial a thick line. The
   **windsock** stands by the gusts.
 - **Windsock** (#149, `Windsock` in HestiaKit, `WindsockView`): a small sock that
@@ -296,11 +306,15 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   rules in place of cards, square corners, an event as a tint with a thin mark
   of its colour) and **Dial** (soft dark cards, pills, SF Rounded, rings round
   the members' pictures and the countdown). Chosen in Settings › Screen and
-  applied at once. Ambient and Night have a view per theme, with a layout of
-  their own (Dial's is a 24-hour ring); the Weather screen has `WeatherLook`,
-  and Settings are the system's.
+  applied at once. Ambient's full-screen Belgrade scene follows Home's
+  weather effects and pauses under Settings, in the background, with
+  Reduce Motion or in Low Power Mode. Frame and Paper put the clock above
+  the waterfront and the next event below it. Frame adds the weather note.
+  Dial darkens the panorama and puts the weather inside its 24-hour ring.
+  Night keeps a dim clock in each theme. The Weather screen has
+  `WeatherLook`, and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
-- **Calendar views** (`CalendarMode.offered`), the same in every theme: **Day** and **3 days** (from the day shown,
+- **Calendar views** (`CalendarMode`), the same in every theme: **Day** and **3 days** (from the day shown,
   paged by one or three days), **Week** and **Month**, all but Month on one
   time grid. The view last chosen
   is kept; Agenda, which Paper and Dial once had, opens as Week. A tapped event opens
@@ -363,7 +377,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   **flies**: leaves in autumn, petals in summer, fewer in rain and none in a
   downpour, hail or snow; over lying snow, in any month, only snow drifting low.
   Wind alone never looks like snowfall: without lying snow a windy winter day has
-  nothing in the air. What flies is faint behind the words.
+  nothing in the air. What flies is faint behind the words. The wind and snow
+  thresholds are guesses to tune, all in `Landscape`.
 - **Past hours** (#151, `WeatherReport.past`): the hours gone by, each with the
   snow that fell, taken from the report before at every refresh and kept with the
   last one: two days at most, only of the same place, and no hour forecast more
@@ -374,8 +389,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   standing, the windsock too.
 - **Moon** (#117, `MoonPhase` in HestiaKit): the phase from the instant alone,
   by the largest terms of Meeus's low-precision series (no service, no place).
-  Its principal phases are within 15 minutes of the US Naval Observatory's,
-  which the tests check; no screen shows a phase's date. A silver lit part on a
+  The tests check its name and lit share at the US Naval Observatory's principal
+  phases; no screen shows a phase's date. A silver lit part on a
   dark disc, on the right while waxing and on the left while waning (as seen
   from north of the equator, not tilted by latitude or hour). On every
   theme's Home and Weather screen, in its own drawing.
@@ -383,10 +398,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   while it is above the horizon at the weather's place: higher as it climbs, from
   left to right, in a room of its own beside the people or the close button. A
   thin cover dims it; an overcast sky, rain, snow, fog and lightning hide it. A tap says the
-  phase and how much is lit. The sky had no Moon until then, because the phase
-  alone doesn't say it is up: now the report carries its place and `MoonPosition`
-  works out the height and the bearing (rise and set times checked against JPL
-  Horizons). Without a place (a report kept by an older Hestia, or a source that
+  phase and how much is lit. `MoonPosition` works out its height and bearing
+  from the report's place (rise and set times checked against JPL Horizons).
+  Without a place (a report kept by an older Hestia, or a source that
   gives none) there is no Moon in the sky. The report
   keeps the place in whole degrees only, never the home's own, and never logs it.
   Each night hour of the forecast, above the time scale's lanes and in the
@@ -450,7 +464,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   iCloud Reminders list that has been upgraded can't be read over CalDAV at all
   (the owner's `todo.family` is such a frozen copy).
 - **Family member**: one person of the household: a name, a colour (a
-  palette colour that their calendars take too), a picture (an emoji or an SF
+  palette colour that their Home Assistant calendars take too; the iPad's own
+  keep theirs), a picture (an emoji or an SF
   Symbol), the calendars that are theirs, a to-do list, a page layout
   (standard, or **big & simple** for a child) and a Home Assistant `person.*`
   for where they are on Home (names and zones are never logged either). Set in Settings › Family,
@@ -479,6 +494,20 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `input_text.<name>_star_reward` and `input_button.<name>_reward_given`, pressed
   when the reward is given: HA resets the counter, and today's stars count from
   the press.
+- **Time together**: from Everyone on Active Home, compare two or more
+  members on the displayed day. The side card lists gaps in recorded plans
+  of at least 30, 60 or 90 minutes until 21:00, starting now today or at
+  08:00 on future days. Past days have no future gaps. Household plans (including unassigned
+  calendars) and selected members' all-day entries block time. No suggestions
+  with incomplete coverage or a selected member without a schedule.
+  A triangle marks a personal appointment that overlaps school or another
+  appointment for the same person. Household events imply no particular
+  attendee. The comparison changes neither the calendar nor the agenda filter.
+  Home Assistant's newest message stays above the card, the rest counted.
+- **School walk**: ten minutes before the first actual lesson through
+  dismissal, including breaks. This interval blocks suggestions. The school
+  line adds the departure time until it passes and the forecast at each
+  upcoming endpoint when fresh and covered. A missing hour stays blank.
 - **School timetable**: a student's lessons, set in Settings › Family ›
   School Timetables (a member's page opens it too) and kept in the panel settings by member ID, so a new name,
   colour or order never moves it and removing the member removes it. One grid
@@ -489,7 +518,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   another known week keeps the rotation; only its shift corrects it. A
   timetable with a problem (a lesson without a subject, times that overlap or
   run backwards) is refused and the saved one stays. Turned off, it is kept
-  but not used. Weekends have no lessons.
+  but not used. Weekends have no lessons. A Hestia too old to know timetables or
+  their holidays drops them on its next settings save.
   Lessons are never logged and never leave the iPad. `SchoolTimetable` in
   HestiaKit.
 - **Holidays** (`SchoolHoliday`): a timetable's days off, up to 20 stretches from
@@ -532,7 +562,9 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   (**reading context**). Calendars that are neither the member's nor shared
   are hidden.
 - **HA link**: optional connection to Home Assistant as a mobile_app device that
-  reports battery, charging, presence and display state.
+  reports battery, charging, presence and display state. Notifications reach it
+  only while Hestia is in front: those sent while it is closed are lost. Signing
+  out leaves the device in Home Assistant, where the owner deletes it.
 - **Lockdown**: keeping the iPad in Hestia: Single App Mode on a supervised iPad
   (recommended) or Guided Access.
 
@@ -545,6 +577,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   schedule, presence policy, calendar and weather models and layout logic, HA
   client (OAuth tokens, mobile_app registration, sensor payloads). Defines the
   protocols the app's adapters implement, so logic is tested with fakes.
+- `docs/design/app-icon.svg`: the source of the app icon, a sun clock (the owner
+  chose it, and wanted no fire in a house).
 
 Data flow: adapters produce inputs (person seen, touch, clock, events, weather,
 battery) → HestiaKit computes display state and view models → SwiftUI renders;
@@ -565,6 +599,8 @@ the HA client sends sensor updates when inputs change.
   Weather and Warnings isn't Off. The area is picked out on the iPad: the
   requests say nothing about the household. Kept on the iPad for a restart.
 - **Home Assistant** (optional): OAuth sign-in, mobile_app webhook for sensors,
-  calendar events (REST and WebSocket), web view with external auth. Tokens
-  live in the Keychain.
-- **Person at the panel**: can touch screens; settings need the PIN.
+  calendar events over REST (to-do lists, persons, buttons and notifications
+  over WebSocket), web view with external auth. Tokens live in the Keychain.
+- **Person at the panel**: can touch screens; settings need the PIN. Behind it,
+  Apple Weather's **Other data sources** link opens a Safari view, from which the
+  web can be browsed.

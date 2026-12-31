@@ -31,7 +31,6 @@ public struct WeatherRefresh: Equatable, Sendable {
         case fresh
         case minutes(Int)
         case hours(Int)
-        case days(Int)
     }
 
     /// `fetchedAt` is the kept weather's time; `lastAttempt` the last try,
@@ -52,8 +51,7 @@ public struct WeatherRefresh: Equatable, Sendable {
         guard seconds >= staleAfter else { return .fresh }
         let minutes = Int(seconds / 60)
         if minutes < 60 { return .minutes(minutes) }
-        if minutes < 24 * 60 { return .hours(minutes / 60) }
-        return .days(minutes / (24 * 60))
+        return .hours(minutes / 60)
     }
 
     public func isUsable(fetchedAt: Date, now: Date) -> Bool {
@@ -90,15 +88,6 @@ public enum WeatherText {
         number.locale = locale
         number.maximumFractionDigits = 0
         return (number.string(from: value as NSNumber) ?? String(Int(value))) + "°"
-    }
-
-    /// Lowest to highest as one figure: "11–13°", "13°" when they round to
-    /// the same, spaced out below zero so the dash isn't read as a minus.
-    public static func range(_ low: Double, _ high: Double, locale: Locale) -> String {
-        let (from, to) = (temperature(low, locale: locale), temperature(high, locale: locale))
-        if from == to { return to }
-        if to.hasPrefix("-") || from.hasPrefix("-") { return "\(from) – \(to)" }
-        return "\(from.dropLast())–\(to)"
     }
 
     /// The figure of `rain` without its unit, and the unit on its own: a row

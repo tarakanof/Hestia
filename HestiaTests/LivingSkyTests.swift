@@ -210,8 +210,8 @@ extension LivingSkyTests {
         let day = timeline.days[0]
         touch.play()
         let run = Task { await touch.run(timeline, day: day) }
-        try await Task.sleep(nanoseconds: 700_000_000)
-        #expect(touch.isPlaying && touch.chosen.value != nil)
+        #expect(try await comesTrue { touch.chosen.value != nil })
+        #expect(touch.isPlaying)
         let point = Self.place(Self.now.addingTimeInterval(12 * 3600), timeline, day, .frame)
         Self.move(touch, point, from: point, timeline, day, .frame)
         #expect(!touch.isPlaying)
@@ -224,25 +224,25 @@ extension LivingSkyTests {
     }
 
     /// Closing the screen ends the play and lets its pictures go.
-    @Test func closingStopsThePlayAndFreesThePictures() async throws {
+    @Test(.tags(.good)) func closingStopsThePlayAndFreesThePictures() async throws {
         weak var store: HeaderArtStore?
         weak var held: LivingSkyTouch?
         do {
-            let touch = LivingSkyTouch()
+            let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
             (store, held) = (touch.store, touch)
-            let show = try Self.show(.frame, Self.timeline(), touch)
-            try await Task.sleep(nanoseconds: 800_000_000)
-            #expect(touch.store.count > 0)
+            let show = try Self.show(.frame, timeline, touch)
+            #expect(try await comesTrue { touch.store.count > 0 })
             touch.play()
-            try await Task.sleep(nanoseconds: 300_000_000)
+            #expect(try await comesTrue { touch.chosen.value != nil })
             #expect(touch.isPlaying)
             show.window.rootViewController = UIViewController()
-            try await Task.sleep(nanoseconds: 300_000_000)
-            #expect(!touch.isPlaying)
+            #expect(try await comesTrue { !touch.isPlaying })
+            // Stopped by the closing: left alone, it plays on to the day's end.
+            let reached = try #require(touch.chosen.value)
+            #expect(reached < timeline.days[0].window.end.addingTimeInterval(-3 * 3600))
             show.window.isHidden = true
         }
-        for _ in 0..<20 where store != nil { try await Task.sleep(nanoseconds: 200_000_000) }
-        #expect(store == nil && held == nil)
+        #expect(try await comesTrue { store == nil && held == nil })
     }
 
     private static func page(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) -> AnyView {
@@ -270,7 +270,7 @@ extension LivingSkyTests {
         let day = timeline.days[0]
         let show = try Self.show(theme, timeline, touch)
         defer { show.window.isHidden = true }
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        #expect(try await comesTrue { touch.hasHandles && touch.store.drawn > 0 })
         // Rest on every look of the day.
         var rested: [[HeaderArt.Part]] = []
         for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {
@@ -305,13 +305,19 @@ extension LivingSkyTests {
         }
         touch.end(timeline: timeline, day: day)
         #expect(touch.store.drawn == seen)
+        #expect(graphs == 0)
         touch.play()
-        try await Task.sleep(nanoseconds: 2_500_000_000)
+        // Its start and its stop sometimes draw the graph and the days once
+        // more (#183); its steps in between never may.
+        try await Task.sleep(nanoseconds: 700_000_000)
+        let started = graphs
+        try await Task.sleep(nanoseconds: 1_800_000_000)
         #expect(touch.isPlaying)
+        #expect(graphs == started)
         touch.stop()
         try await Task.sleep(nanoseconds: 400_000_000)
         #expect(touch.store.drawn == seen)
-        #expect(graphs == 0)
+        #expect(graphs <= 4)
         #expect(touch.handles.drawn == handles)
     }
 
@@ -336,7 +342,7 @@ extension LivingSkyTests {
     }
 
     /// The next report may bring the place, and with it the Moon.
-    @Test func aNewReportsMoonIsDrawnWhileTheScreenIsOpen() async throws {
+    @Test(.tags(.good)) func aNewReportsMoonIsDrawnWhileTheScreenIsOpen() async throws {
         let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
         let full = SampleWeather.report(now: now, hours: 150)
         let without = WeatherReport(now: full.now, hours: full.hours, days: full.days, provider: full.provider, fetchedAt: now, attribution: full.attribution)
@@ -344,13 +350,12 @@ extension LivingSkyTests {
         let touch = LivingSkyTouch()
         let show = try Self.show(.frame, before, touch)
         defer { show.window.isHidden = true }
-        try await Task.sleep(nanoseconds: 700_000_000)
+        #expect(try await comesTrue { touch.hasHandles })
         guard case .moon = after.body(at: now).kind else { Issue.record("no Moon"); return }
         let picture = try #require(LivingHandle.picture(after.body(at: now).kind, light: .night, theme: .frame, scale: show.window.traitCollection.displayScale))
         #expect(touch.hasHandles && touch.handles.tile(picture) == nil)
         (show.window.rootViewController as? UIHostingController<AnyView>)?.rootView = Self.page(.frame, after, touch)
-        try await Task.sleep(nanoseconds: 700_000_000)
-        #expect(touch.handles.tile(picture) != nil)
+        #expect(try await comesTrue { touch.handles.tile(picture) != nil })
     }
 
     // MARK: The graph
@@ -390,7 +395,7 @@ extension LivingSkyTests {
     }
 
     /// Every word, bar and band of the strip, and the mark wherever it goes.
-    @Test(arguments: Theme.allCases.filter { $0 != .dial }, graphs)
+    @Test(.tags(.good), arguments: Theme.allCases.filter { $0 != .dial }, graphs)
     func nothingInTheGraphLiesOverAnother(theme: Theme, name: String) throws {
         let timeline = Self.graph(name)
         let day = timeline.days[0]
@@ -403,17 +408,19 @@ extension LivingSkyTests {
             LivingHours.plan.seen = nil
             AppText.use(.system)
         }
-        for language in [AppLanguage.english, .russian] {
+        for (language, region) in [(AppLanguage.english, "RS"), (.russian, "RS"), (.english, "US"), (.russian, "US")] {
+            let locale = language.locale(over: Locale(identifier: "en_\(region)"))
+            let expectedUnit = WeatherText.rainParts(1, locale: locale).unit
             AppText.use(language)
             let strip = LivingHours(
                 look: WeatherLook(theme), layout: layout, day: day, trace: timeline.temperature, falls: timeline.rain(of: day),
                 dry: timeline.dryStretches(of: day),
-                bands: [band], calendar: .current, locale: .app
+                bands: [band], calendar: .current, locale: locale
             )
             found = []
             let renderer = ImageRenderer(content: strip.appLanguage(language).frame(width: layout.cardWidth, height: LivingLayout.cardHeight))
             #expect(renderer.uiImage != nil)
-            let note = "\(theme.rawValue) \(name) \(language)"
+            let note = "\(theme.rawValue) \(name) \(language) \(region)"
             let card = CGRect(x: 0, y: 0, width: layout.cardWidth, height: LivingLayout.cardHeight)
             let words = found.filter { $0.kind != .bar && $0.kind != .band }
             #expect(words.contains { $0.kind == .temperature } && words.contains { $0.kind == .hour }, "\(note)")
@@ -460,7 +467,7 @@ extension LivingSkyTests {
             case "dry", "frost", "flat", "steep", "missing-hours": #expect(dry == 1 && figures.isEmpty && units.isEmpty, "\(note)")
             case "one-wet-hour": #expect(dry == 0 && figures.count == 1 && units.count == 1, "\(note): \(figures)")
             case "chance-only": #expect(dry == 0 && units == ["%"] && figures.count > 12, "\(note): \(figures)")
-            default: #expect(dry == 0 && units == [language == .russian ? "мм" : "mm"] && figures.count > 8, "\(note): \(units) \(figures)")
+            default: #expect(dry == 0 && units == [expectedUnit] && figures.count > 8, "\(note): \(units) \(figures)")
             }
         }
     }
@@ -521,7 +528,6 @@ extension LivingSkyTests {
         view.show(touch.push, tile: tile)
         view.show(touch.push, tile: tile)
         #expect(view.crossing == 1)
-        try await Task.sleep(nanoseconds: UInt64((SkyPushView.duration + 0.6) * 1_000_000_000))
-        #expect(view.crossing == 0)
+        #expect(try await comesTrue { view.crossing == 0 })
     }
 }

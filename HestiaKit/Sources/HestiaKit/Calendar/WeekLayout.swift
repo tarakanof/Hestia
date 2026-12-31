@@ -27,8 +27,6 @@ public struct WeekStack: Equatable, Identifiable, Sendable {
     public var end: Date
 
     public var id: String { blocks.first?.id ?? "" }
-    public var isOver: Bool { blocks.allSatisfy(\.isOver) }
-
     /// The events to name in a box with room for `count` rows, and how many
     /// are left to count in a "+N". The count takes a row of its own, except
     /// in a single row, where it sits beside the first title.
@@ -121,10 +119,12 @@ public struct WeekLayout: Equatable, Sendable {
 
             for block in blocks {
                 low = min(low, calendar.component(.hour, from: block.start))
-                // Ending at (or after) the next midnight fills the day to 24.
-                let endHour = block.endsAfterDay || block.end >= next
+                // A short block is drawn as long as the shortest one. Ending
+                // at (or after) the next midnight fills the day to 24.
+                let end = max(block.end, block.start.addingTimeInterval(shortest))
+                let endHour = block.endsAfterDay || end >= next
                     ? 24
-                    : calendar.component(.hour, from: block.end) + (calendar.component(.minute, from: block.end) > 0 ? 1 : 0)
+                    : calendar.component(.hour, from: end) + (calendar.component(.minute, from: end) > 0 ? 1 : 0)
                 high = max(high, endHour)
             }
             return WeekDay(
@@ -133,7 +133,7 @@ public struct WeekLayout: Equatable, Sendable {
                 blocks: blocks
             )
         }
-        return WeekLayout(days: days, hours: low...min(high, 24))
+        return WeekLayout(days: days, hours: low...high)
     }
 
     /// Where `date` falls on `day`'s grid, in clock hours from midnight (0 to
@@ -194,7 +194,7 @@ public struct WeekLayout: Equatable, Sendable {
                 columnEnds.append(end)
             }
             group.append(i)
-            groupEnd = group.count == 1 ? end : max(groupEnd, end)
+            groupEnd = max(groupEnd, end)
         }
         close()
     }
@@ -214,8 +214,6 @@ public struct MonthCell: Equatable, Identifiable, Sendable {
 
 /// The Month view: whole weeks, from the locale's first weekday.
 public struct MonthLayout: Equatable, Sendable {
-    /// The month's first day.
-    public var month: Date
     public var weeks: [[MonthCell]]
 
     public static func make(_ events: [CalendarEvent], month: Date, now: Date, calendar: Calendar) -> MonthLayout {
@@ -238,35 +236,6 @@ public struct MonthLayout: Equatable, Sendable {
             day = next
         }
         let weeks = stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
-        return MonthLayout(month: page.anchor, weeks: weeks)
-    }
-}
-
-extension Agenda {
-    /// The Agenda view's days in two columns, in order: the split that makes
-    /// the longer column shortest (a day counts its label and its events).
-    /// Days without events are left out, except `keeping` (usually today).
-    public static func columns(_ days: [AgendaDay], keeping: Date? = nil) -> ([AgendaDay], [AgendaDay]) {
-        let shown = shown(days, keeping: keeping)
-        let rows = shown.map { 1 + max(1, $0.allDay.count + $0.timed.count) }
-        let total = rows.reduce(0, +)
-        var best = 0
-        var bestLength = Int.max
-        var left = 0
-        for split in 0...shown.count {
-            if split > 0 { left += rows[split - 1] }
-            let longer = max(left, total - left)
-            if longer < bestLength {
-                bestLength = longer
-                best = split
-            }
-        }
-        return (Array(shown[..<best]), Array(shown[best...]))
-    }
-
-    /// The days the Agenda view lists: those with events, and `keeping`
-    /// (usually today) even when it has none.
-    public static func shown(_ days: [AgendaDay], keeping: Date? = nil) -> [AgendaDay] {
-        days.filter { !$0.allDay.isEmpty || !$0.timed.isEmpty || $0.day == keeping }
+        return MonthLayout(weeks: weeks)
     }
 }

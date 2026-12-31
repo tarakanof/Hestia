@@ -83,7 +83,7 @@ struct ReadingContextTests {
         #expect(reading == ReadingContext())
     }
 
-    @Test func aPickedDayKeepsItsPlaceInTheMonth() {
+    @Test(.tags(.good)) func aPickedDayKeepsItsPlaceInTheMonth() {
         var reading = ReadingContext()
         reading.show(at(2027, 1, 31), now: now, calendar: gmt)
 

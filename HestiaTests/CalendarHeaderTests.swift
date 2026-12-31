@@ -12,7 +12,9 @@ import UIKit
 @MainActor
 struct CalendarHeaderTests {
     /// 1024 pt less the rail and the page's side padding; and narrower still.
-    private static let widths: [CGFloat] = [1024 - PanelRail.width - 64, 800]
+    private static let widths: [CGFloat] = [1024 - RailMetrics.width(screen: 1024) - 64, 800]
+    /// The title's least room before it is too small to read.
+    private static let titleRoom: CGFloat = 200
 
     /// Weeks that cross a month, so the title names both.
     nonisolated private static let dates = [
@@ -31,7 +33,7 @@ struct CalendarHeaderTests {
                     .environment(\.locale, Locale(identifier: language))
                 let size = UIHostingController(rootView: controls)
                     .sizeThatFits(in: CGSize(width: width, height: 768))
-                #expect(size.width + CalendarHeader.titleRoom <= width, "\(size.width) pt of buttons at \(width) pt")
+                #expect(size.width + Self.titleRoom <= width, "\(size.width) pt of buttons at \(width) pt")
                 // One row of 44 pt buttons; wrapped labels would be taller.
                 #expect(size.height < 50)
             }
@@ -51,7 +53,7 @@ struct CalendarTitleTests {
         return shown.title
     }
 
-    @Test func oneMonthWeek() throws {
+    @Test(.tags(.good)) func oneMonthWeek() throws {
         let start = DateComponents(year: 2026, month: 12, day: 13)
         #expect(try Self.title("en_US", from: start) == "December 13\u{2009}–\u{2009}19")
         #expect(try Self.title("ru_RU", from: start) == "13—19 декабря")

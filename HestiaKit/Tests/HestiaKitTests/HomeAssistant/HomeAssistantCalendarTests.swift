@@ -63,6 +63,10 @@ private final class Counter: @unchecked Sendable {
     func add(_ value: Int) { lock.withLock { stored.append(value) } }
 }
 
+private extension HomeAssistantCalendar {
+    func events(in interval: DateInterval) async throws -> [CalendarEvent] { try await read(interval).events }
+}
+
 struct HomeAssistantCalendarTests {
     @Test func readsEveryCalendarsEventsWithItsNameAndColour() async throws {
         let ha = FakeHA()

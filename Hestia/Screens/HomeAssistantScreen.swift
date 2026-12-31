@@ -223,7 +223,8 @@ extension HAEntityState {
     var stateText: String {
         switch state {
         case "unavailable": return String(localized: "Unavailable", bundle: .app, locale: .app)
-        case "unknown": return String(localized: "Unknown", bundle: .app, locale: .app)
+        // A scene is unknown until its first start.
+        case "unknown" where domain != "scene" && domain != "script": return String(localized: "Unknown", bundle: .app, locale: .app)
         default: break
         }
         switch domain {

@@ -27,7 +27,7 @@ struct CalendarScreen: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = page(mode, now: now)
-            let events = family.events(calendar.events, for: reading.filter.member, shared: .hidden)
+            let events = family.events(calendar.events, for: reading.filter.member)
             let card = opened.flatMap { CalendarCard($0, events: events) }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
@@ -38,7 +38,7 @@ struct CalendarScreen: View {
                 filter: reading.filter.member,
                 coverage: calendar.coverage(
                     of: shown.range(calendar: calendar.calendar),
-                    only: family.calendars(for: reading.filter.member, shared: .hidden), family: family, now: now
+                    only: family.calendars(for: reading.filter.member), family: family, now: now
                 ),
                 select: { mode in
                     // The other view holds the same day.
@@ -127,8 +127,9 @@ struct CalendarScreen: View {
         CalendarPage.current(mode, now: reading.day(now: now, calendar: calendar.calendar), calendar: calendar.calendar)
     }
 
-    /// The view last chosen.
-    private var mode: CalendarMode { (CalendarMode(rawValue: modeName) ?? .week).shown }
+    /// The view last chosen; Week for one no longer offered (an iPad may still
+    /// have "agenda" saved).
+    private var mode: CalendarMode { CalendarMode(rawValue: modeName) ?? .week }
 
     private func show(_ next: CalendarPage, from current: CalendarPage) {
         opened = nil
@@ -213,7 +214,7 @@ struct CalendarShown {
     /// "December", "8 December", "7 – 13 December".
     var title: String {
         switch page.mode {
-        case .agenda, .month:
+        case .month:
             return page.anchor.formatted(.appDateTime.month(.wide))
         case .day:
             // The weekday goes in the subtitle, so the title fits beside the
@@ -230,7 +231,7 @@ struct CalendarShown {
     }
 
     /// "2026", "Tuesday · Today", "Week 50 · From today", "Week 50 · This
-    /// week", "Next 7 days".
+    /// week".
     var subtitle: String {
         let week = calendar.component(.weekOfYear, from: page.anchor)
         switch page.mode {
@@ -249,10 +250,6 @@ struct CalendarShown {
             return isCurrent ? String(localized: "Week \(week) · From today", bundle: .app, locale: .app) : String(localized: "Week \(week)", bundle: .app, locale: .app)
         case .week:
             return isCurrent ? String(localized: "Week \(week) · This week", bundle: .app, locale: .app) : String(localized: "Week \(week)", bundle: .app, locale: .app)
-        case .agenda:
-            let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
-            let span = "\(page.anchor.formatted(.appDateTime.day().month(.abbreviated))) – \(last.formatted(.appDateTime.day().month(.abbreviated)))"
-            return isCurrent ? String(localized: "Next 7 days", bundle: .app, locale: .app) : span
         }
     }
 
@@ -265,7 +262,9 @@ struct CalendarShown {
         if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today", bundle: .app, locale: .app) }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
         if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow", bundle: .app, locale: .app) }
-        return day.formatted(.appDateTime.weekday(.wide))
+        // Russian weekdays are lower case; "Today" beside them isn't.
+        let name = day.formatted(.appDateTime.weekday(.wide))
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 }
 
@@ -403,9 +402,7 @@ struct CalendarContent: View {
                 } else {
                     switch shown.page.mode {
                     case .month: MonthPage(shown: shown)
-                    // Agenda is no view of the Calendar; `CalendarMode.shown`
-                    // never hands it here.
-                    case .agenda, .day, .threeDays, .week: TimeGridPage(shown: shown)
+                    case .day, .threeDays, .week: TimeGridPage(shown: shown)
                     }
                 }
             }
@@ -489,10 +486,6 @@ struct CalendarHeader: View {
         }
     }
 
-    /// The title's least room before it is too small to read; the header
-    /// tests check the buttons leave it this much.
-    static let titleRoom: CGFloat = 200
-
     private var title: some View {
         Text(shown.title)
             .font(look.serif(50))
@@ -515,7 +508,7 @@ struct CalendarHeaderControls: View {
     var body: some View {
         HStack(spacing: compact ? 10 : 16) {
             HStack(spacing: compact ? 4 : 6) {
-                ForEach(CalendarMode.offered, id: \.self) { mode in
+                ForEach(CalendarMode.allCases, id: \.self) { mode in
                     CapsuleButton(title: mode.title, selected: mode == shown.page.mode, compact: compact) {
                         shown.select(mode)
                     }
@@ -586,7 +579,6 @@ private struct RoundButton: View {
 extension CalendarMode {
     var title: LocalizedStringKey {
         switch self {
-        case .agenda: "Agenda"
         case .day: "Day"
         case .threeDays: "3 days"
         case .week: "Week"
@@ -668,7 +660,6 @@ private struct TimeGridPage: View {
                                 .frame(width: width - 6, height: allDayRow - 3, alignment: .leading)
                                 .background(isLast ? look.fill : look.block(event.color.color), in: look.shape(5))
                                 .blockMark(look, isLast ? .clear : event.color.color)
-                                .opacity(isLast ? 1 : event.shade)
                         }
                         .buttonStyle(.plain)
                         .disabled(isLast)
@@ -677,8 +668,9 @@ private struct TimeGridPage: View {
                     ForEach(day.items(width: Double(width - 6))) { item in
                         switch item {
                         case .block(let block):
-                            let top = y(block.start, day.day)
-                            let height = max(16, y(block.end, day.day) - top)
+                            let start = y(block.start, day.day)
+                            let height = max(16, y(block.end, day.day) - start)
+                            let top = WeekGrid.top(start, height: height, page: geometry.size.height)
                             let columnWidth = (width - 6) / CGFloat(block.columns)
                             Button { shown.open(.event(block.event.id)) } label: {
                                 WeekBlockView(block: block, height: height, showsPlace: count == 1)
@@ -687,8 +679,9 @@ private struct TimeGridPage: View {
                             .buttonStyle(.plain)
                             .offset(x: left + 3 + CGFloat(block.column) * columnWidth, y: top + 1)
                         case .stack(let stack):
-                            let top = y(stack.start, day.day)
-                            let height = max(16, y(stack.end, day.day) - top)
+                            let start = y(stack.start, day.day)
+                            let height = max(16, y(stack.end, day.day) - start)
+                            let top = WeekGrid.top(start, height: height, page: geometry.size.height)
                             WeekStackView(stack: stack, height: height - 2) {
                                 shown.open(.group(day: day.day, ids: stack.blocks.map(\.id)))
                             }
@@ -764,7 +757,7 @@ private struct WeekBlockView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(look.block(block.event.color.color), in: look.shape(6))
         .blockMark(look, block.event.color.color)
-        .opacity(block.isOver ? 0.5 : block.event.shade)
+        .opacity(block.isOver ? 0.5 : 1)
         .contentShape(RoundedRectangle(cornerRadius: 6))
     }
 
@@ -879,7 +872,6 @@ private struct MonthCellView: View {
                 .frame(maxWidth: .infinity, minHeight: lineHeight - 2, alignment: .leading)
                 .background(look.block(event.color.color), in: look.shape(4))
                 .blockMark(look, event.color.color)
-                .opacity(event.shade)
         } else {
             HStack(spacing: 4) {
                 Circle().fill(event.color.color).frame(width: 7, height: 7)
@@ -890,7 +882,6 @@ private struct MonthCellView: View {
             }
             .frame(height: lineHeight - 2)
             .contentShape(Rectangle())
-            .opacity(event.shade)
         }
     }
 
@@ -1040,5 +1031,14 @@ enum CalendarSample {
             events: SampleEvents.events(in: page.range(calendar: calendar), now: now, calendar: calendar),
             access: access, calendar: calendar
         )
+    }
+}
+
+/// Where the time grid puts a block.
+enum WeekGrid {
+    /// A block is never shorter than its title, so one in the day's last
+    /// minutes moves up to stay on the page.
+    static func top(_ y: CGFloat, height: CGFloat, page: CGFloat) -> CGFloat {
+        max(min(y, page - height), 0)
     }
 }

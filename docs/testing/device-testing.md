@@ -3,7 +3,7 @@
 The target iPad (5th generation, iPadOS 16.7) can't be debugged by Xcode 27,
 which supports on-device debugging only for iOS 17 and later. Apple's
 Configurator tools still work with it, so the loop on the device is
-**build → install → read the log**, all from `scripts/device.sh`.
+**build → install → launch → read the log**, all from `scripts/device.sh`.
 
 ## One-time setup
 
@@ -13,13 +13,11 @@ it off, and while it is off Single App Mode keeps retrying the launch and the
 screen stays black (the log shows `Developer mode is required to run this
 application`). It can only be switched on at the iPad.
 
-1. Install **Apple Configurator** from the Mac App Store.
-2. On the iPad, set **Settings → Display & Brightness → Auto-Lock** to **Never**.
-3. Connect the iPad by USB and tap **Trust** on the iPad.
-4. Register the iPad's UDID in the Apple Developer account
-   (**Certificates, IDs & Profiles → Devices → +**) if Xcode doesn't do it.
-5. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set
-   `DEVELOPMENT_TEAM`.
+For the rest, follow the [setup guide](../setup-guide.md)'s Parts 1, 3 and 4.
+Skip Part 2: it erases the iPad, and testing needs no supervision. When the iPad
+is first connected by USB, tap **Trust** on it. For `launch` and `screenshot`,
+also run `uv tool install --managed-python pymobiledevice3` on the Mac (GPL 3.0; a
+tool beside the project, never part of the app).
 
 ## The script
 
@@ -28,7 +26,9 @@ application`). It can only be switched on at the iPad.
 tool. Builds and pulled logs go to `.device/` (git-ignored).
 
 ```bash
-scripts/device.sh run                  # build an ad hoc IPA and install it
+scripts/device.sh run                  # build an ad hoc IPA, install and launch it
+scripts/device.sh launch               # start Hestia, stopping a running copy first
+scripts/device.sh screenshot [FILE]    # PNG of the iPad's screen in .device/screens/; prints its path
 scripts/device.sh logs                 # stream Hestia's messages; Ctrl-C stops
 scripts/device.sh logs --out FILE      # same, appended to FILE (agents run this in the background)
 scripts/device.sh logs --system        # every line naming Hestia (UIKit, SpringBoard, RunningBoard)
@@ -45,11 +45,20 @@ scripts/device.sh info                 # iPadOS version, battery, charging, supe
 - `collect` runs `log collect --device-udid`, which macOS allows only as root.
   An agent asks the owner for the password with a secret prompt and passes it
   as a file in `HESTIA_SUDO_PASSWORD_FILE`.
-- After `install`, iPadOS stops the running copy and doesn't restart it:
-  someone taps the Hestia icon once. That tap is the only thing to ask the
-  owner for. Keep Single App Mode off while developing: on 2026-12-08 Hestia
+- The iPad holds an install back for as long as the old copy of Hestia runs,
+  though `cfgutil` has reported it done. With `pymobiledevice3`, `install` stops
+  Hestia, waits for the new copy and fails if it doesn't come; `run` then
+  launches it, and after `install` alone you run `launch`. Without it, someone
+  swipes Hestia away, waits ten seconds and taps the icon. While Hestia is closed
+  the screen keeps iPadOS's own brightness.
+- Keep Single App Mode off while developing: on 2026-12-08 Hestia
   did not come back under it after a reinstall or a restart, and removing it
   left the screen frozen until `cfgutil restart` (details in #11).
+- `install`, `launch` and `screenshot` load Apple's developer disk image first,
+  downloading it once. The iPad drops it on every restart.
+- Screenshots can show the family's calendar: keep them in `.device/`. They don't
+  show how bright the screen is; the `brightness` log lines do.
+- Nothing here taps or swipes on the iPad: do that in the simulator.
 
 ## What the app logs
 
@@ -60,9 +69,8 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   device: the system stores those. `.info` is kept only briefly and `.debug` not
   at all ([Apple: Generating log messages from your code](https://developer.apple.com/documentation/os/generating-log-messages-from-your-code)).
 - Interpolated values are redacted (`<private>`) unless marked
-  `privacy: .public`. Mark a value public only when it holds no personal data:
-  state names, levels, counts, versions, the presence result. Never log
-  secrets, calendar contents, names, camera images or audio.
+  `privacy: .public`. What may be public, and what is never logged:
+  [AGENTS.md](../../AGENTS.md), Security.
 - Frame's rail (#106) logs `menu opened` and `menu closed`, and `menu swipe`
   after one that a swipe did (not the button or Hide). Its school week (#109)
   logs `school week opened` and `school week closed`. Its time scale (#112)
@@ -124,22 +132,10 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   `weather sky …`; the pictures log `header drew … pictures in … s, … MB
   kept`. 24 hours logs `weather sky plays the day` and, when it ends or is
   touched, `weather sky stopped`; a finger across the sky logs `weather sky gust
-  to the left` or `right`; a day tapped logs `weather day 0` to `5`. In each
-  theme, Frame above all:
-
-  1. On the Mac, run `scripts/device.sh logs --out .device/logs/living-sky.log`
-     and leave it running.
-  2. In a second terminal, run `scripts/device.sh run`.
-  3. On the iPad, tap the Hestia icon.
-  4. Open Settings › Weather and set Weather screen to Living sky, Effects to All.
-  5. Go back to Home and tap the temperature.
-  6. Drag the sun slowly to the right end and back, twice.
-  7. Tap 24 hours and wait until the button says 24 hours again (ten seconds).
-  8. Tap 24 hours again and touch the sky after three seconds: it stops.
-  9. Draw a finger across the empty sky, left and right.
-  10. Leave the screen alone for ten minutes, then tap ×.
-  11. On the Mac, stop the first command with Control-C and run
-      `grep -E "weather|stall|frames late|drew|memory|thermal" .device/logs/living-sky.log`.
+  to the left` or `right`; a day tapped logs `weather day 0` to `5`. Walk it
+  with the regression checklist's "Weather on the wall iPad", dragging and
+  playing twice, and wait ten minutes before × for the `frames late` line. Then
+  `grep -E "weather|stall|frames late|drew|memory|thermal"` on the log.
 
   Expected: a Frame look drawn in about 0.3 s or less (blown-up header pictures
   took 1.4 s, 2.5 s at most), no `drew` on the second drag or play, no `stall …
@@ -183,12 +179,12 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   ```
 
   Compare half an hour each of All, Calm and Still:
-  `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`.
+  `grep -E "effects|moves|stall|frames late|thermal" .device/logs/wall.log`. If
+  All costs too much, drop first the smoke (three animations a puff), then the
+  leaves behind the words, then the trees' sway (they can lean and stand).
 
 - Dial's Home sky (#153): with the Dial theme the same `header` lines come from
-  it, with trees, smoke and drifting snow among the movers, as in Frame. Leave Home up for
-  half an hour in the Dial theme and compare `stall`, `frames late`, `memory`
-  and `header drew` with a half hour before this change:
+  it, with trees, smoke and drifting snow among the movers, as in Frame:
   `grep -E "header |stall|frames late|memory|thermal" .device/logs/wall.log`.
 
   ```
@@ -198,24 +194,13 @@ Hestia logs with `os.Logger` (`Hestia/Platform/Log.swift`), subsystem
   ```
 
 - Paper's Home (#152): the same `header …`, `header moves …` and `header drew`
-  lines, with Paper chosen. To compare it with Frame in the same weather:
+  lines, with Paper chosen. To compare it with Frame in the same weather, set Effects
+  to All and leave Home up half an hour in each, Paper then Frame: Paper should add no `stall`
+  that Frame lacks, and one `header drew` for each new light or weather.
 
-  1. On the Mac, run `scripts/device.sh logs --out .device/logs/paper-home.log`
-     and leave it running.
-  2. In a second terminal, run `scripts/device.sh run`.
-  3. On the iPad, tap the Hestia icon.
-  4. Open Settings › Weather and set Effects to All.
-  5. Open Settings › Screen and set Theme to Paper.
-  6. Go back to Home. The city stands on the line above the date. Leave the iPad
-     alone for half an hour.
-  7. Open Settings › Screen, set Theme to Frame, go back to Home, and leave it for half
-     an hour again.
-  8. On the Mac, stop the first command with Control-C and run
-     `grep -E "header|stall|frames late|thermal" .device/logs/paper-home.log`.
-     Send back what it prints and the time you chose Frame.
-
-  Paper should add no `stall` that Frame lacks, and one `header drew` for each
-  new light or weather.
+- Presence: every ten minutes a summary gives the frames looked at, the average
+  time a frame took and the memory. Before #135 the camera started about every
+  4 s and took about 1.5 s a frame; that cost was never examined.
 
 - Kept calendar (#102), category `calendar`. With Home Assistant's calendars,
   Home's events from the last good read are kept on the iPad and shown at
@@ -241,20 +226,12 @@ shared to the Mac with AirDrop ([Apple: Acquiring crash reports and diagnostic
 logs](https://developer.apple.com/documentation/xcode/acquiring-crash-reports-and-diagnostic-logs)).
 Xcode's Devices window can't read them from an iOS 16 device with Xcode 27.
 
-## Loop
+## What only the screen shows
 
-1. Day-to-day work and automated tests run in the iPad simulator
-   (`./scripts/check.sh`).
-2. For device checks (camera, memory, brightness, look on the real screen):
-   start `scripts/device.sh logs --out .device/logs/<name>.log` in the
-   background, run `scripts/device.sh run`, ask the owner to tap the Hestia icon
-   once, then read the log file. Ask the owner only for physical actions (tap,
-   stand in front of the camera) and for what only a person can judge.
-3. What the screen looks like comes back as numbered check steps in the PR,
-   plus a photo when layout matters.
-
-Optional: Xcode 26.6 supports debugging on iOS 15+, but Apple lists it for macOS
-Tahoe 26.x only; on a newer macOS it may not run. Don't depend on it.
+Check the layout yourself with `scripts/device.sh screenshot`. How it reads from
+across the room comes back as numbered check steps in the PR. Ask the owner only
+for physical actions and for what only a person can judge. There is no iPadOS 16
+simulator here, so what iOS 16 does differently shows only on the iPad.
 
 ## Don't
 

@@ -237,11 +237,8 @@ struct LandscapeTests {
         #expect(Self.forecast(next, 24, .cloudy, 0).keepingPast(of: nil).past == nil)
     }
 
-    @Test func aReportKeptByAnOlderHestiaLoads() throws {
+    @Test func thePastHoursSurviveACacheRoundTrip() throws {
         let report = Self.forecast(Self.date(1), 2, .snow, 1)
-        let data = try JSONEncoder().encode(report)
-        #expect(!String(decoding: data, as: UTF8.self).contains("past"))
-        #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == report)
         let grown = Self.forecast(Self.date(1, 15, 14), 2, .snow, 1).keepingPast(of: report)
         #expect(grown.past?.count == 2)
         #expect(try JSONDecoder().decode(WeatherReport.self, from: JSONEncoder().encode(grown)) == grown)

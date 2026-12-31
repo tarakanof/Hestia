@@ -92,7 +92,6 @@ enum FakeHousehold {
         private var ticksFail = false
 
         func toDoLists() async throws -> [HAToDoList] { [] }
-        func toDoItems(in list: String) async throws -> [HAToDoItem] { items }
 
         func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {
             let (stream, continuation) = AsyncStream<HAToDoFeed>.makeStream()

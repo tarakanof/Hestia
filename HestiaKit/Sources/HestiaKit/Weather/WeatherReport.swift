@@ -249,17 +249,6 @@ public struct WeatherReport: Codable, Equatable, Sendable {
         self.location = location?.rough
     }
 
-    /// Up to `count` hours, from the one underway at `now`.
-    public func hours(from now: Date, count: Int) -> [HourForecast] {
-        Array(hours.filter { $0.date.addingTimeInterval(3600) > now }.prefix(count))
-    }
-
-    /// The days from today on.
-    public func days(from now: Date, calendar: Calendar) -> [DayForecast] {
-        let today = calendar.startOfDay(for: now)
-        return days.filter { calendar.startOfDay(for: $0.date) >= today }
-    }
-
     public func today(_ now: Date, calendar: Calendar) -> DayForecast? {
         days.first { calendar.isDate($0.date, inSameDayAs: now) }
     }

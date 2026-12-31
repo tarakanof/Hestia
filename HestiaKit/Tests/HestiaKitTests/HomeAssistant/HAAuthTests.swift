@@ -137,7 +137,7 @@ struct HATokenResponseTests {
         #expect(tokens.refreshToken == nil)
     }
 
-    @Test(arguments: [
+    @Test(.tags(.good), arguments: [
         (400, #"{"error":"invalid_grant"}"#, HAAuthError.rejected),
         (403, #"{"error":"access_denied"}"#, HAAuthError.rejected),
         (400, #"{"error":"invalid_request","error_description":"Invalid client id"}"#, HAAuthError.rejected),

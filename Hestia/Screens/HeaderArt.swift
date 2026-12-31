@@ -242,7 +242,7 @@ enum HeaderArt {
             context.translateBy(x: 0, y: waterline - ground)
             hills(palette, snow: snow, in: context)
             town(palette, snow: snow, in: context)
-            chimneys(palette, snow: snow, in: context)
+            chimneys(palette, in: context)
             fortress(palette, snow: snow, in: context)
             waterfront(palette, snow: snow, in: context)
             bridge(palette, in: context)
@@ -310,7 +310,7 @@ enum HeaderArt {
     }
 
     /// Stacks for the smoke to come out of, whether it does or not.
-    private static func chimneys(_ palette: HeaderPalette, snow: Bool, in context: CGContext) {
+    private static func chimneys(_ palette: HeaderPalette, in context: CGContext) {
         for top in SeasonWays.chimneys {
             let high = top.y - (waterline - ground)
             context.setFillColor(palette.town.mixed(with: palette.roof, 0.35).cg())

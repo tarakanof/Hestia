@@ -1,6 +1,5 @@
 # OS / editor junk
 .DS_Store
-Thumbs.db
 *.swp
 .idea/
 .vscode/
@@ -8,7 +7,6 @@ Thumbs.db
 # Swift / Xcode
 .build/
 DerivedData/
-*.xcuserstate
 
 # Per-machine signing settings
 Config/Local.xcconfig

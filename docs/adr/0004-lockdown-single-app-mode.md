@@ -22,7 +22,7 @@ MDM, and is reported to fail on iOS 26.5.x.
 - Documented alternative: Guided Access.
 - Hestia does not call `requestGuidedAccessSession` in v1, and behaves the same in
   either mode. It keeps the screen awake itself (`isIdleTimerDisabled`).
-- Settings inside Hestia are behind a hidden gesture and a PIN.
+- Settings inside Hestia open from the rail's SETUP item, behind a PIN.
 
 ## Consequences
 

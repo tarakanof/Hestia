@@ -23,7 +23,6 @@ private actor FakeToDoLink: HAToDoLink {
         if holdCatalog { await withCheckedContinuation { heldCatalog = $0 } }
         return try answer.get()
     }
-    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
 
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {
         subscribed.append(list)
@@ -85,7 +84,7 @@ private func done(_ item: HAToDoItem) -> HAToDoItem {
 /// Waits for the model to catch up with something pushed on another actor.
 @MainActor
 private func eventually(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<500 {
+    for _ in 0..<5000 {
         if await condition() { return }
         try? await Task.sleep(nanoseconds: 2_000_000)
     }
@@ -441,6 +440,20 @@ struct ToDoModelTests {
         await link.answerCatalog()
         await loading.value
         #expect(model.catalog == .idle)
+    }
+
+    @Test func aCancelledCatalogIsNoFailure() async {
+        // The link ends a cancelled request as an unreachable one.
+        await link.set(catalog: .failure(.unreachable))
+        await link.holdTheCatalog()
+        let model = ToDoModel(link: link)
+        let loading = Task { await model.loadCatalog() }
+        await eventually { await link.catalogHeld }
+
+        loading.cancel()
+        await link.answerCatalog()
+        await loading.value
+        #expect(model.catalog == .loading)
     }
 
     @Test func listsHAsToDoListsForSettings() async {

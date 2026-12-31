@@ -70,7 +70,7 @@ struct ReadingSessionTests {
         model.reading.step(2, now: clock.now, calendar: utc)
     }
 
-    @Test func nobodyTouchingReturnsToEveryoneAndToday() {
+    @Test(.tags(.good)) func nobodyTouchingReturnsToEveryoneAndToday() {
         let clock = Clock(), model = model(clock)
         browse(model, clock)
 
@@ -441,14 +441,12 @@ struct HomeBrowsingTests {
         try await Self.show(source) { panel, model in
             Self.step(panel, 70)
             try await Self.settle { panel.rows["day 70"] != nil }
-            let reads = source.asked.count
 
             panel.showsCalendar = true
             // Its page, and the days Home had read around it, are there.
             let later = Agenda.range(now: Self.event(72).start, count: 1, calendar: Self.calendar)
             try await Self.settle { model.coverage(of: later, family: Family(), now: .now).isConfirmed }
             #expect(model.coverage(of: later, family: Family(), now: .now).isConfirmed)
-            #expect(source.asked.count >= reads)
             #expect(model.events.contains { $0.id == "day 70" })
 
             panel.showsCalendar = false
@@ -510,13 +508,77 @@ struct HomePeopleAccessibilityTests {
     }
 }
 
+/// What the page says when today has no row left.
+@MainActor
+struct HomeNothingLeftTests {
+    @Test(arguments: [(true, "Nothing more today"), (false, "Nothing planned today")])
+    func aDayThatIsOverAndAnEmptyOneSaySo(hadPlans: Bool, words: String) async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let now = at(2026, 12, 22, 21)
+        let swim = CalendarEvent(
+            id: "swim", title: "swim", start: at(2026, 12, 22, 16), end: at(2026, 12, 22, 17),
+            isAllDay: false, calendarID: "home", color: EventColor(red: 0.2, green: 0.5, blue: 0.8)
+        )
+        let days = Agenda.days(hadPlans ? [swim] : [], now: now, count: 1, calendar: utc)
+        try await hosted(GlanceContent(now: now, access: .granted, days: days, calendar: utc)) { view in
+            let text = String(localized: String.LocalizationValue(words), bundle: .app, locale: .app)
+            let isThere = try await comesTrue {
+                AccessibilityTree.elements(in: view).contains { $0.accessibilityLabel == text }
+            }
+            #expect(isThere)
+        }
+    }
+}
+
+/// The view the Calendar opens with is the one last chosen.
+@MainActor
+struct SavedCalendarModeTests {
+    /// Agenda was a view once; an iPad may still have it saved.
+    @Test(arguments: [("agenda", "Week"), ("month", "Month")])
+    func aSavedViewOpensAndAgendaAsTheWeek(saved: String, title: String) async throws {
+        let tree = try AccessibilityTree()
+        defer { tree.close() }
+        let suite = "saved-calendar-mode-\(saved)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(saved, forKey: "calendar.mode")
+        let screen = CalendarScreen(
+            calendar: CalendarModel(source: SlowSource([]), requestAccess: { true }),
+            toDo: ToDoModel(link: NoLists(), onSignedOut: {}), theme: .frame,
+            family: Family(), reading: .constant(ReadingContext())
+        )
+        try await hosted(screen.defaultAppStorage(defaults)) { view in
+            let text = String(localized: String.LocalizationValue(title), bundle: .app, locale: .app)
+            let isThere = try await comesTrue {
+                AccessibilityTree.elements(in: view).contains {
+                    $0.accessibilityTraits.contains([.button, .selected])
+                        && $0.accessibilityLabel?.caseInsensitiveCompare(text) == .orderedSame
+                }
+            }
+            #expect(isThere)
+        }
+    }
+}
+
+@MainActor
+private func hosted(_ content: some View, body: (UIView) async throws -> Void) async throws {
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+    let host = UIHostingController(rootView: content.frame(width: 1024, height: 768))
+    window.rootViewController = host
+    window.isHidden = false
+    defer { window.isHidden = true }
+    try await body(host.view)
+}
+
 private final class Found {
     var rows: [String: CGRect] = [:]
 }
 
 private struct NoLists: HAToDoLink {
     func toDoLists() async throws -> [HAToDoList] { [] }
-    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
     func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }

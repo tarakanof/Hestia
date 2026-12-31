@@ -13,11 +13,22 @@ private actor FakeLink: HAEntityLink {
     var catalog: Result<[HAEntityState], HALinkError> = .success([])
     var callResult: HALinkError?
 
-    func states() async throws -> [HAEntityState] { try catalog.get() }
+    private(set) var catalogReads = 0
+
+    /// Like the real link, a cancelled request ends as an unreachable one.
+    func states() async throws -> [HAEntityState] {
+        catalogReads += 1
+        let answer = catalog
+        while held {
+            if Task.isCancelled { throw HALinkError.unreachable }
+            try? await Task.sleep(nanoseconds: 2_000_000)
+        }
+        return try answer.get()
+    }
 
     var house: Result<HAAreas, HALinkError> = .success(HAAreas(all: [], byEntity: [:]))
     private(set) var areaReads = 0
-    /// While held, `areas()` doesn't answer.
+    /// While held, `areas()` and `states()` don't answer.
     private var held = false
 
     func areas() async throws -> HAAreas {
@@ -59,7 +70,7 @@ private let outside = HAEntityState(entityID: "sensor.outside", state: "4.5", at
 /// Waits for the model to catch up with something pushed on another actor.
 @MainActor
 private func eventually(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<500 {
+    for _ in 0..<5000 {
         if await condition() { return }
         try? await Task.sleep(nanoseconds: 2_000_000)
     }
@@ -228,7 +239,55 @@ struct HAButtonsModelTests {
         await model.loadCatalog()
         model.signInChanged()
         #expect(model.catalog == .idle)
-        #expect(model.states.isEmpty)
+    }
+
+    @Test func dropsAnEntityListAskedForBeforeTheSignInChanged() async {
+        await link.set(catalog: .success([kitchen]))
+        await link.hold(true)
+        let model = HAButtonsModel(link: link, store: store)
+        let loading = Task { await model.loadCatalog() }
+        await eventually { await link.catalogReads == 1 }
+        model.signInChanged()
+        await link.hold(false)
+        await loading.value
+        #expect(model.catalog == .idle)
+    }
+
+    @Test func aCancelledEntityListIsNoFailure() async {
+        await link.set(catalog: .success([kitchen]))
+        await link.hold(true)
+        let model = HAButtonsModel(link: link, store: store)
+        let first = Task { await model.loadCatalog() }
+        await eventually { await link.catalogReads == 1 }
+        first.cancel()
+        await first.value
+        #expect(model.catalog == .loading)
+
+        await link.hold(false)
+        await model.loadCatalog()
+        await link.hold(true)
+        let refresh = Task { await model.loadCatalog() }
+        await eventually { await link.catalogReads == 3 }
+        refresh.cancel()
+        await refresh.value
+        // The earlier list stays.
+        #expect(model.catalog == .loaded([kitchen]))
+    }
+
+    /// Without buttons nothing follows, so nothing else would clear it: House
+    /// would go on asking to sign in.
+    @Test func aNewSignInIsNoLongerSignedOut() async {
+        store.ids = ["light.kitchen"]
+        let model = HAButtonsModel(link: link, store: store)
+        let following = Task { await model.follow() }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.signedOut)
+        await eventually { model.connection == .signedOut }
+        following.cancel()
+        await following.value
+
+        model.signInChanged()
+        #expect(model.connection == .connecting)
     }
 
     private let areas = HAAreas(all: [HAArea(id: "k", name: "Kitchen")], byEntity: ["light.kitchen": "k"])
@@ -283,6 +342,8 @@ struct HAButtonsModelTests {
         ("light.a", "on", "On"), ("switch.a", "off", "Off"), ("cover.a", "opening", "Opening…"),
         ("lock.a", "locked", "Locked"), ("sensor.a", "4.5", "4.5 °C"), ("light.a", "unavailable", "Unavailable"),
         ("scene.a", "2026-12-01T10:00:00+00:00", "Tap to start"), ("script.a", "on", "Running"),
+        ("scene.a", "unknown", "Tap to start"), ("scene.a", "unavailable", "Unavailable"),
+        ("script.a", "unknown", "Tap to run"), ("switch.a", "unknown", "Unknown"),
         ("climate.a", "off", "Off"), ("climate.a", "heat", "Heat"), ("climate.a", "cool", "Cool"),
         ("climate.a", "heat_cool", "Heat/Cool"), ("climate.a", "auto", "Auto"), ("climate.a", "dry", "Dry"),
         ("climate.a", "fan_only", "Fan only"), ("climate.a", "boost_mode", "Boost mode"),

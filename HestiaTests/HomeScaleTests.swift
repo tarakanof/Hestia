@@ -66,7 +66,7 @@ struct HomeScaleTests {
                 GlanceContent(
                     now: page.now, access: .granted, coverage: page.coverage,
                     days: Agenda.days(
-                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member, shared: .hidden),
+                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member),
                         from: page.day, count: 1, now: page.now, calendar: utc
                     ),
                     calendar: utc, weather: page.weather,
@@ -150,11 +150,13 @@ struct HomeScaleTests {
     ) throws -> (_ x: Int, _ y: Int) -> Bool {
         let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(CGContext(
-            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
         return { [pixels] x, y in
             let pixel = (y * width + x) * 4
             return pixels[pixel + 3] > 200 && matches(Int(pixels[pixel]), Int(pixels[pixel + 1]), Int(pixels[pixel + 2]))
@@ -183,7 +185,7 @@ struct HomeScaleTests {
 
     /// The strip is drawn in pieces, and none paints over another, at
     /// whichever hour one ends.
-    @Test(arguments: [on(11, 6), on(11, 14), on(11, 22), on(12, 18), on(13, 2)])
+    @Test(.tags(.good), arguments: [on(11, 6), on(11, 14), on(11, 22), on(12, 18), on(13, 2)])
     func everyPlanInSightIsDrawn(center: Date) throws {
         let width: CGFloat = 988
         let timeline = HomeTimeline(
@@ -227,7 +229,7 @@ struct HomeScaleTests {
 
     /// A picture wider than a Metal texture is not drawn at all, though the
     /// test above still finds it.
-    @Test func noPictureOfTheScaleIsWiderThanATexture() async throws {
+    @Test(.tags(.good)) func noPictureOfTheScaleIsWiderThanATexture() async throws {
         try await Self.show { page, scale, _ in
             page.width = 1366
             try await Self.settle { scale.bounds.width > 1300 }
@@ -452,11 +454,13 @@ struct HomeScaleTests {
         let image = try #require(renderer.cgImage)
         // Also the faint ones: any ink at all on the lane's edge or middle.
         var alpha = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let context = try #require(CGContext(
-            data: &alpha, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        try alpha.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
         let top = Int(strip.layout.lane.top)
         for y in [top, top + Int(strip.layout.rowHeight) / 2, top + Int(strip.layout.rowHeight) - 1] {
             // Between two hours' ticks, away from any midnight.
@@ -643,7 +647,7 @@ struct HomeScaleTests {
         }
     }
 
-    @Test func theClockDoesNotMoveABrowsedScale() async throws {
+    @Test(.tags(.good)) func theClockDoesNotMoveABrowsedScale() async throws {
         try await Self.show { page, scale, _ in
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: -4)
@@ -820,7 +824,7 @@ struct HomeScaleTests {
 
     /// The menu opening narrows the page, which stops a gliding scale without
     /// a word from UIKit: the list comes all the same.
-    @Test func aPageNarrowedMidGlideEndsTheMovement() async throws {
+    @Test(.tags(.good)) func aPageNarrowedMidGlideEndsTheMovement() async throws {
         try await Self.show { page, scale, _ in
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: 24)
@@ -1211,16 +1215,5 @@ struct ScaleSessionTests {
         #expect(model(defaults).showsScale)
         model(defaults).toggleScale()
         #expect(!model(defaults).showsScale)
-    }
-
-    @Test func activeEndingIsLiveAgain() {
-        var now = on(11, 12)
-        let model = DisplayModel(calendar: utc, now: { now }, onChange: { _ in })
-        model.send(.touch)
-        model.reading.scrub(to: on(11, 9), calendar: utc)
-        now += 3600
-        model.send(.tick)
-        #expect(model.state != .active)
-        #expect(model.reading == ReadingContext())
     }
 }

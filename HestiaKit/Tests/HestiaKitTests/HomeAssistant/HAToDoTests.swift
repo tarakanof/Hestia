@@ -71,23 +71,6 @@ struct HAToDoTests {
 
     // MARK: Over the socket
 
-    @Test func listsAListsItems() async throws {
-        let ha = FakeHAServer()
-        ha.answer = answering("todo/item/list", with: milk)
-        let client = makeClient(ha)
-
-        #expect(try await client.toDoItems(in: "todo.family").map(\.summary) == ["Milk"])
-        let sent = try #require(ha.latest?.sentMessages.first { $0["type"]?.string == "todo/item/list" })
-        #expect(sent["entity_id"] == "todo.family")
-        #expect(ha.latest?.isClosed == true)
-    }
-
-    @Test func refusesAListWithTheWrongShape() async throws {
-        let ha = FakeHAServer()
-        ha.answer = answering("todo/item/list", with: ["items": [["uid": "u1"]]])
-        await #expect(throws: HALinkError.malformed) { try await makeClient(ha).toDoItems(in: "todo.family") }
-    }
-
     @Test func listsTheToDoListsHAHas() async throws {
         let ha = FakeHAServer()
         ha.answer = answering("get_states", with: [

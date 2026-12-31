@@ -118,7 +118,7 @@ struct LivingSky: View {
     private func pointer(_ day: WeatherTimeline.Day, _ layout: LivingLayout, falls: [RainOutlook?], layer: LivingPointer.Layer) -> some View {
         LivingPointer(
             chosen: touch.chosen, finger: touch.finger, timeline: timeline, day: day, graph: layout.graph(day, trace: timeline.temperature),
-            isWet: LivingHours.isWet(day, falls: falls), timeZone: calendar.timeZone, layer: layer
+            isWet: LivingHours.isWet(falls), timeZone: calendar.timeZone, layer: layer
         )
         .offset(x: LivingLayout.margin, y: layout.cardTop)
     }
@@ -128,7 +128,7 @@ struct LivingSky: View {
         return ZStack(alignment: .topLeading) {
             LivingRing(
                 look: look, layout: layout, ring: ring, day: day, trace: timeline.temperature,
-                bands: WarningDays.bands(warnings, in: day.window), locale: .app
+                bands: WarningDays.bands(warnings, in: day.window), wet: timeline.wetStretches(of: day), locale: .app
             )
             .equatable()
             if !day.hours.isEmpty {
@@ -377,8 +377,6 @@ struct LivingLayout: Equatable {
     /// The graph's first and last hour; on the left the bars' unit stands.
     private var left: CGFloat { 62 }
     private var right: CGFloat { edge - 46 }
-    /// Of one hour.
-    var hourWidth: CGFloat { (right - left) / 24 }
 
     func x(_ date: Date, in window: DateInterval) -> CGFloat {
         left + (right - left) * date.timeIntervalSince(window.start) / window.duration
@@ -395,7 +393,7 @@ struct LivingLayout: Equatable {
     /// Day line's graph in the strip's own points, on the same hours as the handle.
     func graph(_ day: WeatherTimeline.Day, trace: WeatherTrace) -> DayLineLayout {
         DayLineLayout(
-            size: CGSize(width: cardWidth, height: Self.cardHeight), day: day, trace: trace, measure: .temperature,
+            size: CGSize(width: cardWidth, height: Self.cardHeight), day: day, trace: trace,
             places: .init(leading: left - Self.margin, trailing: cardWidth - (right - Self.margin), top: 56, bottom: 96, base: 136)
         )
     }
@@ -575,7 +573,7 @@ private struct LivingSkyNow: View {
             HStack(spacing: 8) {
                 if let air = reading.air { WindsockView(wind: air, stripe: look.line, line: ink, height: 30, isFine: look.isRuled) }
                 LivingFact(
-                    label: timeline.windIsGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
+                    label: reading.isGusts ? String(localized: "Gusts", bundle: .app, locale: .app) : String(localized: "Wind", bundle: .app, locale: .app),
                     value: WeatherText.wind(wind, locale: .app)
                 )
             }
@@ -827,9 +825,10 @@ struct LivingHours: View, Equatable {
         }
     }
 
-    /// Whether anything falls: bars, or the words that it is dry.
-    static func isWet(_ day: WeatherTimeline.Day, falls: [RainOutlook?]) -> Bool {
-        falls.contains { if case .wet = $0 { true } else { false } } || WeatherChart.rainBars(day.hours).contains { $0 > 0 }
+    /// Whether anything falls: bars, or the words that it is dry. An hour with
+    /// a bar is always `.wet` (`WeatherTimeline.rain(of:)`).
+    static func isWet(_ falls: [RainOutlook?]) -> Bool {
+        falls.contains { if case .wet = $0 { true } else { false } }
     }
 
     private func draw(in context: GraphicsContext, _ graph: DayLineLayout) -> [Placed] {
@@ -899,7 +898,7 @@ struct LivingHours: View, Equatable {
     ) {
         let bars = WeatherChart.rainBars(day.hours)
         let isWet = falls.map { rain in if case .wet = rain { true } else { false } }
-        guard Self.isWet(day, falls: falls) else {
+        guard Self.isWet(falls) else {
             // Over the longest dry stretch: hours nobody speaks of aren't in it.
             guard let longest = dry.max(by: { $0.duration < $1.duration }) else { return }
             let text = String(localized: "No rain or snow", bundle: .app, locale: .app)
@@ -909,8 +908,8 @@ struct LivingHours: View, Equatable {
             if box.width <= to - from { put(words, .dry, text, box) }
             return
         }
-        for (index, bar) in bars.enumerated() where bar > 0 || isWet[index] {
-            let kind: Precipitation? = if case .wet(let kind, _, _) = falls[index] { kind } else { day.hours[index].expected }
+        for (index, bar) in bars.enumerated() {
+            guard case .wet(let kind, _, _) = falls[index] else { continue }
             let (from, to) = (graph.x(day.spans[index].start), graph.x(day.spans[index].end))
             // Rain under the sky's word alone, or too little to measure, is a stub.
             let height = bar > 0 ? max(bar * 28, 5) : 3
@@ -925,17 +924,21 @@ struct LivingHours: View, Equatable {
         let amounts = day.hours.indices.compactMap { index -> Double? in
             if case .millimetres(let amount) = figures[index] { amount } else { nil }
         }
-        let unit = amounts.first.map { WeatherText.rainParts($0, locale: .app).unit } ?? "%"
+        let unit = amounts.first.map { WeatherText.rainParts($0, locale: locale).unit } ?? "%"
         func words(_ text: String, _ color: Color) -> GraphicsContext.ResolvedText {
             context.resolve(Text(verbatim: text).font(look.text(15, weight: .medium)).foregroundColor(color))
         }
         let y = graph.base + 12
-        var taken: [CGRect] = []
+        // A wide unit (Russian inches, for example) can reach into the
+        // first hour. Reserve it before choosing a row for each figure.
+        let name = words(unit, look.mute)
+        let unitBox = rect(name, CGPoint(x: graph.leading / 2 - 2, y: y))
+        var taken = [unitBox]
         // In the hours' order, so that a wet spell steps down and up again.
-        for index in bars.indices where bars[index] > 0 || isWet[index] {
+        for index in bars.indices where isWet[index] {
             let text: String
             switch figures[index] {
-            case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: .app).figure
+            case .millimetres(let amount): text = WeatherText.rainParts(amount, locale: locale).figure
             // Among millimetres a chance says what it is.
             case .chance(let chance): text = amounts.isEmpty ? "\(Int((chance * 100).rounded()))" : DayLineText.percent(chance)
             case nil: continue
@@ -949,10 +952,7 @@ struct LivingHours: View, Equatable {
             taken.append(box)
             put(figure, .figure, text, box)
         }
-        guard !taken.isEmpty else { return }
-        let name = words(unit, look.mute)
-        let box = rect(name, CGPoint(x: graph.leading / 2 - 2, y: y))
-        put(name, .unit, unit, box)
+        if taken.count > 1 { put(name, .unit, unit, unitBox) }
     }
 }
 
@@ -1041,12 +1041,14 @@ struct LivingRing: View, Equatable {
     let day: WeatherTimeline.Day
     let trace: WeatherTrace
     let bands: [WarningDays.Band]
+    /// Stored, so the ring is drawn again when the weather now turns wet.
+    let wet: [WetStretch]
     let locale: Locale
     private var calendar: Calendar { ring.calendar }
 
-    init(look: WeatherLook, layout: LivingLayout, ring: DayRing, day: WeatherTimeline.Day, trace: WeatherTrace, bands: [WarningDays.Band], locale: Locale) {
+    init(look: WeatherLook, layout: LivingLayout, ring: DayRing, day: WeatherTimeline.Day, trace: WeatherTrace, bands: [WarningDays.Band], wet: [WetStretch], locale: Locale) {
         (self.look, self.layout, self.ring, self.day) = (look, layout, ring, day)
-        (self.trace, self.bands, self.locale) = (trace, bands, locale)
+        (self.trace, self.bands, self.wet, self.locale) = (trace, bands, wet, locale)
     }
 
     var body: some View {
@@ -1072,8 +1074,8 @@ struct LivingRing: View, Equatable {
         let track = StrokeStyle(lineWidth: LivingLayout.ringWidth)
         context.stroke(arc(DateInterval(start: day.window.start, duration: 90_000)), with: .color(look.hairline), style: track)
         for light in daylight { context.stroke(arc(light), with: .color(look.line.opacity(0.72)), style: track) }
-        for (falls, hours) in wet { context.stroke(arc(hours), with: .color(falls == .snow ? look.snow : look.rain), style: track) }
-        for (_, hours) in wet { name(hours, in: context) }
+        for spell in wet { context.stroke(arc(spell.hours), with: .color(spell.falls == .snow ? look.snow : look.rain), style: track) }
+        for spell in wet { name(spell, in: context) }
         for band in bands {
             context.stroke(arc(band.hours, radius: layout.radius + 21), with: .color(band.level.color), style: StrokeStyle(lineWidth: 7, lineCap: .round))
         }
@@ -1092,9 +1094,9 @@ struct LivingRing: View, Equatable {
 
     /// The spell's largest figure on its arc, along the
     /// ring and never on its head.
-    private func name(_ hours: DateInterval, in context: GraphicsContext) {
-        let inside = day.spans.indices.filter { hours.start <= day.spans[$0].start && day.spans[$0].start < hours.end }
-        guard let peak = WeatherChart.peakFigure(inside.map { day.hours[$0] }) else { return }
+    private func name(_ spell: WetStretch, in context: GraphicsContext) {
+        let hours = spell.hours
+        guard let peak = WeatherChart.peakFigure(spell.forecast) else { return }
         let words = context.resolve(Text(verbatim: DayLineText.figure(peak)).font(look.text(15, weight: .semibold)).foregroundColor(look.page))
         let sweep = min(ring.sweep(hours), 1)
         let width = words.measure(in: layout.size).width
@@ -1106,18 +1108,6 @@ struct LivingRing: View, Equatable {
         spot.translateBy(x: place.x, y: place.y)
         spot.rotate(by: .degrees(turn * 360 + (turn > 0.25 && turn < 0.75 ? 180 : 0)))
         spot.draw(words, at: .zero)
-    }
-
-    /// Hours of the same rain or snow as one arc, without seams.
-    private var wet: [(falls: Precipitation, hours: DateInterval)] {
-        zip(day.hours, day.spans).reduce(into: []) { arcs, next in
-            guard let falls = next.0.expected else { return }
-            if let last = arcs.last, last.falls == falls, last.hours.end >= next.1.start {
-                arcs[arcs.count - 1].hours.end = next.1.end
-            } else {
-                arcs.append((falls, next.1))
-            }
-        }
     }
 
     /// What of the day isn't night; nothing when nobody knows the sun's times.

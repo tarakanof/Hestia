@@ -54,6 +54,9 @@ public actor HAWebSocket {
     private var connection: WebSocketConnection?
     private var opening: Task<WebSocketConnection, Error>?
     private var nextID = 1
+    /// Messages for the open connection, sent one after another: HA refuses a
+    /// command (`id_reuse`) that arrives after one with a higher ID.
+    private var outbox: AsyncStream<String>.Continuation?
     private var waiting: [Int: AsyncThrowingStream<JSONValue, Error>.Continuation] = [:]
     private var subscriptions: [Int: AsyncThrowingStream<JSONValue, Error>.Continuation] = [:]
     /// Pings the open connection; cancelled when it closes.
@@ -95,8 +98,7 @@ public actor HAWebSocket {
     /// Sends a command and returns its result (`null` when it has none).
     public func command(_ type: String, _ fields: [String: JSONValue] = [:]) async throws -> JSONValue {
         let connection = try await open()
-        let (id, answer) = register()
-        try await send(type, fields, id: id, on: connection)
+        let (_, answer) = try send(type, fields, on: connection)
         for try await result in answer { return result }
         throw HAWebSocketError.disconnected
     }
@@ -109,11 +111,10 @@ public actor HAWebSocket {
         _ type: String, _ fields: [String: JSONValue] = [:]
     ) async throws -> AsyncThrowingStream<JSONValue, Error> {
         let connection = try await open()
-        let (id, answer) = register()
+        let (id, answer) = try send(type, fields, on: connection)
         let (events, sink) = AsyncThrowingStream<JSONValue, Error>.makeStream(bufferingPolicy: .unbounded)
         subscriptions[id] = sink
         do {
-            try await send(type, fields, id: id, on: connection)
             for try await _ in answer { break }
         } catch {
             subscriptions[id] = nil
@@ -179,6 +180,9 @@ public actor HAWebSocket {
         }
         self.connection = connection
         nextID = 1
+        let (messages, outbox) = AsyncStream<String>.makeStream()
+        self.outbox = outbox
+        Task { await self.write(messages, to: connection) }
         Task { await self.read(connection) }
         if let keepAlive {
             keeper = Task { [weak self] in await self?.keepAlive(connection, every: keepAlive) }
@@ -245,23 +249,36 @@ public actor HAWebSocket {
         }
     }
 
-    private func register() -> (Int, AsyncThrowingStream<JSONValue, Error>) {
+    /// Numbers a command and queues it in one step, so commands go out in the
+    /// order of their IDs. A connection that breaks fails the answer.
+    private func send(
+        _ type: String, _ fields: [String: JSONValue], on connection: WebSocketConnection
+    ) throws -> (id: Int, answer: AsyncThrowingStream<JSONValue, Error>) {
+        // The caller gave up while connecting: what it was told failed mustn't
+        // happen after all.
+        try Task.checkCancellation()
+        // It broke before the caller got it.
+        guard connection === self.connection, let outbox else { throw HAWebSocketError.disconnected }
         let id = nextID
         nextID += 1
         let (answer, sink) = AsyncThrowingStream<JSONValue, Error>.makeStream()
         waiting[id] = sink
-        return (id, answer)
-    }
-
-    private func send(_ type: String, _ fields: [String: JSONValue], id: Int, on connection: WebSocketConnection) async throws {
         var message = fields
         message["type"] = .string(type)
         message["id"] = .number(Double(id))
-        do {
-            try await connection.send(JSONValue.object(message).text)
-        } catch {
-            dropped(connection)
-            throw HAWebSocketError.disconnected
+        outbox.yield(JSONValue.object(message).text)
+        return (id, answer)
+    }
+
+    /// Sends the outbox until the connection closes or breaks.
+    private func write(_ messages: AsyncStream<String>, to connection: WebSocketConnection) async {
+        for await message in messages {
+            do {
+                try await connection.send(message)
+            } catch {
+                dropped(connection)
+                return
+            }
         }
     }
 
@@ -281,6 +298,8 @@ public actor HAWebSocket {
         self.connection = nil
         keeper?.cancel()
         keeper = nil
+        outbox?.finish()
+        outbox = nil
         connection.close()
         let answers = waiting.values
         let streams = subscriptions.values
