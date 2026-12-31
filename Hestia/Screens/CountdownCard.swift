@@ -117,7 +117,9 @@ struct CountdownCard: View {
 
     private func row(_ item: Countdowns.Upcoming, scale: CGFloat, words size: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            illustration(item.countdown, width: 68 * size, emojiSize: 34 * size)
+            // TODAY takes more room than a number. Keep the art in the
+            // same footprint as an emoji so the month remains readable.
+            illustration(item.countdown, width: item.daysLeft == 0 ? 40 : 68 * size, emojiSize: 34 * size)
             words(item, scale: size)
             Spacer(minLength: 4)
             daysLeft(item.daysLeft, scale: scale).layoutPriority(1)

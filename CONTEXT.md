@@ -430,8 +430,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   unknown sky, which draws nothing. An hour whose source
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
-  starts an animation. Only the header scene's sky and landscape
-  and the windsock loop, in the header and on the Weather screen (Living sky's
+  starts an animation. The weather scene, windsock and holiday details loop (Living sky's
   24 hours and gust run only while asked for): Core Animation moves pictures drawn once, at 10 to 30 frames a second,
   and they stand still under Reduce Motion, in Low Power Mode, with Effects on Still, and whenever Home
   is covered, left or not in front. Display states cross-fade (0.6 s, into

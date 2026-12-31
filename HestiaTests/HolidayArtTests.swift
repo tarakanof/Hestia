@@ -90,4 +90,29 @@ struct HolidayArtTests {
         let compact = try render("Новый год", height: 115)
         try Pictures.save(UIImage(cgImage: compact), "countdown-small-\(theme.rawValue)", in: language)
     }
+
+    @Test func holidayMotionIsCappedAndStopsWhenCovered() async throws {
+        let window = try testWindow()
+        defer { window.isHidden = true }
+        func picture(_ motion: HeaderMotion) -> some View {
+            HolidayPicture(holiday: .tree, theme: .paper)
+                .frame(width: 160, height: 100)
+                .environment(\.headerMotion, motion)
+        }
+        func loops(_ layer: CALayer) -> [CAAnimation] {
+            let own = (layer.animationKeys() ?? []).compactMap { layer.animation(forKey: $0) }
+            return own.filter { $0.repeatCount > 100 } + (layer.sublayers ?? []).flatMap { loops($0) }
+        }
+        let host = UIHostingController(rootView: picture(.live))
+        window.rootViewController = host
+        window.isHidden = false
+        try #require(await comesTrue { !loops(host.view.layer).isEmpty })
+        for loop in loops(host.view.layer) {
+            #expect((10...30).contains(loop.preferredFrameRateRange.maximum))
+        }
+        host.rootView = picture(.paused)
+        #expect(try await comesTrue { loops(host.view.layer).isEmpty })
+        host.rootView = picture(.live)
+        #expect(try await comesTrue { !loops(host.view.layer).isEmpty })
+    }
 }

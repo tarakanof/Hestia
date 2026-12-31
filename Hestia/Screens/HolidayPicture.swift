@@ -33,21 +33,47 @@ struct HolidayPicture: View {
     }
 }
 
-private struct MovingDetail: View {
+private struct MovingDetail: UIViewRepresentable {
     let image: UIImage
     let holiday: Holiday
     let theme: Theme
-    @State private var second = false
 
-    var body: some View {
-        Image(uiImage: image).resizable()
-            .offset(x: second && holiday == .mayDay ? 4 : 0, y: second ? travel : 0)
-            .opacity(second && glows ? 0.5 : 1)
-            .onAppear {
-                withAnimation(.easeInOut(duration: holiday == .birthday ? 1 : 2.4).repeatForever()) {
-                    second = true
-                }
-            }
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.layer.contents = image.cgImage
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        // A change of artwork creates a new view. Minute ticks keep the phase.
+        guard view.layer.animation(forKey: "holiday") == nil else { return }
+        let group = CAAnimationGroup()
+        group.duration = holiday == .birthday ? 1 : 2.4
+        group.autoreverses = true
+        group.repeatCount = .infinity
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        group.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 20, preferred: 10)
+        var parts: [CAAnimation] = []
+        if travel != 0 {
+            let move = CABasicAnimation(keyPath: "transform.translation")
+            move.fromValue = NSValue(cgSize: .zero)
+            move.toValue = NSValue(cgSize: CGSize(width: holiday == .mayDay ? 4 : 0, height: travel))
+            move.duration = group.duration
+            parts.append(move)
+        }
+        if glows {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0.5
+            fade.duration = group.duration
+            parts.append(fade)
+        }
+        group.animations = parts
+        view.layer.add(group, forKey: "holiday")
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: ()) {
+        view.layer.removeAnimation(forKey: "holiday")
     }
 
     private var travel: CGFloat {
