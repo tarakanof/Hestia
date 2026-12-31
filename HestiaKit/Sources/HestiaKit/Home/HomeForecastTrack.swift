@@ -28,13 +28,17 @@ public struct HomeForecastTrack: Equatable, Sendable {
     /// The sparsest source whose hours still join up.
     private static let longestStep: TimeInterval = 3 * 3600
 
-    /// Those reaching into today or later, in order.
+    /// Those told, the ones gone by included, in order.
     public private(set) var hours: [Hour]
 
     public init(_ report: WeatherReport, now: Date, calendar: Calendar) {
         let today = calendar.startOfDay(for: now)
         let sun = SunTimes(report)
-        hours = zip(report.hours, Self.ends(of: report.hours.map(\.date))).map { entry, end in
+        // What the report itself says of an hour wins.
+        let first = report.hours.first?.date ?? .distantFuture
+        let gone = (report.past ?? []).compactMap(\.hour).filter { $0.date < first }
+        let told = gone + report.hours
+        hours = zip(told, Self.ends(of: told.map(\.date))).map { entry, end in
             Hour(
                 date: entry.date, end: end,
                 temperature: entry.temperature, condition: entry.condition,
@@ -42,7 +46,8 @@ public struct HomeForecastTrack: Equatable, Sendable {
                 precipitationChance: entry.precipitationChance, wet: entry.expected
             )
         }
-        .filter { $0.end > today }
+        // An old report's own hours from before today are no record of it.
+        .enumerated().filter { $0.offset < gone.count || $0.element.end > today }.map(\.element)
     }
 
     /// How far each entry of a forecast reaches: as far as its nearer

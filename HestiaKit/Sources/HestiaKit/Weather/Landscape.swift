@@ -137,11 +137,22 @@ extension HourForecast {
     }
 }
 
-/// An hour gone by, kept from an earlier report for the snow that lies.
+/// An hour gone by, kept from an earlier report for the snow that lies and
+/// for Home's strip.
 public struct PastHour: Codable, Equatable, Sendable {
     public var date: Date
     /// Millimetres that fell as snow.
     public var snow: Double
+    /// The hour as it was told; nil in one kept by an older build.
+    public var hour: HourForecast?
+
+    init(date: Date, snow: Double, hour: HourForecast? = nil) {
+        self.date = date
+        self.snow = snow
+        self.hour = hour
+    }
+
+    init(_ hour: HourForecast) { self.init(date: hour.date, snow: hour.snow, hour: hour) }
 }
 
 extension WeatherReport {
@@ -165,7 +176,7 @@ extension WeatherReport {
         // What this report says of an hour wins.
         let until = min(hours.first?.date ?? fetchedAt, fetchedAt)
         let reach = older.fetchedAt.addingTimeInterval(24 * 3600)
-        let lately = older.hours.filter { $0.date < reach }.map { PastHour(date: $0.date, snow: $0.snow) }
+        let lately = older.hours.filter { $0.date < reach }.map { PastHour($0) }
         let start = older.hours.first?.date ?? .distantFuture
         let kept = ((older.past ?? []).filter { $0.date < start } + lately).filter { $0.date >= from && $0.date < until }
         var report = self

@@ -72,6 +72,20 @@ struct HomeForecastTrackTests {
         #expect(HomeForecastTrack(report(from: on(12, 20), count: 8), now: on(12, 22), calendar: gmt).hours.isEmpty)
     }
 
+    /// The hours gone by that earlier reports told of stay on the strip, up to
+    /// where this one begins.
+    @Test func keepsTheHoursGoneBy() {
+        let earlier = report(from: on(12, 21, 20), count: 24)
+        let track = HomeForecastTrack(
+            report(from: on(12, 22, 3), count: 8).keepingPast(of: earlier), now: on(12, 22, 3), calendar: gmt
+        )
+        #expect(track.hours.first?.date == on(12, 21, 20) && track.runs.count == 1)
+        #expect(track.hour(at: on(12, 21, 23))?.temperature == 3)
+        // The hour both tell of is the later report's.
+        #expect(track.hour(at: on(12, 22, 3))?.temperature == 0)
+        #expect(track.hours.count == 15)
+    }
+
     /// A sparse entry from before midnight still speaks for today's first
     /// hours; one that ends at midnight doesn't.
     @Test func keepsAnEntryThatReachesIntoToday() {
