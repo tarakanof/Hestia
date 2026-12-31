@@ -17,16 +17,10 @@ enum SchoolText {
         )
     }
 
-    /// 0 for Monday.
-    static func weekday(_ index: Int) -> String {
-        let name = date(CountdownDay(year: 2024, month: 1, day: 1 + index)).formatted(.appDateTime.weekday(.wide))
-        // Russian writes them small; these are titles.
-        return name.prefix(1).uppercased() + name.dropFirst()
-    }
-
-    /// "Mon", for a narrow picker.
+    /// "Mon", for a narrow picker; 0 for Monday.
     static func shortWeekday(_ index: Int) -> String {
         let name = date(CountdownDay(year: 2024, month: 1, day: 1 + index)).formatted(.appDateTime.weekday(.abbreviated))
+        // Russian writes them small; these are titles.
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 

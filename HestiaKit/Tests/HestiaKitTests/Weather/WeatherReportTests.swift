@@ -168,7 +168,6 @@ struct WeatherRefreshTests {
         #expect(policy.age(of: at(14), now: at(14, 39)) == .fresh)
         #expect(policy.age(of: at(14), now: at(14, 40)) == .minutes(40))
         #expect(policy.age(of: at(14), now: at(16, 10)) == .hours(2))
-        #expect(policy.age(of: at(14), now: at(14, day: 2)) == .days(2))
     }
 
     @Test func dropsWeatherOlderThanADay() {

@@ -31,7 +31,6 @@ public struct WeatherRefresh: Equatable, Sendable {
         case fresh
         case minutes(Int)
         case hours(Int)
-        case days(Int)
     }
 
     /// `fetchedAt` is the kept weather's time; `lastAttempt` the last try,
@@ -52,8 +51,7 @@ public struct WeatherRefresh: Equatable, Sendable {
         guard seconds >= staleAfter else { return .fresh }
         let minutes = Int(seconds / 60)
         if minutes < 60 { return .minutes(minutes) }
-        if minutes < 24 * 60 { return .hours(minutes / 60) }
-        return .days(minutes / (24 * 60))
+        return .hours(minutes / 60)
     }
 
     public func isUsable(fetchedAt: Date, now: Date) -> Bool {

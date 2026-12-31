@@ -314,7 +314,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   Night keeps a dim clock in each theme. The Weather screen has
   `WeatherLook`, and Settings are the system's.
   Layout logic shared by the themes lives in HestiaKit.
-- **Calendar views** (`CalendarMode.offered`), the same in every theme: **Day** and **3 days** (from the day shown,
+- **Calendar views** (`CalendarMode`), the same in every theme: **Day** and **3 days** (from the day shown,
   paged by one or three days), **Week** and **Month**, all but Month on one
   time grid. The view last chosen
   is kept; Agenda, which Paper and Dial once had, opens as Week. A tapped event opens

@@ -56,8 +56,6 @@ public struct WeatherWarning: Codable, Equatable, Sendable, Identifiable {
         return (inRussian ? first("sr-latn") ?? first("en") : first("en") ?? first("sr-latn")) ?? texts.first
     }
 
-    public func isActive(at date: Date) -> Bool { onset <= date && date < end }
-
     /// The part of `window` it covers; nil for none.
     public func span(in window: DateInterval) -> DateInterval? {
         guard onset < end, let part = DateInterval(start: onset, end: end).intersection(with: window), part.duration > 0 else { return nil }

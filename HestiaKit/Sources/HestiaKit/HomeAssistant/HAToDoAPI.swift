@@ -2,15 +2,13 @@ import Foundation
 
 /// Home Assistant's to-do lists (`todo` entities) over the WebSocket API
 /// (https://developers.home-assistant.io/docs/core/entity/todo):
-/// `todo/item/list`, `todo/item/subscribe`, and the `todo.update_item` action
-/// to tick an item done or open it again. `HAEntityClient` implements it on
-/// the socket it shares with the buttons; tests use fakes.
+/// `todo/item/subscribe`, and the `todo.update_item` action to tick an item
+/// done or open it again. `HAEntityClient` implements it on the socket it
+/// shares with the buttons; tests use fakes.
 public protocol HAToDoLink: Sendable {
     /// The `todo` entities HA has, by name.
     func toDoLists() async throws -> [HAToDoList]
-    /// One list's items, in HA's order.
-    func toDoItems(in list: String) async throws -> [HAToDoItem]
-    /// One list's items as they change, and the link's condition. Ends the
+    /// One list's items, in HA's order, as they change, and the link's condition. Ends the
     /// subscription when the consumer stops iterating.
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed>
     /// Ticks an item done (`.completed`) or opens it again (`.needsAction`).
@@ -58,9 +56,9 @@ public struct HAToDoItem: Equatable, Sendable, Identifiable {
 
     public var isDone: Bool { status == .completed }
 
-    /// `{"items": [{"uid", "summary", "status", …}]}`, the answer of
-    /// `todo/item/list` and each `todo/item/subscribe` event. All or nothing:
-    /// one bad item drops the whole answer. A `completed` time that doesn't read
+    /// `{"items": [{"uid", "summary", "status", …}]}`, each
+    /// `todo/item/subscribe` event. All or nothing: one bad item drops the
+    /// whole answer. A `completed` time that doesn't read
     /// is left out, not the item. Other fields (due, description) are ignored.
     static func list(from json: JSONValue) throws -> [HAToDoItem] {
         guard let items = json["items"]?.array else { throw HALinkError.malformed }
@@ -98,10 +96,6 @@ extension HAEntityClient: HAToDoLink {
             .filter { $0.domain == "todo" }
             .map { HAToDoList(entityID: $0.entityID, name: $0.name) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    public func toDoItems(in list: String) async throws -> [HAToDoItem] {
-        try HAToDoItem.list(from: await command("todo/item/list", ["entity_id": .string(list)]))
     }
 
     public func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {

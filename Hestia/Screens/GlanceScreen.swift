@@ -116,7 +116,7 @@ struct GlanceScreen: View {
 
     private func coverage(of range: DateInterval, for member: UUID?, now: Date) -> ScheduleCoverage {
         calendar.coverage(
-            of: range, only: family.calendars(for: member, shared: .hidden), family: family, now: now
+            of: range, only: family.calendars(for: member), family: family, now: now
         ).joined(with: family.schoolCoverage(for: member))
     }
 
@@ -544,9 +544,9 @@ struct GlanceContent: View {
                 : String(localized: "Nothing planned", bundle: .app, locale: .app)
         }
         guard HomeLayout.today(days) == nil else { return nil }
-        return HomeLayout.free(days) == .done
-            ? String(localized: "Nothing more today", bundle: .app, locale: .app)
-            : String(localized: "Nothing planned today", bundle: .app, locale: .app)
+        return days.first?.timed.isEmpty ?? true
+            ? String(localized: "Nothing planned today", bundle: .app, locale: .app)
+            : String(localized: "Nothing more today", bundle: .app, locale: .app)
     }
 
     private var choresShown: Bool { chores != nil && family.member(filter) != nil }

@@ -194,7 +194,6 @@ private final class NoAttempts: PinAttemptStore {
 
 private struct NoToDo: HAToDoLink {
     func toDoLists() async throws -> [HAToDoList] { [] }
-    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
     func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }

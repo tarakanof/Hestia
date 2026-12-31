@@ -17,8 +17,6 @@ public enum HomeLead: Equatable, Sendable {
     case now(left: HomeDuration)
     /// Later today: "In 2 h".
     case soon(in: HomeDuration)
-    case tomorrow(at: Date)
-    case later(at: Date)
 }
 
 public enum HomeTemperatureTone: Sendable {
@@ -69,30 +67,10 @@ public enum HomeLayout {
         return ahead
     }
 
-    /// What the page lists: `ahead` when it starts today; any other day whole
-    /// (#107), so yesterday isn't emptied for being over.
-    public static func listed(_ days: [AgendaDay], now: Date, calendar: Calendar) -> [AgendaDay] {
-        guard let first = days.first, calendar.isDate(first.day, inSameDayAs: now) else { return days }
-        return ahead(days)
-    }
-
-    /// What the Today card names (#91): the event on now, or the next one
-    /// today; nil once today has nothing left.
-    /// With a name picked, their own event comes before a shared one, which
-    /// the list shows dimmed (#92 review).
+    /// The event Home features (#91): the one on now, or the next one today;
+    /// nil once today has nothing left.
     public static func today(_ days: [AgendaDay]) -> CalendarEvent? {
-        guard let today = days.first else { return nil }
-        let left = unfinished(today).map(\.event)
-        return left.first { !$0.isDimmed } ?? left.first
-    }
-
-    /// What the Today card says when nothing timed is left today: today's
-    /// all-day event when it has one, else whether the day is done or was
-    /// empty. Only asked when `today(_:)` is nil.
-    public static func free(_ days: [AgendaDay]) -> HomeFreeDay {
-        guard let today = days.first else { return .empty }
-        if let first = today.allDay.first { return .allDay(first.title, more: today.allDay.count - 1) }
-        return today.timed.isEmpty ? .empty : .done
+        days.first.flatMap { unfinished($0).first?.event }
     }
 
     // MARK: The temperature
@@ -104,16 +82,11 @@ public enum HomeLayout {
 
     // MARK: The featured event
 
-    public static func lead(_ event: CalendarEvent, now: Date, calendar: Calendar) -> HomeLead {
-        if event.start <= now && event.end > now {
-            return .now(left: duration(event.end.timeIntervalSince(now)))
-        }
-        switch Agenda.when(event, now: now, calendar: calendar) {
-        case .now(let until): return .now(left: duration(until.timeIntervalSince(now)))
-        case .today(let at): return .soon(in: duration(at.timeIntervalSince(now)))
-        case .tomorrow(let at): return .tomorrow(at: at)
-        case .later(let at): return .later(at: at)
-        }
+    /// For `today(_:)`'s event: on now, or later today.
+    public static func lead(_ event: CalendarEvent, now: Date) -> HomeLead {
+        event.start <= now
+            ? .now(left: duration(event.end.timeIntervalSince(now)))
+            : .soon(in: duration(event.start.timeIntervalSince(now)))
     }
 
     /// Minutes, rounded up so a few seconds never read "0 min"; from three
@@ -149,14 +122,4 @@ public enum HomeLayout {
         guard high > low else { return temperatures.map { _ in 0.5 } }
         return temperatures.map { inset + ($0 - low) / (high - low) * (1 - 2 * inset) }
     }
-}
-
-/// The Today card's headline when nothing timed is left today.
-public enum HomeFreeDay: Equatable, Sendable {
-    /// Today's first all-day event, and how many more there are.
-    case allDay(String, more: Int)
-    /// Today had timed events and all of them are over: "Nothing more today".
-    case done
-    /// Today has nothing at all: "Nothing planned today".
-    case empty
 }

@@ -379,8 +379,6 @@ struct LivingLayout: Equatable {
     /// The graph's first and last hour; on the left the bars' unit stands.
     private var left: CGFloat { 62 }
     private var right: CGFloat { edge - 46 }
-    /// Of one hour.
-    var hourWidth: CGFloat { (right - left) / 24 }
 
     func x(_ date: Date, in window: DateInterval) -> CGFloat {
         left + (right - left) * date.timeIntervalSince(window.start) / window.duration

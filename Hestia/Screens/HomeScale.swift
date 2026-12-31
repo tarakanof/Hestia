@@ -691,7 +691,7 @@ struct ScaleDayStrip: View, Equatable {
                     width: max(end - start - 1, 3), height: max(height - 2 * inset, 2)
                 )
                 // The school day is faint under its lessons.
-                let color = bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : bar.event.shade)
+                let color = bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : 1)
                 context.fill(
                     Path(roundedRect: rect, cornerRadius: min(look.theme == .dial ? 100 : look.corner(4), rect.height / 2)),
                     with: .color(look.isRuled ? color.opacity(0.45) : color)

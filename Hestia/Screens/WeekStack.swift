@@ -83,7 +83,7 @@ struct WeekStackView: View {
         .foregroundColor(look.onBlock)
         .background(look.block(color), in: shape)
         .blockMark(look, color)
-        .opacity(block.isOver ? 0.5 : block.event.shade)
+        .opacity(block.isOver ? 0.5 : 1)
     }
 }
 

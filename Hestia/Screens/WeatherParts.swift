@@ -341,7 +341,6 @@ struct WeatherAgeMark: View {
         switch age {
         case .minutes(let n): String(localized: "Updated \(n) min ago", bundle: .app, locale: .app)
         case .hours(let n): n == 1 ? String(localized: "Updated 1 hour ago", bundle: .app, locale: .app) : String(localized: "Updated \(n) hours ago", bundle: .app, locale: .app)
-        case .days(let n): n == 1 ? String(localized: "Updated 1 day ago", bundle: .app, locale: .app) : String(localized: "Updated \(n) days ago", bundle: .app, locale: .app)
         case .fresh, nil: nil
         }
     }

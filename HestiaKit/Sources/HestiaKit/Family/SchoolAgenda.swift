@@ -112,10 +112,6 @@ public struct HomeSchool: Equatable, Sendable {
     /// The week that holds the day, while Home shows it.
     public var weeks: [StudentWeek] = []
 
-    public static let empty = HomeSchool()
-
-    private init() {}
-
     public init(family: Family, member: UUID?, day: CountdownDay, showsWeek: Bool) {
         let timetables = family.students(for: member).compactMap { student in
             family.activeTimetable(of: student.id).map { (student, $0) }
@@ -153,7 +149,7 @@ extension HomeLayout {
         _ events: [CalendarEvent], family: Family, member: UUID?, browsed: Date?, now: Date, calendar: Calendar
     ) -> [AgendaDay] {
         let first = calendar.startOfDay(for: browsed ?? now)
-        let shown = family.events(events, for: member, shared: .hidden)
+        let shown = family.events(events, for: member)
             + family.lessons(on: first, for: member, calendar: calendar)
         return Agenda.days(shown, from: first, count: 1, now: now, calendar: calendar)
     }

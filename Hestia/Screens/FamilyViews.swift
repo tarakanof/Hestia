@@ -34,15 +34,8 @@ struct FamilyLook {
 }
 
 extension FamilyMember {
-    var swatch: Color {
-        let colors = CalendarPalette.colors
-        return colors[colors.indices.contains(color) ? color : 0].color
-    }
-}
-
-extension CalendarEvent {
-    /// A shared calendar's event under a member's filter shows faded.
-    var shade: Double { isDimmed ? 0.4 : 1 }
+    /// `Family.validated()` keeps the colour in the palette.
+    var swatch: Color { CalendarPalette.colors[color].color }
 }
 
 /// A member's picture in a disc of their colour.
@@ -328,7 +321,7 @@ private struct PersonDay: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .opacity(row.isOver ? 0.4 : row.event.shade)
+                .opacity(row.isOver ? 0.4 : 1)
             }
         }
     }
@@ -683,13 +676,13 @@ struct PersonScreen: View {
             PersonPage(shown: PersonShown(
                 member: member,
                 days: PersonAgenda.days(
-                    calendar.events, member: member, family: family, shared: .hidden,
+                    calendar.events, member: member, family: family,
                     school: true, now: context.date, calendar: calendar.calendar
                 ),
                 now: context.date, calendar: calendar.calendar, access: calendar.access,
                 coverage: calendar.coverage(
                     of: PersonAgenda.range(for: member.layout, now: context.date, calendar: calendar.calendar),
-                    only: PersonAgenda.calendars(of: member, family: family, shared: .hidden), family: family, now: context.date
+                    only: Set(member.calendars), family: family, now: context.date
                 ).joined(with: family.schoolCoverage(for: member.id)),
                 toDo: member.toDoList.map { toDo.personToDo($0, now: context.date) },
                 close: close
