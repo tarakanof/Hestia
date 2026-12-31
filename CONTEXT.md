@@ -296,7 +296,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   device's), in HA's order of areas, with **Other** for those without one; a
   section takes one column per four cards. A card's fill turns warm when it is
   on; climate and numeric sensors show a big number. Its Buttons / Dashboard
-  switch opens the dashboard. Frame's look in every theme.
+  switch opens the dashboard. Each theme has its own look (`HouseLook`); only
+  the dashboard's page keeps Home Assistant's.
 - **Theme**: a whole look for every screen: colours, type, shapes and the
   drawing of the sky. Home, the Calendar and the rail have **Frame's layout** in
   every theme and take the rest from `PageLook`; a new part of them is built

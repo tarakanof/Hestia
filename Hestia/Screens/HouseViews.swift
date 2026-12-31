@@ -352,7 +352,7 @@ struct HouseMessage: View {
 
 /// A button that does the one thing on offer: ink on Frame and Dial, an
 /// accent outline on Paper.
-private struct HouseFilledButton: ViewModifier {
+struct HouseFilledButton: ViewModifier {
     let look: HouseLook
 
     func body(content: Content) -> some View {

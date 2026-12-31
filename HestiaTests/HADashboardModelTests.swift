@@ -1,7 +1,9 @@
 import Foundation
 import HestiaKit
 import OSLog
+import SwiftUI
 import Testing
+import UIKit
 @testable import Hestia
 
 private struct Refused: Error {}
@@ -171,4 +173,82 @@ struct HADashboardModelTests {
 private actor RenewFlag {
     var value: Bool?
     func set(_ renew: Bool) { value = renew }
+}
+
+/// What the House screen shows until the dashboard is there, and when it
+/// didn't open. The pictures go where the themes' do (`Pictures`).
+@MainActor
+struct HADashboardLookTests {
+    private static let size = CGSize(width: 1024, height: 768)
+
+    @Test(arguments: Theme.allCases, [HADashboardModel.Load.loading, .failed])
+    func itsWordsHaveTheThemesColours(theme: Theme, load: HADashboardModel.Load) async throws {
+        let name = "\(theme.rawValue)-dashboard-\(load == .failed ? "failed" : "loading")"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(HomeAssistantScreen.Mode.dashboard.rawValue, forKey: "ha.screenMode")
+        let homeAssistant = HomeAssistantModel(session: SampleHomeAssistant.session(), web: SystemWebSignIn())
+        await homeAssistant.load()
+        let dashboard = HADashboardModel(grant: { _, _ in throw Refused() }, defaults: defaults)
+        let screen = HomeAssistantScreen(
+            homeAssistant: homeAssistant, buttons: HAButtonsModel(link: NoButtons(), store: DefaultsButtonStore()),
+            dashboard: dashboard, openSettings: {}, theme: theme
+        )
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: Self.size)
+        window.rootViewController = UIHostingController(rootView: screen.defaultAppStorage(defaults))
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        #expect(try await comesTrue { dashboard.webView != nil })
+        // Nothing is fetched: the page stays as it is, or fails here.
+        let page = try #require(dashboard.webView)
+        page.navigationDelegate = nil
+        page.stopLoading()
+        if load == .failed { dashboard.webViewWebContentProcessDidTerminate(page) }
+        #expect(dashboard.load == load)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        var picture = UIImage()
+        let (mute, other) = (HouseLook.of(theme).mute, [Frame.mute, Frame.ink])
+        #expect(try await comesTrue(within: 5) {
+            picture = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            return Self.has(mute, picture)
+        })
+        if theme != .frame { #expect(!other.contains { Self.has($0, picture) }) }
+        if let folder = Pictures.folder {
+            let language = Locale.current.language.languageCode?.identifier ?? "en"
+            try #require(picture.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
+        }
+    }
+
+    /// Whether a point under the header has the colour.
+    private static func has(_ color: Color, _ picture: UIImage) -> Bool {
+        guard let image = picture.cgImage?.cropping(to: CGRect(x: 0, y: 200, width: 2048, height: 1336)) else { return false }
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        let wanted = [red, green, blue].map { Int(($0 * 255).rounded()) }
+        return stride(from: 0, to: pixels.count, by: 4).contains { (pixel: Int) -> Bool in
+            abs(Int(pixels[pixel]) - wanted[0]) < 3 && abs(Int(pixels[pixel + 1]) - wanted[1]) < 3
+                && abs(Int(pixels[pixel + 2]) - wanted[2]) < 3
+        }
+    }
+}
+
+private struct NoButtons: HAEntityLink {
+    func states() async throws -> [HAEntityState] { [] }
+    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
+    func callService(_ call: HAServiceCall) async throws {}
+    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }
