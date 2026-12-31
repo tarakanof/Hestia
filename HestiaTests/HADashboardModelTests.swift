@@ -190,6 +190,12 @@ struct HADashboardLookTests {
         let homeAssistant = HomeAssistantModel(session: SampleHomeAssistant.session(), web: SystemWebSignIn())
         await homeAssistant.load()
         let dashboard = HADashboardModel(grant: { _, _ in throw Refused() }, defaults: defaults)
+        // Nothing is fetched: the page is stopped as it starts, before the
+        // screen shows it, and stays as it is or fails below.
+        dashboard.show(server: try #require(HAServer("http://homeassistant.local:8123")))
+        let page = try #require(dashboard.webView)
+        page.navigationDelegate = nil
+        page.stopLoading()
         let screen = HomeAssistantScreen(
             homeAssistant: homeAssistant, buttons: HAButtonsModel(link: NoButtons(), store: DefaultsButtonStore()),
             dashboard: dashboard, openSettings: {}, theme: theme
@@ -201,11 +207,7 @@ struct HADashboardLookTests {
         window.isHidden = false
         defer { window.isHidden = true }
 
-        #expect(try await comesTrue { dashboard.webView != nil })
-        // Nothing is fetched: the page stays as it is, or fails here.
-        let page = try #require(dashboard.webView)
-        page.navigationDelegate = nil
-        page.stopLoading()
+        #expect(try await comesTrue { page.window != nil })
         if load == .failed { dashboard.webViewWebContentProcessDidTerminate(page) }
         #expect(dashboard.load == load)
 
