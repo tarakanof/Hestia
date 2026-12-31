@@ -117,7 +117,7 @@ struct EventGroupCard: View {
                         .frame(minHeight: 52)
                         .foregroundColor(look.background)
                         .background(look.ink, in: page.pill)
-                        .contentShape(Capsule())
+                        .contentShape(page.pill)
                 }
                 .buttonStyle(.plain)
             }
