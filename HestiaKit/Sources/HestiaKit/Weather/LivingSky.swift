@@ -67,16 +67,17 @@ public struct DayRing: Equatable, Sendable {
         return min(max((hours.duration + Double(moved)) / 86_400, 0), 1)
     }
 
-    /// The window's instant at that place of the ring. `previous`: where the
-    /// same finger was; from there it doesn't jump over the window's ends.
-    public func date(turn: Double, from previous: Date?) -> Date {
+    /// The window's instant at that place of the ring. The finger may go round
+    /// it: past the window's end lies its start. `now`: nobody can choose the
+    /// time before it, so there it gives whichever of now and the end is nearer.
+    public func date(turn: Double, now: Date? = nil) -> Date {
         func ahead(_ from: Double) -> Double { (turn - from) - (turn - from).rounded(.down) }
         var date = window.start.addingTimeInterval(ahead(self.turn(window.start)) * 86_400)
         // The clocks changed on the way.
         let off = ahead(self.turn(date))
         date.addTimeInterval((off > 0.5 ? off - 1 : off) * 86_400)
         date = min(max(date, window.start), window.end)
-        guard let previous, abs(date.timeIntervalSince(previous)) > window.duration * 0.75 else { return date }
-        return date > previous ? window.start : window.end
+        guard let now, window.contains(now), date < now else { return date }
+        return now.timeIntervalSince(date) <= date.timeIntervalSince(window.start) ? now : window.end
     }
 }
