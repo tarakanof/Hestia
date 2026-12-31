@@ -27,9 +27,8 @@
   version could drop it, and `device.sh` then needs a tap on the icon again.
   GitHub cancels CI jobs that wait too long for a macOS runner, so check
   locally.
-- Next action: the audit's second round, dead code, then the tests' repeated
-  setup. #179 (Belgrade on Dial's Home) is open and conflicts with `main`: bring
-  it up to date and review it. #11 waits for the owner's restart test
+- Next action: #179 (Belgrade on Dial's Home) is open and conflicts with `main`:
+  bring it up to date and review it. #11 waits for the owner's restart test
   (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s
