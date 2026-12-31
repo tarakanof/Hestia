@@ -9,7 +9,6 @@ import WeatherKit
 struct AppleWeather: HestiaKit.WeatherSource {
     /// Where the panel is: a city chosen in Settings, or Home Assistant's home.
     let location: @Sendable () async throws -> WeatherLocation
-    var now: @Sendable () -> Date = { Date() }
 
     /// The hours to ask for: the rest of six days, as the weather screen shows
     /// (#146), and the night after the last (#148). Without dates Apple gives
@@ -24,7 +23,7 @@ struct AppleWeather: HestiaKit.WeatherSource {
 
     func report() async throws -> WeatherReport {
         let place = try await location()
-        let hours = Self.hours(from: now())
+        let hours = Self.hours(from: Date())
         let service = WeatherService.shared
         let (current, hourly, daily) = try await service.weather(
             for: CLLocation(latitude: place.latitude, longitude: place.longitude),
@@ -61,7 +60,7 @@ struct AppleWeather: HestiaKit.WeatherSource {
                 )
             },
             provider: .apple,
-            fetchedAt: now(),
+            fetchedAt: Date(),
             attribution: HestiaKit.WeatherAttribution(
                 text: attribution?.serviceName ?? "Apple Weather",
                 markLight: attribution?.combinedMarkLightURL,

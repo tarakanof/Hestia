@@ -12,12 +12,6 @@ private final class ScratchDefaults {
 }
 
 struct PanelSettingsTests {
-    @Test func theSeparateActiveAndGlanceTimesOfBeforeGiveTheNewDefault() throws {
-        let older = #"{"activeTimeout": 30, "glanceTimeout": 60}"#
-        let settings = try JSONDecoder().decode(PanelSettings.self, from: Data(older.utf8))
-        #expect(settings.lockTimeout == 900)
-    }
-
     @Test func defaultsMatchTheDesign() {
         let settings = PanelSettings.defaults
         #expect(settings.nightHours == NightHours(start: .init(hour: 23), end: .init(hour: 7)))
@@ -114,7 +108,9 @@ struct PanelSettingsStoreTests {
     @Test func theNightLevelInUseNeverStartsBrighterThanTheDayOne() {
         let scratch = ScratchDefaults()
         scratch.defaults.set(Data(#"{"brightness": {"active": 0.1}}"#.utf8), forKey: PanelSettingsStore.key)
-        #expect(PanelSettingsStore(defaults: scratch.defaults).load().brightness.activeAtNight == 0.1)
+        let settings = PanelSettingsStore(defaults: scratch.defaults).load()
+        #expect(settings.brightness.activeAtNight == 0.1)
+        #expect(settings.lockTimeout == 900)
     }
 
     @Test func correctsOutOfRangeValuesWhenLoading() {
@@ -126,6 +122,13 @@ struct PanelSettingsStoreTests {
 
         #expect(settings.lockTimeout == PanelSettings.timeouts.lowerBound)
         #expect(settings.brightness.night == 1)
+    }
+
+    @Test(arguments: [(TimeInterval.infinity, TimeInterval(900)), (.nan, 900), (1e6, 3600), (60, 60)])
+    func keepsTheLockTimeoutWithinWhatSettingsOffers(saved: TimeInterval, valid: TimeInterval) {
+        var settings = PanelSettings.defaults
+        settings.lockTimeout = saved
+        #expect(settings.validated().lockTimeout == valid)
     }
 
     @Test func anUnknownThemeFallsBackToFrameAndKeepsTheRest() {

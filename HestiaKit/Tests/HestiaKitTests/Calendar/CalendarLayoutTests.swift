@@ -392,14 +392,14 @@ struct WeekStackTests {
     }
 
     @Test func keepsOverlapsSideBySideWhileEachIsWideEnough() {
-        let items = weekDay(evening).items(width: 300, minimumBlockWidth: 72)
+        let items = weekDay(evening).items(width: 300)
 
         #expect(titles(items) == [["Football"], ["Parent meeting"], ["Choir"]])
         #expect(items.allSatisfy { if case .block = $0 { true } else { false } })
     }
 
     @Test func stacksAGroupWhoseColumnsWouldBeTooNarrow() {
-        let items = weekDay(evening + [event("Dentist", day(8, 9), day(8, 10))]).items(width: 120, minimumBlockWidth: 72)
+        let items = weekDay(evening + [event("Dentist", day(8, 9), day(8, 10))]).items(width: 120)
 
         #expect(titles(items) == [["Dentist"], ["Football", "Parent meeting", "Choir"]])
         guard case .stack(let stack) = items[1] else { return }
@@ -411,14 +411,14 @@ struct WeekStackTests {
         let items = weekDay(evening + [
             event("Team call", day(8, 9), day(8, 10)),
             event("Physio", day(8, 9, 30), day(8, 10, 15)),
-        ]).items(width: 160, minimumBlockWidth: 72)
+        ]).items(width: 160)
 
         // Two columns of 80 fit; three of 53 don't.
         #expect(titles(items) == [["Team call"], ["Physio"], ["Football", "Parent meeting", "Choir"]])
     }
 
     @Test func neverStacksAnEventOnItsOwn() {
-        let items = weekDay([event("Dentist", day(8, 9), day(8, 10))]).items(width: 40, minimumBlockWidth: 72)
+        let items = weekDay([event("Dentist", day(8, 9), day(8, 10))]).items(width: 40)
 
         #expect(titles(items) == [["Dentist"]])
         #expect(items.allSatisfy { if case .block = $0 { true } else { false } })
