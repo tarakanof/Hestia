@@ -42,24 +42,10 @@ struct Sprite {
     }
 }
 
-final class SpritesView: UIView {
-    private let belt = CALayer()
+final class SpritesView: BeltView {
     private var key: AnyHashable?
     private var rate: Float = 15
     private(set) var sprites: [Sprite] = []
-
-    var moves = false {
-        didSet { if moves != oldValue { applyMotion() } }
-    }
-
-    fileprivate(set) var push: SkyPush?
-
-    /// A finger's gust, once each.
-    func hurry(_ push: SkyPush?) {
-        guard push != self.push else { return }
-        self.push = push
-        if push?.helps == true { belt.hurry() }
-    }
 
     /// How many layers move now.
     var moving: Int {
@@ -67,16 +53,6 @@ final class SpritesView: UIView {
     }
 
     private static let name = "way"
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        clipsToBounds = true
-        isUserInteractionEnabled = false
-        layer.addSublayer(belt)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not from a nib") }
 
     /// Makes the sprites only for another `key`.
     func show(_ key: AnyHashable, rate: Float, _ make: () -> [Sprite]) {
@@ -99,12 +75,7 @@ final class SpritesView: UIView {
         applyMotion()
     }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        applyMotion()
-    }
-
-    private func applyMotion() {
+    override func applyMotion() {
         guard moves, window != nil else {
             belt.holdStill()
             return

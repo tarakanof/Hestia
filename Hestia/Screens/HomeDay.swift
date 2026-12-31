@@ -14,7 +14,7 @@ enum HomeDayText {
         case .yesterday: return String(localized: "Yesterday, \(date)", bundle: .app, locale: locale)
         case .today: return String(localized: "Today, \(date)", bundle: .app, locale: locale)
         case .tomorrow: return String(localized: "Tomorrow, \(date)", bundle: .app, locale: locale)
-        case .other: return date.prefix(1).uppercased() + date.dropFirst()
+        case .other: return date.capitalizedFirst
         }
     }
 

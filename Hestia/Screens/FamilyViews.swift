@@ -281,7 +281,7 @@ private struct PersonDay: View {
             + day.timed.map { (event: $0.event, time: time(of: $0), isOver: $0.isOver) }
         VStack(alignment: .leading, spacing: big ? 12 : 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(CalendarShown.dayName(day.day, now: shown.now, calendar: shown.calendar))
+                Text(DayLineText.day(day.day, now: shown.now, calendar: shown.calendar))
                     .font(look.text(big ? 34 : (shown.isBig ? 24 : 20), .bold))
                 if !shown.isBig {
                     Text(day.day.formatted(.appDateTime.day().month(.wide)))
@@ -343,15 +343,14 @@ struct PersonToDoList: View {
     let toDo: PersonToDo
     let big: Bool
     /// Home's card for the week (#110): the count beside its name in place of
-    /// the bar, and smaller rows, so three show above the next school day.
+    /// the bar, and smaller rows, so three show above the next school day. It
+    /// takes the height it is offered.
     var compact = false
     /// The day being read is in another week: the card says whose list this is.
     var anotherWeek = false
     /// The member's colour: the bar, the ticks and the celebration take it.
     let tint: Color
     let look: FamilyLook
-    /// Home's side column: the card takes the height it is offered.
-    var fills = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardFoot) private var cardFoot
     @Environment(\.pageLook) private var page
@@ -388,7 +387,7 @@ struct PersonToDoList: View {
         }
         .padding(compact ? 14 : big ? 24 : 18)
         .padding(.bottom, cardFoot)
-        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .topLeading)
         .background(compact ? page.lit.opacity(0.5) : look.fill.opacity(0.6), in: compact ? page.shape(16) : RoundedRectangle(cornerRadius: 16))
         .background(GeometryReader { box in
             Color.clear.preference(key: ChoreCardFrame.self, value: compact ? box.frame(in: .global) : .zero)

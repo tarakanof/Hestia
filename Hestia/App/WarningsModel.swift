@@ -127,7 +127,7 @@ extension WarningsModel {
         let fetch = MeteoAlarmFetch()
         let source = MeteoAlarm { try await fetch.data(from: $0, limit: $1) }
         return WarningsModel(
-            choice: settings.warnings, area: settings.area, read: { try await source.read($0, kept: $1) }, cache: FileWarningsCache()
+            choice: settings.warnings, area: settings.area, read: { try await source.read($0, kept: $1) }, cache: JSONFile<KeptWarnings>(name: "warnings.json")
         )
     }
 
@@ -144,30 +144,6 @@ struct NoWarningsCache: WarningsCache {
     func load() -> KeptWarnings? { nil }
     func save(_ kept: KeptWarnings) {}
     func clear() {}
-}
-
-/// A JSON file in Application Support, beside the weather's.
-struct FileWarningsCache: WarningsCache {
-    private var url: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("warnings.json")
-    }
-
-    func load() -> KeptWarnings? {
-        guard let url, let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(KeptWarnings.self, from: data)
-    }
-
-    func save(_ kept: KeptWarnings) {
-        guard let url, let data = try? JSONEncoder().encode(kept) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-
-    func clear() {
-        guard let url else { return }
-        try? FileManager.default.removeItem(at: url)
-    }
 }
 
 /// Made-up warnings for previews, pictures and `-sample-weather`: a windy

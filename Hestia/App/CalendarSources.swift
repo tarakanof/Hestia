@@ -69,15 +69,12 @@ final class CalendarSources {
     private let keep: CalendarKeep
 
     init(
-        debug: DebugOptions = .current, defaults: UserDefaults = .standard, session: HASession? = nil,
+        debug: DebugOptions = .current, defaults: UserDefaults = .standard, session: HASession,
         keep: CalendarKeep = FileCalendarKeep()
     ) {
         self.debug = debug
         self.defaults = defaults
         self.keep = keep
-        let session = session ?? (debug.sampleHomeAssistant
-            ? SampleHomeAssistant.session()
-            : HASession(store: KeychainCredentialStore(), transport: URLSessionTransport()))
         self.session = session
         colors = CalendarColorChoices(defaults: defaults)
         homeAssistant = Self.homeAssistant(session: session, defaults: defaults)

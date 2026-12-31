@@ -167,21 +167,8 @@ struct MemberEditor: View {
         }
     }
 
-    private var lists: SettingsCatalog {
-        switch toDo.catalog {
-        case .idle, .loading: .loading
-        case .failed: .failed
-        case .loaded(let lists): .loaded(lists.map { .init(id: $0.entityID, name: $0.name) })
-        }
-    }
-
-    private var persons: SettingsCatalog {
-        switch people.catalog {
-        case .idle, .loading: .loading
-        case .failed: .failed
-        case .loaded(let persons): .loaded(persons.map { .init(id: $0.entityID, name: $0.name) })
-        }
-    }
+    private var lists: SettingsCatalog { .init(toDo.catalog) { .init(id: $0.entityID, name: $0.name) } }
+    private var persons: SettingsCatalog { .init(people.catalog) { .init(id: $0.entityID, name: $0.name) } }
 
     private func change(_ change: (inout Family) -> Void) {
         var family = panel.settings.family

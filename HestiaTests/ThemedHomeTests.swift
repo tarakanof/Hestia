@@ -72,7 +72,7 @@ struct ThemedHomeTests {
     ) async throws -> [UUID: CGRect] where Key.Value == [UUID: CGRect] {
         let session = SampleHomeAssistant.session()
         let found = Found()
-        let home = ThemedGlance(
+        let home = GlanceScreen(
             theme: theme,
             calendar: CalendarSources(session: session).makeModel(),
             weather: WeatherModel.live(session: session),

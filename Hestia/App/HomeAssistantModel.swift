@@ -220,7 +220,6 @@ final class HomeAssistantModel: ObservableObject {
             case .server: .serverError
             case .storage: .couldNotSave
             }
-        case is URLError: .unreachable
         default: .unreachable
         }
     }

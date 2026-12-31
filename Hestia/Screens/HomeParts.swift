@@ -49,7 +49,7 @@ struct HomeWeather: View {
             .fixedSize()
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .top, spacing: 9) {
-                    WeatherNoteView(note: WeatherNote(report, now: now), size: 21, alignment: .leading)
+                    WeatherNoteView(note: WeatherNote(report, now: now), size: 21)
                     if let warning { WarningSign(level: warning, size: 26) }
                 }
                 // Between many people and the Moon it takes two lines, never "…".
@@ -125,7 +125,7 @@ struct HomeHourStrip: View {
                     )
                         .frame(height: 18)
                     Text(verbatim: hour.map { degrees($0.temperature) } ?? " ").font(look.number(19)).lineLimit(1)
-                    Text(verbatim: isWet ? hour?.precipitationChance.map(percent) ?? " " : " ")
+                    Text(verbatim: isWet ? hour?.precipitationChance.map(DayLineText.percent) ?? " " : " ")
                         .font(look.text(9.5, weight: .bold))
                         .foregroundColor(look.rain)
                 }
@@ -139,10 +139,6 @@ struct HomeHourStrip: View {
             }
         }
         .background(TemperatureCurve(temperatures: slots.map { $0.hour?.temperature }))
-    }
-
-    private func percent(_ chance: Double) -> String {
-        "\(Int((chance * 100).rounded()))%"
     }
 }
 

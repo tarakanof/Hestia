@@ -91,7 +91,7 @@ struct WeatherModelTests {
         #expect(model.report?.provider == .apple)
         #expect(model.report?.fetchedAt == harness.clock.now)
         #expect(harness.cache.kept == model.report)
-        #expect(model.problems.isEmpty)
+        #expect(model.problemList.isEmpty)
     }
 
     @Test func refreshesOnlyWhenDue() async {
@@ -119,7 +119,7 @@ struct WeatherModelTests {
         await model.tick()
 
         #expect(model.report == kept)
-        #expect(model.problems == [.apple: .unreachable])
+        #expect(model.problemList.map(\.provider) == [.apple] && model.problemList.map(\.problem) == [.unreachable])
         #expect(model.age(at: harness.clock.now) == .minutes(45))
     }
 
@@ -131,7 +131,7 @@ struct WeatherModelTests {
         await model.tick()
 
         #expect(model.report?.provider == .apple)
-        #expect(model.problems == [.homeAssistant: .noEntity])
+        #expect(model.problemList.map(\.provider) == [.homeAssistant] && model.problemList.map(\.problem) == [.noEntity])
     }
 
     /// The note's sky as the screens get it: from the report to show now.
@@ -354,7 +354,7 @@ struct WeatherModelTests {
         await model.tick()
 
         #expect(model.report == nil)
-        #expect(model.problems == [.homeAssistant: .signedOut])
+        #expect(model.problemList.map(\.provider) == [.homeAssistant] && model.problemList.map(\.problem) == [.signedOut])
         #expect(harness.homeAssistant.calls == 0)
     }
 
@@ -368,7 +368,7 @@ struct WeatherModelTests {
 
         // Home Assistant's weather isn't what was asked for any more.
         #expect(model.report == nil)
-        #expect(model.problems == [.apple: .unreachable])
+        #expect(model.problemList.map(\.provider) == [.apple] && model.problemList.map(\.problem) == [.unreachable])
     }
 
     @Test func aSignInChangeFetchesOnlyWhenItChangesTheSource() async {

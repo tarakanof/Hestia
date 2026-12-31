@@ -68,9 +68,10 @@ struct HeaderPalette: Equatable, Sendable {
         case .dusk: [0xAF9AB3, 0x84748F, 0x575A75, 0x8A5762, 0xF6D9C2, 0xC6A3A4, 0x6C8E92, 0xBB8269, 0x8F6062, 0x3D4F58, 0x54465E, 0x4B5475, 0xC3A0A6, 0x7B82A8, 0xFFE3C9]
         case .night: [0x263455, 0x1C2745, 0x141E37, 0x2B2B45, 0xC9BD9F, 0x8F8A86, 0x4F7F80, 0x9A7258, 0x6B5150, 0x8FB0A4, 0x2A2E42, 0x92A6C8, 0x1D2D50, 0x121C36, 0x8FA8D4]
         }
-        let greyed = set.map { hex in
+        func tinted(_ hex: UInt32) -> HeaderColor {
             isGrey ? HeaderColor(hex).mixed(with: HeaderColor(light == .night ? 0x232D40 : 0xA9B2B8), 0.32) : HeaderColor(hex)
         }
+        let greyed = set.map(tinted)
         (far, town, land, roof) = (greyed[0], greyed[1], greyed[2], greyed[3])
         (stone, stoneShade, copper) = (greyed[4], greyed[5], greyed[6])
         (brick, brickShade, figure, opening) = (greyed[7], greyed[8], greyed[9], greyed[10])
@@ -82,9 +83,7 @@ struct HeaderPalette: Equatable, Sendable {
         case .dusk: [0x7C83A8, 0x5B5F86, 0xB797AE]
         case .night: [0x24365E, 0x192848, 0x3F5A8E]
         }
-        let glazed = panes.map { hex in
-            isGrey ? HeaderColor(hex).mixed(with: HeaderColor(light == .night ? 0x232D40 : 0xA9B2B8), 0.32) : HeaderColor(hex)
-        }
+        let glazed = panes.map(tinted)
         (glass, glassShade, glassLight) = (glazed[0], glazed[1], glazed[2])
 
         let white: UInt32 = switch light {

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// HOUSE, and what goes to its right.
 struct HouseHeader<Trailing: View>: View {
-    var look: HouseLook = .frame
+    let look: HouseLook
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
@@ -29,7 +29,7 @@ struct HouseSections: View {
     let buttons: [String: HAButtonsModel.Button]
     let live: Bool
     let pending: Set<String>
-    var look: HouseLook = .frame
+    let look: HouseLook
     var tap: (String) -> Void = { _ in }
 
     private let columnSpacing: CGFloat = 20
@@ -165,10 +165,8 @@ struct HouseCard: View {
     let button: HAButtonsModel.Button
     let live: Bool
     let pending: Bool
-    var look: HouseLook = .frame
-    var action: () -> Void = {}
-
-    static let height: CGFloat = 104
+    let look: HouseLook
+    let action: () -> Void
 
     private var entity: HAEntityState? { button.state }
     private var on: Bool { live && entity?.showsOn == true }
@@ -200,7 +198,7 @@ struct HouseCard: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: Self.height)
+        .frame(height: 104)
         .modifier(HouseCardSurface(look: look, on: on))
     }
 
@@ -253,7 +251,6 @@ struct HouseCard: View {
             .minimumScaleFactor(0.6)
         }
     }
-
 }
 
 /// A card's ground, and how it shows it is on.

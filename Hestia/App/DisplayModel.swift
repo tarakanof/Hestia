@@ -212,11 +212,7 @@ final class DisplayModel: ObservableObject {
     /// One tap on a member's button on Home: that is a touch, and opens their
     /// page over Home.
     func openMember(_ id: UUID) {
-        send(.touch)
-        if screen != .today {
-            screen = .today
-            Log.display.notice("screen \(PanelScreen.today.rawValue, privacy: .public)")
-        }
+        show(.today)
         member = id
     }
 

@@ -34,8 +34,7 @@ enum SettingsArea: String, CaseIterable, Identifiable {
     }
 }
 
-/// The pages that open over an area's page. None of them opens another, except
-/// a member's, which opens their timetable (ADR 0009).
+/// The pages that open over an area's page.
 enum SettingsRoute: Hashable {
     /// Nil for a new one.
     case member(UUID?)

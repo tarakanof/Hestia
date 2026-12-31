@@ -128,7 +128,11 @@ enum HeaderArt {
             city(HeaderPalette(light, isGrey: isGrey), season, snow: snow, in: context)
         case .fall(let fall, let onDark, let isWindy):
             self.fall(fall, onDark: onDark, isWindy: isWindy, tile: design, in: context)
-        case .gusts(let onDark): gusts(onDark: onDark, in: context)
+        case .gusts(let onDark):
+            gusts(
+                [(40, 134, 120, 6), (92, 139, 70, 0), (270, 9, 110, 0), (430, 131, 140, 7), (520, 138, 60, 0)],
+                width: 1.7, HeaderColor(0xFFFFFF).cg(onDark ? 0.28 : 0.75), in: context
+            )
         case .bolt(let variant, let onDark):
             // Yellow on the night; on a day's grey an amber edge holds it.
             let core = HeaderColor(0xFFFDF0)
@@ -670,11 +674,13 @@ enum HeaderArt {
 
     /// A few long strokes, some with a curl, between the text and the city: a
     /// line through the small print would read as struck out.
-    private static func gusts(onDark: Bool, in context: CGContext) {
+    static func gusts(
+        _ strokes: [(x: CGFloat, y: CGFloat, length: CGFloat, curl: CGFloat)], width: CGFloat, _ color: CGColor, in context: CGContext
+    ) {
         context.setLineCap(.round)
-        context.setLineWidth(1.7)
-        context.setStrokeColor(HeaderColor(0xFFFFFF).cg(onDark ? 0.28 : 0.75))
-        for (x, y, length, curl) in [(40.0, 134.0, 120.0, 6.0), (92.0, 139.0, 70.0, 0.0), (270.0, 9.0, 110.0, 0.0), (430.0, 131.0, 140.0, 7.0), (520.0, 138.0, 60.0, 0.0)] {
+        context.setLineWidth(width)
+        context.setStrokeColor(color)
+        for (x, y, length, curl) in strokes {
             context.move(to: CGPoint(x: x, y: y))
             context.addCurve(
                 to: CGPoint(x: x + length, y: y),
@@ -743,10 +749,6 @@ enum HeaderArt {
 
     // MARK: Strokes and fills
 
-    private static func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) -> CGRect {
-        CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-    }
-
     private static func fill(_ path: CGPath, _ color: CGColor, in context: CGContext) {
         context.addPath(path)
         context.setFillColor(color)
@@ -764,15 +766,19 @@ enum HeaderArt {
         guard let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: stops) else { return }
         context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: bottom), options: [.drawsBeforeStartLocation])
     }
-
-    private static func radial(_ colors: [CGColor], at center: CGPoint, radius: CGFloat, in context: CGContext) {
-        guard let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) else { return }
-        context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
-    }
 }
 
-/// The same sequence every time, so a redrawn city is the same city.
-private struct Seeded {
+func circle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat) -> CGRect {
+    CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+}
+
+func radial(_ colors: [CGColor], at center: CGPoint, radius: CGFloat, in context: CGContext) {
+    guard let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) else { return }
+    context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+}
+
+/// The same sequence every time, so a redrawn picture is the same picture.
+struct Seeded {
     private var state: UInt64
 
     init(_ seed: UInt64) { state = seed &* 0x9E37_79B9_7F4A_7C15 | 1 }

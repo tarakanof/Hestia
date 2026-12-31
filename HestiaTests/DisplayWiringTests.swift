@@ -193,7 +193,7 @@ struct ScreenBrightnessTests {
 struct TouchObserverTests {
     @Test func watchesTheWindowItIsInWithoutCancellingTouches() {
         let window = UIWindow()
-        let view = TouchObserverView(onTouch: { _ in })
+        let view = WindowRecognizerView(AnyTouchRecognizer(onTouch: { _ in }))
 
         window.addSubview(view)
         #expect(window.gestureRecognizers?.contains(view.recognizer) == true)

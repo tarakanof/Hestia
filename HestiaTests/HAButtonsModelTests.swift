@@ -184,9 +184,9 @@ struct HAButtonsModelTests {
 
     @Test func choosingButtonsIsKeptOnTheIPad() {
         let model = HAButtonsModel(link: link, store: store)
-        model.add("light.kitchen")
-        model.add("sensor.outside")
-        model.add("scene.movie")
+        model.toggle("light.kitchen")
+        model.toggle("sensor.outside")
+        model.toggle("scene.movie")
         model.move(from: IndexSet(integer: 2), to: 0)
         model.remove(at: IndexSet(integer: 2))
         #expect(store.ids == ["scene.movie", "light.kitchen"])

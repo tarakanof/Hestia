@@ -749,21 +749,16 @@ private struct TileStream: UIViewRepresentable {
     }
 }
 
-/// Core Animation moves the tiles in its own process, at a low frame rate: no
+/// Pictures on one `belt`, which Core Animation moves in its own process: no
 /// work for the main thread. Off screen, or told not to, they stand still.
-final class TileStreamView: UIView {
-    private let belt = CALayer()
-    private var tile: HeaderArt.Tile?
-    private var step = (across: 1, down: 0)
-    private var speed: CGFloat = 0
-    private var rate: Float = 10
-    private var cells: (columns: Int, rows: Int) = (0, 0)
+class BeltView: UIView {
+    let belt = CALayer()
 
     var moves = false {
         didSet { if moves != oldValue { applyMotion() } }
     }
 
-    fileprivate(set) var push: SkyPush?
+    var push: SkyPush?
 
     /// A finger's gust, once each.
     func hurry(_ push: SkyPush?) {
@@ -771,6 +766,33 @@ final class TileStreamView: UIView {
         self.push = push
         if push?.helps == true { belt.hurry() }
     }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+        layer.addSublayer(belt)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        applyMotion()
+    }
+
+    /// Starts or stops what moves, by `moves` and the window.
+    func applyMotion() {}
+}
+
+/// Tiles that glide round and round at a low frame rate.
+final class TileStreamView: BeltView {
+    private var tile: HeaderArt.Tile?
+    private var step = (across: 1, down: 0)
+    private var speed: CGFloat = 0
+    private var rate: Float = 10
+    private var cells: (columns: Int, rows: Int) = (0, 0)
 
     /// Whether the tiles are gliding now.
     var isGliding: Bool { belt.animation(forKey: Self.key) != nil && belt.speed != 0 }
@@ -780,17 +802,6 @@ final class TileStreamView: UIView {
     private(set) var round: TimeInterval = 0
 
     private static let key = "glide"
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        clipsToBounds = true
-        isUserInteractionEnabled = false
-        belt.anchorPoint = .zero
-        layer.addSublayer(belt)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not from a nib") }
 
     func show(_ tile: HeaderArt.Tile, step: (across: Int, down: Int), speed: CGFloat, rate: Float) {
         let isNewTile = self.tile?.image !== tile.image || self.step != step
@@ -831,11 +842,6 @@ final class TileStreamView: UIView {
         CATransaction.commit()
     }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        applyMotion()
-    }
-
     /// How far into the round it is, 0 to 1.
     var phase: Double {
         guard let tile, belt.animation(forKey: Self.key) != nil, let shown = belt.presentation() else { return 0 }
@@ -843,7 +849,9 @@ final class TileStreamView: UIView {
         return distance > 0 ? Double(shown.transform.m41 / distance) : 0
     }
 
-    private func applyMotion(from phase: Double = 0) {
+    override func applyMotion() { applyMotion(from: 0) }
+
+    private func applyMotion(from phase: Double) {
         guard moves, window != nil else {
             belt.holdStill()
             // Stopped partway through a round: it stands there at the new pace too.

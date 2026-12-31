@@ -27,18 +27,16 @@ final class HADashboardModel: NSObject, ObservableObject {
     private var server: HAServer?
     /// The view showing the Dashboard.
     private var viewer: UUID?
-    private var retention: HADashboardRetention
+    private var retention = HADashboardRetention()
 
     private static let pathKey = "ha.dashboardPath"
 
     init(
-        grant: @escaping Grant, onSignedOut: @escaping () -> Void = {},
-        defaults: UserDefaults = .standard, releaseAfter: TimeInterval = 120
+        grant: @escaping Grant, onSignedOut: @escaping () -> Void = {}, defaults: UserDefaults = .standard
     ) {
         self.grant = grant
         self.onSignedOut = onSignedOut
         self.defaults = defaults
-        retention = HADashboardRetention(releaseAfter: releaseAfter)
         path = HADashboard.path(defaults.string(forKey: Self.pathKey) ?? "") ?? ""
     }
 
@@ -53,7 +51,7 @@ final class HADashboardModel: NSObject, ObservableObject {
         }
     }
 
-    /// The Dashboard went out of sight; it is released `releaseAfter` later.
+    /// The Dashboard went out of sight; it is released two minutes later.
     /// A view still fading out can't hide the one replacing it.
     func hide(at time: Date, by view: UUID? = nil) {
         guard view == viewer else { return }
