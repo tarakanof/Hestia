@@ -117,7 +117,7 @@ public struct HomeTimeline: Equatable, Sendable {
         }
         self.days = days
         let span = DateInterval(start: days.first!.start, end: days.last!.end)
-        let theirs = family.events(events, for: member, shared: .hidden)
+        let theirs = family.events(events, for: member)
         let shown = theirs.filter { $0.overlaps(span) }
         // Rows are shared out among all that overlaps, however far it reaches
         // past these days: a bar over a midnight keeps its height on each.

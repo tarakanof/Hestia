@@ -77,7 +77,6 @@ struct SettingsSnapshotTests {
 
     private static func screen(_ name: String) async throws -> AnyView {
         let context = try await SettingsSample.context(timetable: name == "settings-school-new" ? nil : timetable)
-        let family = context.panel.settings.family
         let mila = FamilySample.mila.id
         switch name {
         case "settings-pin": return AnyView(SettingsScreen(context: context))
@@ -110,7 +109,6 @@ struct SettingsSnapshotTests {
         case "settings-buttons": return browser(context, .homeAssistant, .buttons)
         default:
             let area = try #require(SettingsArea(rawValue: name.split(separator: "-")[1].description))
-            try #require(!family.members.isEmpty)
             return browser(context, area)
         }
     }
@@ -196,7 +194,6 @@ private final class NoAttempts: PinAttemptStore {
 
 private struct NoToDo: HAToDoLink {
     func toDoLists() async throws -> [HAToDoList] { [] }
-    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
     func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }

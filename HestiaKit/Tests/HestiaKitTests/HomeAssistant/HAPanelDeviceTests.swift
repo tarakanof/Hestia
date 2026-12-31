@@ -235,10 +235,6 @@ private final class StatusLog: @unchecked Sendable {
     func malformedUpdateResultFailsClosed(body: String) {
         #expect(throws: HAMobileAppError.malformedResponse) { try HAPanelSensors.outcome(of: Data(body.utf8)) }
     }
-
-    @Test func levelIsKeptWithin0To100() {
-        #expect(PanelReadings(batteryLevel: 140, charging: nil, personSeen: false, display: .active).batteryLevel == 100)
-    }
 }
 
 @Suite struct HAPanelDeviceTests {

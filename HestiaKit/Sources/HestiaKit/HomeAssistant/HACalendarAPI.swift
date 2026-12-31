@@ -22,11 +22,7 @@ public enum HACalendarAPI {
 
     /// The calendar entities, in HA's order. Entries that aren't calendar
     /// entities in HA's ID form are dropped: the ID goes into a URL path.
-    public static func calendars(from data: Data, response: HTTPURLResponse) throws -> [HACalendar] {
-        try readCalendars(from: data, response: response).calendars
-    }
-
-    /// The same, and whether every entry could be read.
+    /// Also says whether every entry could be read.
     static func readCalendars(
         from data: Data, response: HTTPURLResponse
     ) throws -> (calendars: [HACalendar], isWhole: Bool) {
@@ -48,14 +44,7 @@ public enum HACalendarAPI {
 
     /// The calendar's events. All-day dates are midnights in `panel`'s time
     /// zone, the end day exclusive, as HA sends them.
-    public static func events(
-        from data: Data, response: HTTPURLResponse,
-        calendar: HACalendar, color: EventColor, panel: Calendar
-    ) throws -> [CalendarEvent] {
-        try readEvents(from: data, response: response, calendar: calendar, color: color, panel: panel).events
-    }
-
-    /// The same, and whether every event could be read.
+    /// Also says whether every event could be read.
     static func readEvents(
         from data: Data, response: HTTPURLResponse,
         calendar: HACalendar, color: EventColor, panel: Calendar

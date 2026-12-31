@@ -197,16 +197,6 @@ private struct TemperatureCurve: View {
 
 // MARK: Whose an event is
 
-extension EventOwner {
-    /// "Everyone", or the name.
-    var name: String {
-        switch self {
-        case .everyone: String(localized: "Everyone", bundle: .app, locale: .app)
-        case .named(let name): name
-        }
-    }
-}
-
 /// The person's initial (or a star) in a disc of the event's colour.
 struct PersonDisc: View {
     let owner: EventOwner
@@ -379,16 +369,13 @@ struct HomeDayList<Lead: View>: View {
 
     private func rows(_ focus: HomeFocus?) -> some View {
         // A day with nothing has no rows: the lead says so.
-        let day = (isWhole ? days : HomeLayout.listed(days, now: now, calendar: calendar)).first
+        let day = (isWhole ? days : HomeLayout.ahead(days)).first
         // What is on now, or next today, is marked and says how soon.
         let featured = isWhole ? nil : HomeLayout.today(days)?.id
         let alongside = focus?.alongside ?? (isWhole ? [] : HomeFocus.alongsideNow(days, now: now))
         return VStack(alignment: .leading, spacing: 0) {
             if let day {
-                events(
-                    day, featured: calendar.isDate(day.day, inSameDayAs: now) ? featured : nil,
-                    focus: focus, alongside: alongside
-                )
+                events(day, featured: featured, focus: focus, alongside: alongside)
             }
             if focus?.place == .after, let text = HomeFocusText.place(.after, coverage: coverage) {
                 Text(verbatim: text)
@@ -415,7 +402,7 @@ struct HomeDayList<Lead: View>: View {
                 event: entry.event, time: HomeDayRow.Time(entry, on: day, now: now, calendar: calendar),
                 family: family,
                 lead: entry.event.id == featured
-                    ? HomeDayRow.lead(entry.event, now: now, calendar: calendar)
+                    ? HomeDayRow.lead(entry.event, now: now)
                     : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place, coverage: coverage) : nil },
                 isAlongside: alongside.contains(entry.event.id),
                 hasConflict: conflicts.contains(entry.event.id),
@@ -503,14 +490,11 @@ struct HomeDayRow: View {
             .fixedSize()
     }
 
-    /// "Now, 20 min left", "In 40 min", "Tomorrow, 12:00", or the weekday and time.
-    static func lead(_ event: CalendarEvent, now: Date, calendar: Calendar) -> String {
-        let time = Date.FormatStyle.appDateTime.hour().minute()
-        switch HomeLayout.lead(event, now: now, calendar: calendar) {
+    /// "Now, 20 min left" or "In 40 min".
+    static func lead(_ event: CalendarEvent, now: Date) -> String {
+        switch HomeLayout.lead(event, now: now) {
         case .now(let left): return String(localized: "Now, \(left.text) left", bundle: .app, locale: .app)
         case .soon(let wait): return String(localized: "In \(wait.text)", bundle: .app, locale: .app)
-        case .tomorrow(let at): return String(localized: "Tomorrow, \(at.formatted(time))", bundle: .app, locale: .app)
-        case .later(let at): return at.formatted(.appDateTime.weekday(.wide).hour().minute()).capitalizedFirst
         }
     }
 
@@ -580,7 +564,6 @@ struct HomeDayRow: View {
         .frame(minHeight: 40)
         .background(light, in: look.shape(8))
         .overlay(alignment: .bottom) { Rectangle().fill(look.rule).frame(height: 1) }
-        .opacity(event.shade)
         .background(GeometryReader { box in
             Color.clear.preference(key: HomeRowFrames.self, value: [event.id: box.frame(in: .global)])
         })
@@ -590,8 +573,6 @@ struct HomeDayRow: View {
 
 /// Where each agenda row is, so tests can hold the page to what it shows.
 struct HomeRowFrames: PreferenceKey {
-    /// The key of the room the rows have, where a page reports it.
-    static let page = "page"
     static let defaultValue: [String: CGRect] = [:]
 
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
@@ -610,8 +591,4 @@ extension HomeDuration {
         case (let h, let m): String(localized: "\(h) h \(m) min", bundle: .app, locale: .app)
         }
     }
-}
-
-private extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

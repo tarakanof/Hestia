@@ -12,8 +12,6 @@ struct DialPalette {
     var tick: Color
     var label: Color
     let now: Color
-    /// Event colours are dimmed at night.
-    let eventOpacity: Double
 
     static let day = DialPalette(
         background: Color(red: 0.082, green: 0.090, blue: 0.102),  // #15171A
@@ -22,8 +20,7 @@ struct DialPalette {
         track: Color(red: 0.141, green: 0.153, blue: 0.173),  // #24272C
         tick: Color(red: 0.290, green: 0.306, blue: 0.333),  // #4A4E55
         label: Color(red: 0.420, green: 0.439, blue: 0.471),  // #6B7078
-        now: .white,
-        eventOpacity: 1
+        now: .white
     )
 
     /// The horizon behind the lower ticks is lighter than Dial's plain page.
@@ -41,8 +38,7 @@ struct DialPalette {
         track: Color(red: 0.078, green: 0.031, blue: 0.027),  // #140807
         tick: Color(red: 0.165, green: 0.078, blue: 0.067),  // #2A1411
         label: Color(red: 0.165, green: 0.078, blue: 0.067),
-        now: Color(red: 0.361, green: 0.165, blue: 0.133),
-        eventOpacity: 0.45
+        now: Color(red: 0.361, green: 0.165, blue: 0.133)
     )
 
     static func font(_ size: CGFloat, weight: Font.Weight = .light) -> Font {
@@ -79,7 +75,7 @@ struct DialRing: View {
                     Circle()
                         // A point event still shows as a short mark.
                         .trim(from: span.start, to: max(span.start + 0.004, span.end - 0.002))
-                        .stroke(span.event.color.color.opacity(palette.eventOpacity), lineWidth: width)
+                        .stroke(span.event.color.color, lineWidth: width)
                         .rotationEffect(.degrees(-90))
                         .frame(width: radius * 2, height: radius * 2)
                 }

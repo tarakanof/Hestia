@@ -23,7 +23,6 @@ private actor FakeToDoLink: HAToDoLink {
         if holdCatalog { await withCheckedContinuation { heldCatalog = $0 } }
         return try answer.get()
     }
-    func toDoItems(in list: String) async throws -> [HAToDoItem] { [] }
 
     func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {
         subscribed.append(list)

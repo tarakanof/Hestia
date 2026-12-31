@@ -38,8 +38,7 @@ public struct PinGuard: Codable, Equatable, Sendable {
         }
         failures += 1
         guard failures >= Self.freeTries else { return .wrong }
-        let doublings = failures - Self.freeTries
-        let lock = min(Self.firstLock * pow(2, Double(min(doublings, 10))), Self.longestLock)
+        let lock = min(Self.firstLock * pow(2, Double(failures - Self.freeTries)), Self.longestLock)
         let until = now.addingTimeInterval(lock)
         lockedUntil = until
         return .lockedOut(until: until)

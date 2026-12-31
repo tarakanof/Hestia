@@ -66,11 +66,6 @@ public struct WeatherTrace: Equatable, Sendable {
     /// The stretches it covers.
     var spans: [DateInterval] { runs.map { DateInterval(start: $0[0].date, end: $0[$0.count - 1].end) } }
 
-    /// Whether it says anything in `window`.
-    public func reaches(into window: DateInterval) -> Bool {
-        spans.contains { ($0.intersection(with: window)?.duration ?? 0) > 0 }
-    }
-
     /// The parts of `window` it says nothing about.
     public func gaps(in window: DateInterval) -> [DateInterval] {
         var from = window.start
@@ -100,7 +95,6 @@ public struct WeatherTrace: Equatable, Sendable {
 /// The weather at one instant, as the weather screens' one reading says it.
 public struct WeatherReading: Equatable, Sendable {
     public var date: Date
-    public var isNow: Bool
     /// Nil when nobody says and the sun isn't known.
     public var isDaylight: Bool?
     public var temperature: Double
@@ -259,7 +253,7 @@ public struct WeatherTimeline: Equatable, Sendable {
                 rain = .wet(kind, chance: nil, amount: nil)
             }
             return WeatherReading(
-                date: date, isNow: true, isDaylight: current.isDaylight ?? sun.isUp(at: date), temperature: current.temperature, condition: current.condition,
+                date: date, isDaylight: current.isDaylight ?? sun.isUp(at: date), temperature: current.temperature, condition: current.condition,
                 feelsLike: current.feelsLike ?? feelsLike.value(at: date), wind: shown,
                 air: air(current.wind, gust: gust, shown: shown), rain: rain
             )
@@ -268,7 +262,7 @@ public struct WeatherTimeline: Equatable, Sendable {
         // The wind may have passed the last known gust: that is no gust then.
         let gust = forecastGust.flatMap { $0 >= forecastSpeed ?? $0 ? $0 : nil }
         return WeatherReading(
-            date: date, isNow: isNow, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
+            date: date, isDaylight: sun.isUp(at: date) ?? hour.isDaylight, temperature: temperature, condition: hour.condition,
             feelsLike: feelsLike.value(at: date), wind: gust ?? forecastSpeed,
             air: air(nil, gust: gust, shown: gust ?? forecastSpeed),
             rain: Self.rain(hour)

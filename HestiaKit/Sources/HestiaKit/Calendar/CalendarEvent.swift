@@ -28,9 +28,6 @@ public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
     /// Where it happens, as the calendar wrote it; nil when blank. Shown on
     /// the event card only.
     public var location: String?
-    /// Shown faded: a shared calendar's event while a family member's
-    /// filter is on (`Family.events(_:for:)`).
-    public var isDimmed = false
     /// Set on a row made from a school timetable (`Family.lessons`), which no
     /// calendar has: it is only ever shown, never kept or sent.
     public var school: SchoolMark?

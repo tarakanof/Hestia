@@ -10,7 +10,7 @@ public struct PanelReadings: Equatable, Sendable {
     public var display: DisplayState
 
     public init(batteryLevel: Int?, charging: Bool?, personSeen: Bool, display: DisplayState) {
-        self.batteryLevel = batteryLevel.map { min(100, max(0, $0)) }
+        self.batteryLevel = batteryLevel
         self.charging = charging
         self.personSeen = personSeen
         self.display = display

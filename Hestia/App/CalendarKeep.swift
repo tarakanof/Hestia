@@ -12,9 +12,8 @@ struct KeptEvents: Codable, Equatable {
     /// The range they were read for.
     var range: DateInterval
     var events: [CalendarEvent]
-    /// Each calendar, and when it was last confirmed. Nil in a file from
-    /// before this was kept (#111).
-    var calendars: CalendarLedger?
+    /// Each calendar, and when it was last confirmed.
+    var calendars = CalendarLedger()
 }
 
 /// Keeps Home's events across launches.

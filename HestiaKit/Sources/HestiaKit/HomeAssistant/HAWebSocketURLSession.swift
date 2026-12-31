@@ -22,8 +22,7 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
     }
 }
 
-final class URLSessionWebSocket: WebSocketConnection, @unchecked Sendable {
-    // URLSessionWebSocketTask is thread-safe; it is the only state.
+final class URLSessionWebSocket: WebSocketConnection {
     private let task: URLSessionWebSocketTask
 
     init(task: URLSessionWebSocketTask) {

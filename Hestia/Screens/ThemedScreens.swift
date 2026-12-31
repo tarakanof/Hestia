@@ -38,7 +38,7 @@ struct ThemedGlance: View {
     var scaleMoves = true
     /// Set on Active's Today, where a tap on the weather opens its screen.
     var openWeather: (() -> Void)?
-    /// One tap on a member's button on Home.
+    /// A long press on a member's button on Home.
     var openMember: (UUID) -> Void = { _ in }
     /// Home Assistant's messages, newest first, on Home (#90).
     var messages: [PanelMessage] = []

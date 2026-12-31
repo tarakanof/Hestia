@@ -30,9 +30,7 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
         func validated() -> Picture {
             switch self {
             case .emoji(let text):
-                guard let first = text.trimmingCharacters(in: .whitespacesAndNewlines).first,
-                      !first.isWhitespace
-                else { return .default }
+                guard let first = text.trimmingCharacters(in: .whitespacesAndNewlines).first else { return .default }
                 return .emoji(String(first))
             case .symbol(let name):
                 return Self.symbols.contains(name) ? self : .default
@@ -96,7 +94,7 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
 }
 
 /// The household: its members, in chip order, and the calendars everyone
-/// shares (Семья, Дом), which stay visible, dimmed, in a member's filter.
+/// shares (Семья, Дом), which a member's filter leaves out.
 public struct Family: Equatable, Sendable, Codable {
     public var members: [FamilyMember]
     public var sharedCalendars: [String]
@@ -150,28 +148,18 @@ public struct Family: Equatable, Sendable, Codable {
 
     // MARK: Filter
 
-    /// The calendars `events(_:for:shared:)` shows, so a screen can tell
-    /// whether they were all read; nil for all of them.
-    public func calendars(for member: UUID?, shared: SharedInPersonalView = .dimmed) -> Set<String>? {
-        self.member(member).map { Set($0.calendars + (shared == .hidden ? [] : sharedCalendars)) }
+    /// The calendars `events(_:for:)` shows, so a screen can tell whether they
+    /// were all read; nil for all of them.
+    public func calendars(for member: UUID?) -> Set<String>? {
+        self.member(member).map { Set($0.calendars) }
     }
 
-    /// What a screen shows with `member` picked: their calendars, and the
-    /// shared ones dimmed or not at all. Everyone's events, unchanged, when no
-    /// member (or one no longer there) is chosen.
-    public func events(
-        _ events: [CalendarEvent], for member: UUID?, shared visibility: SharedInPersonalView = .dimmed
-    ) -> [CalendarEvent] {
-        guard let member = self.member(member) else { return events }
-        let own = Set(member.calendars)
-        let shared = visibility == .hidden ? [] : Set(sharedCalendars)
-        return events.compactMap { event in
-            if own.contains(event.calendarID) { return event }
-            guard shared.contains(event.calendarID) else { return nil }
-            var dimmed = event
-            dimmed.isDimmed = true
-            return dimmed
-        }
+    /// What a screen shows with `member` picked: their calendars, without the
+    /// shared ones, which can't say who takes part. Everyone's events,
+    /// unchanged, when no member (or one no longer there) is chosen.
+    public func events(_ events: [CalendarEvent], for member: UUID?) -> [CalendarEvent] {
+        guard let own = calendars(for: member) else { return events }
+        return events.filter { own.contains($0.calendarID) }
     }
 
     // MARK: Colours
@@ -288,13 +276,6 @@ extension Family {
     }
 }
 
-/// What a member's own view does with the calendars everyone shares.
-public enum SharedInPersonalView: Sendable {
-    case dimmed
-    /// Left out: a shared calendar can't say who takes part.
-    case hidden
-}
-
 /// The member whose chip is on: a tap chooses them, a second tap shows
 /// everyone again, and the filter ends when Active ends.
 public struct FamilyFilter: Equatable, Sendable {
@@ -318,26 +299,14 @@ public struct FamilyFilter: Equatable, Sendable {
 }
 
 /// What a member's person page shows: today and the next days from their
-/// calendars. The big & simple layout shows fewer days, only their own
-/// events, and nothing already over.
+/// calendars. The big & simple layout shows fewer days and nothing already
+/// over.
 public enum PersonAgenda {
     public static func dayCount(for layout: FamilyMember.Layout) -> Int {
         switch layout {
         case .standard: 4
         case .bigAndSimple: 2
         }
-    }
-
-    /// The calendars whose events `days` shows.
-    public static func calendars(
-        of member: FamilyMember, family: Family, shared: SharedInPersonalView = .dimmed
-    ) -> Set<String> {
-        // Big & simple leaves out the shared ones, and someone no longer in
-        // the family has only their own.
-        guard member.layout != .bigAndSimple, let shown = family.calendars(for: member.id, shared: shared) else {
-            return Set(member.calendars)
-        }
-        return shown
     }
 
     /// The days the page shows, from the start of today: load this.
@@ -348,13 +317,9 @@ public enum PersonAgenda {
     /// With `school`, their lessons are among them.
     public static func days(
         _ events: [CalendarEvent], member: FamilyMember, family: Family,
-        shared: SharedInPersonalView = .dimmed, school: Bool = false, now: Date, calendar: Calendar
+        school: Bool = false, now: Date, calendar: Calendar
     ) -> [AgendaDay] {
-        var shown = family.events(events, for: member.id, shared: shared)
-        // A member no longer in the family still sees their own calendars.
-        if family.member(member.id) == nil {
-            shown = events.filter { member.calendars.contains($0.calendarID) }
-        }
+        var shown = events.filter { member.calendars.contains($0.calendarID) }
         let count = dayCount(for: member.layout)
         if school {
             shown += (0..<count).flatMap { offset in
@@ -364,11 +329,9 @@ public enum PersonAgenda {
                 )
             }
         }
-        guard member.layout == .bigAndSimple else {
-            return Agenda.days(shown, now: now, count: count, calendar: calendar)
-        }
-        let own = shown.filter { !$0.isDimmed }
-        return Agenda.days(own, now: now, count: count, calendar: calendar).map { day in
+        let days = Agenda.days(shown, now: now, count: count, calendar: calendar)
+        guard member.layout == .bigAndSimple else { return days }
+        return days.map { day in
             var simple = day
             simple.timed.removeAll(where: \.isOver)
             return simple

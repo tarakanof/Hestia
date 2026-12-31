@@ -84,10 +84,6 @@ public actor HomeAssistantCalendar: CalendarSource {
         return list
     }
 
-    public func events(in interval: DateInterval) async throws -> [CalendarEvent] {
-        try await read(interval).events
-    }
-
     public func read(_ interval: DateInterval) async throws -> CalendarRead {
         started += 1
         let mine = started

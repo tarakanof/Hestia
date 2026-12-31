@@ -30,9 +30,6 @@ final class PresenceModel: ObservableObject {
     @Published private(set) var enabled: Bool
     /// Also at night, so a person seen wakes Night (off by default).
     @Published private(set) var atNight: Bool
-    @Published private(set) var personSeen = false
-    /// The latest round, for the debug overlay.
-    @Published private(set) var lastSample: PresenceSample?
 
     private(set) var monitor: PresenceMonitor!
     private let permission: CameraPermission
@@ -129,13 +126,11 @@ final class PresenceModel: ObservableObject {
     }
 
     private func report(personSeen seen: Bool) {
-        personSeen = seen
         Log.presence.notice("\(seen ? "person seen" : "nobody seen", privacy: .public)")
         display?.send(.presence(personSeen: seen))
     }
 
     private func sampled(_ sample: PresenceSample) {
-        lastSample = sample
         let ignored = sample.decision == .ignored ? " (ignored)" : ""
         Log.presence.debug("frame \(sample.observation?.logName ?? "failed", privacy: .public)\(ignored, privacy: .public) in \(sample.duration, format: .fixed(precision: 2), privacy: .public) s")
         if let line = summary.add(sample) {

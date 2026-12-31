@@ -150,7 +150,6 @@ struct WeatherSettingsPage: View {
         case .fresh: String(localized: "up to date", bundle: .app, locale: .app)
         case .minutes(let n): String(localized: "updated \(n) min ago", bundle: .app, locale: .app)
         case .hours(let n): String(localized: "updated \(n) h ago", bundle: .app, locale: .app)
-        case .days(let n): String(localized: "updated \(n) d ago", bundle: .app, locale: .app)
         case nil: nil
         }
     }
