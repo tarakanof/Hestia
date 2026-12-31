@@ -15,7 +15,7 @@
   ten-minute summary recorded 314 samples, two ignored, zero failures, zero
   stalls, 50 MB memory and nominal thermal state.
 - Risks — Long-term power use and comparative detection rate remain unmeasured.
-- Next action — Integrate fix/faster-ambient-presence before the next release.
+- Next action — Monitor thermal state during longer wall use.
 - Follow-ups — Keep the normal ten-minute summaries for longer comparisons.
 - Docs updated — CONTEXT.md, device-testing.md, presence design and this handoff.
 
