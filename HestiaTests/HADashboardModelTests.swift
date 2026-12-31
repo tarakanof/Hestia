@@ -1,7 +1,9 @@
 import Foundation
 import HestiaKit
 import OSLog
+import SwiftUI
 import Testing
+import UIKit
 @testable import Hestia
 
 private struct Refused: Error {}
@@ -49,8 +51,7 @@ struct HADashboardModelTests {
         model.show(server: server)
         #expect(model.webView != nil)
         #expect(model.load == .loading)
-        #expect(model.webView?.url?.absoluteString == "http://192.168.1.10:8123/?external_auth=1"
-            || model.webView?.url == nil)
+        #expect(model.webView?.url?.absoluteString == "http://192.168.1.10:8123/?external_auth=1")
 
         model.tick(now: start + 600)
         #expect(model.webView != nil)
@@ -171,4 +172,63 @@ struct HADashboardModelTests {
 private actor RenewFlag {
     var value: Bool?
     func set(_ renew: Bool) { value = renew }
+}
+
+/// What the House screen shows until the dashboard is there, and when it
+/// didn't open. The pictures go where the themes' do (`Pictures`).
+@MainActor
+struct HADashboardLookTests {
+    private static let size = CGSize(width: 1024, height: 768)
+
+    @Test(arguments: Theme.allCases, [HADashboardModel.Load.loading, .failed])
+    func itsWordsHaveTheThemesColours(theme: Theme, load: HADashboardModel.Load) async throws {
+        let name = "\(theme.rawValue)-dashboard-\(load == .failed ? "failed" : "loading")"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(HomeAssistantScreen.Mode.dashboard.rawValue, forKey: "ha.screenMode")
+        let homeAssistant = HomeAssistantModel(session: SampleHomeAssistant.session(), web: SystemWebSignIn())
+        await homeAssistant.load()
+        let dashboard = HADashboardModel(grant: { _, _ in throw Refused() }, defaults: defaults)
+        // Nothing is fetched: the page is stopped as it starts, before the
+        // screen shows it, and stays as it is or fails below.
+        dashboard.show(server: try #require(HAServer("http://homeassistant.local:8123")))
+        let page = try #require(dashboard.webView)
+        page.navigationDelegate = nil
+        page.stopLoading()
+        let screen = HomeAssistantScreen(
+            homeAssistant: homeAssistant, buttons: HAButtonsModel(link: FakeEntityLink(), store: DefaultsButtonStore()),
+            dashboard: dashboard, openSettings: {}, theme: theme
+        )
+        let (window, _) = try showInWindow(screen.defaultAppStorage(defaults), size: Self.size)
+        defer { window.isHidden = true }
+
+        #expect(try await comesTrue { page.window != nil })
+        if load == .failed { dashboard.webViewWebContentProcessDidTerminate(page) }
+        #expect(dashboard.load == load)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        var picture = UIImage()
+        let (mute, other) = (HouseLook.of(theme).mute, [Frame.mute, Frame.ink])
+        #expect(try await comesTrue(within: 5) {
+            picture = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            return (try? Self.has(mute, picture)) == true
+        })
+        if theme != .frame { #expect(try !other.contains { try Self.has($0, picture) }) }
+        try Pictures.save(picture, name, in: .system)
+    }
+
+    /// Whether a point under the header has the colour.
+    private static func has(_ color: Color, _ picture: UIImage) throws -> Bool {
+        let pixels = try rgba(#require(picture.cgImage?.cropping(to: CGRect(x: 0, y: 200, width: 2048, height: 1336))))
+        var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        let wanted = [red, green, blue].map { Int(($0 * 255).rounded()) }
+        return stride(from: 0, to: pixels.count, by: 4).contains { (pixel: Int) -> Bool in
+            abs(Int(pixels[pixel]) - wanted[0]) < 3 && abs(Int(pixels[pixel + 1]) - wanted[1]) < 3
+                && abs(Int(pixels[pixel + 2]) - wanted[2]) < 3
+        }
+    }
 }

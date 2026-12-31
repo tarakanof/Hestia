@@ -84,9 +84,10 @@ struct WeekStackView: View {
     }
 }
 
-/// A tapped stack: every event in it with its hours, in full. A row
-/// opens that event's card.
+/// A tapped stack, or a day's all-day events: every event in it with its
+/// hours, in full. A row opens that event's card.
 struct EventGroupCard: View {
+    @Environment(\.pageLook) private var page
     let day: Date
     let events: [CalendarEvent]
     let calendar: Calendar
@@ -111,8 +112,8 @@ struct EventGroupCard: View {
                         .font(look.text(18, .bold))
                         .padding(.horizontal, 24)
                         .frame(minHeight: 52)
-                        .controlFace(PageLook(look.theme), chosen: true)
-                        .contentShape(Capsule())
+                        .controlFace(page, chosen: true)
+                        .contentShape(page.pill)
                 }
                 .buttonStyle(.plain)
             }
@@ -123,7 +124,7 @@ struct EventGroupCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundColor(look.ink)
         .background(look.background)
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .clipShape(shape(22))
         .shadow(color: .black.opacity(0.18), radius: 24, y: 8)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -153,8 +154,13 @@ struct EventGroupCard: View {
         .padding(.vertical, 8)
         .frame(minHeight: 56)
         .fixedSize(horizontal: false, vertical: true)
-        .background(look.fill, in: RoundedRectangle(cornerRadius: 10))
+        .background(look.fill, in: shape(10))
         .contentShape(Rectangle())
+    }
+
+    /// Paper's square corners; Dial's are less round here than `PageLook`'s.
+    private func shape(_ radius: CGFloat) -> RoundedRectangle {
+        page.isRuled ? page.shape(radius) : RoundedRectangle(cornerRadius: radius)
     }
 }
 

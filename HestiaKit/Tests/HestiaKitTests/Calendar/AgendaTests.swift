@@ -4,13 +4,8 @@ import Testing
 
 private let blue = EventColor(red: 0.2, green: 0.4, blue: 0.9)
 
-private func event(
-    _ title: String, _ start: Date, _ end: Date, allDay: Bool = false, calendar: String = "home"
-) -> CalendarEvent {
-    CalendarEvent(
-        id: title, title: title, start: start, end: end, isAllDay: allDay,
-        calendarID: calendar, color: blue
-    )
+private func event(_ title: String, _ start: Date, _ end: Date, allDay: Bool = false) -> CalendarEvent {
+    CalendarEvent(id: title, title: title, start: start, end: end, isAllDay: allDay, calendarID: "home", color: blue)
 }
 
 struct AgendaDaysTests {
@@ -90,8 +85,7 @@ struct AgendaDaysTests {
     }
 
     @Test func startsTheNextDayAtMidnightOnADaylightSavingDay() {
-        var berlin = Calendar(identifier: .gregorian)
-        berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let berlin = zoned("Europe/Berlin")
         // 2026-03-29 is 23 hours long in Berlin (clocks go forward at 02:00).
         let date = { (day: Int, hour: Int) in
             berlin.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour))!

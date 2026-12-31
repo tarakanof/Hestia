@@ -4,12 +4,6 @@ import Testing
 
 /// What the season and the wind do to the scene, and the snow that lies (#151).
 struct LandscapeTests {
-    private static let utc: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }()
-
     private static func date(_ month: Int, _ day: Int = 15, _ hour: Int = 12) -> Date {
         utc.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
     }
@@ -53,13 +47,13 @@ struct LandscapeTests {
 
     @Test func theMonthsAreTheGregorianOnesByThePanelsClock() {
         var islamic = Calendar(identifier: .islamicUmmAlQura)
-        islamic.timeZone = Self.utc.timeZone
+        islamic.timeZone = utc.timeZone
         #expect(Season(at: Self.date(10), isSouth: false, calendar: islamic) == .autumn)
-        var west = Self.utc
+        var west = utc
         west.timeZone = TimeZone(secondsFromGMT: -5 * 3600)!
         // Still August there.
         #expect(Season(at: Self.date(9, 1, 2), isSouth: false, calendar: west) == .summer)
-        #expect(Season(at: Self.date(9, 1, 2), isSouth: false, calendar: Self.utc) == .autumn)
+        #expect(Season(at: Self.date(9, 1, 2), isSouth: false, calendar: utc) == .autumn)
     }
 
     // MARK: What flies
@@ -164,10 +158,10 @@ struct LandscapeTests {
     }
 
     @Test func withoutAReportOnlyTheSeasonIsKnown() {
-        let land = HeaderScene(nil, now: Self.date(10), calendar: Self.utc).landscape
+        let land = HeaderScene(nil, now: Self.date(10), calendar: utc).landscape
         #expect(land == Landscape(season: .autumn))
         // An old reading's cold and wind aren't now's.
-        let old = HeaderScene(Self.report(Self.date(10), .clear, -5), now: Self.date(10, 15, 14), calendar: Self.utc)
+        let old = HeaderScene(Self.report(Self.date(10), .clear, -5), now: Self.date(10, 15, 14), calendar: utc)
         #expect(old.landscape == Landscape(season: .autumn))
     }
 
@@ -255,7 +249,7 @@ struct LandscapeTests {
             report.hours[index].precipitationAmount = 1
         }
         for index in report.hours.indices { report.hours[index].wind = WeatherWind(speed: 8, gust: nil) }
-        let timeline = WeatherTimeline(report, now: now.addingTimeInterval(300), calendar: Self.utc)
+        let timeline = WeatherTimeline(report, now: now.addingTimeInterval(300), calendar: utc)
         func land(_ hours: Double) throws -> Landscape {
             let date = now.addingTimeInterval(hours * 3600)
             let day = try #require(timeline.days.last { $0.window.start <= date })

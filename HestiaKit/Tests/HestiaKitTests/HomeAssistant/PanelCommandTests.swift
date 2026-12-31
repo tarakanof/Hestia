@@ -94,20 +94,8 @@ struct PanelCommandTests {
     }
 }
 
-/// Events the listener reports, in order.
-private final class Events: @unchecked Sendable {
-    private let lock = NSLock()
-    private var items: [HAPushListener.Event] = []
-    func append(_ event: HAPushListener.Event) { lock.withLock { items.append(event) } }
-    var all: [HAPushListener.Event] { lock.withLock { items } }
-}
-
-private final class Sleeps: @unchecked Sendable {
-    private let lock = NSLock()
-    private(set) var backoffs: [TimeInterval] = []
-    func record(_ seconds: TimeInterval) { lock.withLock { backoffs.append(seconds) } }
-    var all: [TimeInterval] { lock.withLock { backoffs } }
-}
+private typealias Events = Recorded<HAPushListener.Event>
+private typealias Sleeps = Recorded<TimeInterval>
 
 private let home = HAServer("http://192.168.1.10:8123")!
 
@@ -118,18 +106,10 @@ struct HAPushListenerTests {
             registration: { registration },
             makeSocket: { HAWebSocket(server: $0, connector: fake, keepAlive: nil, token: { "a1" }) },
             sleep: { seconds in
-                sleeps.record(seconds)
+                sleeps.append(seconds)
                 try await Task.sleep(nanoseconds: 1_000_000)
             }
         )
-    }
-
-    private func eventually(_ condition: () -> Bool) async throws {
-        for _ in 0..<400 {
-            if condition() { return }
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
-        Issue.record("condition never held")
     }
 
     @Test func opensTheChannelAndDeliversCommands() async throws {
@@ -282,15 +262,5 @@ struct HAPushListenerTests {
         await running.value
         #expect(fake.latest?.isClosed == true)
         #expect(events.all == [.connected])
-    }
-}
-
-private final class Locked<Value>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: Value
-    init(_ value: Value) { stored = value }
-    var value: Value {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
     }
 }

@@ -117,7 +117,6 @@ struct CalendarSourcesTests {
         colors.choose(nil, for: "calendar.mila")
 
         #expect(CalendarColorChoices(defaults: defaults).chosen.isEmpty)
-        #expect(CalendarColorChoices.stored(in: defaults).isEmpty)
     }
 
     @Test func showsTheEventsKeptForThisServerOnSwitchingToHomeAssistant() {

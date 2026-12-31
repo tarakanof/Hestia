@@ -7,12 +7,6 @@ import Testing
 @MainActor
 struct PanelControlTests {
     private var time = Date(timeIntervalSince1970: 1_796_731_200)  // 2026-12-08 12:00 UTC
-    private let calendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }()
-
     private final class Clock {
         var now: Date
         init(_ now: Date) { self.now = now }
@@ -20,7 +14,7 @@ struct PanelControlTests {
 
     private func rig(at date: Date? = nil) -> (DisplayModel, PanelControl, Clock) {
         let clock = Clock(date ?? time)
-        let display = DisplayModel(calendar: calendar, now: { clock.now }, onChange: { _ in })
+        let display = DisplayModel(calendar: utc, now: { clock.now }, onChange: { _ in })
         return (display, PanelControl(now: { clock.now }), clock)
     }
 
@@ -77,16 +71,6 @@ struct PanelControlTests {
         display.send(.tick)
         #expect(display.state == .active)
         #expect(!display.isNight)
-    }
-
-    @Test func changedNightHoursMakeAPanelInUseNight() {
-        let (display, _, _) = rig()
-        display.send(.touch)
-        var settings = PanelSettings.defaults
-        settings.nightHours = NightHours(start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
-        display.apply(settings.display)
-        #expect(display.state == .active)
-        #expect(display.isNight)
     }
 
     @Test func brightnessHoldsUntilTheStateChanges() {

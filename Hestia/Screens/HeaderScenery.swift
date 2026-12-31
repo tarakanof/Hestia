@@ -763,12 +763,15 @@ class BeltView: UIView {
     }
 
     var push: SkyPush?
+    private var gust: Task<Void, Never>?
 
-    /// A finger's gust, once each.
+    /// A finger's gust, once each; a new one takes the last one's place.
     func hurry(_ push: SkyPush?) {
         guard push != self.push else { return }
         self.push = push
-        if push?.helps == true { belt.hurry() }
+        guard push?.helps == true else { return }
+        gust?.cancel()
+        gust = belt.hurry()
     }
 
     override init(frame: CGRect) {

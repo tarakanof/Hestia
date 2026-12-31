@@ -24,8 +24,7 @@ struct DialLayoutTests {
 
     @Test func dayFractionFollowsAShortDay() {
         // 29 March 2026: clocks go forward in Berlin, so the day has 23 hours.
-        var berlin = Calendar(identifier: .gregorian)
-        berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let berlin = zoned("Europe/Berlin")
         let noon = berlin.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 12))!
         #expect(abs(DialLayout.dayFraction(noon, calendar: berlin) - 11.0 / 23) < 1e-9)
     }
@@ -48,11 +47,7 @@ struct DialLayoutTests {
         #expect(ring.map(\.end) == [0.125, 1])
     }
 
-    private var berlin: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
-        return calendar
-    }
+    private let berlin = zoned("Europe/Berlin")
 
     /// 29 March 2026 in Berlin: clocks go forward at 02:00 (a 23-hour day).
     private func march29(_ hour: Int, _ minute: Int = 0) -> Date {

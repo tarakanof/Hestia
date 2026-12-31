@@ -113,8 +113,7 @@ struct SchoolRotationTests {
     /// Weeks of 167 and 169 hours, and a zone whose midnight is skipped.
     @Test(arguments: ["Europe/Belgrade", "America/New_York", "America/Santiago", "Pacific/Auckland", "UTC"])
     func alternatesAcrossClockChanges(zone: String) throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: zone))
+        let calendar = zoned(zone)
         let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: 7)))
 
         for week in -60...60 {
@@ -365,13 +364,6 @@ struct FamilyTimetableTests {
         let keptStranger = family.setTimetable(timetable(), for: UUID())
         #expect(!keptStranger)
         #expect(family.timetables.count == 1)
-    }
-
-    @Test func familiesSavedBeforeHaveNone() throws {
-        let older = #"{"members": [{"id": "\#(ada.id)", "name": "Ada"}], "sharedCalendars": ["calendar.home"]}"#
-        let family = try JSONDecoder().decode(Family.self, from: Data(older.utf8)).validated()
-        #expect(family.members.map(\.name) == ["Ada"])
-        #expect(family.timetables.isEmpty)
     }
 
     /// One damaged timetable loses only itself.

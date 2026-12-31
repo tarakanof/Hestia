@@ -302,7 +302,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   device's), in HA's order of areas, with **Other** for those without one; a
   section takes one column per four cards. A card's fill turns warm when it is
   on; climate and numeric sensors show a big number. Its Buttons / Dashboard
-  switch opens the dashboard. Frame's look in every theme.
+  switch opens the dashboard. Each theme has its own look (`HouseLook`); only
+  the dashboard's page keeps Home Assistant's.
 - **Theme**: a whole look for every screen: colours, type, shapes and the
   drawing of the sky. Home, the Calendar and the rail have **Frame's layout** in
   every theme and take the rest from `PageLook`; a new part of them is built
@@ -328,7 +329,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   time grid. The view last chosen
   is kept; Agenda, which Paper and Dial once had, opens as Week. A tapped event opens
   the read-only **event card**: whose it is, the title, the day and times, the
-  place, and Close. Hestia never adds, edits or deletes events.
+  place, and Close. A tapped stack, or "+ N more" over a time grid, lists its
+  events first. Hestia never adds, edits or deletes events.
 - **Header scene** (#115): Belgrade behind the header of Home, drawn by
   Hestia itself: the Belgrade Waterfront (#174: Kula Belgrade, its upper part
   turned against the foot, residential towers and the long low mall), the Ada

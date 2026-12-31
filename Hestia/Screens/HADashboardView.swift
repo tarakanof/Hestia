@@ -6,6 +6,7 @@ import WebKit
 struct HADashboardView: View {
     @ObservedObject var dashboard: HADashboardModel
     let server: HAServer
+    let look: HouseLook
     @State private var viewID = UUID()
 
     var body: some View {
@@ -15,22 +16,21 @@ struct HADashboardView: View {
             switch dashboard.load {
             case .idle, .loading:
                 VStack(spacing: 16) {
-                    ProgressView().scaleEffect(1.6).tint(Frame.ink)
-                    Text("Opening the dashboard…").font(Frame.serif(28)).foregroundColor(Frame.mute)
+                    ProgressView().scaleEffect(1.6).tint(look.ink)
+                    Text("Opening the dashboard…").font(look.note(28)).foregroundColor(look.mute)
                 }
             case .failed:
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("The dashboard didn't open").font(Frame.serif(44))
+                    Text("The dashboard didn't open").font(look.note(44))
                     Text("Home Assistant didn't answer, or that page doesn't exist. Check the dashboard in Settings › Home Assistant.")
-                        .font(Frame.serif(28)).foregroundColor(Frame.mute)
+                        .font(look.note(28)).foregroundColor(look.mute)
                     Button(action: dashboard.retry) {
                         Label("Try Again", systemImage: "arrow.clockwise")
-                            .font(Frame.text(22))
+                            .font(look.control(22))
                             .padding(.horizontal, 26)
                             .frame(minHeight: 60)
-                            .foregroundColor(Frame.paper)
-                            .background(Frame.ink, in: Capsule())
-                            .contentShape(Capsule())
+                            .controlFace(PageLook(look.theme), chosen: true)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     Spacer(minLength: 0)

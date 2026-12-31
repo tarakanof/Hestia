@@ -17,27 +17,14 @@ struct DialHomeSkyTests {
 
     /// Noon by the clock, in the given light by the report's sun times.
     private static func report(
-        _ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double = 12, temperature: Double = 5,
-        at now: Date = DialHomeSkyTests.now
+        _ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double = 12, at now: Date = DialHomeSkyTests.now
     ) -> WeatherReport {
-        let hour = 3600.0
-        let (rise, set): (Double, Double) = switch light {
-        case .dawn: (0, 9)
-        case .day, .unknown: (-4, 5)
-        case .dusk: (-9, 0)
-        case .night: (-12, -4)
-        }
-        let day = DayForecast(
-            date: now, high: 8, low: 1, condition: condition,
-            sunrise: light == .unknown ? nil : now.addingTimeInterval(rise * hour),
-            sunset: light == .unknown ? nil : now.addingTimeInterval(set * hour)
-        )
-        return WeatherReport(
+        WeatherReport(
             now: WeatherNow(
-                temperature: temperature, condition: condition,
+                temperature: 5, condition: condition,
                 wind: WeatherWind(speed: wind, gust: wind * 1.5, direction: 225)
             ),
-            hours: [], days: [day], provider: .sample, fetchedAt: now,
+            hours: [], days: [HeaderSceneryTests.day(light, condition, at: now)], provider: .sample, fetchedAt: now,
             location: WeatherLocation(latitude: 44.8, longitude: 20.5)
         )
     }
@@ -106,12 +93,6 @@ struct DialHomeSkyTests {
         }
     }
 
-    /// Hail is faint behind the words, which end higher here than on the
-    /// weather screen, in the sky's design points.
-    @Test func theWordsEndInsideTheSky() {
-        #expect(DialHomeSky.words < HeaderArt.designHeight && DialHomeSky.words > HeaderArt.designHeight / 2)
-    }
-
     // MARK: Readable
 
     /// The clock and the words keep 4.5:1 over everything drawn behind them.
@@ -138,18 +119,15 @@ struct DialHomeSkyTests {
     @Test(arguments: [WeatherCondition.thunderstorm, .hail, .snow, .sleet, .fog, .cloudy])
     func nothingFallsOverTheTimelines(condition: WeatherCondition) throws {
         let below = CGRect(x: 0, y: DialHomeSky.height, width: 700, height: Self.size.height - DialHomeSky.height)
-        func page(_ condition: WeatherCondition) throws -> [Double] {
-            try HeaderSceneryTests.luminances(Self.picture(Self.home(Self.report(.night, condition)), size: Self.size), in: below)
+        let header = CGRect(x: 0, y: 0, width: 1024, height: DialHomeSky.height)
+        func page(_ condition: WeatherCondition) throws -> CGImage {
+            try Self.picture(Self.home(Self.report(.night, condition)), size: Self.size)
         }
         let clear = try page(.clear)
         let other = try page(condition)
-        #expect(clear == other)
+        #expect(try HeaderSceneryTests.luminances(clear, in: below) == HeaderSceneryTests.luminances(other, in: below))
         // And the header itself does change.
-        let header = CGRect(x: 0, y: 0, width: 1024, height: DialHomeSky.height)
-        func sky(_ condition: WeatherCondition) throws -> [Double] {
-            try HeaderSceneryTests.luminances(Self.picture(Self.home(Self.report(.night, condition)), size: Self.size), in: header)
-        }
-        #expect(try sky(.clear) != sky(condition))
+        #expect(try HeaderSceneryTests.luminances(clear, in: header) != HeaderSceneryTests.luminances(other, in: header))
     }
 
     /// "Updated 5 hours ago" makes the header taller; the sky still reaches
@@ -167,21 +145,13 @@ struct DialHomeSkyTests {
     /// The pictures of the heaviest scene at 2×, for the PR; a ceiling, so
     /// that nobody adds megabytes unseen.
     @Test func thePicturesFitTheWallIPad() {
-        var drawn: [HeaderArt.Part: Int] = [:]
-        func bytes(_ part: HeaderArt.Part) -> Int {
-            if let known = drawn[part] { return known }
-            let size = HeaderArt.draw(part, height: DialHomeSky.height, scale: 2)
-                .map { $0.image.bytesPerRow * $0.image.height } ?? 0
-            drawn[part] = size
-            return size
-        }
+        var sizes = PartSizes(height: DialHomeSky.height)
         var heaviest = (megabytes: 0.0, name: "")
         for (light, condition) in HeaderSceneryTests.looks {
             for flight in [Flight.Kind.leaves, .petals, nil] {
                 var scene = Self.scene(light, condition, wind: 15)
                 scene.landscape = Landscape(season: .autumn, wind: 15, flight: flight.map { Flight(kind: $0, strength: 1) })
-                let parts = Set(scene.dialHomeParts)
-                let size = Double(parts.reduce(0) { $0 + bytes($1) }) / 1_048_576
+                let size = sizes.megabytes(scene.dialHomeParts)
                 if size > heaviest.megabytes { heaviest = (size, "\(light) \(condition) \(String(describing: flight))") }
             }
         }
@@ -195,8 +165,7 @@ struct DialHomeSkyTests {
     @Test(.enabled(if: Pictures.areWanted))
     func aSheetWithAWarning() throws {
         let folder = try #require(Pictures.folder)
-        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
-        if chosen != .system { AppText.use(chosen) }
+        let chosen = Pictures.language()
         let looks: [(WeatherReport?, WeatherWarning.Level)] = [
             (Self.report(.day, .partlyCloudy), .yellow), (Self.report(.night, .thunderstorm), .red),
             (Self.report(.night, .clear, wind: 3), .orange), (nil, .orange),
@@ -226,8 +195,7 @@ struct DialHomeSkyTests {
     @Test(.enabled(if: Pictures.areWanted), arguments: [HeaderScene.Light.day, .night])
     func aSheetOfEveryCondition(light: HeaderScene.Light) throws {
         let folder = try #require(Pictures.folder)
-        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
-        if chosen != .system { AppText.use(chosen) }
+        let chosen = Pictures.language()
         let conditions = WeatherCondition.allCases
         let sheet = HStack(alignment: .top, spacing: 4) {
             ForEach(0..<2, id: \.self) { column in

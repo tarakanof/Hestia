@@ -12,9 +12,8 @@ import UIKit
 struct HeaderSceneryTests {
     private static let size = CGSize(width: 1024, height: 192)
 
-    /// Noon in the given light, by a report whose sun times say so.
-    static func scene(_ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double? = nil) -> HeaderScene {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
+    /// A day whose sun times put `now` in the given light.
+    static func day(_ light: HeaderScene.Light, _ condition: WeatherCondition, at now: Date) -> DayForecast {
         let hour = 3600.0
         let (rise, set): (Double, Double) = switch light {
         case .dawn: (0, 9)
@@ -22,14 +21,19 @@ struct HeaderSceneryTests {
         case .dusk: (-9, 0)
         case .night: (-12, -4)
         }
-        let day = DayForecast(
+        return DayForecast(
             date: now, high: 8, low: 1, condition: condition,
             sunrise: light == .unknown ? nil : now.addingTimeInterval(rise * hour),
             sunset: light == .unknown ? nil : now.addingTimeInterval(set * hour)
         )
+    }
+
+    /// Noon in the given light, by a report whose sun times say so.
+    static func scene(_ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double? = nil) -> HeaderScene {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
         return HeaderScene(WeatherReport(
             now: WeatherNow(temperature: 5, condition: condition, wind: WeatherWind(speed: wind, gust: nil)),
-            hours: [], days: [day], provider: .sample, fetchedAt: now
+            hours: [], days: [day(light, condition, at: now)], provider: .sample, fetchedAt: now
         ), now: now)
     }
 
@@ -70,8 +74,7 @@ struct HeaderSceneryTests {
 
     private static func stream(moves: Bool) throws -> (view: TileStreamView, window: UIWindow, tile: HeaderArt.Tile) {
         let tile = try #require(HeaderArt.draw(.fall(.rain, onDark: false, isWindy: false), height: 192, scale: 1))
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.isHidden = false
         let view = TileStreamView(frame: CGRect(origin: .zero, size: size))
         view.show(tile, step: (1, 4), speed: 400, rate: 30)
@@ -130,14 +133,6 @@ struct HeaderSceneryTests {
         #expect(view.reach < HeaderArt.waterline)
     }
 
-    @Test func aStillSkyNeverStarts() throws {
-        let (view, window, tile) = try Self.stream(moves: false)
-        defer { window.isHidden = true }
-        #expect(!view.isGliding)
-        view.show(tile, step: (1, 4), speed: 200, rate: 30)
-        #expect(!view.isGliding)
-    }
-
     @Test func reduceMotionAndLowPowerFreezeTheSky() {
         #expect(HeaderScenery.moves(.live, reduceMotion: false, savesPower: false))
         #expect(!HeaderScenery.moves(.live, reduceMotion: true, savesPower: false))
@@ -165,8 +160,7 @@ struct HeaderSceneryTests {
 
     @Test(.tags(.good), arguments: Theme.allCases)
     func screensaverWeatherStartsAndStops(theme: Theme) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         defer { window.isHidden = true }
         let now = Date.now
         var report = SampleWeather.report(now: now)

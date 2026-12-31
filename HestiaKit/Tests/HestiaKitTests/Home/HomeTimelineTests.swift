@@ -2,12 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func zoned(_ zone: String = "UTC") -> Calendar {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: zone)!
-    return calendar
-}
-
 private let gmt = zoned()
 /// Clocks go forward on 29 March 2026 at 2:00 and back on 25 October at 3:00.
 private let belgrade = zoned("Europe/Belgrade")
@@ -341,22 +335,6 @@ struct ReadingMomentTests {
     }
 }
 
-/// The strip draws each day from its own span, so a bar over a midnight has
-/// one height whichever span it is drawn from (#118).
-@Test func aLongEventKeepsItsRowInEverySpan() {
-    let events = [
-        event("trip", on(12, 14, 10), on(12, 18, 18)),
-        event("dentist", on(12, 14, 12), on(12, 14, 13)),
-    ]
-    func rows(around day: Date) -> [Int] {
-        HomeTimeline(
-            events, family: Family(), member: nil, around: day, calendar: gmt, margin: 0
-        ) { _, _ in .confirmed }.bars.filter { $0.id == "trip" }.map(\.rows)
-    }
-    #expect(rows(around: on(12, 15)) == [2])
-    #expect(rows(around: on(12, 17)) == [2])
-}
-
 /// Calendar data is from outside: one absurdly long event mustn't have months
 /// of school days laid out for every day drawn.
 @Test func theSchoolDaysReachOnlySoFarPastTheDaysDrawn() {
@@ -366,7 +344,9 @@ struct ReadingMomentTests {
     #expect(HomeTimeline.schoolReach(reach, near: span, calendar: gmt) == DateInterval(start: on(11, 30), end: on(12, 29)))
 }
 
-/// Bounding the school days must not bound what shares the rows.
+/// The strip draws each day from its own span, so a bar over a midnight has
+/// one height whichever span it is drawn from (#118). Bounding the school days
+/// must not bound what shares the rows.
 @Test func aVeryLongEventHasTheSameRowsOnEveryDay() {
     let events = [event("long", on(11, 1), on(12, 20)), event("short", on(11, 30, 10), on(11, 30, 11))]
     func rows(around day: Date) -> [Int] {
@@ -376,4 +356,5 @@ struct ReadingMomentTests {
     }
     #expect(rows(around: on(11, 10)) == [2])
     #expect(rows(around: on(11, 25)) == [2])
+    #expect(rows(around: on(12, 10)) == [2])
 }

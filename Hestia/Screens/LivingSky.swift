@@ -18,6 +18,9 @@ struct LivingSky: View {
     let warnings: [WeatherWarning]
     let openWarnings: () -> Void
     @StateObject private var touch: LivingSkyTouch
+    /// Also false when the system takes the touch away, which `onEnded` never
+    /// hears of.
+    @GestureState private var isTouched = false
 
     /// `touch`: a test's own finger.
     init(
@@ -141,7 +144,12 @@ struct LivingSky: View {
                 DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
                     .onChanged { touch.move($0.location, from: $0.startLocation, timeline: timeline, day: day, place: place, date: date) }
                     .onEnded { _ in touch.end(timeline: timeline, day: day) }
+                    .updating($isTouched) { _, isTouched, _ in isTouched = true }
             )
+            // After `onEnded`, which still needs the grip for a tap on the Moon.
+            .onChange(of: isTouched) { if !$0 { touch.letGo() } }
+            // A report without hours takes this away, and a finger with it.
+            .onDisappear { touch.letGo() }
             .accessibilityElement()
             .accessibilityLabel(Text("Time of the forecast"))
             .accessibilityAdjustableAction { touch.step($0 == .increment ? 1 : -1, timeline: timeline, day: day) }
@@ -244,12 +252,17 @@ final class LivingSkyTouch: ObservableObject {
     }
 
     func end(timeline: WeatherTimeline, day: WeatherTimeline.Day) {
-        defer { grip = nil }
-        finger.set(nil)
+        defer { letGo() }
         guard let grip, grip.isOnHandle, !grip.hasMoved,
               case .moon = timeline.body(at: timeline.shown(chosen.value, in: day)).kind
         else { return }
         tellsMoon.toggle()
+    }
+
+    /// The finger is gone: lifted, or taken away by the system.
+    func letGo() {
+        grip = nil
+        finger.set(nil)
     }
 
     /// An hour on or back, for VoiceOver.
@@ -441,6 +454,8 @@ private struct LivingSkyNow: View {
     let insets: EdgeInsets
 
     @State private var hasBlown = false
+    /// As `LivingSky.isTouched`.
+    @GestureState private var isSwiped = false
 
     var body: some View {
         let instant = timeline.shown(chosen.value, in: day)
@@ -458,6 +473,7 @@ private struct LivingSkyNow: View {
                 SkyPushStreaks(tile: touch.handles.tile(LivingHandle.streaks(look.theme, isDark: scene.palette.isDark)), push: touch.push).allowsHitTesting(false)
             }
             Color.clear.contentShape(Rectangle()).gesture(gust(scene))
+                .onChange(of: isSwiped) { if !$0 { hasBlown = false } }
             words(instant, ink)
                 .foregroundColor(ink)
         }
@@ -483,6 +499,7 @@ private struct LivingSkyNow: View {
                 touch.blow(left: drag.translation.width < 0, y: drag.location.y, with: scene)
             }
             .onEnded { _ in hasBlown = false }
+            .updating($isSwiped) { _, isSwiped, _ in isSwiped = true }
     }
 
     @ViewBuilder private func words(_ instant: Date, _ ink: Color) -> some View {

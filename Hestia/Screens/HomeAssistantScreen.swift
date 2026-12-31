@@ -30,7 +30,7 @@ struct HomeAssistantScreen: View {
             }
             Group {
                 if mode == .dashboard, case .signedIn(let server) = homeAssistant.status {
-                    HADashboardView(dashboard: dashboard, server: server)
+                    HADashboardView(dashboard: dashboard, server: server, look: look)
                         // The dashboard's own controls stay clear of the menu button.
                         .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance - 8 : 0)
                 } else {

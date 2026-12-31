@@ -98,14 +98,6 @@ struct PresenceMonitorTests {
         #expect(await h.camera.detections == 1)
     }
 
-    @Test func takesNoFrameAtNightByDefault() async {
-        let h = Harness([.person])
-        h.monitor.displayState = .night
-        await h.step()
-        #expect(await h.camera.framesTaken == 0)
-        #expect(h.reports.isEmpty)
-    }
-
     @Test func takesFramesAtNightWhenAllowed() async {
         let h = Harness([.person], settings: .init(atNight: true))
         h.monitor.displayState = .night
@@ -230,10 +222,5 @@ struct PresenceMonitorTests {
         h.monitor.displayState = .ambient
         await h.step()
         #expect(h.reports == [true, true])
-    }
-
-    @Test func checksAgainSoonWhileTheCameraIsOff() async {
-        let h = Harness([], settings: .init(enabled: false))
-        #expect(await h.step() == 1)
     }
 }

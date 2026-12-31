@@ -24,8 +24,9 @@ struct FrameMeterTests {
         #expect(lines.isEmpty)
         lines = run(&meter, [0.1 + 2 * frame, FrameMeter.period + 1], on: "today active")
         #expect(lines == [
-            "stall \(String(format: "%.2f", FrameMeter.period + 1 - 0.1 - 3 * frame)) s on today active",
-            "frames late 2 (calendar active 1, today active 1), longest \(String(format: "%.2f", FrameMeter.period + 1 - 0.1 - 3 * frame)) s, stalls 1, memory 71 MB",
+            // 601 s, less the 0.1 s before it and three frames.
+            "stall 600.85 s on today active",
+            "frames late 2 (calendar active 1, today active 1), longest 600.85 s, stalls 1, memory 71 MB",
         ])
     }
 

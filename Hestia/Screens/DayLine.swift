@@ -38,6 +38,9 @@ struct DayLine: View {
     let warnings: [WeatherWarning]
     let openWarnings: () -> Void
     @StateObject private var touch: DayLineTouch
+    /// Also false when the system takes the touch away, which `onEnded` never
+    /// hears of.
+    @GestureState private var isTouched = false
 
     /// `touch`: a test's own finger.
     init(
@@ -138,9 +141,11 @@ struct DayLine: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { touch.move(to: $0.location.x, layout: layout, timeline: timeline, day: day) }
-                    .onEnded { _ in touch.finger.set(nil) },
+                    .onEnded { _ in touch.finger.set(nil) }
+                    .updating($isTouched) { _, isTouched, _ in isTouched = true },
                 including: day.hours.isEmpty ? .none : .all
             )
+            .onChange(of: isTouched) { if !$0 { touch.finger.set(nil) } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Time of the forecast"))
         }

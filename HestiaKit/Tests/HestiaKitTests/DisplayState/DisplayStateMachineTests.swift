@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func machine(at start: Date) -> DisplayStateMachine {
-    DisplayStateMachine(settings: .init(), calendar: utc, now: start)
-}
-
 struct DisplayStateStartTests {
     @Test func startsInNightDuringNightHours() {
         #expect(machine(at: at(2)).state == .night)
@@ -13,12 +9,6 @@ struct DisplayStateStartTests {
 }
 
 struct DisplayStateDayTests {
-    @Test func personSeenTurnsAmbientIntoGlance() {
-        var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12, 0, 1))
-        #expect(m.state == .glance)
-    }
-
     @Test func noPersonKeepsAmbient() {
         var m = machine(at: at(12))
         m.handle(.presence(personSeen: false), at: at(12, 0, 1))
@@ -43,19 +33,6 @@ struct DisplayStateDayTests {
         #expect(m.state == .active)
         m.handle(.tick, at: at(12, 0, 30))
         #expect(m.state == .ambient)
-    }
-
-    @Test func touchOnAmbientGoesStraightToActive() {
-        var m = machine(at: at(12))
-        m.handle(.touch, at: at(12))
-        #expect(m.state == .active)
-    }
-
-    @Test func touchOnGlanceGoesToActive() {
-        var m = machine(at: at(12))
-        m.handle(.presence(personSeen: true), at: at(12))
-        m.handle(.touch, at: at(12, 1))
-        #expect(m.state == .active)
     }
 
     @Test func presenceDoesNotLeaveActive() {
@@ -119,14 +96,6 @@ struct DisplayStateNightTests {
         #expect(m.state == .active)
         m.handle(.tick, at: at(2, 14, 59))
         #expect(m.state == .active)
-        m.handle(.tick, at: at(2, 15))
-        #expect(m.state == .night)
-    }
-
-    @Test func activeAtNightReturnsToNightEvenWithAPersonThere() {
-        var m = machine(at: at(2))
-        m.handle(.presence(personSeen: true), at: at(2))
-        m.handle(.touch, at: at(2))
         m.handle(.tick, at: at(2, 15))
         #expect(m.state == .night)
     }

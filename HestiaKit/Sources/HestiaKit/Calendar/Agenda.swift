@@ -72,7 +72,7 @@ public enum Agenda {
             let start = calendar.date(byAdding: .day, value: offset, to: first)!
             let end = calendar.date(byAdding: .day, value: 1, to: start)!
             let interval = DateInterval(start: start, end: end)
-            let onDay = events.filter { $0.overlaps(interval) }
+            let onDay = events.filter { $0.falls(in: interval) }
 
             let allDay = onDay.filter(\.isAllDay).sorted(by: titleOrder)
             let timed = onDay.filter { !$0.isAllDay }.sorted(by: timeOrder).map {

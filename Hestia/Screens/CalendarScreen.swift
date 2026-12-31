@@ -142,7 +142,7 @@ struct CalendarScreen: View {
 /// What a tap on the page asks to see, by event ID.
 enum CalendarSelection: Equatable {
     case event(String)
-    /// Overlapping events stacked on `day`.
+    /// Overlapping events stacked on `day`, or its all-day ones.
     case group(day: Date, ids: [String])
 
     var logName: String {
@@ -418,7 +418,8 @@ extension CalendarShown {
 }
 
 extension View {
-    /// The open card over a page: an event's, or a stack's list (#86).
+    /// The open card over a page: an event's, or the list of a stack (#86) or
+    /// of a day's all-day events.
     func calendarCard(_ shown: CalendarShown, theme: Theme) -> some View {
         overlay {
             if let card = shown.opened {
@@ -640,7 +641,7 @@ private struct TimeGridPage: View {
                     ForEach(Array(day.allDay.prefix(maxAllDayRows).enumerated()), id: \.element.id) { row, event in
                         let more = day.allDay.count - maxAllDayRows
                         let isLast = row == maxAllDayRows - 1 && more > 0
-                        Button { shown.open(.event(event.id)) } label: {
+                        Button { shown.open(isLast ? .group(day: day.day, ids: day.allDay.map(\.id)) : .event(event.id)) } label: {
                             Text(isLast ? String(localized: "+ \(more + 1) more", bundle: .app, locale: .app) : event.title)
                                 .font(look.text(11, weight: .heavy))
                                 .foregroundColor(isLast ? look.ink : look.onBlock)
@@ -651,7 +652,6 @@ private struct TimeGridPage: View {
                                 .blockMark(look, isLast ? .clear : event.color.color)
                         }
                         .buttonStyle(.plain)
-                        .disabled(isLast)
                         .offset(x: left + 3, y: headerHeight + CGFloat(row) * allDayRow)
                     }
                     ForEach(day.items(width: Double(width - 6))) { item in
@@ -945,12 +945,15 @@ struct EventCard: View {
 /// The event card's text, built outside the view so it can be tested.
 enum EventCardText {
     /// "18:00–19:00" for a row of a stack's card on `day`; "…" stands for a
-    /// start or end on another day.
+    /// start or end on another day, "All day" for all of it.
     static func hours(
         _ event: CalendarEvent, on day: Date, calendar: Calendar, locale: Locale = .app
     ) -> String {
         let time = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
         let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+        if event.isAllDay || (event.start <= day && event.end >= next) {
+            return String(localized: "All day", bundle: .app, locale: locale)
+        }
         let start = event.start < day ? "…" : event.start.formatted(time)
         let end = event.end > next ? "…" : event.end.formatted(time)
         return "\(start)–\(end)"

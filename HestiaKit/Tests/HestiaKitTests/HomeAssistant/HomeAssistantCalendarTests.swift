@@ -38,29 +38,8 @@ private let familyPath = "/api/calendars/calendar.family?start=2026-12-08T00:00:
 private let milaPath = "/api/calendars/calendar.mila?start=2026-12-08T00:00:00Z&end=2026-12-10T00:00:00Z"
 private let twoCalendars = #"[{"entity_id": "calendar.family", "name": "Family"}, {"entity_id": "calendar.mila", "name": "Mila"}]"#
 
-private func event(_ title: String, _ hour: Int) -> String {
-    #"{"summary": "\#(title)", "start": {"dateTime": "2026-12-08T\#(hour):00:00+00:00"}, "end": {"dateTime": "2026-12-08T\#(hour):30:00+00:00"}}"#
-}
-
-private func tomorrow(_ title: String, _ hour: Int) -> String {
-    #"{"summary": "\#(title)", "start": {"dateTime": "2026-12-09T\#(hour):00:00+00:00"}, "end": {"dateTime": "2026-12-09T\#(hour):30:00+00:00"}}"#
-}
-
-private final class Clock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: Date
-    init(_ date: Date) { stored = date }
-    var now: Date {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
-    }
-}
-
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: [Int] = []
-    var values: [Int] { lock.withLock { stored } }
-    func add(_ value: Int) { lock.withLock { stored.append(value) } }
+private func event(_ title: String, _ hour: Int, day: String = "08") -> String {
+    #"{"summary": "\#(title)", "start": {"dateTime": "2026-12-\#(day)T\#(hour):00:00+00:00"}, "end": {"dateTime": "2026-12-\#(day)T\#(hour):30:00+00:00"}}"#
 }
 
 private extension HomeAssistantCalendar {
@@ -122,13 +101,13 @@ struct HomeAssistantCalendarTests {
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[\(event("Dinner", 19))]")
         ha.answer(milaPath, "oops", status: 500)
-        let unread = Counter()
-        let source = HomeAssistantCalendar(ha: ha, panel: utc, onUnread: { unread.add($0) })
+        let unread = Recorded<Int>()
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, onUnread: { unread.append($0) })
 
         let read = try await source.events(in: range)
 
         #expect(read.map(\.title) == ["Dinner"])
-        #expect(unread.values == [1])
+        #expect(unread.all == [1])
     }
 
     @Test func failsWhenEveryCalendarFails() async throws {
@@ -168,7 +147,7 @@ struct HomeAssistantCalendarTests {
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
-        ha.answer(milaPath, "[\(event("Swimming", 16)), \(tomorrow("Piano", 17))]")
+        ha.answer(milaPath, "[\(event("Swimming", 16)), \(event("Piano", 17, day: "09"))]")
         let next = DateInterval(start: at(0, day: 1), end: at(0, day: 3))
         ha.answer(list, twoCalendars)
         ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: next), "[]")
@@ -181,30 +160,9 @@ struct HomeAssistantCalendarTests {
         #expect(read.map(\.title) == ["Piano"])
     }
 
-    @Test func keepsACalendarsEventsFromEarlierReadsAfterReadingAnotherWeek() async throws {
-        // Paging reads a week far from Home's range; a calendar failing on
-        // the next read of Home's range still shows its Home events (#101).
-        let ha = FakeHA()
-        ha.answer(list, twoCalendars)
-        ha.answer(familyPath, "[]")
-        ha.answer(milaPath, "[\(event("Swimming", 16))]")
-        let week = DateInterval(start: at(0, day: 12), end: at(0, day: 19))
-        ha.answer(list, twoCalendars)
-        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.family", in: week), "[]")
-        ha.answer(HACalendarAPI.eventsPath(entityID: "calendar.mila", in: week), "[]")
-        ha.answer(list, twoCalendars)
-        ha.answer(familyPath, "[]")
-        ha.fail(milaPath)
-        let source = HomeAssistantCalendar(ha: ha, panel: utc)
-        _ = try await source.events(in: range)
-        _ = try await source.events(in: week)
-
-        let read = try await source.events(in: range)
-
-        #expect(read.map(\.title) == ["Swimming"])
-    }
-
     @Test func keepsHomesEventsHoweverManyWeeksArePagedThrough() async throws {
+        // Paging reads weeks far from Home's range; a calendar failing on
+        // the next read of Home's range still shows its Home events (#101).
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
@@ -228,7 +186,7 @@ struct HomeAssistantCalendarTests {
     }
 
     @Test func forgetsARangeNotReadForHalfAnHour() async throws {
-        let clock = Clock(at(12))
+        let clock = Locked(at(12))
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
@@ -240,9 +198,9 @@ struct HomeAssistantCalendarTests {
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
         ha.fail(milaPath)
-        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { clock.now })
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { clock.value })
         _ = try await source.events(in: range)
-        clock.now = at(12, 31)
+        clock.value = at(12, 31)
         _ = try await source.events(in: week)
 
         let read = try await source.events(in: range)
@@ -295,7 +253,7 @@ struct HomeAssistantCalendarTests {
     // MARK: How far a read goes (#111)
 
     @Test func saysHowReadingEachCalendarWent() async throws {
-        let clock = Clock(at(12))
+        let clock = Locked(at(12))
         let ha = FakeHA()
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
@@ -306,15 +264,15 @@ struct HomeAssistantCalendarTests {
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
         ha.answer(milaPath, "[]")
-        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { clock.now })
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { clock.value })
 
         let first = try await source.read(range)
         #expect(first.calendars == [.init(id: "calendar.family", name: "Family"), .init(id: "calendar.mila", name: "Mila")])
-        clock.now = at(12, 5)
+        clock.value = at(12, 5)
         let second = try await source.read(range)
         // The stand-in keeps the time it was read, not the time it stood in.
         #expect(second.calendars.last?.outcome == .failed(standIn: [.init(range: range, readAt: at(12))]))
-        clock.now = at(12, 10)
+        clock.value = at(12, 10)
         let third = try await source.read(range)
         #expect(third.calendars.map(\.outcome) == [.read, .read])
         #expect(third.events.isEmpty)
@@ -341,14 +299,14 @@ struct HomeAssistantCalendarTests {
         ha.answer(list, twoCalendars)
         ha.answer(familyPath, "[]")
         ha.fail(milaPath)
-        let source = HomeAssistantCalendar(ha: ha, panel: utc)
+        let source = HomeAssistantCalendar(ha: ha, panel: utc, now: { at(12) })
 
         let read = try await source.read(range)
         #expect(read.events.map(\.title) == ["Swimming"])
         #expect(read.calendars.map(\.outcome) == [.read, .partly])
         let failed = try await source.read(range)
         #expect(failed.events.map(\.title) == ["Swimming"])
-        #expect(failed.calendars.last?.outcome != .read)
+        #expect(failed.calendars.last?.outcome == .failed(standIn: [.init(range: range, readAt: at(12), isPartial: true)]))
     }
 
     @Test func aListWithAMalformedEntryIsNotWhole() async throws {

@@ -4,10 +4,6 @@ import Testing
 
 /// Commands from Home Assistant (#21): wake, sleep, start and end Night.
 struct DisplayCommandTests {
-    private func machine(at start: Date) -> DisplayStateMachine {
-        DisplayStateMachine(settings: .init(), calendar: utc, now: start)
-    }
-
     @Test func wakeIsLikeATouch() {
         var m = machine(at: at(12))
         m.handle(.wake, at: at(12))

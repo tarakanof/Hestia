@@ -166,6 +166,39 @@ extension LivingSkyTests {
         }
     }
 
+    /// The system can take a touch away, and then nothing ends it.
+    @Test func aTouchTheSystemTookLeavesNothingToTheNext() {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
+        var report = SampleWeather.report(now: now, hours: 150)
+        report.now.isDaylight = false
+        let timeline = WeatherTimeline(report, now: now, calendar: .current)
+        let (day, touch) = (timeline.days[0], LivingSkyTouch())
+        let handle = Self.place(now, timeline, day, .frame)
+        Self.move(touch, CGPoint(x: handle.x - 40, y: handle.y), from: handle, timeline, day, .frame)
+        #expect(touch.finger.value != nil && touch.chosen.value == nil)
+        touch.letGo()
+        #expect(touch.finger.value == nil && !touch.tellsMoon)
+        Self.move(touch, handle, from: handle, timeline, day, .frame)
+        touch.end(timeline: timeline, day: day)
+        #expect(touch.tellsMoon)
+    }
+
+    /// A report without hours takes the finger's place away, and the finger with it.
+    @Test func aReportWithoutHoursLetsTheHandleGo() async throws {
+        var bare = SampleWeather.report(now: Self.now, hours: 150)
+        bare.hours = []
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
+        let show = try Self.show(.frame, timeline, touch)
+        defer { show.window.isHidden = true }
+        #expect(try await comesTrue { touch.hasHandles })
+        let point = Self.place(Self.now.addingTimeInterval(3 * 3600), timeline, timeline.days[0], .frame)
+        Self.move(touch, point, from: point, timeline, timeline.days[0], .frame)
+        #expect(touch.finger.value != nil)
+        let without = WeatherTimeline(bare, now: Self.now, calendar: .current)
+        (show.window.rootViewController as? UIHostingController<AnyView>)?.rootView = Self.page(.frame, without, touch)
+        #expect(try await comesTrue(within: 5) { touch.finger.value == nil })
+    }
+
     /// The arrows are gone before the city cuts them (#171).
     @Test func theArrowsAreGoneWhereTheCityHidesTheHandle() {
         let timeline = Self.timeline()
@@ -252,15 +285,7 @@ extension LivingSkyTests {
     }
 
     private static func show(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) throws -> (window: UIWindow, view: UIView) {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(
-            rootView: page(theme, timeline, touch)
-        )
-        window.rootViewController = host
-        window.isHidden = false
-        return (window, host.view)
+        try showInWindow(page(theme, timeline, touch), size: size)
     }
 
     /// The graph and the days stand still under a finger and in the day's play, and a look seen before isn't drawn again.
@@ -517,8 +542,7 @@ extension LivingSkyTests {
 
     @Test func aFingersGustIsFeltOnceAndCrossesOnce() async throws {
         let (touch, view) = (LivingSkyTouch(), SkyPushView(frame: CGRect(origin: .zero, size: Self.size)))
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.addSubview(view)
         window.isHidden = false
         defer { window.isHidden = true }
@@ -529,5 +553,20 @@ extension LivingSkyTests {
         view.show(touch.push, tile: tile)
         #expect(view.crossing == 1)
         #expect(try await comesTrue { view.crossing == 0 })
+    }
+
+    /// The second gust starts anew; the first no longer slows it or speeds it up.
+    @Test func aSecondGustTakesThePlaceOfTheFirst() async throws {
+        let view = BeltView(frame: .zero)
+        view.hurry(SkyPush(count: 1, left: true, y: 0, helps: true))
+        #expect(try await comesTrue { view.belt.speed == 3 })
+        view.hurry(SkyPush(count: 2, left: true, y: 0, helps: true))
+        #expect(try await comesTrue { view.belt.speed == 5 })
+        var paces: [Float] = [5]
+        #expect(try await comesTrue {
+            if view.belt.speed != paces.last { paces.append(view.belt.speed) }
+            return view.belt.speed == 1
+        })
+        #expect(paces == paces.sorted(by: >), "\(paces)")
     }
 }
