@@ -884,6 +884,24 @@ struct ThemeSnapshotTests {
         return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
     }
 
+    /// A week whose third day has more all-day events than fit; `card` opens
+    /// their list.
+    private static func allDays(_ theme: Theme, card: Bool = false) -> AnyView {
+        let calendar = Calendar.current
+        let page = CalendarPage.current(.week, now: now, calendar: calendar)
+        let day = calendar.date(byAdding: .day, value: 2, to: page.anchor)!
+        let colors = SampleEvents.people.map(\.color)
+        let events = ["Autumn fair", "Book week", "Class trip", "Day off", "Grandma visits"].enumerated().map { index, title in
+            CalendarEvent(
+                id: title, title: title, start: day, end: calendar.date(byAdding: .day, value: 1, to: day)!, isAllDay: true,
+                calendarID: "calendar \(index % colors.count)", color: colors[index % colors.count]
+            )
+        }
+        var shown = CalendarShown(page: page, now: now, events: events, access: .granted, calendar: calendar)
+        if card { shown.opened = .group(day: day, events: events) }
+        return AnyView(ThemedCalendar(theme: theme, shown: shown).environment(\.calendarScrolls, false))
+    }
+
     /// Mila's calendar can't be read, and Dad's is from this morning (#111).
     private static var missing: ScheduleCoverage {
         ScheduleCoverage(parts: [
@@ -1085,6 +1103,11 @@ struct ThemeSnapshotTests {
         ("rail-dial-week-overlaps", rail(.calendar, overlaps(.dial, .week), theme: .dial)),
         ("frame-week-stack-card", overlaps(.frame, .week, card: true)),
         ("paper-week-stack-card", overlaps(.paper, .week, card: true)),
+        ("dial-week-stack-card", overlaps(.dial, .week, card: true)),
+        ("frame-week-all-day", allDays(.frame)),
+        ("frame-week-all-day-card", allDays(.frame, card: true)),
+        ("paper-week-all-day-card", allDays(.paper, card: true)),
+        ("dial-week-all-day-card", allDays(.dial, card: true)),
         ("frame-week-across-months", calendar(.frame, .week, at: acrossMonths)),
         ("frame-month", calendar(.frame, .month)),
         ("frame-event-card", card(.week, "Swimming")),
