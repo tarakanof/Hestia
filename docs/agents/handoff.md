@@ -17,6 +17,10 @@
   room's light), #166 and #167 (weather and Home text fixes), #183 (Living sky
   redraws). Time together, schedule conflicts and the school walk's forecast are
   merged (#190); shared all-day entries no longer block Time together.
+  The look of all three themes was gone over on the wall iPad itself
+  (branch `fix/theme-polish`): Home's strip runs edge to edge and keeps the hours
+  gone by, cards and rows use their room, and every page shares one margin, one
+  face for controls and one ×.
 - Files changed: in each PR.
 - Tests run: in each PR; `./scripts/check.sh` is the local gate.
 - Risks, not yet seen or measured on the wall iPad: the audit's fixes; the city

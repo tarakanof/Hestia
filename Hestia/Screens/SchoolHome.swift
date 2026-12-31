@@ -14,8 +14,15 @@ extension SchoolDay {
     /// day without any.
     var summary: String {
         if let holiday { return holiday.title }
+        guard start != nil else { return times }
+        return "\(shift.title) · \(times)"
+    }
+
+    /// The same without the shift: "09:00–11:40".
+    var times: String {
+        if let holiday { return holiday.title }
         guard let start, let end else { return String(localized: "No lessons", bundle: .app, locale: .app) }
-        return "\(shift.title) · \(SchoolText.time(start))–\(SchoolText.time(end))"
+        return "\(SchoolText.time(start))–\(SchoolText.time(end))"
     }
 }
 
@@ -34,44 +41,63 @@ struct SchoolSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(students) { student in
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: SchoolText.symbol).font(.system(size: 12, weight: .semibold))
-                    Text(verbatim: named ? "\(student.member.name) · \(student.day.summary)" : student.day.summary)
-                        .font(look.text(15, weight: .semibold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    if let walk = walks[student.id], walk.end >= now {
-                        let journey = SchoolJourney(walk: walk, forecast: forecast, age: age, now: now)
-                        if now <= walk.start {
-                            stop("Leave by", walk.start, journey.outbound)
-                        }
-                        if journey.returning != nil {
-                            stop("Dismissal", walk.end, journey.returning)
-                        }
-                    }
+                // One size for the whole line; where it is short of room the
+                // shift goes first, then the bell's own words, which the times
+                // say too; the weather on the way back stays.
+                ViewThatFits(in: .horizontal) {
+                    line(student, size: 15, day: student.day.summary)
+                    line(student, size: 15, day: student.day.times)
+                    line(student, size: 14, day: student.day.times)
+                    line(student, size: 14, day: student.day.times, namesDismissal: false)
+                    line(student, size: 13, day: student.day.times, namesDismissal: false).minimumScaleFactor(0.7)
                 }
+                .lineLimit(1)
                 .foregroundColor(look.mute)
                 .accessibilityElement(children: .combine)
             }
         }
     }
 
+    private func line(_ student: StudentDay, size: CGFloat, day: String, namesDismissal: Bool = true) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: SchoolText.symbol).font(.system(size: 12, weight: .semibold))
+            Text(verbatim: named ? "\(student.member.name) · \(day)" : day)
+                .monospacedDigit()
+            if let walk = walks[student.id], walk.end >= now {
+                let journey = SchoolJourney(walk: walk, forecast: forecast, age: age, now: now)
+                Spacer(minLength: 5)
+                if now <= walk.start {
+                    stop("Leave by", walk.start, journey.outbound)
+                }
+                if let returning = journey.returning {
+                    Spacer(minLength: 5)
+                    if namesDismissal {
+                        stop("Dismissal", walk.end, returning)
+                    } else {
+                        sky(returning).foregroundColor(look.accent)
+                    }
+                }
+            }
+        }
+        .font(look.text(size, weight: .semibold))
+    }
+
     private func stop(_ label: LocalizedStringKey, _ date: Date, _ hour: HomeForecastTrack.Hour?) -> some View {
         HStack(spacing: 4) {
             Text(label)
             Text(verbatim: ClockText.time(date, locale: .app, timeZone: calendar.timeZone))
-            if let hour {
-                let sky = hour.journeyCondition
-                Image(systemName: sky.symbol(daylight: hour.isDaylight))
-                    .accessibilityLabel(Text(verbatim: sky.title))
-                Text(verbatim: degrees(hour.temperature))
-            }
+            if let hour { sky(hour) }
         }
-        .font(look.text(15, weight: .semibold))
         .foregroundColor(look.accent)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+    }
+
+    private func sky(_ hour: HomeForecastTrack.Hour) -> some View {
+        let sky = hour.journeyCondition
+        return HStack(spacing: 4) {
+            Image(systemName: sky.symbol(daylight: hour.isDaylight))
+                .accessibilityLabel(Text(verbatim: sky.title))
+            Text(verbatim: degrees(hour.temperature))
+        }
     }
 }
 
@@ -112,10 +138,14 @@ struct NextSchoolDayCard: View {
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text(verbatim: student.day.lessons.map(\.subject).joined(separator: " · "))
-                        .font(look.text(15, weight: .medium))
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if fills {
+                        ViewThatFits(in: .vertical) {
+                            lessons
+                            subjects
+                        }
+                    } else {
+                        subjects
+                    }
                 }
                 .padding(.trailing, menuButtonShown ? FrameMenuButton.clearance - look.inset : 0)
             }
@@ -138,6 +168,32 @@ struct NextSchoolDayCard: View {
         .accessibilityHint(Text("Shows this day."))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, open)
+    }
+
+    private var subjects: some View {
+        Text(verbatim: student.day.lessons.map(\.subject).joined(separator: " · "))
+            .font(look.text(15, weight: .medium))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// With the column to itself: a row a lesson.
+    private var lessons: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(student.day.lessons) { lesson in
+                HStack(spacing: 10) {
+                    Image(systemName: SchoolText.symbol(of: lesson.subject))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(look.accent)
+                        .frame(width: 24)
+                    Text(verbatim: lesson.subject).font(look.text(18, weight: .medium)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 36)
+                .overlay(alignment: .top) { Rectangle().fill(look.rule).frame(height: 1) }
+            }
+        }
+        .padding(.top, 8)
     }
 
     private var title: String { String(localized: "Next school day", bundle: .app, locale: .app) }
@@ -211,13 +267,15 @@ struct SchoolWeekView: View {
     let open: (CountdownDay) -> Void
 
     var body: some View {
-        CalendarScroll {
-            VStack(alignment: .leading, spacing: 22) {
-                ForEach(weeks) { table($0) }
+        GeometryReader { card in
+            CalendarScroll {
+                VStack(alignment: .leading, spacing: 22) {
+                    ForEach(weeks) { table($0, row: rowHeight(in: card.size.height)) }
+                }
+                .padding(.vertical, 12)
+                // The last rows scroll clear of the menu button.
+                .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance : 0)
             }
-            .padding(.vertical, 12)
-            // The last rows scroll clear of the menu button.
-            .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance : 0)
         }
         .padding(.horizontal, look.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -225,9 +283,19 @@ struct SchoolWeekView: View {
     }
 
     private static let row: CGFloat = 44
+
+    /// The tables share a page with room to spare, up to half as tall again.
+    private func rowHeight(in height: CGFloat) -> CGFloat {
+        let count = weeks.reduce(0) { $0 + $1.week.periods.count + 1 }
+        let around = 24 + CGFloat(weeks.count) * 38 + CGFloat(weeks.count - 1) * 22 + (menuButtonShown ? FrameMenuButton.clearance : 0)
+        return min(max(((height - around) / CGFloat(max(count, 1))).rounded(.down), Self.row), Self.row * 1.5)
+    }
+
     private static let times: CGFloat = 112
 
-    private func table(_ student: StudentWeek) -> some View {
+    private func scale(_ row: CGFloat) -> CGFloat { 1 + (row / Self.row - 1) * 0.4 }
+
+    private func table(_ student: StudentWeek, row: CGFloat) -> some View {
         let periods = student.week.periods
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -240,26 +308,26 @@ struct SchoolWeekView: View {
             .accessibilityAddTraits(.isHeader)
             HStack(alignment: .top, spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: Self.row)
+                    Color.clear.frame(height: row)
                     ForEach(periods) { period in
                         Text(verbatim: SchoolText.range(period))
-                            .font(look.text(14, weight: .semibold))
+                            .font(look.text(14 * scale(row), weight: .semibold))
                             .monospacedDigit()
                             .foregroundColor(look.mute)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                            .frame(width: Self.times, height: Self.row, alignment: .leading)
+                            .frame(width: Self.times, height: row, alignment: .leading)
                             .overlay(alignment: .top) { rule }
                     }
                 }
                 // Each day speaks its own times.
                 .accessibilityHidden(true)
-                ForEach(student.week.days, id: \.day) { weekday($0, periods: periods) }
+                ForEach(student.week.days, id: \.day) { weekday($0, periods: periods, row: row) }
             }
         }
     }
 
-    private func weekday(_ school: SchoolDay, periods: [SchoolLesson]) -> some View {
+    private func weekday(_ school: SchoolDay, periods: [SchoolLesson], row: CGFloat) -> some View {
         let isRead = school.day == day
         return Button { open(school.day) } label: {
             VStack(spacing: 0) {
@@ -269,32 +337,32 @@ struct SchoolWeekView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
-                    .frame(height: Self.row - 6)
+                    .frame(height: row - 6)
                     .background(isRead ? look.chosen : look.fill, in: look.shape(8))
                     .padding(.bottom, 6)
                 if let holiday = school.holiday {
                     // In a whole week off there are no lessons to line up with.
                     Text(verbatim: holiday.title)
-                        .font(look.text(15, weight: .medium))
+                        .font(look.text(15 * scale(row), weight: .medium))
                         .foregroundColor(look.mute)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: Self.row)
+                        .frame(height: row)
                         .overlay(alignment: .top) { rule }
                         // As tall as the days with lessons beside it.
-                        .frame(height: Self.row * CGFloat(max(periods.count, 1)), alignment: .top)
+                        .frame(height: row * CGFloat(max(periods.count, 1)), alignment: .top)
                 }
                 ForEach(school.holiday == nil ? periods : []) { period in
                     HStack(spacing: 6) {
                         if let subject = school.lessons.first(where: { $0.id == period.id })?.subject {
                             Image(systemName: SchoolText.symbol(of: subject))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(size: 13 * scale(row), weight: .semibold))
                                 .foregroundColor(look.accent)
                                 .frame(width: 20)
                             Text(verbatim: subject)
-                                .font(look.text(15, weight: .medium))
+                                .font(look.text(15 * scale(row), weight: .medium))
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.7)
                                 .multilineTextAlignment(.leading)
@@ -302,7 +370,7 @@ struct SchoolWeekView: View {
                     }
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: Self.row)
+                        .frame(height: row)
                         .overlay(alignment: .top) { rule }
                 }
             }

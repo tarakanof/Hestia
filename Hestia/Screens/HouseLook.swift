@@ -47,16 +47,8 @@ struct HouseLook {
 
     // MARK: Type
 
-    /// The page title, HOUSE.
-    var titleFont: Font {
-        switch theme {
-        case .frame: Frame.caps(30)
-        case .paper: Paper.serif(40, weight: .regular)
-        case .dial: DialPalette.font(30, weight: .regular)
-        }
-    }
-
-    var titleIsCaps: Bool { theme == .frame }
+    /// The page title, as the Calendar's.
+    var titleFont: Font { PageLook(theme).serif(44) }
 
     /// An area's name above its cards.
     var headingFont: Font {

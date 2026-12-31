@@ -57,6 +57,13 @@ struct CalendarTitleTests {
         #expect(try Self.title("ru_RU", from: start) == "13—19 декабря")
     }
 
+    /// Both years, as the system writes it, were cut off with "…".
+    @Test func theWeekOverNewYearNamesNoYears() throws {
+        let start = DateComponents(year: 2026, month: 12, day: 28)
+        #expect(try Self.title("en_US", from: start) == "December 28 – January 3")
+        #expect(try Self.title("ru_RU", from: start) == "28 декабря – 3 января")
+    }
+
     @Test func twoMonthWeek() throws {
         let start = DateComponents(year: 2026, month: 11, day: 29)
         #expect(try Self.title("en_US", from: start) == "November 29\u{2009}–\u{2009}December 5")

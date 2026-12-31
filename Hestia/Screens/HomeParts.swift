@@ -112,7 +112,8 @@ struct HomeHourStrip: View {
     let calendar: Calendar
 
     var body: some View {
-        HStack(spacing: 4) {
+        // No gaps: the rain of neighbouring hours is one patch.
+        HStack(spacing: 0) {
             ForEach(slots, id: \.date) { slot in
                 let hour = slot.hour
                 let isWet = hour?.wet != nil
@@ -130,8 +131,9 @@ struct HomeHourStrip: View {
                         .foregroundColor(look.rain)
                 }
                 .padding(.vertical, 3)
+                .padding(.horizontal, 2)
                 .frame(maxWidth: .infinity)
-                .background(isWet ? look.rainFill.opacity(0.85) : Color.clear, in: look.shape(6))
+                .background(isWet ? look.rainFill.opacity(0.85) : Color.clear)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: [
                     hourText(slot.date, timeZone: calendar.timeZone), ForecastText.spoken(hour),
@@ -220,31 +222,28 @@ struct PersonDisc: View {
 
 // MARK: The coming days
 
-/// Whose plans the agenda holds (#107): the person picked, or Everyone, over a
-/// rule. Only "Plans" for a panel without members.
+/// Whose plans the agenda holds (#107): the person picked, or Everyone. Only
+/// "Plans" for a panel without members.
 struct HomeWhose: View {
     @Environment(\.pageLook) private var look
     let member: FamilyMember?
     let hasMembers: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                if let member { MemberPicture(member: member, size: 28) }
-                Group {
-                    if let member {
-                        Text(verbatim: member.name)
-                    } else if hasMembers {
-                        Text("Everyone")
-                    } else {
-                        Text("Plans")
-                    }
+        HStack(spacing: 10) {
+            if let member { MemberPicture(member: member, size: 28) }
+            Group {
+                if let member {
+                    Text(verbatim: member.name)
+                } else if hasMembers {
+                    Text("Everyone")
+                } else {
+                    Text("Plans")
                 }
-                .font(look.heading(25))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
             }
-            Rectangle().fill(look.isRuled ? look.rule : look.ink).frame(height: look.isRuled ? 1 : 1.5)
+            .font(look.heading(25))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -278,6 +277,8 @@ struct HomeDayList<Lead: View>: View {
     var moment: Date?
     /// The event chosen at `moment`.
     var selected: String?
+    /// About what the lead takes, for the rows to share the rest.
+    var leadHeight: CGFloat = 48
     /// A tap on a row; nil without a time scale to show it on.
     var choose: ((CalendarEvent, Date) -> Void)?
     /// What opens the scroll and leaves with it.
@@ -307,13 +308,17 @@ struct HomeDayList<Lead: View>: View {
     var body: some View {
         let focus = focus
         let target = target(focus)
-        return Group {
+        return GeometryReader { card in list(focus, target: target, row: Self.rowHeight(count, lead: leadHeight, in: card.size.height)) }
+    }
+
+    private func list(_ focus: HomeFocus?, target: HomeRowID?, row: CGFloat) -> some View {
+        Group {
             if scrolls {
                 ScrollViewReader { reader in
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 0) {
                             lead
-                            rows(focus)
+                            rows(focus, height: row)
                         }
                         .id(Self.top)
                         .padding(.bottom, 24)
@@ -343,7 +348,7 @@ struct HomeDayList<Lead: View>: View {
                     .overlay(alignment: .top) {
                         VStack(alignment: .leading, spacing: 0) {
                             lead
-                            rows(focus)
+                            rows(focus, height: row)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -360,10 +365,22 @@ struct HomeDayList<Lead: View>: View {
     }
 
     private static var top: String { "top" }
+    /// The rows share a card with room to spare, up to half as tall again.
+    static func rowHeight(_ rows: Int, lead: CGFloat, in height: CGFloat) -> CGFloat {
+        let room = height - lead - 30
+        return min(max((room / CGFloat(max(rows, 1))).rounded(.down), HomeDayRow.height), HomeDayRow.height * 1.5)
+    }
+
+    /// The rows and the words after them.
+    private var count: Int {
+        guard let day = (isWhole ? days : HomeLayout.ahead(days)).first else { return 0 }
+        return day.allDay.count + day.timed.count + (focus?.place == .after ? 1 : 0)
+    }
+
     /// Where the lit row comes to rest: with the ones before it above.
     private static var sight: UnitPoint { UnitPoint(x: 0.5, y: 0.32) }
 
-    private func rows(_ focus: HomeFocus?) -> some View {
+    private func rows(_ focus: HomeFocus?, height: CGFloat) -> some View {
         // A day with nothing has no rows: the lead says so.
         let day = (isWhole ? days : HomeLayout.ahead(days)).first
         // What is on now, or next today, is marked and says how soon.
@@ -371,7 +388,7 @@ struct HomeDayList<Lead: View>: View {
         let alongside = focus?.alongside ?? (isWhole ? [] : HomeFocus.alongsideNow(days, now: now))
         return VStack(alignment: .leading, spacing: 0) {
             if let day {
-                events(day, featured: featured, focus: focus, alongside: alongside)
+                events(day, featured: featured, focus: focus, alongside: alongside, height: height)
             }
             if focus?.place == .after, let text = HomeFocusText.place(.after, coverage: coverage) {
                 Text(verbatim: text)
@@ -387,11 +404,11 @@ struct HomeDayList<Lead: View>: View {
 
     /// All-day events first, then the timed ones.
     @ViewBuilder private func events(
-        _ day: AgendaDay, featured: String?, focus: HomeFocus?, alongside: Set<String>
+        _ day: AgendaDay, featured: String?, focus: HomeFocus?, alongside: Set<String>, height: CGFloat
     ) -> some View {
         let conflicts = days.first?.conflicts(in: family, calendar: calendar) ?? []
         ForEach(day.allDay) { event in
-            HomeDayRow(event: event, time: .allDay, family: family)
+            HomeDayRow(event: event, time: .allDay, family: family, height: height)
         }
         ForEach(day.timed) { entry in
             HomeDayRow(
@@ -402,7 +419,7 @@ struct HomeDayList<Lead: View>: View {
                     : focus.flatMap { $0.row == entry.event.id ? HomeFocusText.place($0.place, coverage: coverage) : nil },
                 isAlongside: alongside.contains(entry.event.id),
                 hasConflict: conflicts.contains(entry.event.id),
-                namesStudent: isEveryone,
+                namesStudent: isEveryone, height: height,
                 choose: choose.map { choose in { choose(entry.event, day.day) } }
             )
             .id(HomeRowID.event(entry.event.id, day.day))
@@ -462,11 +479,16 @@ struct HomeDayRow: View {
     var hasConflict = false
     /// Everyone's plans are listed, so a lesson says whose it is.
     var namesStudent = false
+    /// Its least, at which seven fit on the wall's page.
+    static let height: CGFloat = 40
+    /// A taller row has larger words.
+    var height = Self.height
+    private var scale: CGFloat { 1 + (height / Self.height - 1) * 0.4 }
     var choose: (() -> Void)?
 
     private var title: some View {
         Text(event.schoolTitle)
-            .font(look.text(19, weight: .semibold))
+            .font(look.text(19 * scale, weight: .semibold))
             .lineLimit(1)
     }
 
@@ -480,7 +502,7 @@ struct HomeDayRow: View {
 
     private func detail(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(look.text(14, weight: .regular))
+            .font(look.text(14 * scale, weight: .regular))
             .foregroundColor(look.mute)
             .lineLimit(1)
             .fixedSize()
@@ -511,13 +533,13 @@ struct HomeDayRow: View {
     private var row: some View {
         HStack(spacing: 10) {
             time.text(look)
-                .font(look.text(15, weight: .semibold))
+                .font(look.text(15 * scale, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(width: 68, alignment: .leading)
             PersonDisc(
-                owner: family.whose(event), color: event.color.color, size: 22,
+                owner: family.whose(event), color: event.color.color, size: 22 * scale,
                 symbol: event.schoolSymbol
             )
             if hasConflict {
@@ -550,14 +572,14 @@ struct HomeDayRow: View {
             Spacer(minLength: 0)
             if let lead {
                 Text(lead)
-                    .font(look.text(14, weight: .semibold))
+                    .font(look.text(14 * scale, weight: .semibold))
                     .foregroundColor(look.accent)
                     .lineLimit(1)
                     .fixedSize()
             }
         }
         .padding(.horizontal, 8)
-        .frame(minHeight: 40)
+        .frame(minHeight: height)
         .background(light, in: look.shape(8))
         .overlay(alignment: .bottom) { Rectangle().fill(look.rule).frame(height: 1) }
         .background(GeometryReader { box in

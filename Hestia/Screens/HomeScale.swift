@@ -37,8 +37,9 @@ final class HomeScrub: ObservableObject {
 }
 
 /// Home's time scale (#112): the hours and the day's events on one axis that
-/// slides under a red cursor. A drag moves the time read, through midnight
-/// either way; a tap on a bar chooses its event.
+/// slides under a red cursor, from one edge of the page to the other. A drag
+/// moves the time read, through midnight either way; a tap on a bar chooses
+/// its event.
 struct HomeScale: View {
     @Environment(\.pageLook) private var look
     @Environment(\.calendarScrolls) private var scrolls
@@ -105,13 +106,9 @@ struct HomeScale: View {
                         .frame(width: width, alignment: .leading)
                         .clipped()
                 }
-                HStack {
-                    fade(from: .leading)
-                    Spacer()
-                    fade(from: .trailing)
-                }
                 ScrubbedLaneLabels(
-                    scrub: scrub, window: window, timeline: timeline, day: day.day, family: family, layout: layout
+                    scrub: scrub, window: window, timeline: timeline, day: day.day, center: center, family: family, layout: layout,
+                    page: width
                 )
                 ScaleCursor(stamp: scrub.stamp, center: center, timeZone: calendar.timeZone)
                     .padding(.top, layout.cursorTop)
@@ -136,14 +133,6 @@ struct HomeScale: View {
                 Button("Weather", action: openWeather)
             }
         }
-    }
-
-    private func fade(from edge: UnitPoint) -> some View {
-        LinearGradient(
-            colors: [look.page, look.page.opacity(0)], startPoint: edge, endPoint: edge == .leading ? .trailing : .leading
-        )
-        .frame(width: 28)
-        .allowsHitTesting(false)
     }
 
     /// The day, the time, and what is on then or comes next.
@@ -354,7 +343,7 @@ struct ScaleStrip: View, Equatable {
                     bars: lane.bars.filter { $0.start < day.end && ($0.end > day.start || $0.start >= day.start) }
                 )
             },
-            forecast: forecast?.slice(near),
+            forecast: forecast?.slice(near), toldFrom: forecast?.hours.first?.date,
             samples: samples.filter { near.contains($0.date) },
             temperatures: forecast?.temperatures,
             hourNames: forecast?.unsampled(day.hours, calendar: calendar) ?? day.hours,
@@ -406,15 +395,20 @@ private struct ScrubbedLaneLabels: View {
     let window: ScaleWindow
     let timeline: HomeTimeline
     let day: Date
+    let center: Date
     let family: Family
     let layout: ScaleStrip.Layout
+    let page: CGFloat
 
     var body: some View {
         let shown = scrub.day ?? day
         let own = timeline.days.contains { $0.start == shown }
         if let timeline = own ? timeline : window.last(for: shown),
            let index = timeline.days.firstIndex(where: { $0.start == shown }) {
-            ScaleLaneLabels(lanes: timeline.lanes, day: index, family: family, layout: layout)
+            ScaleLaneLabels(
+                lanes: timeline.lanes, days: timeline.days, day: index, stamp: scrub.stamp, center: center, family: family,
+                layout: layout, page: page
+            )
         }
     }
 }
@@ -507,6 +501,8 @@ struct ScaleDayStrip: View, Equatable {
     let lanes: [Lane]
     /// The forecast's hours on and beside the day.
     let forecast: HomeForecastTrack?
+    /// The first hour of the whole forecast, on whatever day it is.
+    let toldFrom: Date?
     let samples: [HomeForecastTrack.Hour]
     /// The whole forecast's, so that every day's line has one scale.
     let temperatures: ClosedRange<Double>?
@@ -637,9 +633,11 @@ struct ScaleDayStrip: View, Equatable {
         }
     }
 
-    /// A long enough stretch of the day without a forecast says so.
+    /// A long enough stretch of the day without a forecast says so; one that
+    /// went by before the first hour told is only blank.
     private func drawGaps(of forecast: HomeForecastTrack, in context: GraphicsContext) {
         for gap in forecast.gaps(in: DateInterval(start: day.start, end: day.end)) where gap.duration >= 6 * 3600 {
+            if let toldFrom, gap.end <= toldFrom { continue }
             context.draw(
                 Text(verbatim: ForecastText.unavailable).font(look.text(13, weight: .medium)).foregroundColor(look.mute),
                 at: CGPoint(x: x(gap.start.addingTimeInterval(gap.duration / 2)), y: Layout.symbolY + 8)
@@ -688,7 +686,7 @@ struct ScaleDayStrip: View, Equatable {
                 // The school day is faint under its lessons.
                 let color = bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : 1)
                 context.fill(
-                    Path(roundedRect: rect, cornerRadius: min(look.theme == .dial ? 100 : look.corner(4), rect.height / 2)),
+                    Path(roundedRect: rect, cornerRadius: min(look.corner(4), rect.height / 2)),
                     with: .color(look.isRuled ? color.opacity(0.45) : color)
                 )
                 if look.isRuled {

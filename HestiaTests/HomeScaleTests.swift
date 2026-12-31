@@ -216,6 +216,16 @@ struct HomeScaleTests {
         }
     }
 
+    /// The strip runs under the page's side margins, to the screen's edges.
+    @Test(arguments: [1024, 960] as [CGFloat])
+    func theScaleReachesBothEdges(width: CGFloat) async throws {
+        try await Self.show { page, scale, view in
+            page.width = width
+            try await Self.settle { scale.bounds.width == width }
+            #expect(scale.convert(scale.bounds, to: view).minX == 0 && scale.bounds.width == width)
+        }
+    }
+
     /// A picture wider than a Metal texture is not drawn at all, though the
     /// test above still finds it.
     @Test(.tags(.good)) func noPictureOfTheScaleIsWiderThanATexture() async throws {
@@ -517,6 +527,15 @@ struct HomeScaleTests {
             #expect(page.reading.member == page.family.members[1].id)
             #expect(Self.isAt(scale, on(14, 10)) && page.day == on(14))
         }
+    }
+
+    /// Read just after a midnight, a name still stands over the day before:
+    /// what is under it is that day's track.
+    @Test func aNameStandsOnTheTrackOfTheDayUnderIt() {
+        let known = [DateInterval(start: on(12), end: on(13))]
+        // 1200 points are 30 hours, so 01:00 has the midnight 40 left of the middle.
+        #expect(LaneGround.tracks(known, at: on(12, 1), page: 1200) == [560 ... 1520])
+        #expect(LaneGround.tracks(known, at: on(12, 20), page: 1200) == [-200 ... 760])
     }
 
     /// The only lane under Everyone is still somebody's.

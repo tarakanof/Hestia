@@ -230,8 +230,9 @@ public struct WeatherReport: Codable, Equatable, Sendable {
     /// nobody knows. The report is kept in a file, so it has whole degrees only,
     /// never the home's own place. Still never logged.
     public private(set) var location: WeatherLocation?
-    /// Hours gone by, two days of them at most, for the snow that lies (#151);
-    /// nil when no earlier report told of any. See `keepingPast`.
+    /// Hours gone by, two days of them at most, for the snow that lies (#151)
+    /// and for Home's strip; nil when no earlier report told of any. See
+    /// `keepingPast`.
     public internal(set) var past: [PastHour]?
 
     public init(

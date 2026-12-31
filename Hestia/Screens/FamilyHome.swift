@@ -34,15 +34,19 @@ struct HomePeople: View {
         let columns = Self.columns(tiles.count)
         let row = Self.rowHeight(members: tiles.count, in: height)
         let names = [nil] + tiles.map(Optional.some)
+        // Everyone is as wide as it takes to leave no hole at the end.
+        let wide = 1 + (columns - names.count % columns) % columns
         VStack(spacing: 0) {
-            ForEach(Array(stride(from: 0, to: names.count, by: columns)), id: \.self) { start in
+            HStack(spacing: 0) {
+                ForEach(0..<1 + columns - wide, id: \.self) { index in
+                    name(names[index], height: row, compact: columns > 2)
+                        .frame(width: Self.width(tiles.count) / CGFloat(columns) * CGFloat(index == 0 ? wide : 1))
+                }
+            }
+            ForEach(Array(stride(from: 1 + columns - wide, to: names.count, by: columns)), id: \.self) { start in
                 HStack(spacing: 0) {
                     ForEach(start..<start + columns, id: \.self) { index in
-                        if index < names.count {
-                            name(names[index], height: row, compact: columns > 2)
-                        } else {
-                            Color.clear.frame(height: row)
-                        }
+                        name(names[index], height: row, compact: columns > 2)
                     }
                 }
             }

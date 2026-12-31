@@ -58,6 +58,8 @@ struct PageLook: Equatable {
 
     // MARK: Shapes
 
+    /// Every page's side margin.
+    static let margin: CGFloat = 18
     /// Paper marks its parts with rules; the others put them on cards.
     var isRuled: Bool { theme == .paper }
     /// A card's text from its edge: a rule needs no inset.
@@ -122,8 +124,43 @@ extension View {
         }
     }
 
+    /// A control's face, the same on every page: filled when it is chosen,
+    /// else a card with a thin edge.
+    func controlFace(_ look: PageLook, chosen: Bool = false) -> some View {
+        foregroundColor(chosen ? look.onChosen : look.ink)
+            .background(chosen ? look.chosen : look.card, in: look.pill)
+            .overlay(look.pill.strokeBorder(chosen ? look.chosen : look.rule, lineWidth: 1))
+    }
+
+    /// An event's block on the Calendar. What is over is faint, its words still
+    /// dark enough to read.
+    func eventBlock(_ look: PageLook, _ color: Color, isOver: Bool, corner: CGFloat) -> some View {
+        foregroundColor(isOver ? look.ink.opacity(0.75) : look.onBlock)
+            .background(look.block(color).opacity(isOver ? (look.isRuled ? 0.6 : 0.3) : 1), in: look.shape(corner))
+            .blockMark(look, color.opacity(isOver ? 0.5 : 1))
+    }
+
     /// Paper's thin mark of an event's colour on the block's leading edge.
     func blockMark(_ look: PageLook, _ color: Color) -> some View {
         overlay(alignment: .leading) { if look.isRuled { Rectangle().fill(color).frame(width: 3) } }
+    }
+}
+
+/// × in the top right corner of what opens over a page.
+struct CloseButton: View {
+    let look: PageLook
+    var size: CGFloat = 54
+    let close: () -> Void
+
+    var body: some View {
+        Button(action: close) {
+            Image(systemName: "xmark")
+                .font(.system(size: size * 0.37, weight: .bold))
+                .frame(width: size, height: size)
+                .controlFace(look)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Close"))
     }
 }

@@ -50,6 +50,16 @@ struct HomePageTests {
         #expect(split.values.allSatisfy { $0.width > 520 && $0.maxX < 1024 * 0.62 })
     }
 
+    /// A short day's rows share the card; a full one keeps the least height,
+    /// at which seven fit.
+    @Test func fewRowsAreTaller() {
+        typealias List = HomeDayList<EmptyView>
+        #expect(List.rowHeight(7, lead: 48, in: 358) == HomeDayRow.height)
+        #expect(List.rowHeight(5, lead: 48, in: 358) == 56)
+        #expect(List.rowHeight(1, lead: 48, in: 358) == HomeDayRow.height * 1.5)
+        #expect(List.rowHeight(0, lead: 48, in: 0) == HomeDayRow.height)
+    }
+
     /// Another day (#107) has the same room, and its rows show in full.
     @Test func sevenRowsShowOnAnotherDayToo() async throws {
         let rows = try await Self.rows(size: Self.active, withCards: true, browsed: true)

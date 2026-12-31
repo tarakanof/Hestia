@@ -69,8 +69,7 @@ struct HomeDateRow: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .bold))
                 .frame(width: Self.height, height: Self.height)
-                .background(look.card, in: look.pill)
-                .overlay(look.pill.strokeBorder(look.rule, lineWidth: 1))
+                .controlFace(look)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

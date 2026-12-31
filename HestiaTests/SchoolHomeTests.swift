@@ -251,7 +251,9 @@ extension SchoolHomeTests {
 }
 
 extension SchoolHomeTests {
-    @Test func stormAtDismissalKeepsItsName() async throws {
+    /// Where the line has no room for the bell too, the storm stays.
+    @Test(arguments: [540, 300] as [CGFloat])
+    func stormAtDismissalKeepsItsName(width: CGFloat) async throws {
         let tree = try AccessibilityTree()
         defer { tree.close() }
         let next = try #require(Self.school().next.first)
@@ -264,7 +266,7 @@ extension SchoolHomeTests {
                                  walks: [next.id: DateInterval(start: start, end: end)],
                                  forecast: HomeForecastTrack(report, now: start, calendar: .current),
                                  age: .fresh, now: start)
-        try await Self.hosted(line, CGSize(width: 540, height: 60)) { view in
+        try await Self.hosted(line, CGSize(width: width, height: 60)) { view in
             let labels = AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
             #expect(labels.contains { $0.contains(WeatherCondition.thunderstorm.title) })
         }

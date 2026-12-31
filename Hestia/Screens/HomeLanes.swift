@@ -4,14 +4,19 @@ import SwiftUI
 /// Who each of the scale's lanes is (#113): a name over its left end that stays
 /// while the hours slide under it, with a mark where the day read isn't known
 /// whole. The one lane of a picked person, or of a household without members,
-/// needs none: the agenda's heading says whose it is.
+/// needs none: the agenda's heading says whose it is. The words stand on the
+/// lane itself: its track runs on under them, and the bars fade out before.
 struct ScaleLaneLabels: View {
     @Environment(\.pageLook) private var look
     let lanes: [HomeTimeline.Lane]
+    let days: [HomeTimeline.Day]
     /// The day read, among the timeline's.
     let day: Int
+    let stamp: HomeScrub.Stamp
+    let center: Date
     let family: Family
     let layout: ScaleStrip.Layout
+    let page: CGFloat
 
     var body: some View {
         if ScaleLaneText.areNamed(lanes) {
@@ -47,14 +52,52 @@ struct ScaleLaneLabels: View {
                     .foregroundColor(look.alert)
             }
         }
-        .padding(.horizontal, 5)
+        .padding(.leading, GlanceContent.margin)
+        .padding(.trailing, 30)
         .frame(maxHeight: .infinity)
-        .background(look.page.opacity(0.9), in: look.pill)
+        .background(alignment: .top) {
+            LaneGround(
+                known: zip(days, lane.coverage).filter { $1.isConfirmed }.map { day, _ in DateInterval(start: day.start, end: day.end) },
+                stamp: stamp, center: center, page: page, height: layout.rowHeight
+            )
+            .frame(height: layout.rowHeight + ScaleStrip.Layout.laneGap)
+            .mask(LinearGradient(
+                stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                startPoint: .leading, endPoint: .trailing
+            ))
+        }
     }
 
     private func member(_ lane: HomeTimeline.Lane) -> FamilyMember? {
         if case .member(let id) = lane.owner { return family.member(id) }
         return nil
+    }
+}
+
+/// What a lane is drawn on, again under its name: the track of the days that
+/// are known, where they lie now, and the page beside them.
+struct LaneGround: View {
+    @Environment(\.pageLook) private var look
+    let known: [DateInterval]
+    @ObservedObject var stamp: HomeScrub.Stamp
+    let center: Date
+    let page: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(look.page))
+            for track in Self.tracks(known, at: stamp.instant ?? center, page: page) {
+                context.fill(Path(CGRect(x: track.lowerBound, y: 0, width: track.upperBound - track.lowerBound, height: height)), with: .color(look.fill))
+            }
+        }
+    }
+
+    /// Where the known days lie from the page's left edge, with `instant` in
+    /// its middle.
+    static func tracks(_ known: [DateInterval], at instant: Date, page: CGFloat) -> [ClosedRange<CGFloat>] {
+        let axis = TimeAxis(origin: instant, hourWidth: TimeAxis.hourWidth(page: page))
+        return known.map { page / 2 + CGFloat(axis.x(of: $0.start)) ... page / 2 + CGFloat(axis.x(of: $0.end)) }
     }
 }
 

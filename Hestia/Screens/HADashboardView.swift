@@ -29,7 +29,8 @@ struct HADashboardView: View {
                             .font(look.control(22))
                             .padding(.horizontal, 26)
                             .frame(minHeight: 60)
-                            .modifier(HouseFilledButton(look: look))
+                            .controlFace(PageLook(look.theme), chosen: true)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     Spacer(minLength: 0)

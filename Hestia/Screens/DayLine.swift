@@ -28,7 +28,7 @@ struct DayLine: View {
         var hours: Double?
     }
 
-    static let margin: CGFloat = 22
+    static let margin = PageLook.margin
     private static let skyHeight: CGFloat = 246
     private static let daysHeight: CGFloat = 126
 
@@ -259,6 +259,19 @@ struct DayLineLayout: Equatable {
     /// How far the handle goes for one step of the reading.
     var stepWidth: CGFloat { width * WeatherTimeline.step / window.duration }
 
+    /// A night as drawn: one the day begins or ends in runs on to the card's
+    /// edge, a sunrise or sunset stays at its own time however near that is.
+    func night(_ night: DateInterval) -> (from: CGFloat, to: CGFloat) {
+        (night.start <= window.start ? 0 : x(night.start), night.end >= window.end ? size.width : x(night.end))
+    }
+
+    /// The forecast's line runs on to the card's edges too, where its hours
+    /// reach that end of the day. A source may begin with the hour after the
+    /// one underway.
+    func line(from start: Date, to end: Date) -> (from: CGFloat, to: CGFloat) {
+        (start.timeIntervalSince(window.start) <= 3600 ? 0 : x(start), end >= window.end ? size.width : x(end))
+    }
+
     func x(_ date: Date) -> CGFloat { leading + width * date.timeIntervalSince(window.start) / window.duration }
 
     func date(at x: CGFloat) -> Date {
@@ -294,8 +307,10 @@ struct DayLineGraph: View, Equatable {
     let locale: Locale
 
     var body: some View {
-        Canvas { context, _ in
+        Canvas { context, size in
             Self.draws.seen?(day.date)
+            // The day reaches the card's edges, and its corners are round.
+            context.clip(to: Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: look.isRuled ? 0 : look.radius))
             drawNights(in: context)
             drawWarnings(in: context)
             Self.drawLine(in: context, layout: layout, trace: trace, look: look)
@@ -309,7 +324,8 @@ struct DayLineGraph: View, Equatable {
 
     private func drawNights(in context: GraphicsContext) {
         for night in day.nights {
-            let rect = CGRect(x: layout.x(night.start), y: 8, width: layout.x(night.end) - layout.x(night.start), height: layout.base - 8)
+            let (from, to) = layout.night(night)
+            let rect = CGRect(x: from, y: 0, width: to - from, height: layout.base)
             context.fill(Path(rect), with: .color(look.night))
         }
         for turn in day.turns {
@@ -334,10 +350,16 @@ struct DayLineGraph: View, Equatable {
     static func drawLine(in context: GraphicsContext, layout: DayLineLayout, trace: WeatherTrace, look: WeatherLook) {
         for piece in trace.pieces(in: layout.window) where piece.count > 1 {
             var line = Path()
-            line.addLines(piece.map { CGPoint(x: layout.x($0.date), y: layout.y($0.value)) })
+            let (first, last) = (piece[0], piece[piece.count - 1])
+            let (from, to) = layout.line(from: first.date, to: last.date)
+            line.addLines(
+                [CGPoint(x: from, y: layout.y(first.value))]
+                    + piece.map { CGPoint(x: layout.x($0.date), y: layout.y($0.value)) }
+                    + [CGPoint(x: to, y: layout.y(last.value))]
+            )
             var fill = line
-            fill.addLine(to: CGPoint(x: layout.x(piece[piece.count - 1].date), y: layout.bottom + 14))
-            fill.addLine(to: CGPoint(x: layout.x(piece[0].date), y: layout.bottom + 14))
+            fill.addLine(to: CGPoint(x: to, y: layout.bottom + 14))
+            fill.addLine(to: CGPoint(x: from, y: layout.bottom + 14))
             context.fill(fill, with: .linearGradient(
                 Gradient(colors: [look.line.opacity(0.24), look.line.opacity(0)]),
                 startPoint: CGPoint(x: 0, y: layout.top), endPoint: CGPoint(x: 0, y: layout.bottom + 14)
@@ -376,7 +398,7 @@ struct DayLineGraph: View, Equatable {
     }
 
     private func drawRain(in context: GraphicsContext) {
-        let line = CGRect(x: DayLineLayout.side, y: layout.base - 0.5, width: layout.size.width - 2 * DayLineLayout.side, height: 1)
+        let line = CGRect(x: 0, y: layout.base - 0.5, width: layout.size.width, height: 1)
         context.fill(Path(line), with: .color(look.hairline))
         let bars = layout.bars
         for (index, bar) in bars.enumerated() where bar > 0 {
@@ -442,7 +464,7 @@ private struct DayLineCovered<Content: View>: View {
 }
 
 /// The sky and the figure over every third hour. The one under the handle
-/// steps back: the reading above says it.
+/// is left out: the reading above says it.
 private struct DayLineLabels: View, Equatable {
     let look: WeatherLook
     let layout: DayLineLayout
@@ -462,7 +484,7 @@ private struct DayLineLabels: View, Equatable {
                         Text(verbatim: degrees(value)).font(look.number(25))
                     }
                     .fixedSize()
-                    .opacity(date == covered ? 0.12 : 1)
+                    .opacity(date == covered ? 0 : 1)
                     .position(x: layout.x(date), y: layout.y(value) - 46)
                 }
             }

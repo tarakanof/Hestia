@@ -4,7 +4,7 @@ import SwiftUI
 /// The pieces of the House screen, drawn from values so the snapshot tests can
 /// show them without Home Assistant. `HouseLook` gives them each theme's look.
 
-/// HOUSE, and what goes to its right.
+/// "House", and what goes to its right.
 struct HouseHeader<Trailing: View>: View {
     let look: HouseLook
     @ViewBuilder var trailing: Trailing
@@ -12,9 +12,7 @@ struct HouseHeader<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 20) {
             Text("House")
-                .textCase(look.titleIsCaps ? .uppercase : nil)
                 .font(look.titleFont)
-                .tracking(look.titleIsCaps ? 2 : 0)
             Spacer()
             trailing
         }
@@ -335,7 +333,8 @@ struct HouseMessage: View {
                             .font(look.control(22))
                             .padding(.horizontal, 26)
                             .frame(minHeight: 60)
-                            .modifier(HouseFilledButton(look: look))
+                            .controlFace(PageLook(look.theme), chosen: true)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 8)
@@ -346,32 +345,6 @@ struct HouseMessage: View {
             .modifier(HouseCardSurface(look: look, on: false))
             .padding(.top, 16)
             Spacer(minLength: 0)
-        }
-    }
-}
-
-/// A button that does the one thing on offer: ink on Frame and Dial, an
-/// accent outline on Paper.
-struct HouseFilledButton: ViewModifier {
-    let look: HouseLook
-
-    func body(content: Content) -> some View {
-        switch look.theme {
-        case .frame:
-            content
-                .foregroundColor(Frame.paper)
-                .background(Frame.ink, in: Capsule())
-                .contentShape(Capsule())
-        case .paper:
-            content
-                .foregroundColor(Paper.accent)
-                .overlay(Capsule().stroke(Paper.accent, lineWidth: 1))
-                .contentShape(Capsule())
-        case .dial:
-            content
-                .foregroundColor(DialPalette.day.background)
-                .background(DialPalette.day.ink, in: Capsule())
-                .contentShape(Capsule())
         }
     }
 }

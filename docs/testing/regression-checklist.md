@@ -38,6 +38,7 @@ fail, a seven-hour forecast).
 | Paper's Home: the engraved scene, clear paper behind the words, the sun clear of the people | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
+| The strip from edge to edge, few rows taller, no hole among the people, the Day line to its card's edges, the week over New Year | `HomeScaleTests`, `HomePageTests`, `ThemedHomeTests`, `DayLineTests`, `CalendarTitleTests` |
 | Every button named for VoiceOver | `HouseholdTests` |
 | Paper and Dial have Frame's layout on Home, the rail and the Calendar, each in its own look | `ThemeSnapshotTests` (`rail-paper-*`, `rail-dial-*`), `ThemedHomeTests`, `CalendarHeaderTests` |
 

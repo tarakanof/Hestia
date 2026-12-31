@@ -215,6 +215,25 @@ struct DayLineTests {
         #expect(store.drawn == drawn)
     }
 
+    /// The day's drawing reaches both edges of its card.
+    @Test func theGraphReachesItsCardsEdges() throws {
+        let timeline = Self.timeline(), day = timeline.days[1]
+        let layout = DayLineLayout(size: CGSize(width: 988, height: 360), day: day, trace: timeline.temperature)
+        let (start, end) = (day.window.start, day.window.end)
+        #expect(layout.line(from: start, to: end) == (0, 988))
+        #expect(layout.line(from: start.addingTimeInterval(3600), to: end).from == 0)
+        // Hours the source doesn't cover stay empty at either end.
+        let (late, early) = (start.addingTimeInterval(7200), end.addingTimeInterval(-3600))
+        #expect(layout.line(from: late, to: early) == (layout.x(late), layout.x(early)))
+        #expect(layout.line(from: start, to: late).to == layout.x(late))
+        // The nights the day begins and ends in reach them too, but a sunrise
+        // or sunset near an end stays at its own time.
+        let (dawn, dusk) = (start.addingTimeInterval(3000), end.addingTimeInterval(-3000))
+        #expect(layout.night(DateInterval(start: start, end: dawn)) == (0, layout.x(dawn)))
+        #expect(layout.night(DateInterval(start: dusk, end: end)) == (layout.x(dusk), 988))
+        #expect(layout.night(DateInterval(start: dawn, end: dusk)) == (layout.x(dawn), layout.x(dusk)))
+    }
+
     // MARK: Data and words
 
     @Test func appleWeatherIsAskedForSixDaysOfHours() throws {

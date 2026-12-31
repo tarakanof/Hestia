@@ -66,7 +66,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   in the date row, and no other day's. Another day than today shows whole, what
   is over included.
   At 1024 × 768 seven ordinary rows show whole, also
-  under the school line and a three-member family's lanes. Each row has the
+  under the school line and a three-member family's lanes. A shorter day's rows
+  are taller, up to half as tall again, with larger words, and so are the school
+  week's; a card with the column beside to itself grows its content too (the
+  days left, a row a lesson), so none stands mostly blank. Each row has the
   time (ALL DAY, NOW in red), the person's initial in a colour disc (a star for
   Everyone), the title and, where it fits, the place. The event on now or next
   today is lit and says how soon ("In 2 h", "Now, 20 min left"), others on now
@@ -118,7 +121,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   picking a day drops both, another person keeps them.
 - **Time scale** (#112): the strip under Home's date row. The hours, each
   midnight and the plans with a time, in proportion, on one axis that slides
-  under a red **cursor** fixed in the middle; the real time has its own small
+  under a red **cursor** fixed in the middle, from one edge of the page to the
+  other, past the cards' margins; the real time has its own small
   dark marker. Live it follows the clock. A drag moves the time read, through midnight
   either way. While the strip is dragged or flicked only it and the date heading
   move; the school day, the agenda and the cards change once, when it comes to
@@ -143,7 +147,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   `HomeFocus` the row lit.
 - **Lanes** (#113): under Everyone, with family members, the time scale has a
   lane for each of them and one for the **household**, all on the one axis, each
-  named at its left end; a picked person, or a household without members, has
+  named at its left end, the words on the lane's own track with the bars fading
+  out before them; a picked person, or a household without members, has
   one unnamed lane. On an opened day, another person keeps the time the scale
   stands at. A member's lane holds the calendars that are theirs (one
   two members claim is in both) and their school; the household's holds the
@@ -164,7 +169,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   its symbol with the temperature under it, a thin warm temperature line that
   breaks where hours are missing, and soft blue over the hours rain or snow is
   expected. A stretch without a forecast (past days, beyond the source's
-  hours) stays blank and says "No forecast"; the weather now never fills it. A
+  hours) stays blank and says "No forecast"; the weather now never fills it. Left of
+  now are the **past hours**, as earlier reports told them. A
   tap on it opens the **Weather screen**. With the scale put away, today shows
   its next twelve hours and another day its own twelve two-hour columns, an
   uncovered one holding only its time. With no weather at all there is no
@@ -301,7 +307,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Theme**: a whole look for every screen: colours, type, shapes and the
   drawing of the sky. Home, the Calendar and the rail have **Frame's layout** in
   every theme and take the rest from `PageLook`; a new part of them is built
-  once and must be looked at in all three. **Frame** (default: a newspaper page
+  once and must be looked at in all three. Every page has the same side margin
+  (`PageLook.margin`), a control the same face (`controlFace`: a card with a thin
+  edge, filled in the theme's own colour when chosen) and what opens over a page
+  the same × (`CloseButton`). **Frame** (default: a newspaper page
   in warm paper, dark ink and teal actions; bundled Oswald figures, Bitter
   headings and Golos Text; cards), **Paper** (quiet editorial: serif clock,
   rules in place of cards, square corners, an event as a tint with a thin mark
@@ -382,7 +391,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   nothing in the air. What flies is faint behind the words. The wind and snow
   thresholds are guesses to tune, all in `Landscape`.
 - **Past hours** (#151, `WeatherReport.past`): the hours gone by, each with the
-  snow that fell, taken from the report before at every refresh and kept with the
+  snow that fell and, for Home's strip, what was told of it, taken from the report before at every refresh and kept with the
   last one: two days at most, only of the same place, and no hour forecast more
   than a day ahead. Without them there is no lying snow.
 - **Effects** (#151, `WeatherEffects`): Settings › Weather, for Home and the
@@ -476,8 +485,8 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   filters the calendar views to their calendars, a second tap shows
   everyone, and the filter ends when Active ends. A long press on their chip,
   or on their name on Home, opens their
-  **person page**: today and the next days from their calendars, and their
-  to-do list, tickable. Big & simple shows two days, only their own events
+  **person page**: today and, beside it, the next days from their calendars,
+  and their to-do list, tickable, each on a card. Big & simple shows two days, only their own events
   and nothing already over (their lessons too), in larger type, under a first card with what is
   on now or next in words a child reads ("in 2 hours", "tomorrow at 19:00";
   `ChildWhen` in HestiaKit).
