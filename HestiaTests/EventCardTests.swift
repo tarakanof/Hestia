@@ -212,4 +212,18 @@ struct AllDayCardTests {
         try await Self.tap(shown) { $0.contains("Day off") && $0.contains(allDay) }
         #expect(opened == [.event("Day off")])
     }
+
+    /// Paper's corners are square, as its event card's are.
+    @Test(arguments: Theme.allCases)
+    func theListHasTheThemesCorners(theme: Theme) throws {
+        var shown = Self.shown(.week) { _ in }
+        shown.opened = .group(day: shown.now, events: shown.events)
+        let renderer = ImageRenderer(content: Color.white.frame(width: 704, height: 700).calendarCard(shown, theme: theme)
+            .environment(\.pageLook, PageLook(theme)).environment(\.calendarScrolls, false))
+        // Four points into the card's corner (32 and 96 from the page's),
+        // which a radius of 22 rounds off and Paper's 2 doesn't.
+        let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 36, y: 100, width: 1, height: 1))
+        let isCard = abs(shades[0] - HeaderSceneryTests.luminance(FamilyLook.of(theme).background)) < 0.02
+        #expect(isCard == (theme == .paper))
+    }
 }
