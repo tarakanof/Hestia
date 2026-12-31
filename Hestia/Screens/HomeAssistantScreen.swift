@@ -39,9 +39,9 @@ struct HomeAssistantScreen: View {
             }
             .padding(.top, 16)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 20)
-        .padding(.bottom, 20)
+        .padding(.horizontal, PageLook.margin)
+        .padding(.top, 12)
+        .padding(.bottom, PageLook.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(look.background.ignoresSafeArea())
         .foregroundColor(look.ink)
@@ -118,73 +118,25 @@ struct HomeAssistantScreen: View {
     }
 }
 
-/// Buttons | Dashboard: Frame's an outlined capsule with the choice in ink,
-/// Paper's text tabs with an underline, Dial's pills.
+/// Buttons | Dashboard, as the Calendar's view buttons.
 struct HouseModeSwitch: View {
     @Binding var mode: HomeAssistantScreen.Mode
     let look: HouseLook
 
     var body: some View {
-        switch look.theme {
-        case .frame:
-            HStack(spacing: 0) {
-                item("Buttons", .buttons)
-                item("Dashboard", .dashboard)
-            }
-            .padding(4)
-            .background(Frame.card, in: Capsule())
-            .overlay(Capsule().stroke(Frame.ink, lineWidth: 2))
-        case .paper, .dial:
-            HStack(spacing: look.theme == .dial ? 6 : 0) {
-                item("Buttons", .buttons)
-                item("Dashboard", .dashboard)
-            }
+        HStack(spacing: 6) {
+            item("Buttons", .buttons)
+            item("Dashboard", .dashboard)
         }
+        .environment(\.pageLook, PageLook(look.theme))
     }
 
     private func item(_ title: LocalizedStringKey, _ value: HomeAssistantScreen.Mode) -> some View {
-        let selected = mode == value
-        return Button {
-            if mode != value {
-                mode = value
-                Log.display.notice("home assistant \(value.rawValue, privacy: .public)")
-            }
-        } label: {
-            switch look.theme {
-            case .frame:
-                Text(title)
-                    .font(Frame.text(19))
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 48)
-                    .foregroundColor(selected ? Frame.paper : Frame.ink)
-                    .background(selected ? Frame.ink : Color.clear, in: Capsule())
-                    .contentShape(Capsule())
-            case .paper:
-                Text(title)
-                    .font(look.control(19, selected: selected))
-                    .foregroundColor(selected ? Paper.ink : Paper.mute)
-                    .fixedSize()
-                    .padding(.bottom, 4)
-                    .overlay(alignment: .bottom) {
-                        if selected { Rectangle().fill(Paper.ink).frame(height: 2) }
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 48)
-                    .contentShape(Rectangle())
-            case .dial:
-                Text(title)
-                    .font(look.control(19))
-                    .fixedSize()
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 48)
-                    .foregroundColor(selected ? DialPalette.day.background : DialPalette.day.dim)
-                    .background(selected ? DialPalette.day.ink : Color.clear, in: Capsule())
-                    .overlay(Capsule().stroke(selected ? Color.clear : PageLook(.dial).rule, lineWidth: 1))
-                    .contentShape(Capsule())
-            }
+        CapsuleButton(title: title, selected: mode == value) {
+            guard mode != value else { return }
+            mode = value
+            Log.display.notice("home assistant \(value.rawValue, privacy: .public)")
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

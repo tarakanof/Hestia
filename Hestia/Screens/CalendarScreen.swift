@@ -222,6 +222,12 @@ struct CalendarShown {
             return page.anchor.formatted(.appDateTime.day().month(.wide))
         case .threeDays, .week:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
+            // Over New Year the interval's own words would add both years, and
+            // they don't fit: the days are enough.
+            if !calendar.isDate(page.anchor, equalTo: last, toGranularity: .year) {
+                let day = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.wide)
+                return "\(page.anchor.formatted(day)) – \(last.formatted(day))"
+            }
             // The locale orders the parts: "December 13 – 19", "13 – 19 декабря".
             let style = Date.IntervalFormatStyle(
                 locale: locale, calendar: calendar, timeZone: calendar.timeZone
@@ -392,8 +398,8 @@ struct CalendarContent: View {
             }
             CalendarBottomRow(shown: shown) { FrameLegend(entries: shown.legend) }
         }
-        .padding(.horizontal, 32)
-        .padding(.top, 16)
+        .padding(.horizontal, PageLook.margin)
+        .padding(.top, 12)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(look.page.ignoresSafeArea())
@@ -512,11 +518,11 @@ struct CalendarHeaderControls: View {
     }
 }
 
-private struct CapsuleButton: View {
+struct CapsuleButton: View {
     @Environment(\.pageLook) private var look
     let title: LocalizedStringKey
     var selected = false
-    /// Drawn in ink without being the selected view (Today).
+    /// Filled without being the selected view (Today).
     var filled = false
     var compact = false
     let action: () -> Void
@@ -532,8 +538,7 @@ private struct CapsuleButton: View {
                 .fixedSize()
                 .padding(.horizontal, compact ? 12 : 18)
                 .frame(minHeight: 44)
-                .foregroundColor(inked ? look.page : look.ink)
-                .background(inked ? look.ink : look.fill, in: look.pill)
+                .controlFace(look, chosen: inked)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -552,7 +557,7 @@ private struct RoundButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .heavy))
                 .frame(width: 44, height: 44)
-                .background(look.fill, in: look.pill)
+                .controlFace(look)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -707,8 +712,8 @@ private struct TimeGridPage: View {
         }
         .padding(.horizontal, 7)
         .frame(maxHeight: .infinity)
-        .foregroundColor(day.isToday ? look.page : look.ink)
-        .background(day.isToday ? look.ink : Color.clear, in: RoundedRectangle(cornerRadius: look.theme == .dial ? 10 : 0))
+        .foregroundColor(day.isToday ? look.onChosen : look.ink)
+        .background(day.isToday ? look.chosen : Color.clear, in: look.shape(8))
     }
 }
 
@@ -735,13 +740,10 @@ private struct WeekBlockView: View {
                 }
             }
         }
-        .foregroundColor(look.onBlock)
         .padding(.horizontal, look.isRuled ? 8 : 6)
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(look.block(block.event.color.color), in: look.shape(6))
-        .blockMark(look, block.event.color.color)
-        .opacity(block.isOver ? 0.5 : 1)
+        .eventBlock(look, block.event.color.color, isOver: block.isOver, corner: 6)
         .contentShape(RoundedRectangle(cornerRadius: 6))
     }
 
@@ -823,10 +825,10 @@ private struct MonthCellView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(cell.day.formatted(.appDateTime.day()))
                 .font(look.number(22))
-                .foregroundColor(cell.isToday ? look.page : (cell.inMonth ? look.ink : look.mute))
+                .foregroundColor(cell.isToday ? look.onChosen : (cell.inMonth ? look.ink : look.mute))
                 .padding(.horizontal, cell.isToday ? 6 : 0)
                 .padding(.vertical, cell.isToday ? 1 : 0)
-                .background(cell.isToday ? look.ink : Color.clear, in: look.theme == .dial ? RoundedRectangle(cornerRadius: 500) : look.shape(7))
+                .background(cell.isToday ? look.chosen : Color.clear, in: look.theme == .dial ? RoundedRectangle(cornerRadius: 500) : look.shape(7))
             ForEach(cell.events.prefix(shown)) { event in
                 Button { open(.event(event.id)) } label: { row(event) }
                     .buttonStyle(.plain)
@@ -919,8 +921,8 @@ struct EventCard: View {
                         .font(look.text(18, weight: .heavy))
                         .padding(.horizontal, 24)
                         .frame(minHeight: 52)
-                        .foregroundColor(look.page)
-                        .background(look.ink, in: look.pill)
+                        .foregroundColor(look.onChosen)
+                        .background(look.chosen, in: look.pill)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

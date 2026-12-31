@@ -80,10 +80,7 @@ struct WeekStackView: View {
         .padding(.leading, look.isRuled ? 7 : 5)
         .padding(.trailing, 4)
         .frame(height: height)
-        .foregroundColor(look.onBlock)
-        .background(look.block(color), in: shape)
-        .blockMark(look, color)
-        .opacity(block.isOver ? 0.5 : 1)
+        .eventBlock(look, color, isOver: block.isOver, corner: 4)
     }
 }
 
@@ -114,8 +111,7 @@ struct EventGroupCard: View {
                         .font(look.text(18, .bold))
                         .padding(.horizontal, 24)
                         .frame(minHeight: 52)
-                        .foregroundColor(look.background)
-                        .background(look.ink, in: Capsule())
+                        .controlFace(PageLook(look.theme), chosen: true)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

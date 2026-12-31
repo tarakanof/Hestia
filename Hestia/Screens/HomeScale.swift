@@ -37,8 +37,9 @@ final class HomeScrub: ObservableObject {
 }
 
 /// Home's time scale (#112): the hours and the day's events on one axis that
-/// slides under a red cursor. A drag moves the time read, through midnight
-/// either way; a tap on a bar chooses its event.
+/// slides under a red cursor, from one edge of the page to the other. A drag
+/// moves the time read, through midnight either way; a tap on a bar chooses
+/// its event.
 struct HomeScale: View {
     @Environment(\.pageLook) private var look
     @Environment(\.calendarScrolls) private var scrolls
@@ -105,11 +106,6 @@ struct HomeScale: View {
                         .frame(width: width, alignment: .leading)
                         .clipped()
                 }
-                HStack {
-                    fade(from: .leading)
-                    Spacer()
-                    fade(from: .trailing)
-                }
                 ScrubbedLaneLabels(
                     scrub: scrub, window: window, timeline: timeline, day: day.day, family: family, layout: layout
                 )
@@ -136,14 +132,6 @@ struct HomeScale: View {
                 Button("Weather", action: openWeather)
             }
         }
-    }
-
-    private func fade(from edge: UnitPoint) -> some View {
-        LinearGradient(
-            colors: [look.page, look.page.opacity(0)], startPoint: edge, endPoint: edge == .leading ? .trailing : .leading
-        )
-        .frame(width: 28)
-        .allowsHitTesting(false)
     }
 
     /// The day, the time, and what is on then or comes next.
@@ -688,7 +676,7 @@ struct ScaleDayStrip: View, Equatable {
                 // The school day is faint under its lessons.
                 let color = bar.event.color.color.opacity(bar.isSchoolDay ? 0.35 : 1)
                 context.fill(
-                    Path(roundedRect: rect, cornerRadius: min(look.theme == .dial ? 100 : look.corner(4), rect.height / 2)),
+                    Path(roundedRect: rect, cornerRadius: min(look.corner(4), rect.height / 2)),
                     with: .color(look.isRuled ? color.opacity(0.45) : color)
                 )
                 if look.isRuled {

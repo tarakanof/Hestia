@@ -227,6 +227,16 @@ struct HomeScaleTests {
         }
     }
 
+    /// The strip runs under the page's side margins, to the screen's edges.
+    @Test(arguments: [1024, 960] as [CGFloat])
+    func theScaleReachesBothEdges(width: CGFloat) async throws {
+        try await Self.show { page, scale, view in
+            page.width = width
+            try await Self.settle { scale.bounds.width == width }
+            #expect(scale.convert(scale.bounds, to: view).minX == 0 && scale.bounds.width == width)
+        }
+    }
+
     /// A picture wider than a Metal texture is not drawn at all, though the
     /// test above still finds it.
     @Test(.tags(.good)) func noPictureOfTheScaleIsWiderThanATexture() async throws {

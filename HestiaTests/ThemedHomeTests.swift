@@ -34,6 +34,15 @@ struct ThemedHomeTests {
         }
     }
 
+    /// Everyone takes the place a last short row would leave empty.
+    @Test func thePeopleLeaveNoHole() async throws {
+        let frames = try await Self.memberFrames(
+            theme: .frame, family: Family(members: MemberSample.tiles(2).map(\.member)), size: Self.glance
+        )
+        #expect(frames.count == 2 && Set(frames.values.map(\.minY)).count == 1)
+        #expect(Set(frames.values.map(\.width)).count == 1)
+    }
+
     /// A long name shrinks or truncates in its button; it never pushes the
     /// button off the column or the screen (#92 review).
     @Test(arguments: Theme.allCases)

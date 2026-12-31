@@ -219,6 +219,15 @@ struct DayLineTests {
         #expect(store.drawn == drawn)
     }
 
+    /// The day's drawing reaches both edges of its card.
+    @Test func theGraphReachesItsCardsEdges() throws {
+        let timeline = Self.timeline(), day = timeline.days[1]
+        let layout = DayLineLayout(size: CGSize(width: 988, height: 360), day: day, trace: timeline.temperature)
+        #expect(layout.edge(day.window.start) == 0 && layout.edge(day.window.end) == 988)
+        let noon = day.window.start.addingTimeInterval(12 * 3600)
+        #expect(layout.edge(noon) == layout.x(noon))
+    }
+
     // MARK: Data and words
 
     @Test func appleWeatherIsAskedForSixDaysOfHours() throws {

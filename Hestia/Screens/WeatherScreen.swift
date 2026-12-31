@@ -87,17 +87,7 @@ struct WeatherScreenContent: View {
     }
 
     private var closeButton: some View {
-        Button(action: close) {
-            Image(systemName: "xmark")
-                .font(.system(size: 20, weight: .semibold))
-                .frame(width: 54, height: 54)
-                .background(look.button, in: Circle())
-                .overlay(Circle().strokeBorder(look.ink, lineWidth: look.isRuled ? 1 : 0))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .foregroundColor(look.ink)
-        .accessibilityLabel(Text("Close"))
+        CloseButton(look: PageLook(look.theme), close: close)
         .padding(.top, 20)
         .padding(.trailing, DayLine.margin)
     }

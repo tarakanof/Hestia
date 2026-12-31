@@ -245,7 +245,7 @@ struct GlanceContent: View {
     var fixedScene: HeaderScene?
     var showsWords = true
 
-    static let margin: CGFloat = 18
+    static let margin = PageLook.margin
     static let spacing: CGFloat = 14
     /// The clock with the room of Kula Belgrade beside it, which grows with the
     /// header: the tower stands behind neither the clock nor the weather, however
@@ -312,12 +312,10 @@ struct GlanceContent: View {
                         forecast: weather.map { HomeForecastTrack($0, now: now, calendar: calendar) },
                         openWeather: openWeather, moves: scaleMoves, read: scrub, choose: { choose($0, on: day) }
                     )
-                    .padding(.horizontal, Self.margin)
                     .padding(.top, 2)
                 } else if school.weeks.isEmpty, let weather {
                     HomeForecast(report: weather, day: day, now: now, calendar: calendar)
                         .opensWeather(openWeather)
-                        .padding(.horizontal, Self.margin)
                         .padding(.top, 2)
                 }
                 Group {
@@ -473,6 +471,7 @@ struct GlanceContent: View {
         HomeDayList(
             days: days, now: now, calendar: calendar, family: family, isEveryone: filter == nil, restored: restored,
             isWhole: !isLive, coverage: coverage, moment: isLive ? nil : center, selected: selected,
+            leadHeight: 48 + CGFloat(school.today.count) * 24 + (coverage.isConfirmed ? 0 : 34),
             choose: timeline == nil || !scaleMoves ? nil : { choose($0, on: $1) }
         ) {
             agendaLead(school)
@@ -490,6 +489,7 @@ struct GlanceContent: View {
     @ViewBuilder private func agendaLead(_ school: HomeSchool) -> some View {
         HStack {
             HomeWhose(member: family.member(filter), hasMembers: !members.isEmpty)
+            Spacer(minLength: 8)
             if canCompare && !comparing {
                 Button {
                     comparing = true
@@ -501,8 +501,12 @@ struct GlanceContent: View {
                 }
                 .buttonStyle(.plain)
                 // Use the card's top inset for the touch target, keeping seven rows.
-                .padding(.top, -8).padding(.bottom, -2)
+                .padding(.vertical, -8)
             }
+        }
+        .padding(.bottom, 4)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(look.isRuled ? look.rule : look.ink).frame(height: look.isRuled ? 1 : 1.5)
         }
         if !school.today.isEmpty {
             // Tight: seven rows fit under it and the household's lanes (#118).
@@ -571,10 +575,8 @@ struct GlanceContent: View {
         let above = school.next.isEmpty ? foot : 0
         return VStack(alignment: .leading, spacing: 12) {
             if countdownShown {
-                CountdownCard(countdowns: countdowns, now: now, calendar: calendar, fills: messages.isEmpty)
-                    // Its text can shrink, so it would ask for less room than
-                    // it takes and push the last card off the page.
-                    .fixedSize(horizontal: false, vertical: !messages.isEmpty)
+                // It takes what the messages leave: they ask first.
+                CountdownCard(countdowns: countdowns, now: now, calendar: calendar, fills: true)
                     .environment(\.cardFoot, messages.isEmpty ? above : 0)
                     .transition(.opacity)
             }
@@ -589,6 +591,7 @@ struct GlanceContent: View {
                     messageCard(shown: 1)
                 }
                 .environment(\.cardFoot, choresShown ? 0 : above)
+                .layoutPriority(0.5)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             if choresShown, let chores, let member = family.member(filter) {
@@ -624,7 +627,7 @@ struct GlanceContent: View {
     private func messageCard(shown: Int, fills: Bool = true) -> some View {
         HomeMessages(
             messages: messages, shown: shown, now: now, calendar: calendar,
-            fills: fills && !choresShown, dismiss: dismissMessage
+            fills: fills && !choresShown && !countdownShown, dismiss: dismissMessage
         )
     }
 }

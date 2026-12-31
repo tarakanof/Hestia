@@ -4,7 +4,8 @@ import SwiftUI
 /// Who each of the scale's lanes is (#113): a name over its left end that stays
 /// while the hours slide under it, with a mark where the day read isn't known
 /// whole. The one lane of a picked person, or of a household without members,
-/// needs none: the agenda's heading says whose it is.
+/// needs none: the agenda's heading says whose it is. The words stand on the
+/// lane itself: its track runs on under them, and the bars fade out before.
 struct ScaleLaneLabels: View {
     @Environment(\.pageLook) private var look
     let lanes: [HomeTimeline.Lane]
@@ -47,9 +48,25 @@ struct ScaleLaneLabels: View {
                     .foregroundColor(look.alert)
             }
         }
-        .padding(.horizontal, 5)
+        .padding(.leading, GlanceContent.margin)
+        .padding(.trailing, 30)
         .frame(maxHeight: .infinity)
-        .background(look.page.opacity(0.9), in: look.pill)
+        .background(alignment: .top) {
+            VStack(spacing: 0) {
+                ground(coverage).frame(height: layout.rowHeight)
+                look.page
+            }
+            .frame(height: layout.rowHeight + ScaleStrip.Layout.laneGap)
+            .mask(LinearGradient(
+                stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                startPoint: .leading, endPoint: .trailing
+            ))
+        }
+    }
+
+    /// What the lane is drawn on: its track, or the page where it has none.
+    private func ground(_ coverage: ScheduleCoverage) -> Color {
+        coverage.isConfirmed ? look.fill : look.page
     }
 
     private func member(_ lane: HomeTimeline.Lane) -> FamilyMember? {

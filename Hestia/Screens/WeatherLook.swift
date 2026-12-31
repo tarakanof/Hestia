@@ -20,8 +20,6 @@ struct WeatherLook: Equatable {
     var hairline: Color { pick(Frame.hairline, Paper.rule, Color(hex: 0x2F343A)) }
     /// Fills the chosen day and the chosen line's button.
     var chosen: Color { pick(Frame.teal, Paper.ink, DialPalette.day.ink) }
-    /// The close button, which stands on the sky.
-    var button: Color { pick(Frame.card, Paper.paper, Color(hex: 0x2A2E34)) }
     /// Over `chosen`, where it fills.
     var onChosen: Color { pick(Frame.card, Paper.paper, Color(hex: 0x15171A)) }
     /// The graph's line.

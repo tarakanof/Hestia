@@ -334,7 +334,7 @@ final class LivingSkyTouch: ObservableObject {
 // MARK: Where everything stands
 
 struct LivingLayout: Equatable {
-    static let margin: CGFloat = 22
+    static let margin = PageLook.margin
     static let panel: CGFloat = 268
     /// The days start under the close button.
     static let top: CGFloat = 94

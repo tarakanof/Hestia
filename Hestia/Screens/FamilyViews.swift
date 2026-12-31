@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Colours and type the family's chips and person page take from the theme.
 struct FamilyLook {
+    let theme: Theme
     let background: Color
     let ink: Color
     let mute: Color
@@ -15,17 +16,17 @@ struct FamilyLook {
         switch theme {
         case .frame:
             FamilyLook(
-                background: Frame.paper, ink: Frame.ink, mute: Frame.mute, fill: Frame.fill,
+                theme: theme, background: Frame.paper, ink: Frame.ink, mute: Frame.mute, fill: Frame.fill,
                 line: Frame.ink, title: { Frame.serif($0) }, text: { Frame.text($0, weight: $1) }
             )
         case .paper:
             FamilyLook(
-                background: Paper.paper, ink: Paper.ink, mute: Paper.mute, fill: Paper.hairline,
+                theme: theme, background: Paper.paper, ink: Paper.ink, mute: Paper.mute, fill: Paper.hairline,
                 line: Paper.rule, title: { Paper.serif($0, weight: .regular) }, text: { Paper.text($0, weight: $1) }
             )
         case .dial:
             FamilyLook(
-                background: DialPalette.day.background, ink: DialPalette.day.ink, mute: DialPalette.day.dim,
+                theme: theme, background: DialPalette.day.background, ink: DialPalette.day.ink, mute: DialPalette.day.dim,
                 fill: DialPalette.day.track, line: DialPalette.day.tick,
                 title: { DialPalette.font($0, weight: .regular) }, text: { DialPalette.font($0, weight: $1) }
             )
@@ -111,9 +112,7 @@ private struct FamilyChip: View {
             }
         }
         .padding(4)
-        .foregroundColor(selected ? .white : look.ink)
-        .background(selected ? member.swatch : look.fill, in: page.pill)
-        .overlay(page.pill.stroke(member.swatch, lineWidth: selected ? 0 : 1.5))
+        .controlFace(page, chosen: selected)
         .frame(minWidth: 44, minHeight: 44)
         .contentShape(page.pill)
         .onTapGesture(perform: tap)
@@ -136,7 +135,7 @@ struct CalendarBottomRow<Legend: View>: View {
     @Environment(\.menuButtonShown) private var menuButtonShown
 
     /// Past the screen's own margin, the row stops short of the menu button.
-    private static var menuRoom: CGFloat { 44 }
+    private static var menuRoom: CGFloat { FrameMenuButton.clearance }
 
     var body: some View {
         HStack(spacing: 16) {
@@ -198,12 +197,17 @@ struct PersonPage: View {
     let look: FamilyLook
 
     @Environment(\.menuButtonShown) private var menuButtonShown
+    private var page: PageLook { PageLook(look.theme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Rectangle().fill(look.line).frame(height: shown.isBig ? 3 : 2).padding(.top, 14)
-            HStack(alignment: .top, spacing: shown.isBig ? 48 : 40) {
+            HStack(alignment: .top, spacing: shown.isBig ? 40 : 14) {
+                if showsColumns {
+                    column(shown.days.prefix(1), size: 1.2)
+                    column(shown.days.dropFirst(), size: 1)
+                } else {
                 CalendarScroll {
                     VStack(alignment: .leading, spacing: shown.isBig ? 28 : 20) {
                         if shown.showsOff {
@@ -229,22 +233,46 @@ struct PersonPage: View {
                     .padding(.top, 18)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                }
                 if let toDo = shown.toDo {
                     PersonToDoList(toDo: toDo, big: shown.isBig, tint: shown.member.swatch, look: look)
                         .environment(\.cardFoot, menuButtonShown ? FrameMenuButton.clearance : 0)
-                        .frame(width: shown.isBig ? 420 : 340)
-                        .padding(.top, 18)
+                        .frame(width: shown.isBig ? 420 : 300)
+                        .padding(.top, shown.isBig ? 18 : 14)
                 }
             }
             // With no chores card there, the days stop short of the menu button.
-            .padding(.trailing, menuButtonShown && shown.toDo == nil ? 36 : 0)
+            .padding(.trailing, menuButtonShown && shown.toDo == nil && !showsColumns ? FrameMenuButton.clearance : 0)
         }
-        .padding(.horizontal, 40)
-        .padding(.top, 22)
-        .padding(.bottom, 12)
+        .padding(.horizontal, PageLook.margin)
+        .padding(.top, 14)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .foregroundColor(look.ink)
         .background(look.background.ignoresSafeArea())
+        .environment(\.pageLook, page)
+    }
+
+    /// Today beside the days after it, on cards as Home's.
+    private var showsColumns: Bool { !shown.isBig && !shown.showsOff && !shown.coverage.hasNoCalendars }
+
+    private func column(_ days: ArraySlice<AgendaDay>, size: CGFloat) -> some View {
+        let isLast = days.endIndex == shown.days.endIndex && shown.toDo == nil
+        return CalendarScroll {
+            VStack(alignment: .leading, spacing: 22) {
+                if days.startIndex == shown.days.startIndex {
+                    CoverageLine(coverage: shown.coverage, now: shown.now, calendar: shown.calendar, look: look, size: 15)
+                }
+                ForEach(days, id: \.day) { PersonDay(shown: shown, day: $0, big: false, size: size, look: look) }
+            }
+            .padding(.vertical, 16)
+            .padding(.bottom, isLast && menuButtonShown ? FrameMenuButton.clearance : 0)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .padding(.horizontal, page.inset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .homeCard(page)
+        .padding(.top, 14)
     }
 
     private var header: some View {
@@ -255,16 +283,8 @@ struct PersonPage: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Spacer(minLength: 12)
-            Button(action: shown.close) {
-                Image(systemName: "xmark")
-                    .font(.system(size: shown.isBig ? 24 : 20, weight: .bold))
-                    // A child closes their page too: a target they can hit.
-                    .frame(width: shown.isBig ? 64 : 52, height: shown.isBig ? 64 : 52)
-                    .background(look.fill, in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Close"))
+            // A child closes their page too: a target they can hit.
+            CloseButton(look: page, size: shown.isBig ? 64 : 54, close: shown.close)
         }
     }
 }
@@ -274,50 +294,53 @@ private struct PersonDay: View {
     let day: AgendaDay
     /// Today on the big & simple page.
     let big: Bool
+    /// The words' size on a card with room for it.
+    var size: CGFloat = 1
     let look: FamilyLook
 
     var body: some View {
         let rows = day.allDay.map { (event: $0, time: String(localized: "All day", bundle: .app, locale: .app), isOver: false) }
             + day.timed.map { (event: $0.event, time: time(of: $0), isOver: $0.isOver) }
-        VStack(alignment: .leading, spacing: big ? 12 : 6) {
+        VStack(alignment: .leading, spacing: (big ? 12 : 6) * size * size) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(DayLineText.day(day.day, now: shown.now, calendar: shown.calendar))
-                    .font(look.text(big ? 34 : (shown.isBig ? 24 : 20), .bold))
+                    .font(look.text(big ? 34 : (shown.isBig ? 24 : 21 * size), .bold))
                 if !shown.isBig {
                     Text(day.day.formatted(.appDateTime.day().month(.wide)))
-                        .font(look.title(20)).foregroundColor(look.mute)
+                        .font(look.title(20 * size)).foregroundColor(look.mute)
                 }
             }
             if rows.isEmpty {
                 Text(CoverageText.empty(shown.coverage, free: shown.isBig && shown.calendar.isDate(day.day, inSameDayAs: shown.now)
                      ? String(localized: "Nothing more today", bundle: .app, locale: .app) : String(localized: "Nothing planned", bundle: .app, locale: .app)))
-                    .font(look.title(big ? 30 : 20)).foregroundColor(look.mute)
+                    .font(look.title(big ? 30 : 20 * size)).foregroundColor(look.mute)
             }
             ForEach(rows, id: \.event.id) { row in
                 HStack(alignment: .firstTextBaseline, spacing: big ? 16 : 12) {
                     Text(row.time)
-                        .font(look.text(big ? 26 : (shown.isBig ? 20 : 15), .semibold))
+                        .font(look.text(big ? 26 : (shown.isBig ? 20 : 15 * size), .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .frame(width: big ? 110 : (shown.isBig ? 86 : 64), alignment: .leading)
+                        .frame(width: big ? 110 : (shown.isBig ? 86 : 58 * size), alignment: .leading)
                     if let symbol = row.event.schoolSymbol {
                         Image(systemName: symbol)
-                            .font(.system(size: big ? 18 : 12, weight: .semibold))
+                            .font(.system(size: big ? 18 : 13 * size, weight: .semibold))
                             .foregroundColor(row.event.color.color)
-                            .frame(width: big ? 16 : 11)
+                            .frame(width: big ? 16 : 14 * size)
                             // The big page shows the icon alone.
                             .accessibilityLabel(Text(verbatim: row.event.schoolCaption ?? ""))
                             .accessibilityHidden(!shown.isBig)
                     } else {
-                        Circle().fill(row.event.color.color).frame(width: big ? 16 : 11, height: big ? 16 : 11)
+                        Circle().fill(row.event.color.color).frame(width: big ? 16 : 11 * size, height: big ? 16 : 11 * size)
+                            .frame(width: big ? 16 : 14 * size)
                     }
                     Text(row.event.title)
-                        .font(look.text(big ? 32 : (shown.isBig ? 24 : 19), big ? .semibold : .medium))
+                        .font(look.text(big ? 32 : (shown.isBig ? 24 : 19 * size), big ? .semibold : .medium))
                         .lineLimit(big ? 2 : 1)
                     if !shown.isBig, let from = row.event.schoolCaption ?? (row.event.calendarTitle.isEmpty ? nil : row.event.calendarTitle) {
                         Text(verbatim: from)
-                            .font(look.text(14, .regular)).foregroundColor(look.mute).lineLimit(1)
+                            .font(look.text(14 * size, .regular)).foregroundColor(look.mute).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -387,8 +410,15 @@ struct PersonToDoList: View {
         }
         .padding(compact ? 14 : big ? 24 : 18)
         .padding(.bottom, cardFoot)
-        .frame(maxWidth: .infinity, maxHeight: compact ? .infinity : nil, alignment: .topLeading)
-        .background(compact ? page.lit.opacity(0.5) : look.fill.opacity(0.6), in: compact ? page.shape(16) : RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, maxHeight: compact || !big ? .infinity : nil, alignment: .topLeading)
+        .background {
+            if compact {
+                page.shape(16).fill(page.lit.opacity(0.5))
+            } else {
+                // Under a rule in Paper, on a card in the others.
+                Color.clear.homeCard(page)
+            }
+        }
         .background(GeometryReader { box in
             Color.clear.preference(key: ChoreCardFrame.self, value: compact ? box.frame(in: .global) : .zero)
         })

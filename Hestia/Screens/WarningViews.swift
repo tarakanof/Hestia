@@ -145,16 +145,7 @@ struct WarningSheet: View {
                 HStack {
                     Text("Weather warnings").font(look.serif(30)).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 12)
-                    Button(action: close) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 19, weight: .semibold))
-                            .frame(width: 50, height: 50)
-                            .background(look.button, in: Circle())
-                            .overlay(Circle().strokeBorder(look.ink, lineWidth: look.isRuled ? 1 : 0))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Close"))
+                    CloseButton(look: PageLook(look.theme), size: 50, close: close)
                 }
                 .padding(.bottom, 14)
                 ViewThatFits(in: .vertical) {
