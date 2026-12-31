@@ -224,15 +224,6 @@ struct WeatherColumn: View, Equatable {
     var locale = Locale.app
     let choose: () -> Void
 
-    init(
-        look: WeatherLook, day: WeatherTimeline.Day, warning: WeatherWarning.Level?, layout: WeatherColumnsLayout.Scale, today: Date, calendar: Calendar,
-        choose: @escaping () -> Void
-    ) {
-        (self.look, self.day, self.layout, self.today, self.calendar) = (look, day, layout, today, calendar)
-        self.warning = warning
-        self.choose = choose
-    }
-
     /// By what it shows: a day's hours change with every minute's timeline.
     nonisolated static func == (old: WeatherColumn, new: WeatherColumn) -> Bool {
         old.look == new.look && old.day.index == new.day.index && old.day.date == new.day.date
@@ -425,11 +416,6 @@ private struct WeatherPartRow: View, Equatable {
     let calendar: Calendar
     var locale = Locale.app
     let toggle: () -> Void
-
-    init(look: WeatherLook, period: WeatherPeriod, isOpen: Bool, calendar: Calendar, toggle: @escaping () -> Void) {
-        (self.look, self.period, self.isOpen, self.calendar) = (look, period, isOpen, calendar)
-        self.toggle = toggle
-    }
 
     nonisolated static func == (old: WeatherPartRow, new: WeatherPartRow) -> Bool {
         old.look == new.look && old.period == new.period && old.isOpen == new.isOpen && old.calendar == new.calendar

@@ -94,7 +94,6 @@ final class FrontCamera: NSObject, PresenceCamera, @unchecked Sendable {
         let session = AVCaptureSession()
         let output = AVCaptureVideoDataOutput()
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
-        output.alwaysDiscardsLateVideoFrames = true
         output.setSampleBufferDelegate(self, queue: queue)
         session.beginConfiguration()
         // Small frames are enough to find a person and keep memory low.

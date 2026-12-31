@@ -301,7 +301,6 @@ struct ChildNextCard: View {
 }
 
 extension PersonPlace {
-    /// Home, Away, the zone's name, or a dash.
     var label: String {
         switch self {
         case .home: String(localized: "Home", bundle: .app, locale: .app, comment: "Where a person is: at home")

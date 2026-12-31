@@ -203,12 +203,11 @@ final class ToDoModel: ObservableObject {
         guard let states = starStates[list], connection(of: list) == .live, let helpers = StarHelpers(list: list) else { return nil }
         // Every tick shown over HA's items, answered or not: until HA's update
         // brings the new time, the item carries its old one.
-        let shown = Set(ticks[list]?.keys.map { $0 } ?? [])
+        let shown = Set((ticks[list] ?? [:]).keys)
         return ChoreStars(states: states, helpers: helpers, today: ChoreStars.today(
             items(in: list), shownTicks: shown, now: now, calendar: calendar, rewardGiven: helpers.rewardGiven(in: states)
         ))
     }
-
 
     // MARK: Ticking
 

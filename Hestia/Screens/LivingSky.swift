@@ -1028,11 +1028,6 @@ struct LivingRing: View, Equatable {
     let locale: Locale
     private var calendar: Calendar { ring.calendar }
 
-    init(look: WeatherLook, layout: LivingLayout, ring: DayRing, day: WeatherTimeline.Day, trace: WeatherTrace, bands: [WarningDays.Band], wet: [WetStretch], locale: Locale) {
-        (self.look, self.layout, self.ring, self.day) = (look, layout, ring, day)
-        (self.trace, self.bands, self.wet, self.locale) = (trace, bands, wet, locale)
-    }
-
     var body: some View {
         Canvas { context, _ in
             Self.draws.seen?(day.date)
@@ -1118,14 +1113,6 @@ struct LivingDays: View, Equatable {
     let calendar: Calendar
     let choose: (WeatherTimeline.Day) -> Void
     var locale = Locale.app
-
-    init(
-        look: WeatherLook, days: [WeatherTimeline.Day], signs: [Int: WeatherWarning.Level], chosen: Int, calendar: Calendar,
-        choose: @escaping (WeatherTimeline.Day) -> Void
-    ) {
-        (self.look, self.days, self.signs, self.chosen) = (look, days, signs, chosen)
-        (self.calendar, self.choose) = (calendar, choose)
-    }
 
     /// By what it shows: a day's hours change with every minute's timeline.
     nonisolated static func == (old: LivingDays, new: LivingDays) -> Bool {

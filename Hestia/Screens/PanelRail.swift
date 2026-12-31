@@ -40,9 +40,7 @@ struct PanelRail: View {
     let show: (PanelScreen) -> Void
     let openSettings: () -> Void
     var theme: Theme = .frame
-    /// Later items.
     var actions: [RailAction] = []
-    /// Hide.
     var close: () -> Void = {}
     /// Set by `RailLayout` from the screen's.
     var barWidth: CGFloat = RailMetrics.width(screen: 1024)
