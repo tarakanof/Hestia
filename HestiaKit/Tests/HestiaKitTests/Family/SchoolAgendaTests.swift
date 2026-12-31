@@ -321,11 +321,19 @@ struct HomeSchoolTests {
     #expect(day.conflicts(in: household, calendar: zulu) == ["Joint"])
 }
 
-@Test(arguments: [("mila", false), ("home", false), ("dad", true)])
+@Test(arguments: [("mila", false), ("home", true), ("unassigned", true), ("dad", true)])
 func FamilyTimeAllDayPlansBlockOnlyTheirOwn(calendarID: String, leavesTime: Bool) throws {
     let trip = event("Trip", moment(8), moment(9), calendarID, allDay: true)
     let day = try #require(Agenda.days([trip], now: moment(8), count: 1, calendar: zulu).first)
     let gaps = try #require(day.gaps(in: family(), selected: [mila.id], minimumMinutes: 30,
                                      coverage: .confirmed, now: moment(8, 8), calendar: zulu))
     #expect(gaps.isEmpty != leavesTime)
+}
+
+/// Only an all-day entry is a note for the household; a trip with times is a plan.
+@Test func FamilyTimeSharedTripOverMidnightsStillBlocks() throws {
+    let trip = event("Trip", moment(7, 10), moment(9, 18), "home")
+    let day = try #require(Agenda.days([trip], now: moment(8), count: 1, calendar: zulu).first)
+    #expect(day.gaps(in: family(), selected: [mila.id], minimumMinutes: 30,
+                     coverage: .confirmed, now: moment(8, 8), calendar: zulu) == [])
 }
