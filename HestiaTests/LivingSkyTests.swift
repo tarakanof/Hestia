@@ -512,4 +512,19 @@ extension LivingSkyTests {
         #expect(view.crossing == 1)
         #expect(try await comesTrue { view.crossing == 0 })
     }
+
+    /// The second gust starts anew; the first no longer slows it or speeds it up.
+    @Test func aSecondGustTakesThePlaceOfTheFirst() async throws {
+        let view = BeltView(frame: .zero)
+        view.hurry(SkyPush(count: 1, left: true, y: 0, helps: true))
+        #expect(try await comesTrue { view.belt.speed == 3 })
+        view.hurry(SkyPush(count: 2, left: true, y: 0, helps: true))
+        #expect(try await comesTrue { view.belt.speed == 5 })
+        var paces: [Float] = [5]
+        #expect(try await comesTrue {
+            if view.belt.speed != paces.last { paces.append(view.belt.speed) }
+            return view.belt.speed == 1
+        })
+        #expect(paces == paces.sorted(by: >), "\(paces)")
+    }
 }

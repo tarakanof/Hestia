@@ -36,10 +36,11 @@ extension CALayer {
         beginTime = superlayer?.convertTime(CACurrentMediaTime(), from: nil) ?? CACurrentMediaTime()
     }
 
-    /// Fast, then back to its pace in a few steps.
-    @MainActor func hurry() {
+    /// Fast, then back to its pace in a few steps, unless cancelled.
+    @MainActor func hurry() -> Task<Void, Never> {
         Task { @MainActor [weak self] in
             for (factor, seconds) in [(5, 0.5), (3, 0.4), (1.8, 0.4), (1, 0)] as [(Float, Double)] {
+                guard !Task.isCancelled else { return }
                 self?.pace(factor)
                 try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             }
