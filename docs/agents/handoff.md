@@ -13,7 +13,11 @@
   (#197). The look of all three themes was gone over on the wall iPad itself
   (#199): Home's strip runs edge to edge and keeps the hours gone by, cards and
   rows use their room, and every page shares one margin, one face for controls
-  and one ×. The wall iPad runs `main` at `9f5b493` since 2026-12-31. Open
+  and one ×. #202 stops a lesson's name being cut. Paper's scene is drawn the
+  moment the theme is chosen, with nothing pale behind the words; its Home shows
+  a strip of river, and Day line the river down to the near bank
+  (`fix/paper-header-after-switch`). The wall iPad runs that branch without #202
+  since 2026-12-31. Open
   issues: #1 (v1 PRD), #11 (wall-mount setup), #132 (text tests in Russian),
   #136 (main-thread monitoring), #143 (follow the room's light), #166 and #167
   (weather and Home text fixes), #183 (Living sky redraws).
@@ -34,6 +38,10 @@
   #179; it was tried only in the simulator). #11 waits for the owner's restart
   test (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
+  - Paper's screensaver clock had its last figure cut off at the right edge once
+    (an 8, seen 2026-12-31 at 11:58).
+  - Frame's Day line still fades its sky behind the words: its dark text needs it
+    at night.
   - `WeatherColumnsTests.aTapDrawsNoOtherColumnAndEachSkyOnce` failed once on a
     busy Mac.
   - No test notices when `HAEntityClient` forgets to mark a failed subscription

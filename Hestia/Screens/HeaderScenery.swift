@@ -165,7 +165,7 @@ struct HeaderScenery: View {
     @Environment(\.headerEffects) private var effects
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The scene whose pictures are drawn; the sky's colours don't wait.
-    @State private var drawn: HeaderScene?
+    @State private var drawn: Drawn?
     /// The scene of now, for a drawing that ends after it has moved on.
     @State private var latest: HeaderScene?
     let scene: HeaderScene
@@ -182,6 +182,11 @@ struct HeaderScenery: View {
     var isOnCard = false
     /// Dial's Home has its own light and its city after dark (`DialHomeSky`, #153).
     var isDialHome = false
+    /// Paper's city against the rest of the header: smaller where the words
+    /// reach lower than on Home.
+    var cityScale: CGFloat = 1
+    /// How much of the river shows under Paper's city, in points.
+    var riverHeight = PaperHomeArt.river
     /// Over a whole screen, `height` high, instead of a header (#154).
     var stage: LivingStage?
     var store = HeaderArtStore.shared
@@ -233,8 +238,8 @@ struct HeaderScenery: View {
         return isPaperHome ? scene.paperHomeParts : theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
     }
 
-    /// Paper's city, which stands on its own ground. The header's words bring
-    /// their own clear paper.
+    /// Paper's city, which stands on its own ground. The header's words are
+    /// read straight over the drawing, so its lines stay pale.
     private var isPaperHome: Bool { theme == .paper && showsCity }
     /// In design points: where the words end and what hail bounces off.
     private var words: CGFloat { if let stage { return stage.words / stage.air }
@@ -245,15 +250,29 @@ struct HeaderScenery: View {
     private func forHome(_ part: HeaderArt.Part?) -> HeaderArt.Part? { isPaperHome && stage == nil ? part?.sharp : part }
 
     private func picture(_ part: HeaderArt.Part) -> HeaderArt.Picture {
-        stage?.picture(part, scale: scale) ?? HeaderArt.picture(part, height: height, scale: scale)
+        stage?.picture(part, scale: scale) ?? HeaderArt.picture(part, height: height * share(part), scale: scale)
     }
     private func pictures(of scene: HeaderScene) -> [HeaderArt.Picture] { parts(of: scene).map(picture) }
     /// Points for one of the part's design points, and how far down it is.
     private func unit(_ part: HeaderArt.Part?) -> CGFloat {
-        guard let part, let stage else { return height / HeaderArt.designHeight }
+        guard let part, let stage else { return height * share(part) / HeaderArt.designHeight }
         return stage.unit(part)
     }
-    private func drop(_ part: HeaderArt.Part?) -> CGFloat { part.flatMap { stage?.offset($0) } ?? 0 }
+    private func drop(_ part: HeaderArt.Part?) -> CGFloat {
+        guard let part else { return 0 }
+        if let stage { return stage.offset(part) }
+        // The river hangs from the bank, the rest stands on it.
+        if case .paperHome(.water) = part { return 0 }
+        return height * (1 - share(part))
+    }
+    /// `cityScale` for the city and what belongs to it.
+    private func share(_ part: HeaderArt.Part?) -> CGFloat {
+        switch part {
+        case .paperHome(.sharp): 1
+        case .paperHome: cityScale
+        default: 1
+        }
+    }
     /// How much of the city lies off the page's left edge, in points.
     private var cityShift: CGFloat { stage.map { $0.cityStart * $0.city } ?? 0 }
 
@@ -276,6 +295,13 @@ struct HeaderScenery: View {
         ]
     }
 
+    /// A scene and its pictures: another theme draws the same scene, and only
+    /// its pictures tell SwiftUI to show them.
+    private struct Drawn: Equatable {
+        var scene: HeaderScene
+        let pictures: [HeaderArt.Picture]
+    }
+
     /// What fades from one look to another.
     private struct Shown: Equatable {
         let parts: [HeaderArt.Part]
@@ -295,19 +321,13 @@ struct HeaderScenery: View {
             // Its own width: the clouds' strips are far wider than it is.
             GeometryReader { sky in
                 ZStack(alignment: .topLeading) {
-                    if let shown = isSnapshot ? scene : drawn { pictures(shown, width: sky.size.width) }
-                    // Paper's lines and clouds stay faint behind the words, and so
-                    // does Dial's downpour where the words stand close to its light.
-                    if let stage, theme == .paper {
-                        // Round the words only: Living sky's sun passes under them.
-                        EllipticalGradient(
-                            stops: [.init(color: page.opacity(0.92), location: 0), .init(color: page.opacity(0.84), location: 0.6), .init(color: page.opacity(0), location: 1)]
-                        )
-                        .frame(width: stage.words * 2.4, height: 380)
-                        .offset(x: 240 - stage.words * 1.2)
-                    } else if (theme == .paper && !isPaperHome) || (theme == .dial && isOnCard) {
+                    if let shown = isSnapshot ? scene : drawn?.scene { pictures(shown, width: sky.size.width) }
+                    // Dial's downpour stays faint where the words stand close to its
+                    // light. Paper's sky is as strong behind the words as beside
+                    // them: a paler patch there looks like a hole.
+                    if theme == .dial, isOnCard {
                         LinearGradient(
-                            stops: [.init(color: page.opacity(theme == .paper ? 0.72 : 0.4), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
+                            stops: [.init(color: page.opacity(0.4), location: 0.5), .init(color: page.opacity(0), location: 0.72)],
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
@@ -321,21 +341,25 @@ struct HeaderScenery: View {
             }
         }
         .clipped()
+        .overlay(alignment: .bottomLeading) {
+            if isPaperHome, stage == nil, let shown = isSnapshot ? scene : drawn?.scene { river(shown) }
+        }
         .animation(reduceMotion ? nil : .easeInOut(duration: 1), value: shown(scene))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         // What to draw next: a new look, not a new minute.
         .task(id: pictures(of: scene)) {
-            guard !isSnapshot, await store.prepare(pictures(of: scene), settle: drawn == nil ? 0 : settle) else { return }
+            let pictures = pictures(of: scene)
+            guard !isSnapshot, await store.prepare(pictures, settle: drawn == nil ? 0 : settle) else { return }
             // The same pictures, but where the Moon and the wind are by now.
             let now = latest.flatMap { parts(of: $0) == parts(of: scene) ? $0 : nil } ?? scene
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = now }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = Drawn(scene: now, pictures: pictures) }
         }
         .onChange(of: scene) { new in
             latest = new
             // The sun's and the Moon's place and the wind need no new picture.
-            guard let old = drawn, parts(of: old) == parts(of: new) else { return }
-            withAnimation((old.blowsLeft == new.blowsLeft && old.landscape == new.landscape) || reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn = new }
+            guard let old = drawn?.scene, parts(of: old) == parts(of: new) else { return }
+            withAnimation((old.blowsLeft == new.blowsLeft && old.landscape == new.landscape) || reduceMotion ? nil : .easeInOut(duration: 0.6)) { drawn?.scene = new }
         }
         .onChange(of: "\(scene.summary), \(moves ? "moving" : "still")") { log($0) }
         .onAppear { log("\(scene.summary), \(moves ? "moving" : "still")") }
@@ -376,7 +400,6 @@ struct HeaderScenery: View {
                 if theme == .paper {
                     stream(.sketch(.skyLines(dark: shown.sketchDark)), left: false, step: (0, 1), speed: 0, rate: 10)
                         .opacity(shown.sketchLinesOpacity)
-                    LinearGradient(colors: [page.opacity(0), page.opacity(0.7)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: stage.ground / height))
                     if shown.light == .night, !shown.isGrey { stars(.sketch(.stars), stage) }
                 } else {
                     stretched(.sketch(.skyGlow(shown.light, level: shown.cloudLevel, fall: shown.fall)), width: width)
@@ -405,7 +428,7 @@ struct HeaderScenery: View {
             stream(forHome(shown.sketchCloud(theme, isNear: true)), left: shown.blowsLeft, step: (1, 0), speed: 2.5 + shown.drift * 1.2, rate: 12)
             if isPaperHome {
                 between(width: width)
-                still(shown.paperCity).offset(y: stage == nil ? PaperHomeArt.cityTop * unit : 0)
+                still(shown.paperCity).offset(y: stage == nil ? PaperHomeArt.cityTop * self.unit(shown.paperCity) : 0)
                 smoke(shown, width: width, unit: unit)
                 trees(shown, width: width, unit: unit)
             } else if isDialHome {
@@ -444,6 +467,16 @@ struct HeaderScenery: View {
                 still(shown.paperWater)
             }
         }
+    }
+
+    /// Under Paper's bank, gone before what comes below: on Home the date.
+    private func river(_ shown: HeaderScene) -> some View {
+        Color.clear
+            .overlay(alignment: .topLeading) { still(shown.paperWater) }
+            .overlay { LinearGradient(colors: [page.opacity(0), page], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom) }
+            .frame(height: riverHeight)
+            .clipped()
+            .offset(y: riverHeight)
     }
 
     @ViewBuilder private func between(width: CGFloat) -> some View {

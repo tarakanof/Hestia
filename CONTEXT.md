@@ -103,7 +103,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   the same way, from `RootView`.
   Layout logic is `HomeLayout` in HestiaKit; the members' is `Family.tiles`.
   Paper and Dial differ in the look only (**Theme**). In Paper the header scene
-  ends on a hairline and the date row stands under it, not across its edge.
+  ends on the city's bank and the date row stands under it, not across its edge.
 - **Reading context** (#107, `ReadingContext` in HestiaKit): whose plans and
   which day is shown, shared by Home and Calendar and kept in
   `DisplayModel`. Another person keeps the day; another day, screen or
@@ -371,11 +371,14 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   and snow are half as strong there as on the weather screen, and hailstones are
   faint down to where the words end.
   **Paper**'s Home has the scene too (#152), in its own drawing: the sky of
-  Paper's weather screen, and the city engraved on the hairline that ends the
+  Paper's weather screen, and the city engraved at the foot of the
   header, with trees and smoke of its own (`PaperHomeArt`). The sun, the Moon and
-  the bolt stand between the words and the people. The words bring clear paper
-  with soft edges, which nothing in the scene draws over; hail bounces off the
-  hairline, and fog fades the city.
+  the bolt stand between the words and the people. The sky is soft enough
+  to read over and as strong behind the words as beside them. A little of the
+  river shows between the bank and the date; hail bounces off the bank, and fog
+  fades the city. Day line has the same city, drawn to end
+  under its words, and there the river runs on behind the graph and the days to
+  reeds on the near bank (`PaperRiver`).
 - **Landscape** (#151, `Landscape` in HestiaKit): what the season, the cold and
   the wind do to the scene. HestiaKit decides; a theme only draws. The **season**
   goes by the Gregorian month, turned round south of the equator: summer (March

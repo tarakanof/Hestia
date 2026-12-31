@@ -256,7 +256,6 @@ struct GlanceContent: View {
         return FrameClock(time: time, size: time.count > 5 ? 56 : 74)
             .fixedSize()
             .opacity(isShown ? 1 : 0)
-            .background { if look.isRuled { PaperWash() } }
             .frame(minWidth: look.theme != .paper ? tower - margin - spacing : nil, alignment: .leading)
     }
     /// The date row's height; half of it lies over the header's fade.
@@ -290,7 +289,7 @@ struct GlanceContent: View {
         let hasSide = (canCompare && comparing) || choresShown || countdownShown || !messages.isEmpty || !school.next.isEmpty
         GeometryReader { page in
             let headerHeight = HomeLayout.headerHeight(screen: page.size.height)
-            // Paper's city stands on a rule, with the date under it.
+            // Paper's river runs between the city and the date.
             let skyHeight = look.isRuled ? headerHeight - Self.dateRow / 2 : headerHeight
             let scene = fixedScene ?? HeaderScene(weather, now: now)
             let columns = HomeLayout.columnWidths(
@@ -381,7 +380,6 @@ struct GlanceContent: View {
                 if let weather {
                     HomeWeather(report: weather, now: now, age: weatherAge, ink: ink, wind: scene.wind, warning: warning)
                         .opacity(showsWords ? 1 : 0)
-                        .background { if look.isRuled { PaperWash() } }
                         .opensWeather(openWeather)
                 } else if let warning {
                     WarningSign(level: warning, size: 44).opensWeather(openWeather)
@@ -389,8 +387,8 @@ struct GlanceContent: View {
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Words don't lie over the Moon or a bolt, nor Paper's clear
-            // ground over its sun.
+            // Words don't lie over the Moon or a bolt, nor over Paper's
+            // sun.
             if scene.moon != nil || scene.lightning || look.isRuled && scene.sun != nil { Color.clear.frame(width: HeaderScenery.moonRoom(height: skyHeight)) }
             if !members.isEmpty {
                 HomePeople(
@@ -415,9 +413,6 @@ struct GlanceContent: View {
                 }
             }
             .ignoresSafeArea()
-            .overlay(alignment: .bottom) {
-                if look.isRuled { Rectangle().fill(look.ink.opacity(0.7)).frame(height: 1) }
-            }
             .padding(.bottom, height - skyHeight)
         }
     }

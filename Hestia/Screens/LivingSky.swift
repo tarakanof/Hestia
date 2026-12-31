@@ -50,11 +50,6 @@ struct LivingSky: View {
                         .frame(width: layout.strip.width)
                         .offset(x: layout.strip.minX, y: layout.strip.minY)
                 }
-                // Paper has no card: its page hides the sky up to the edge.
-                if look.isRuled {
-                    look.page.frame(width: LivingLayout.panel + LivingLayout.margin).padding(.top, LivingLayout.top)
-                        .offset(x: layout.edge).ignoresSafeArea(edges: .bottom)
-                }
                 LivingDays(
                     look: look, days: timeline.days, signs: WarningDays.levels(warnings, timeline: timeline, calendar: calendar),
                     chosen: day.index, calendar: calendar
@@ -81,9 +76,7 @@ struct LivingSky: View {
 
     private func landscape(_ day: WeatherTimeline.Day, _ layout: LivingLayout) -> some View {
         ZStack(alignment: .topLeading) {
-            if look.isRuled {
-                Rectangle().fill(look.ink).frame(width: layout.edge, height: 1).offset(y: layout.ground)
-            } else {
+            if !look.isRuled {
                 RoundedRectangle(cornerRadius: look.radius).fill(look.card)
                     .frame(width: layout.cardWidth, height: LivingLayout.cardHeight)
                     .offset(x: LivingLayout.margin, y: layout.cardTop)
@@ -1154,7 +1147,8 @@ struct LivingDays: View, Equatable {
             }
         }
         .background(look.card, in: RoundedRectangle(cornerRadius: look.radius))
-        .overlay(alignment: .leading) { if look.isRuled { Rectangle().fill(look.ink).frame(width: 1) } }
+        // The scene goes on round the card in every theme; Paper's has a thin edge.
+        .overlay { if look.isRuled { Rectangle().strokeBorder(look.ink, lineWidth: 1) } }
     }
 
     private func row(_ day: WeatherTimeline.Day, range: ClosedRange<Double>?) -> some View {

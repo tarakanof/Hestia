@@ -16,7 +16,7 @@ struct WeatherLook: Equatable {
     /// Behind the graph, a day and a control. Paper has rules instead.
     var card: Color { pick(Frame.card, Paper.paper, Color(hex: 0x1D2024)) }
     var ink: Color { pick(Frame.ink, Paper.ink, DialPalette.day.ink) }
-    var mute: Color { pick(Frame.mute, Color(hex: 0x6A6259), Color(hex: 0x9BA0A8)) }
+    var mute: Color { pick(Frame.mute, Color(hex: 0x635B53), Color(hex: 0x9BA0A8)) }
     var hairline: Color { pick(Frame.hairline, Paper.rule, Color(hex: 0x2F343A)) }
     /// Fills the chosen day and the chosen line's button.
     var chosen: Color { pick(Frame.teal, Paper.ink, DialPalette.day.ink) }

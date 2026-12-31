@@ -29,8 +29,11 @@ struct DayLine: View {
     }
 
     static let margin = PageLook.margin
-    private static let skyHeight: CGFloat = 246
+    /// Paper's city has the room under the words to itself, and its river lies
+    /// between it and the graph. A warning takes some of that room.
+    static func skyHeight(_ theme: Theme, warns: Bool = false) -> CGFloat { theme == .paper && !warns ? 280 : 246 }
     private static let daysHeight: CGFloat = 126
+    fileprivate static let dayGap: CGFloat = 10
 
     let timeline: WeatherTimeline
     let age: WeatherRefresh.Age?
@@ -68,21 +71,33 @@ struct DayLine: View {
                 )
                 .padding(.top, -10)
             }
-            graph
+            graph.padding(.horizontal, -bleed)
             DayLineDays(look: look, days: timeline.days, signs: signs, chosen: day.index, calendar: calendar) { touch.choose($0) }
                 .equatable()
                 .frame(height: Self.daysHeight)
         }
         .padding(.horizontal, Self.margin)
-        .padding(.top, Self.skyHeight + 2)
+        .padding(.top, skyHeight + 2 + (look.theme == .paper ? DayLineSky.river : 0))
         .padding(.bottom, Self.margin)
         .background(alignment: .top) {
             DayLineHeader(
                 chosen: touch.chosen, timeline: timeline, day: day, age: age, calendar: calendar, store: touch.store,
-                height: Self.skyHeight, widest: widest
+                height: skyHeight, widest: widest
             )
         }
+        .background {
+            if look.theme == .paper {
+                PaperRiver(top: skyHeight + DayLineSky.river, days: timeline.days.count, margin: Self.margin, gap: Self.dayGap)
+                    .equatable()
+                    .ignoresSafeArea(edges: .bottom)
+            }
+        }
     }
+
+    /// Paper's graph has no card: its line and its nights run off the page.
+    private var bleed: CGFloat { look.isRuled ? Self.margin : 0 }
+
+    private var skyHeight: CGFloat { Self.skyHeight(look.theme, warns: shown != nil) }
 
     /// The open day's worst warning, or the worst there is.
     private var shown: WeatherWarning? { warnings.first { $0.span(in: day.window) != nil } ?? warnings.first }
@@ -102,13 +117,9 @@ struct DayLine: View {
     private var graph: some View {
         GeometryReader { page in
             let trace = timeline.temperature
-            let layout = DayLineLayout(size: page.size, day: day, trace: trace)
+            let layout = DayLineLayout(size: page.size, day: day, trace: trace, bleed: bleed)
             ZStack(alignment: .topLeading) {
-                if look.isRuled {
-                    Rectangle().fill(look.ink).frame(height: 1)
-                } else {
-                    RoundedRectangle(cornerRadius: look.radius).fill(look.card)
-                }
+                if !look.isRuled { RoundedRectangle(cornerRadius: look.radius).fill(look.card) }
                 if day.hours.isEmpty {
                     Text(day.index == 0 ? "No hourly forecast from this source." : "No hourly forecast for this day from this source.")
                         .font(look.serif(24))
@@ -205,6 +216,8 @@ struct DayLineLayout: Equatable {
     static let labelRoom: CGFloat = 92
 
     let size: CGSize
+    /// How far each side goes past the page's margin, with no hours in it.
+    let bleed: CGFloat
     let window: DateInterval
     let spans: [DateInterval]
     let usesChance: Bool
@@ -229,8 +242,8 @@ struct DayLineLayout: Equatable {
         var leading, trailing, top, bottom, base: CGFloat
     }
 
-    init(size: CGSize, day: WeatherTimeline.Day, trace: WeatherTrace, places: Places? = nil) {
-        self.size = size
+    init(size: CGSize, day: WeatherTimeline.Day, trace: WeatherTrace, places: Places? = nil, bleed: CGFloat = 0) {
+        (self.size, self.bleed) = (size, bleed)
         // Living sky supplies its own places and has no wind row.
         let hours = places == nil ? day.hours : []
         spans = places == nil ? day.spans : []
@@ -244,7 +257,7 @@ struct DayLineLayout: Equatable {
             bars = zip(hours, WeatherChart.rainBars(hours)).map { $0.precipitationAmount == nil ? 0 : $1 }
         }
         let base = size.height - (hours.contains { $0.wind?.speed != nil } ? 64 : 34)
-        let places = places ?? Places(leading: Self.side, trailing: Self.side, top: Self.labelRoom, bottom: base - Self.rainHeight - 24, base: base)
+        let places = places ?? Places(leading: Self.side + bleed, trailing: Self.side + bleed, top: Self.labelRoom, bottom: base - Self.rainHeight - 24, base: base)
         (leading, trailing, top, bottom, self.base) = (places.leading, places.trailing, places.top, places.bottom, places.base)
         window = day.window
         let values = trace.pieces(in: day.window, every: 3600).joined().map(\.value)
@@ -331,7 +344,7 @@ struct DayLineGraph: View, Equatable {
         for turn in day.turns {
             let x = layout.x(turn.date)
             // Too near an edge there is no room for the words.
-            guard x > DayLineLayout.side + 30, x < layout.size.width - DayLineLayout.side - 30 else { continue }
+            guard x > layout.leading + 30, x < layout.size.width - layout.trailing - 30 else { continue }
             context.draw(
                 Text(verbatim: DayLineText.turn(turn)).font(look.text(15, weight: .medium)).foregroundColor(look.mute),
                 at: CGPoint(x: x, y: layout.base - DayLineLayout.rainHeight - 12)
@@ -385,7 +398,7 @@ struct DayLineGraph: View, Equatable {
     private func drawWind(in context: GraphicsContext) {
         guard day.hours.contains(where: { $0.wind?.speed != nil }) else { return }
         let symbol = context.resolve(Image(systemName: "wind"))
-        let center = CGPoint(x: 16, y: layout.windY)
+        let center = CGPoint(x: layout.bleed + 16, y: layout.windY)
         context.draw(symbol, at: center)
         let labelStart = center.x + symbol.size.width / 2 + 6
         for date in DayLineLayout.names(day.window, calendar: calendar) {
@@ -425,7 +438,7 @@ struct DayLineGraph: View, Equatable {
             let x = (layout.x(span.start) + layout.x(span.end)) / 2
             context.draw(
                 Text(verbatim: peak.text).font(look.text(15, weight: .semibold)).foregroundColor(look.ink),
-                at: CGPoint(x: min(max(x, 70), layout.size.width - 70), y: layout.base - bars[peak.index] * (DayLineLayout.rainHeight - 14) - 12)
+                at: CGPoint(x: min(max(x, layout.bleed + 70), layout.size.width - layout.bleed - 70), y: layout.base - bars[peak.index] * (DayLineLayout.rainHeight - 14) - 12)
             )
         }
     }
@@ -544,6 +557,9 @@ private struct DayLineHandle: View {
 struct DayLineSky: View {
     /// Clear of the close button.
     static let moonInset: CGFloat = 92
+    /// Where the words end, in points.
+    static let words: CGFloat = 178
+    static let river: CGFloat = 18
 
     let scene: HeaderScene
     let height: CGFloat
@@ -554,15 +570,20 @@ struct DayLineSky: View {
         ZStack {
             HeaderScenery(
                 scene: scene, height: height, showsCity: look.theme != .dial, moonInset: Self.moonInset, theme: look.theme,
+                // Kula Belgrade stands under the words, wherever they end.
+                cityScale: min((height - Self.words - 2) / (PaperHomeArt.towerHeight * height / HeaderArt.designHeight), 1),
+                riverHeight: Self.river,
                 store: store, name: "weather sky", settle: 0.12
             )
                 .ignoresSafeArea()
-            if look.theme != .dial {
+            // Frame's words are dark at night too. Paper's sky is pale enough to
+            // read over: nothing hides it.
+            if look.theme == .frame {
                 LinearGradient(
                     stops: [
                         .init(color: look.page, location: 0),
-                        .init(color: look.page.opacity(0.94), location: look.theme == .frame ? 0.69 : 0.56),
-                        .init(color: look.page.opacity(0), location: look.theme == .frame ? 0.89 : 0.81),
+                        .init(color: look.page.opacity(0.94), location: 0.69),
+                        .init(color: look.page.opacity(0), location: 0.89),
                     ],
                     startPoint: .leading, endPoint: .trailing
                 )
@@ -705,7 +726,7 @@ private struct DayLineDays: View, Equatable {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DayLine.dayGap) {
             ForEach(days) { day in
                 Button { choose(day) } label: { card(day, isChosen: day.index == chosen) }
                     .buttonStyle(.plain)
