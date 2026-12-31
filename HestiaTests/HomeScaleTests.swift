@@ -544,7 +544,6 @@ struct HomeScaleTests {
         }
     }
 
-    /// The only lane under Everyone is still somebody's.
     /// Read just after a midnight, a name still stands over the day before:
     /// what is under it is that day's track.
     @Test func aNameStandsOnTheTrackOfTheDayUnderIt() {
@@ -554,6 +553,7 @@ struct HomeScaleTests {
         #expect(LaneGround.tracks(known, at: on(12, 20), page: 1200) == [-200 ... 760])
     }
 
+    /// The only lane under Everyone is still somebody's.
     @Test func aSoleMembersLaneUnderEveryoneIsNamed() {
         let family = Self.members(1)
         let timeline = HomeTimeline(
