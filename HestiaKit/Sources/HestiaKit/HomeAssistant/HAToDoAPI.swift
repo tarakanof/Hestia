@@ -68,18 +68,8 @@ public struct HAToDoItem: Equatable, Sendable, Identifiable {
                   let summary = item["summary"]?.string,
                   let status = item["status"]?.string.flatMap(Status.init(rawValue:))
             else { throw HALinkError.malformed }
-            return HAToDoItem(uid: uid, summary: summary, status: status, completed: item["completed"]?.string.flatMap(time))
+            return HAToDoItem(uid: uid, summary: summary, status: status, completed: item["completed"]?.string.flatMap(Date.iso8601))
         }
-    }
-
-    /// An ISO 8601 date-time with its offset, with or without fractions.
-    static func time(_ text: String) -> Date? {
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        if let date = plain.date(from: text) { return date }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: text)
     }
 }
 
@@ -99,7 +89,7 @@ extension HAEntityClient: HAToDoLink {
     }
 
     public func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> {
-        start(Subscription<HAToDoReader>("todo/item/subscribe", ["entity_id": .string(list)], connected: .connectedToList))
+        start(Subscription<HAToDoReader>(type: "todo/item/subscribe", fields: ["entity_id": .string(list)], connected: .connectedToList))
     }
 
     public func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {

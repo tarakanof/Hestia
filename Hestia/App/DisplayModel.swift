@@ -58,7 +58,6 @@ final class DisplayModel: ObservableObject {
     static let scaleKey = "home.timeScale"
 
     init(
-        settings: DisplaySettings = .init(),
         calendar: Calendar = .autoupdatingCurrent,
         now: @escaping () -> Date = { Date() },
         defaults: UserDefaults? = nil,
@@ -68,7 +67,7 @@ final class DisplayModel: ObservableObject {
         showsScale = defaults?.object(forKey: Self.scaleKey) as? Bool ?? true
         self.now = now
         self.onChange = onChange
-        machine = DisplayStateMachine(settings: settings, calendar: calendar, now: now())
+        machine = DisplayStateMachine(settings: .init(), calendar: calendar, now: now())
         state = machine.state
         isNight = machine.isNight
     }

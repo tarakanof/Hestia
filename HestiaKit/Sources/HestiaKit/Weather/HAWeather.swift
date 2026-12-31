@@ -15,8 +15,7 @@ public struct HAWeatherEntity: Equatable, Hashable, Sendable, Identifiable {
 public enum HAWeather {
     /// `weather.` and a lowercase object id; nothing that could change the path.
     public static func isEntityID(_ id: String) -> Bool {
-        guard id.hasPrefix("weather."), id.count > 8 else { return false }
-        return id.dropFirst(8).allSatisfy { ($0.isASCII && ($0.isLowercase || $0.isNumber)) || $0 == "_" }
+        id.hasPrefix("weather.") && HAEntityState.isValidID(id)
     }
 
     /// The weather entities in `GET /api/states`, sorted by id.
@@ -254,27 +253,15 @@ public enum HAWeather {
     /// A date-time with its offset; a date alone only when `calendar` is given
     /// (daily forecasts).
     private static func date(_ text: String, dateOnlyIn calendar: Calendar?) -> Date? {
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        if let date = plain.date(from: text) { return date }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: text) { return date }
+        if let date = Date.iso8601(text) { return date }
         // A full date alone: the start of that day in the panel's time zone. ISO
         // dates are Gregorian, whatever calendar the iPad shows.
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
-        guard let panel = calendar, text.count == 10, parts.count == 3,
+        guard let calendar, text.count == 10, parts.count == 3,
               parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
               let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
         else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = panel.timeZone
-        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day))
-        else { return nil }
-        // Refuse dates the calendar had to roll over (2026-13-08, 2026-02-30).
-        let read = calendar.dateComponents([.year, .month, .day], from: date)
-        guard read.year == year, read.month == month, read.day == day else { return nil }
-        return date
+        return CountdownDay(year: year, month: month, day: day).start(in: calendar)
     }
 }
 
@@ -297,7 +284,6 @@ public struct HAWeatherSource: WeatherSource {
     }
 
     public func report() async throws -> WeatherReport {
-        guard await session.server != nil else { throw WeatherError.signedOut }
         let entity = try await entityID()
 
         let current = try HAWeather.current(fromState: try await get("/api/states/\(entity)", missing: .noEntity))
@@ -341,14 +327,12 @@ public struct HAWeatherSource: WeatherSource {
 
     /// The weather entities HA has, for Settings.
     public func entities() async throws -> [HAWeatherEntity] {
-        guard await session.server != nil else { throw WeatherError.signedOut }
-        return try HAWeather.entities(fromStates: try await get("/api/states", missing: .malformed))
+        try HAWeather.entities(fromStates: try await get("/api/states", missing: .malformed))
     }
 
     /// The home's location as set in Home Assistant, for Apple Weather.
     public func homeLocation() async throws -> WeatherLocation {
-        guard await session.server != nil else { throw WeatherError.signedOut }
-        return try HAWeather.location(fromConfig: try await get("/api/config", missing: .malformed))
+        try HAWeather.location(fromConfig: try await get("/api/config", missing: .malformed))
     }
 
     private func entityID() async throws -> String {
@@ -375,6 +359,7 @@ public struct HAWeatherSource: WeatherSource {
     }
 
     private func get(_ path: String, missing: WeatherError) async throws -> Data {
+        guard await session.server != nil else { throw WeatherError.signedOut }
         let (data, http) = try await session.send(path: path)
         try check(http, missing: missing)
         return data

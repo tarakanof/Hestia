@@ -14,9 +14,9 @@ public struct PanelSettings: Equatable, Sendable, Codable {
     /// The look of every screen.
     public var theme: Theme
     /// The household's members and shared calendars (Settings › Family).
-    public var family: Family
+    public var family = Family()
     /// What Home counts down to (Settings › Calendar).
-    public var countdowns: [Countdown]
+    public var countdowns: [Countdown] = []
 
     public static let defaults = PanelSettings(
         brightness: .defaults, nightHours: .default, lockTimeout: 900, theme: .frame
@@ -29,16 +29,12 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         brightness: DisplayBrightness,
         nightHours: NightHours,
         lockTimeout: TimeInterval,
-        theme: Theme = .frame,
-        family: Family = Family(),
-        countdowns: [Countdown] = []
+        theme: Theme
     ) {
         self.brightness = brightness
         self.nightHours = nightHours
         self.lockTimeout = lockTimeout
         self.theme = theme
-        self.family = family
-        self.countdowns = countdowns
     }
 
     /// What the display state machine needs.
@@ -52,14 +48,11 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         var valid = self
         valid.brightness = brightness.validated()
         valid.nightHours = NightHours(start: nightHours.start.validated(), end: nightHours.end.validated())
-        valid.lockTimeout = Self.timeout(lockTimeout, else: Self.defaults.lockTimeout)
+        valid.lockTimeout = lockTimeout.isFinite
+            ? min(max(lockTimeout, Self.timeouts.lowerBound), Self.timeouts.upperBound) : Self.defaults.lockTimeout
         valid.family = family.validated()
         valid.countdowns = Countdowns.validated(countdowns)
         return valid
-    }
-
-    private static func timeout(_ value: TimeInterval, else fallback: TimeInterval) -> TimeInterval {
-        value.isFinite ? min(max(value, timeouts.lowerBound), timeouts.upperBound) : fallback
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -72,8 +65,6 @@ public struct PanelSettings: Equatable, Sendable, Codable {
         // A damaged value loses only itself, not the other settings.
         brightness = (try? values.decodeIfPresent(DisplayBrightness.self, forKey: .brightness)) ?? defaults.brightness
         nightHours = (try? values.decodeIfPresent(NightHours.self, forKey: .nightHours)) ?? defaults.nightHours
-        // The separate Active and Glance times of earlier versions are left
-        // behind: a panel that had them gets the default.
         lockTimeout = (try? values.decodeIfPresent(TimeInterval.self, forKey: .lockTimeout)) ?? defaults.lockTimeout
         // A theme this version doesn't know (from a later one) gives the default.
         theme = (try? values.decodeIfPresent(Theme.self, forKey: .theme)) ?? defaults.theme

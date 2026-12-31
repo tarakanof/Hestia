@@ -13,11 +13,6 @@ public struct SchoolMark: Equatable, Hashable, Sendable, Codable {
     /// The member whose timetable it is.
     public var student: UUID
     public var part: Part
-
-    public init(student: UUID, part: Part) {
-        self.student = student
-        self.part = part
-    }
 }
 
 extension Family {

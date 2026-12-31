@@ -327,13 +327,6 @@ struct ReadingMomentTests {
         #expect(reading == ReadingContext())
     }
 
-    @Test func theEndOfActiveIsLiveAgain() {
-        var reading = ReadingContext()
-        reading.scrub(to: on(12, 22, 9), calendar: gmt)
-        reading.displayChanged(to: .glance)
-        #expect(reading == ReadingContext())
-    }
-
     @Test func everyInstantOfAClockChangeIsOnItsOwnDay() {
         for (month, date) in [(3, 29), (10, 25)] {
             let start = on(month, date, in: belgrade), end = on(month, date + 1, in: belgrade)

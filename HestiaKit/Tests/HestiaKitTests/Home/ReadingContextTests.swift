@@ -36,7 +36,7 @@ struct ReadingContextTests {
     @Test func startsWithEveryoneAndToday() {
         let reading = ReadingContext()
 
-        #expect(reading.filter.member == nil)
+        #expect(reading.member == nil)
         #expect(reading.isToday(now: now, calendar: gmt))
         #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 22))
     }
@@ -162,7 +162,7 @@ struct ReadingContextTests {
         reading.returnToToday()
 
         #expect(reading.isToday(now: now, calendar: gmt))
-        #expect(reading.filter.member == anna.id)
+        #expect(reading.member == anna.id)
     }
 
     @Test func anotherPersonKeepsTheDay() {
@@ -171,12 +171,19 @@ struct ReadingContextTests {
         reading.tap(anna.id, in: home)
         reading.tap(ben.id, in: home)
 
-        #expect(reading.filter.member == ben.id)
+        #expect(reading.member == ben.id)
         #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
 
         reading.tap(nil, in: home)
-        #expect(reading.filter.member == nil)
+        #expect(reading.member == nil)
         #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 21))
+    }
+
+    @Test func aSecondTapOnAPersonShowsEveryone() {
+        var reading = ReadingContext()
+        reading.tap(anna.id, in: home)
+        reading.tap(anna.id, in: home)
+        #expect(reading.member == nil)
     }
 
     @Test(arguments: [DisplayState.glance, .ambient, .night])
@@ -186,7 +193,7 @@ struct ReadingContextTests {
         reading.step(1, now: now, calendar: gmt)
 
         reading.displayChanged(to: .active)
-        #expect(reading.filter.member == anna.id)
+        #expect(reading.member == anna.id)
 
         reading.displayChanged(to: state)
         #expect(reading == ReadingContext())
@@ -198,10 +205,10 @@ struct ReadingContextTests {
         reading.step(1, now: now, calendar: gmt)
 
         reading.familyChanged(to: Family(members: [ben, anna]))
-        #expect(reading.filter.member == anna.id)
+        #expect(reading.member == anna.id)
 
         reading.familyChanged(to: Family(members: [ben]))
-        #expect(reading.filter.member == nil)
+        #expect(reading.member == nil)
         #expect(reading.day(now: now, calendar: gmt) == at(2026, 12, 23))
     }
 }

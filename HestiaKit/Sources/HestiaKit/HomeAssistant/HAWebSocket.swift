@@ -47,7 +47,6 @@ public actor HAWebSocket {
     private let url: URL
     private let connector: WebSocketConnector
     private let token: @Sendable () async throws -> String
-    private let handshakeTimeout: TimeInterval
     private let keepAlive: TimeInterval?
     private let pingTimeout: TimeInterval
 
@@ -68,7 +67,6 @@ public actor HAWebSocket {
     public init(
         server: HAServer,
         connector: WebSocketConnector,
-        handshakeTimeout: TimeInterval = 15,
         keepAlive: TimeInterval? = 30,
         pingTimeout: TimeInterval = 10,
         token: @escaping @Sendable () async throws -> String
@@ -76,7 +74,6 @@ public actor HAWebSocket {
         self.server = server
         self.connector = connector
         self.token = token
-        self.handshakeTimeout = handshakeTimeout
         self.keepAlive = keepAlive
         self.pingTimeout = pingTimeout
         url = Self.socketURL(for: server)
@@ -127,15 +124,14 @@ public actor HAWebSocket {
         return events
     }
 
-    /// HA's `ping`; when no `pong` comes within `timeout` (default
-    /// `pingTimeout`) the connection is taken as broken and closed, which ends
-    /// every subscription.
-    public func ping(timeout: TimeInterval? = nil) async throws {
-        let timeout = timeout ?? pingTimeout
+    /// HA's `ping`; when no `pong` comes within `pingTimeout` the connection is
+    /// taken as broken and closed, which ends every subscription.
+    public func ping() async throws {
+        let timeout = pingTimeout
         let connection = try await open()
         let watchdog = Task { [weak self] in
             try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-            await self?.timedOut(connection)
+            await self?.dropped(connection)
         }
         defer { watchdog.cancel() }
         _ = try await command("ping")
@@ -155,10 +151,9 @@ public actor HAWebSocket {
     /// `auth_required` → `auth` → `auth_ok`; anything else fails closed.
     private func handshake() async throws -> WebSocketConnection {
         let connection = try await connector.connect(to: url)
-        let timeout = handshakeTimeout
         // A server that never answers must not hold the caller forever.
         let watchdog = Task {
-            try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            try await Task.sleep(nanoseconds: 15_000_000_000)
             connection.close()
         }
         defer { watchdog.cancel() }
@@ -286,11 +281,6 @@ public actor HAWebSocket {
     private func ended(_ id: Int, on connection: WebSocketConnection) async {
         guard subscriptions.removeValue(forKey: id) != nil, connection === self.connection else { return }
         _ = try? await command("unsubscribe_events", ["subscription": .number(Double(id))])
-    }
-
-    private func timedOut(_ connection: WebSocketConnection) {
-        guard connection === self.connection else { return }
-        dropped(connection)
     }
 
     private func dropped(_ connection: WebSocketConnection) {

@@ -18,40 +18,27 @@ public enum PresenceDecision: Equatable, Sendable {
 }
 
 /// Presence settings. The owner switches `enabled` and `atNight` in Settings;
-/// the rest are defaults, to be tuned on the wall iPad.
+/// the rest are constants, to be tuned on the wall iPad.
 public struct PresenceSettings: Equatable, Sendable {
     /// Look for people with the camera at all.
     public var enabled: Bool
     /// Keep looking during Night, so a person seen wakes the panel.
     public var atNight: Bool
     /// Seconds between frames while Ambient (and Night, when allowed).
-    public var watchingInterval: TimeInterval
+    static let watchingInterval: TimeInterval = 3
     /// Seconds between frames after a frame that was too dark.
-    public var darkInterval: TimeInterval
+    static let darkInterval: TimeInterval = 10
     /// Mean brightness (0...1) below which a frame is too dark to look at.
-    public var darknessThreshold: Double
+    static let darknessThreshold = 0.06
     /// Frames in a row without a person before "nobody seen".
-    public var missesBeforeNobody: Int
+    static let missesBeforeNobody = 2
     /// Frames taken this soon after Hestia changes the screen brightness are
     /// ignored: the screen lights the room, and the camera is still adjusting.
-    public var brightnessGuard: TimeInterval
+    static let brightnessGuard: TimeInterval = 3
 
-    public init(
-        enabled: Bool = true,
-        atNight: Bool = false,
-        watchingInterval: TimeInterval = 3,
-        darkInterval: TimeInterval = 10,
-        darknessThreshold: Double = 0.06,
-        missesBeforeNobody: Int = 2,
-        brightnessGuard: TimeInterval = 3
-    ) {
+    public init(enabled: Bool = true, atNight: Bool = false) {
         self.enabled = enabled
         self.atNight = atNight
-        self.watchingInterval = watchingInterval
-        self.darkInterval = darkInterval
-        self.darknessThreshold = darknessThreshold
-        self.missesBeforeNobody = missesBeforeNobody
-        self.brightnessGuard = brightnessGuard
     }
 }
 
@@ -84,12 +71,12 @@ public struct PresencePolicy: Equatable, Sendable {
     public func interval(in state: DisplayState) -> TimeInterval? {
         guard settings.enabled, !state.isUnlocked else { return nil }
         if state == .night, !settings.atNight { return nil }
-        return lastWasDark ? settings.darkInterval : settings.watchingInterval
+        return lastWasDark ? PresenceSettings.darkInterval : PresenceSettings.watchingInterval
     }
 
     /// Whether a frame of this mean brightness (0...1) skips person detection.
     public func isTooDark(brightness: Double) -> Bool {
-        brightness < settings.darknessThreshold
+        brightness < PresenceSettings.darknessThreshold
     }
 
     public mutating func brightnessChanged(at time: Date) {
@@ -106,7 +93,7 @@ public struct PresencePolicy: Equatable, Sendable {
     /// after a brightness change: it may have been captured in it.
     public mutating func record(_ observation: PresenceObservation, from start: Date, to end: Date) -> PresenceDecision {
         if let change = lastBrightnessChange,
-           end >= change, start < change + settings.brightnessGuard {
+           end >= change, start < change + PresenceSettings.brightnessGuard {
             return .ignored
         }
         lastWasDark = observation == .tooDark
@@ -115,7 +102,7 @@ public struct PresencePolicy: Equatable, Sendable {
             return set(personSeen: true)
         }
         misses += 1
-        return misses >= settings.missesBeforeNobody ? set(personSeen: false) : .unchanged
+        return misses >= PresenceSettings.missesBeforeNobody ? set(personSeen: false) : .unchanged
     }
 
     /// The camera stops (presence turned off, Night, Hestia in the background):

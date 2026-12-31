@@ -379,7 +379,7 @@ struct RootView: View {
     private var railActions: [RailAction] {
         let family = panelSettings.settings.family
         let scale = RailAction.timeScale(isOpen: model.scaleOnScreen) { model.toggleScale() }
-        guard HomeSchool.isAvailable(in: family, for: model.reading.filter.member) else { return [scale] }
+        guard HomeSchool.isAvailable(in: family, for: model.reading.member) else { return [scale] }
         return [scale, .schoolWeek(isOpen: model.schoolWeekOnScreen) { model.toggleSchoolWeek(in: family) }]
     }
 

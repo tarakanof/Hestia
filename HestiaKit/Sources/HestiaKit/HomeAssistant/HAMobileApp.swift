@@ -10,16 +10,13 @@ public struct HADeviceInfo: Equatable, Sendable {
     public var osVersion: String
     public var model: String
     /// Also names the notify service: `notify.mobile_app_hestia`.
-    public var deviceName: String
-    /// Every Hestia registers as "Hestia".
-    public static let defaultName = "Hestia"
+    public let deviceName = "Hestia"
 
-    public init(deviceID: String, appVersion: String, osVersion: String, model: String, deviceName: String = defaultName) {
+    public init(deviceID: String, appVersion: String, osVersion: String, model: String) {
         self.deviceID = deviceID
         self.appVersion = appVersion
         self.osVersion = osVersion
         self.model = model
-        self.deviceName = deviceName
     }
 }
 
@@ -53,10 +50,10 @@ public enum HAMobileApp {
     public static let appID = "io.github.tarakanof.hestia"
     public static let registrationPath = "/api/mobile_app/registrations"
 
-    /// The body of `POST /api/mobile_app/registrations`. `localPush` adds
-    /// `push_websocket_channel`, which gives the panel a notify service.
-    public static func registrationBody(_ info: HADeviceInfo, localPush: Bool = false) -> JSONValue {
-        var body: [String: JSONValue] = [
+    /// The body of `POST /api/mobile_app/registrations`.
+    /// `push_websocket_channel` gives the panel a notify service.
+    public static func registrationBody(_ info: HADeviceInfo) -> JSONValue {
+        [
             "device_id": .string(info.deviceID),
             "app_id": .string(appID),
             "app_name": "Hestia",
@@ -67,22 +64,20 @@ public enum HAMobileApp {
             "os_name": "iPadOS",
             "os_version": .string(info.osVersion),
             "supports_encryption": false,
+            "app_data": ["push_websocket_channel": true],
         ]
-        if localPush { body["app_data"] = ["push_websocket_channel": true] }
-        return .object(body)
     }
 
     /// The `update_registration` webhook message: keeps the versions current.
-    public static func updateRegistration(_ info: HADeviceInfo, localPush: Bool = false) -> JSONValue {
-        var data: [String: JSONValue] = [
+    public static func updateRegistration(_ info: HADeviceInfo) -> JSONValue {
+        message("update_registration", [
             "app_version": .string(info.appVersion),
             "device_name": .string(info.deviceName),
             "manufacturer": "Apple",
             "model": .string(info.model),
             "os_version": .string(info.osVersion),
-        ]
-        if localPush { data["app_data"] = ["push_websocket_channel": true] }
-        return message("update_registration", .object(data))
+            "app_data": ["push_websocket_channel": true],
+        ])
     }
 
     /// Reads the registration answer; anything off the documented shape fails

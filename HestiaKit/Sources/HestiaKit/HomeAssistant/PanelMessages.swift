@@ -29,12 +29,8 @@ public struct PanelMessages: Equatable, Sendable {
             if let tag { return old.tag == tag }
             return old.tag == nil && old.title == title && old.message == message
         }
-        var card = PanelMessage(id: UUID(), title: title, message: message, tag: tag, received: date)
-        if let same {
-            card = PanelMessage(id: all[same].id, title: title, message: message, tag: tag, received: date)
-            all.remove(at: same)
-        }
-        all.insert(card, at: 0)
+        let id = same.map { all.remove(at: $0).id } ?? UUID()
+        all.insert(PanelMessage(id: id, title: title, message: message, tag: tag, received: date), at: 0)
         if all.count > Self.limit { all.removeLast(all.count - Self.limit) }
         return same == nil
     }

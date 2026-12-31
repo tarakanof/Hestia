@@ -33,7 +33,7 @@ struct GlanceScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = fixedNow ?? context.date
-            let picked = reading.wrappedValue.filter.member
+            let picked = reading.wrappedValue.member
             // Another day than today, or another hour, on its own.
             let browsed = browsedDay(now: now)
             // The lessons join here, on the way to the screen: the calendar
@@ -163,8 +163,8 @@ struct GlanceScreen: View {
         apply(&reading.wrappedValue)
         let after = reading.wrappedValue
         guard after != before else { return }
-        if after.filter != before.filter {
-            Log.display.notice("home filter \(after.filter.member == nil ? "off" : "on", privacy: .public)")
+        if after.member != before.member {
+            Log.display.notice("home filter \(after.member == nil ? "off" : "on", privacy: .public)")
         } else {
             let isToday = after.isToday(now: Date(), calendar: calendar.calendar)
             let page = after.showsSchoolWeek ? "week" : "day"

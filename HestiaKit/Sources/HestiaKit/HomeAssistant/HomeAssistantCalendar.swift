@@ -131,11 +131,7 @@ public actor HomeAssistantCalendar: CalendarSource {
             case .failure(let error)?:
                 failures.append(error)
                 events += (kept?.events ?? []).filter { $0.falls(in: interval) }
-                outcome = .failed(standIn: (kept?.ranges ?? []).filter { $0.clipped(to: interval) != nil }.map { span in
-                    var standIn = span
-                    standIn.isStandIn = true
-                    return standIn
-                })
+                outcome = .failed(standIn: (kept?.ranges ?? []).filter { $0.clipped(to: interval) != nil })
             case nil: continue
             }
             fresh[calendar.entityID] = kept
