@@ -202,10 +202,13 @@ struct PersonPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Rectangle().fill(look.line).frame(height: shown.isBig ? 3 : 2).padding(.top, 14)
+            // Paper's columns have rules of their own.
+            if !(showsColumns && page.isRuled) {
+                Rectangle().fill(look.line).frame(height: shown.isBig ? 3 : 2).padding(.top, 14)
+            }
             HStack(alignment: .top, spacing: shown.isBig ? 40 : 14) {
                 if showsColumns {
-                    column(shown.days.prefix(1), size: 1.2)
+                    column(shown.days.prefix(1), size: 1.15)
                     column(shown.days.dropFirst(), size: 1)
                 } else {
                 CalendarScroll {
@@ -237,7 +240,7 @@ struct PersonPage: View {
                 if let toDo = shown.toDo {
                     PersonToDoList(toDo: toDo, big: shown.isBig, tint: shown.member.swatch, look: look)
                         .environment(\.cardFoot, menuButtonShown ? FrameMenuButton.clearance : 0)
-                        .frame(width: shown.isBig ? 420 : 300)
+                        .frame(width: shown.isBig ? 420 : 250)
                         .padding(.top, shown.isBig ? 18 : 14)
                 }
             }
@@ -301,7 +304,7 @@ private struct PersonDay: View {
     var body: some View {
         let rows = day.allDay.map { (event: $0, time: String(localized: "All day", bundle: .app, locale: .app), isOver: false) }
             + day.timed.map { (event: $0.event, time: time(of: $0), isOver: $0.isOver) }
-        VStack(alignment: .leading, spacing: (big ? 12 : 6) * size * size) {
+        VStack(alignment: .leading, spacing: big ? 12 : (shown.isBig ? 6 : 2)) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(DayLineText.day(day.day, now: shown.now, calendar: shown.calendar))
                     .font(look.text(big ? 34 : (shown.isBig ? 24 : 21 * size), .bold))
@@ -316,7 +319,7 @@ private struct PersonDay: View {
                     .font(look.title(big ? 30 : 20 * size)).foregroundColor(look.mute)
             }
             ForEach(rows, id: \.event.id) { row in
-                HStack(alignment: .firstTextBaseline, spacing: big ? 16 : 12) {
+                HStack(spacing: big ? 16 : 10) {
                     Text(row.time)
                         .font(look.text(big ? 26 : (shown.isBig ? 20 : 15 * size), .semibold))
                         .monospacedDigit()
@@ -327,17 +330,18 @@ private struct PersonDay: View {
                         Image(systemName: symbol)
                             .font(.system(size: big ? 18 : 13 * size, weight: .semibold))
                             .foregroundColor(row.event.color.color)
-                            .frame(width: big ? 16 : 14 * size)
+                            .frame(width: big ? 16 : 16 * size)
                             // The big page shows the icon alone.
                             .accessibilityLabel(Text(verbatim: row.event.schoolCaption ?? ""))
                             .accessibilityHidden(!shown.isBig)
                     } else {
                         Circle().fill(row.event.color.color).frame(width: big ? 16 : 11 * size, height: big ? 16 : 11 * size)
-                            .frame(width: big ? 16 : 14 * size)
+                            .frame(width: big ? 16 : 16 * size)
                     }
                     Text(row.event.title)
-                        .font(look.text(big ? 32 : (shown.isBig ? 24 : 19 * size), big ? .semibold : .medium))
+                        .font(look.text(big ? 32 : (shown.isBig ? 24 : 18 * size), big ? .semibold : .medium))
                         .lineLimit(big ? 2 : 1)
+                        .layoutPriority(1)
                     if !shown.isBig, let from = row.event.schoolCaption ?? (row.event.calendarTitle.isEmpty ? nil : row.event.calendarTitle) {
                         Text(verbatim: from)
                             .font(look.text(14 * size, .regular)).foregroundColor(look.mute).lineLimit(1)
@@ -345,6 +349,11 @@ private struct PersonDay: View {
                     Spacer(minLength: 0)
                 }
                 .opacity(row.isOver ? 0.4 : 1)
+                // As Home's rows.
+                .frame(minHeight: shown.isBig ? nil : 36 * size)
+                .overlay(alignment: .bottom) {
+                    if !shown.isBig { Rectangle().fill(PageLook(look.theme).rule).frame(height: 1) }
+                }
             }
         }
     }
@@ -408,7 +417,8 @@ struct PersonToDoList: View {
                 CalendarScroll { rows }
             }
         }
-        .padding(compact ? 14 : big ? 24 : 18)
+        .padding(.vertical, compact ? 14 : big ? 24 : 16)
+        .padding(.horizontal, compact ? 14 : big ? 24 : page.inset)
         .padding(.bottom, cardFoot)
         .frame(maxWidth: .infinity, maxHeight: compact || !big ? .infinity : nil, alignment: .topLeading)
         .background {

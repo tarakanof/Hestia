@@ -625,9 +625,11 @@ struct ScaleDayStrip: View, Equatable {
         }
     }
 
-    /// A long enough stretch of the day without a forecast says so.
+    /// A long enough stretch of the day without a forecast says so; one that
+    /// went by before the first hour told is only blank.
     private func drawGaps(of forecast: HomeForecastTrack, in context: GraphicsContext) {
         for gap in forecast.gaps(in: DateInterval(start: day.start, end: day.end)) where gap.duration >= 6 * 3600 {
+            if let first = forecast.hours.first, gap.end <= first.date { continue }
             context.draw(
                 Text(verbatim: ForecastText.unavailable).font(look.text(13, weight: .medium)).foregroundColor(look.mute),
                 at: CGPoint(x: x(gap.start.addingTimeInterval(gap.duration / 2)), y: Layout.symbolY + 8)

@@ -65,7 +65,7 @@ struct LivingSky: View {
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in touch.stop() }, including: touch.isPlaying ? .all : .subviews)
             if !day.hours.isEmpty {
                 LivingPlayButton(isPlaying: touch.isPlaying) { touch.isPlaying ? touch.stop() : touch.play() }
-                    .frame(width: layout.cardWidth, alignment: look.theme == .dial ? .leading : .trailing)
+                    .frame(width: layout.cardWidth, alignment: .trailing)
                     .offset(x: LivingLayout.margin, y: 20)
             }
         }
@@ -755,9 +755,7 @@ private struct LivingPlayButton: View {
             .lineLimit(1)
             .padding(.horizontal, 20)
             .frame(height: 54)
-            .foregroundColor(look.isRuled ? look.ink : look.onChosen)
-            .background(look.isRuled ? look.page : look.chosen, in: Capsule())
-            .overlay { if look.isRuled { Capsule().strokeBorder(look.ink, lineWidth: 1) } }
+            .controlFace(PageLook(look.theme), chosen: true)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
