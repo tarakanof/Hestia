@@ -149,6 +149,8 @@ struct LivingSky: View {
             )
             // After `onEnded`, which still needs the grip for a tap on the Moon.
             .onChange(of: isTouched) { if !$0 { touch.letGo() } }
+            // A report without hours takes this away, and a finger with it.
+            .onDisappear { touch.letGo() }
             .accessibilityElement()
             .accessibilityLabel(Text("Time of the forecast"))
             .accessibilityAdjustableAction { touch.step($0 == .increment ? 1 : -1, timeline: timeline, day: day) }

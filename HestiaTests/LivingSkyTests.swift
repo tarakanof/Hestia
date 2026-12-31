@@ -148,6 +148,22 @@ extension LivingSkyTests {
         #expect(touch.tellsMoon)
     }
 
+    /// A report without hours takes the finger's place away, and the finger with it.
+    @Test func aReportWithoutHoursLetsTheHandleGo() async throws {
+        var bare = SampleWeather.report(now: Self.now, hours: 150)
+        bare.hours = []
+        let (timeline, touch) = (Self.timeline(), LivingSkyTouch())
+        let show = try Self.show(.frame, timeline, touch)
+        defer { show.window.isHidden = true }
+        #expect(try await comesTrue { touch.hasHandles })
+        let point = Self.place(Self.now.addingTimeInterval(3 * 3600), timeline, timeline.days[0], .frame)
+        Self.move(touch, point, from: point, timeline, timeline.days[0], .frame)
+        #expect(touch.finger.value != nil)
+        let without = WeatherTimeline(bare, now: Self.now, calendar: .current)
+        (show.window.rootViewController as? UIHostingController<AnyView>)?.rootView = Self.page(.frame, without, touch)
+        #expect(try await comesTrue(within: 5) { touch.finger.value == nil })
+    }
+
     /// The arrows are gone before the city cuts them (#171).
     @Test func theArrowsAreGoneWhereTheCityHidesTheHandle() {
         let timeline = Self.timeline()
