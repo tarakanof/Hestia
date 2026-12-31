@@ -34,10 +34,8 @@
   #179; it was tried only in the simulator). #11 waits for the owner's restart
   test (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
-  - `HomeScaleTests.daysDrawnAheadFollowAChangeMadeWhileThePageWasHeld` failed once
-    on GitHub: it waits with fixed pauses. `WeatherColumnsTests.aTapDrawsNoOtherColumnAndEachSkyOnce`
-    failed once on a busy Mac.
-  - `docs/agents/pr-review.md` and `scripts/check.sh` still say that CI runs.
+  - `WeatherColumnsTests.aTapDrawsNoOtherColumnAndEachSkyOnce` failed once on a
+    busy Mac.
   - No test notices when `HAEntityClient` forgets to mark a failed subscription
     down, and none cancels a touch.
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s

@@ -381,24 +381,25 @@ struct HomeScaleTests {
         #expect(fromPage == alone)
     }
 
-    /// A change `Held` keeps from the page under Settings (#138) reaches the
-    /// days drawn ahead when it is let go: none keeps its old content.
+    /// A change `Held` keeps from the page under Settings (#138) has reached the
+    /// days drawn ahead once it is let go: none keeps its old content.
     @Test func daysDrawnAheadFollowAChangeMadeWhileThePageWasHeld() async throws {
         try await Self.show { page, scale, _ in
             try await Self.prepared(scale, to: on(18))
-            let held = try await Self.draws {
+            // When the 17th is drawn is left open: SwiftUI may draw the page
+            // once more as it is covered, and the days ahead are then built
+            // from the plans of that moment.
+            let drawn = try await Self.draws {
                 page.isHeld = true
-                // The draw on the way in has the days drawn again, one to a turn.
-                try await Task.sleep(nanoseconds: 1_500_000_000)
+                try await Task.sleep(nanoseconds: 500_000_000)
                 page.added = [Self.late(17)]
-                try await Task.sleep(nanoseconds: 1_500_000_000)
-            }
-            #expect(held.isEmpty, "\(held)")
-            let released = try await Self.draws {
+                try await Task.sleep(nanoseconds: 500_000_000)
+                page.built = []
                 page.isHeld = false
-                try await Task.sleep(nanoseconds: 1_500_000_000)
+                // The farthest back is built last.
+                #expect(try await comesTrue { page.built.contains(on(4)) }, "\(page.built)")
             }
-            #expect(Set(released) == [on(17)], "\(released)")
+            #expect(drawn == [on(17)], "\(drawn)")
         }
     }
 

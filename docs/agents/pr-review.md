@@ -37,7 +37,7 @@ the wall.
 
 ## Do not flag
 
-- Formatting, test counts, build success: `./scripts/check.sh` runs in CI on every PR.
+- Formatting, test counts, build success: the author runs `./scripts/check.sh` locally on the final commit and reports it in the PR (GitHub workflows are disabled). Do flag a PR that doesn't report a passing run.
 - Logging the presence result (person seen / nobody seen) or display state. AGENTS.md allows it; it was declined in #16.
 - No payload encryption for mobile_app webhooks, and only the signed-in address used (ADR 0006).
 - `@unchecked Sendable` on test fakes guarded by a lock.
