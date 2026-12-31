@@ -322,7 +322,7 @@ struct ScaleStrip: View, Equatable {
     func marks(on day: Date) -> ScaleMarks {
         let midnights = [-1, 0, 1].map { calendar.date(byAdding: .day, value: $0, to: day)! }
         return ScaleMarks(
-            midnights: midnights, day: day, axis: TimeAxis(origin: midnights[0], hourWidth: axis.hourWidth),
+            midnights: midnights, axis: TimeAxis(origin: midnights[0], hourWidth: axis.hourWidth),
             now: now, calendar: calendar, locale: locale, layout: layout, look: look
         )
     }
@@ -422,8 +422,8 @@ private struct ScrubbedLaneLabels: View {
 /// The names of the days beside the one read, and the real time. A few views,
 /// so a day crossed costs no picture for them.
 struct ScaleMarks: View, Equatable {
+    /// The day before the one read, it, and the day after.
     let midnights: [Date]
-    let day: Date
     let axis: TimeAxis
     let now: Date
     let calendar: Calendar
@@ -449,13 +449,8 @@ struct ScaleMarks: View, Equatable {
 
     /// The two midnights around the day read name the day across them.
     @ViewBuilder private var dayNames: some View {
-        ForEach(Array(midnights.indices.dropFirst()), id: \.self) { index in
-            if midnights[index] == day {
-                name("‹ " + ScaleText.day(midnights[index - 1], now: now, calendar: calendar), before: midnights[index])
-            } else if midnights[index - 1] == day {
-                name(ScaleText.day(midnights[index], now: now, calendar: calendar) + " ›", after: midnights[index])
-            }
-        }
+        name("‹ " + ScaleText.day(midnights[0], now: now, calendar: calendar), before: midnights[1])
+        name(ScaleText.day(midnights[2], now: now, calendar: calendar) + " ›", after: midnights[2])
     }
 
     private func name(_ text: String, before midnight: Date) -> some View {
@@ -726,11 +721,10 @@ enum ScaleText {
         case .today: return String(localized: "Today", bundle: .app, locale: locale)
         case .tomorrow: return String(localized: "Tomorrow", bundle: .app, locale: locale)
         case .other:
-            let date = day.formatted(
+            return day.formatted(
                 Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
                     .weekday(.abbreviated).day().month(.abbreviated)
-            )
-            return date.prefix(1).uppercased() + date.dropFirst()
+            ).capitalizedFirst
         }
     }
 }
@@ -785,8 +779,6 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     private let marks: UIHostingController<ScaleMarks>
     private(set) var strip: ScaleStrip
     private let days: ScaleWindow
-    /// The day the marks are around.
-    private var marked: Date
     private var isPreparing = false
     /// The instant in the middle of the content.
     private var anchor: Date
@@ -807,7 +799,6 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
     init(strip: ScaleStrip, window: ScaleWindow, center: Date) {
         self.strip = strip
         days = window
-        marked = strip.day
         marks = UIHostingController(rootView: strip.marks)
         anchor = center
         current = center
@@ -900,10 +891,8 @@ final class ScaleScrollView: UIScrollView, UIScrollViewDelegate {
         where !page.contains(date) && !((keeping || days.isCurrent(date)) && dayHosts[date] != nil) {
             draw(date)
         }
-        if marked != centre || marks.rootView != strip.marks(on: centre) {
-            marked = centre
-            marks.rootView = strip.marks(on: centre)
-        }
+        let marks = strip.marks(on: centre)
+        if self.marks.rootView != marks { self.marks.rootView = marks }
     }
 
     /// Under a finger the page has changed, the minute's tick among other

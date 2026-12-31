@@ -21,7 +21,7 @@ struct HomeAssistantScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HouseHeader(look: look) {
-                if isSignedIn {
+                if homeAssistant.isSignedIn {
                     if mode == .buttons, !buttons.chosen.ids.isEmpty {
                         connectionText
                     }
@@ -29,7 +29,7 @@ struct HomeAssistantScreen: View {
                 }
             }
             Group {
-                if mode == .dashboard, isSignedIn, case .signedIn(let server) = homeAssistant.status {
+                if mode == .dashboard, case .signedIn(let server) = homeAssistant.status {
                     HADashboardView(dashboard: dashboard, server: server)
                         // The dashboard's own controls stay clear of the menu button.
                         .padding(.bottom, menuButtonShown ? FrameMenuButton.clearance - 8 : 0)
@@ -48,8 +48,8 @@ struct HomeAssistantScreen: View {
         // A new choice, or a new sign-in, starts a new subscription.
         // The dashboard has its own connection: the buttons' only runs while
         // they show.
-        .task(id: FollowKey(signedIn: isSignedIn, ids: buttons.chosen.ids, mode: mode)) {
-            guard isSignedIn, mode == .buttons, !buttons.chosen.ids.isEmpty else { return }
+        .task(id: FollowKey(signedIn: homeAssistant.isSignedIn, ids: buttons.chosen.ids, mode: mode)) {
+            guard homeAssistant.isSignedIn, mode == .buttons, !buttons.chosen.ids.isEmpty else { return }
             await buttons.follow()
         }
     }
@@ -60,13 +60,8 @@ struct HomeAssistantScreen: View {
         let mode: Mode
     }
 
-    private var isSignedIn: Bool {
-        if case .signedIn = homeAssistant.status { return true }
-        return false
-    }
-
     @ViewBuilder private var content: some View {
-        if !isSignedIn || buttons.connection == .signedOut {
+        if !homeAssistant.isSignedIn || buttons.connection == .signedOut {
             HouseMessage(
                 title: "Sign in to Home Assistant in Settings",
                 detail: "Then choose the buttons this screen shows.",
@@ -127,7 +122,7 @@ struct HomeAssistantScreen: View {
 /// Paper's text tabs with an underline, Dial's pills.
 struct HouseModeSwitch: View {
     @Binding var mode: HomeAssistantScreen.Mode
-    var look: HouseLook = .frame
+    let look: HouseLook
 
     var body: some View {
         switch look.theme {
@@ -184,7 +179,7 @@ struct HouseModeSwitch: View {
                     .frame(minHeight: 48)
                     .foregroundColor(selected ? DialPalette.day.background : DialPalette.day.dim)
                     .background(selected ? DialPalette.day.ink : Color.clear, in: Capsule())
-                    .overlay(Capsule().stroke(selected ? Color.clear : HouseLook.dialBorder, lineWidth: 1))
+                    .overlay(Capsule().stroke(selected ? Color.clear : PageLook(.dial).rule, lineWidth: 1))
                     .contentShape(Capsule())
             }
         }

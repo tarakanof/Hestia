@@ -57,17 +57,16 @@ final class HomeAssistantModel: ObservableObject {
     /// HA's commands over the local push channel (#21).
     let listener: HAPushListener?
     private let web: WebSignIn
-    private let config: HAAuthConfig
+    private let config = HAAuthConfig.hestia
 
     init(
         session: HASession, web: WebSignIn, device: HAPanelDevice? = nil,
-        listener: HAPushListener? = nil, config: HAAuthConfig = .hestia
+        listener: HAPushListener? = nil
     ) {
         self.session = session
         self.web = web
         self.device = device
         self.listener = listener
-        self.config = config
     }
 
     /// Shows a sign-in kept from an earlier launch, and reports to it.
@@ -221,7 +220,6 @@ final class HomeAssistantModel: ObservableObject {
             case .server: .serverError
             case .storage: .couldNotSave
             }
-        case is URLError: .unreachable
         default: .unreachable
         }
     }
@@ -237,7 +235,6 @@ extension HomeAssistantModel {
             transport: transport,
             store: KeychainRegistrationStore(),
             info: info,
-            localPush: true,
             onStatus: { status in
                 Log.homeAssistant.notice("device \(status.logName, privacy: .public)")
                 Task { @MainActor in box.model?.deviceStatus = status }

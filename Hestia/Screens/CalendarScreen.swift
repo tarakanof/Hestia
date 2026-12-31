@@ -27,7 +27,7 @@ struct CalendarScreen: View {
         TimelineView(.everyMinute) { context in
             let now = context.date
             let shown = page(mode, now: now)
-            let events = family.events(calendar.events, for: reading.filter.member)
+            let events = family.events(calendar.events, for: reading.member)
             let card = opened.flatMap { CalendarCard($0, events: events) }
             ThemedCalendar(theme: theme, shown: CalendarShown(
                 page: shown, now: now, events: events,
@@ -35,10 +35,10 @@ struct CalendarScreen: View {
                 calendar: calendar.calendar,
                 direction: direction,
                 family: family,
-                filter: reading.filter.member,
+                filter: reading.member,
                 coverage: calendar.coverage(
                     of: shown.range(calendar: calendar.calendar),
-                    only: family.calendars(for: reading.filter.member), family: family, now: now
+                    only: family.calendars(for: reading.member), family: family, now: now
                 ),
                 select: { mode in
                     // The other view holds the same day.
@@ -54,7 +54,7 @@ struct CalendarScreen: View {
                 },
                 tapMember: { id in
                     reading.tap(id, in: family)
-                    Log.calendar.notice("family filter \(reading.filter.member == nil ? "off" : "on", privacy: .public)")
+                    Log.calendar.notice("family filter \(reading.member == nil ? "off" : "on", privacy: .public)")
                 },
                 openMember: { id in
                     person = id
@@ -238,33 +238,17 @@ struct CalendarShown {
         case .month:
             return page.anchor.formatted(.appDateTime.year())
         case .day:
-            let today = calendar.startOfDay(for: now)
-            let offset = calendar.dateComponents([.day], from: today, to: page.anchor).day ?? 0
             let weekday = page.anchor.formatted(.appDateTime.weekday(.wide))
-            switch offset {
-            case -1: return "\(weekday) · \(String(localized: "Yesterday", bundle: .app, locale: .app))"
-            case 0, 1: return "\(weekday) · \(dayName(page.anchor))"
-            default: return "\(weekday) · \(page.anchor.formatted(.appDateTime.year()))"
+            switch RelativeDay(page.anchor, now: now, calendar: calendar) {
+            case .yesterday: return "\(weekday) · \(String(localized: "Yesterday", bundle: .app, locale: .app))"
+            case .today, .tomorrow: return "\(weekday) · \(DayLineText.day(page.anchor, now: now, calendar: calendar))"
+            case .other: return "\(weekday) · \(page.anchor.formatted(.appDateTime.year()))"
             }
         case .threeDays:
             return isCurrent ? String(localized: "Week \(week) · From today", bundle: .app, locale: .app) : String(localized: "Week \(week)", bundle: .app, locale: .app)
         case .week:
             return isCurrent ? String(localized: "Week \(week) · This week", bundle: .app, locale: .app) : String(localized: "Week \(week)", bundle: .app, locale: .app)
         }
-    }
-
-    /// "Today", "Tomorrow", then weekdays.
-    func dayName(_ day: Date) -> String {
-        Self.dayName(day, now: now, calendar: calendar)
-    }
-
-    static func dayName(_ day: Date, now: Date, calendar: Calendar) -> String {
-        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today", bundle: .app, locale: .app) }
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
-        if calendar.isDate(day, inSameDayAs: tomorrow) { return String(localized: "Tomorrow", bundle: .app, locale: .app) }
-        // Russian weekdays are lower case; "Today" beside them isn't.
-        let name = day.formatted(.appDateTime.weekday(.wide))
-        return name.prefix(1).uppercased() + name.dropFirst()
     }
 }
 

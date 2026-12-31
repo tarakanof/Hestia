@@ -119,7 +119,7 @@ private struct HouseButtonsSection: View {
     var body: some View {
         Section {
             ForEach(buttons.chosen.ids, id: \.self) { id in
-                EntityLabel(entity: entities[id], id: id)
+                EntityLabel(entity: entity(id), id: id)
             }
             .onMove(perform: buttons.move)
             .onDelete(perform: buttons.remove)
@@ -131,10 +131,9 @@ private struct HouseButtonsSection: View {
         }
     }
 
-    private var entities: [String: HAEntityState] {
-        guard case .loaded(let all) = buttons.catalog else { return [:] }
-        let chosen = Set(buttons.chosen.ids)
-        return Dictionary(all.filter { chosen.contains($0.entityID) }.map { ($0.entityID, $0) }) { first, _ in first }
+    private func entity(_ id: String) -> HAEntityState? {
+        guard case .loaded(let all) = buttons.catalog else { return nil }
+        return all.first { $0.entityID == id }
     }
 }
 

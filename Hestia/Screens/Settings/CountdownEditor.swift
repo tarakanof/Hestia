@@ -47,13 +47,11 @@ struct CountdownEditor: View {
             isNew ? Text("New Countdown") : Text(verbatim: original.title),
             isChanged: draft != original, canSave: !title.isEmpty
         ) {
-            var saved = draft
-            saved.title = title
             var list = panel.settings.countdowns
-            if let index = list.firstIndex(where: { $0.id == saved.id }) {
-                list[index] = saved
+            if let index = list.firstIndex(where: { $0.id == draft.id }) {
+                list[index] = draft
             } else {
-                list.append(saved)
+                list.append(draft)
             }
             panel.settings.countdowns = Countdowns.validated(list)
             return true

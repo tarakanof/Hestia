@@ -9,13 +9,6 @@ import SwiftUI
 /// graph and, every ten minutes of forecast, changes the reading and the scene.
 /// The graph and the days are drawn only for another day or report.
 struct LivingSky: View {
-    /// What it opens at; the pictures for review open elsewhere.
-    struct Opening {
-        var day = 0
-        /// Hours into the day's window.
-        var hours: Double?
-    }
-
     @Environment(\.weatherLook) private var look
     @Environment(\.headerMotion) private var motion
     @Environment(\.displayScale) private var scale
@@ -29,7 +22,7 @@ struct LivingSky: View {
     /// `touch`: a test's own finger.
     init(
         timeline: WeatherTimeline, age: WeatherRefresh.Age?, calendar: Calendar, warnings: [WeatherWarning] = [],
-        openWarnings: @escaping () -> Void = {}, opensAt: Opening = Opening(), touch: LivingSkyTouch? = nil
+        openWarnings: @escaping () -> Void = {}, opensAt: DayLine.Opening = .init(), touch: LivingSkyTouch? = nil
     ) {
         (self.timeline, self.age, self.calendar) = (timeline, age, calendar)
         (self.warnings, self.openWarnings) = (warnings, openWarnings)
@@ -72,7 +65,7 @@ struct LivingSky: View {
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in touch.stop() }, including: touch.isPlaying ? .all : .subviews)
             if !day.hours.isEmpty {
                 LivingPlayButton(isPlaying: touch.isPlaying) { touch.isPlaying ? touch.stop() : touch.play() }
-                    .frame(width: layout.playRoom, alignment: look.theme == .dial ? .leading : .trailing)
+                    .frame(width: layout.cardWidth, alignment: look.theme == .dial ? .leading : .trailing)
                     .offset(x: LivingLayout.margin, y: 20)
             }
         }
@@ -372,7 +365,6 @@ struct LivingLayout: Equatable {
             ? CGRect(x: Self.margin, y: size.height - 18 - WarningStrip.height, width: cardWidth, height: WarningStrip.height)
             : CGRect(x: 38, y: 330, width: edge - 60, height: WarningStrip.height)
     }
-    var playRoom: CGFloat { cardWidth }
 
     /// The graph's first and last hour; on the left the bars' unit stands.
     private var left: CGFloat { 62 }
@@ -466,7 +458,7 @@ private struct LivingSkyNow: View {
                 SkyPushStreaks(tile: touch.handles.tile(LivingHandle.streaks(look.theme, isDark: scene.palette.isDark)), push: touch.push).allowsHitTesting(false)
             }
             Color.clear.contentShape(Rectangle()).gesture(gust(scene))
-            words(instant, scene)
+            words(instant, ink)
                 .foregroundColor(ink)
         }
         .environment(\.skyPush, touch.push)
@@ -493,7 +485,7 @@ private struct LivingSkyNow: View {
             .onEnded { _ in hasBlown = false }
     }
 
-    @ViewBuilder private func words(_ instant: Date, _ scene: HeaderScene) -> some View {
+    @ViewBuilder private func words(_ instant: Date, _ ink: Color) -> some View {
         let reading = timeline.reading(at: instant)
         let isSummary = day.index > 0 && day.hours.isEmpty
         if look.theme == .dial {
@@ -521,7 +513,7 @@ private struct LivingSkyNow: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 16) {
                     Text(verbatim: time(instant)).font(look.text(22))
-                    WeatherAgeMark(age: age, font: look.text(16), tint: look.theme == .frame ? scene.ink.text : look.ink)
+                    WeatherAgeMark(age: age, font: look.text(16), tint: ink)
                 }
                 .frame(height: 28)
                 if isSummary {
@@ -529,7 +521,7 @@ private struct LivingSkyNow: View {
                 } else if let reading {
                     Text(verbatim: degrees(reading.temperature)).font(look.number(168)).frame(height: 176)
                     Text(reading.condition.title).font(look.heading(34)).frame(height: 44)
-                    facts(reading, ink: look.theme == .frame ? scene.ink.text : look.ink).frame(height: 40).padding(.top, 2)
+                    facts(reading, ink: ink).frame(height: 40).padding(.top, 2)
                 } else {
                     Text(verbatim: ForecastText.unavailable).font(look.heading(34)).padding(.top, 20)
                 }
@@ -581,17 +573,12 @@ private struct LivingSkyNow: View {
         }
     }
 
-    /// "Now, 14:35", "Tomorrow, 03:00"; a day without hours has no time to say.
     /// Where the pointer tells the time, the word alone (#174).
     private func time(_ instant: Date) -> String {
         if look.theme != .dial, !day.hours.isEmpty {
             return instant <= timeline.now ? String(localized: "Now", bundle: .app, locale: .app) : DayLineText.day(instant, now: timeline.now, calendar: calendar)
         }
-        if instant <= timeline.now {
-            return "\(String(localized: "Now", bundle: .app, locale: .app)), \(hourText(timeline.now, timeZone: calendar.timeZone))"
-        }
-        let name = DayLineText.day(instant, now: timeline.now, calendar: calendar)
-        return day.hours.isEmpty ? name : "\(name), \(hourText(instant, timeZone: calendar.timeZone))"
+        return DayLineText.time(instant, in: day, now: timeline.now, calendar: calendar)
     }
 }
 
@@ -857,7 +844,7 @@ struct LivingHours: View, Equatable {
         placed += DayLineGraph.drawGaps(in: context, layout: graph, trace: trace, look: look)
             .map { Placed(kind: .gap, text: ForecastText.unavailable, rect: $0) }
 
-        let names = LivingLayout.names(day.window, calendar: calendar)
+        let names = DayLineLayout.names(day.window, calendar: calendar)
         for date in names {
             guard let value = trace.value(at: date) else { continue }
             let text = degrees(value)
@@ -1023,13 +1010,6 @@ struct LivingPointer: View {
     }
 }
 
-extension LivingLayout {
-    /// The named hours: every third by the clock.
-    static func names(_ window: DateInterval, calendar: Calendar) -> [Date] {
-        stride(from: window.start, to: window.end, by: 3600).filter { calendar.component(.hour, from: $0).isMultiple(of: 3) }
-    }
-}
-
 /// Dial's day: daylight, rain and snow as arcs, warnings outside them, and
 /// every third hour with its temperature. Drawn once a day.
 struct LivingRing: View, Equatable {
@@ -1045,11 +1025,6 @@ struct LivingRing: View, Equatable {
     let wet: [WetStretch]
     let locale: Locale
     private var calendar: Calendar { ring.calendar }
-
-    init(look: WeatherLook, layout: LivingLayout, ring: DayRing, day: WeatherTimeline.Day, trace: WeatherTrace, bands: [WarningDays.Band], wet: [WetStretch], locale: Locale) {
-        (self.look, self.layout, self.ring, self.day) = (look, layout, ring, day)
-        (self.trace, self.bands, self.wet, self.locale) = (trace, bands, wet, locale)
-    }
 
     var body: some View {
         Canvas { context, _ in
@@ -1079,7 +1054,7 @@ struct LivingRing: View, Equatable {
         for band in bands {
             context.stroke(arc(band.hours, radius: layout.radius + 21), with: .color(band.level.color), style: StrokeStyle(lineWidth: 7, lineCap: .round))
         }
-        for date in LivingLayout.names(day.window, calendar: calendar) {
+        for date in DayLineLayout.names(day.window, calendar: calendar) {
             let place = layout.ringPlace(ring.turn(date), radius: layout.radius + 54)
             let value = day.hours.isEmpty ? nil : trace.value(at: date)
             context.draw(
@@ -1136,14 +1111,6 @@ struct LivingDays: View, Equatable {
     let calendar: Calendar
     let choose: (WeatherTimeline.Day) -> Void
     var locale = Locale.app
-
-    init(
-        look: WeatherLook, days: [WeatherTimeline.Day], signs: [Int: WeatherWarning.Level], chosen: Int, calendar: Calendar,
-        choose: @escaping (WeatherTimeline.Day) -> Void
-    ) {
-        (self.look, self.days, self.signs, self.chosen) = (look, days, signs, chosen)
-        (self.calendar, self.choose) = (calendar, choose)
-    }
 
     /// By what it shows: a day's hours change with every minute's timeline.
     nonisolated static func == (old: LivingDays, new: LivingDays) -> Bool {

@@ -255,8 +255,7 @@ extension Theme {
 }
 
 /// The stones as layers of one picture, each on its own way.
-final class HailView: UIView {
-    private let belt = CALayer()
+final class HailView: BeltView {
     private var tile: HeaderArt.Tile?
     private var ground: CGFloat?
     private var words: CGFloat = 0
@@ -268,23 +267,9 @@ final class HailView: UIView {
     private var laid: CGSize = .zero
     private(set) var stones: [Hailstone] = []
 
-    var moves = false {
-        didSet { if moves != oldValue { applyMotion() } }
-    }
-
     var isFalling: Bool { belt.sublayers?.first?.animation(forKey: Self.key) != nil && belt.speed != 0 }
 
     private static let key = "hail"
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        clipsToBounds = true
-        isUserInteractionEnabled = false
-        layer.addSublayer(belt)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not from a nib") }
 
     /// `ground` and `words` in the header's design points.
     func show(_ tile: HeaderArt.Tile, unit: CGFloat? = nil, ground: CGFloat?, words: CGFloat, isWindy: Bool, left: Bool) {
@@ -320,12 +305,7 @@ final class HailView: UIView {
         applyMotion()
     }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        applyMotion()
-    }
-
-    private func applyMotion() {
+    override func applyMotion() {
         guard moves, window != nil else {
             belt.holdStill()
             return

@@ -36,7 +36,6 @@ final class StallWatch: NSObject {
         "\(MemoryFootprint.describe()), thermal \(ProcessInfo.processInfo.thermalState.name)"
     }
 
-    /// Full rate while Active, low otherwise.
     func setActive(_ active: Bool) {
         guard active != self.active else { return }
         self.active = active

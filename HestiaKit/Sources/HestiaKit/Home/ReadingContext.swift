@@ -6,7 +6,7 @@ import Foundation
 /// current weather never follow it.
 public struct ReadingContext: Equatable, Sendable {
     /// The person picked; nobody shows everyone.
-    public private(set) var filter = FamilyFilter()
+    public private(set) var member: UUID?
     /// Home shows the school week that holds the day, in place of the day
     /// (#109). Never without a student to show: whatever changes the person or
     /// the family settles it (`settleSchoolWeek`), so nobody can pick around
@@ -85,7 +85,7 @@ public struct ReadingContext: Equatable, Sendable {
     /// A tap on a name: that person, or everyone when they were picked already;
     /// nil is Everyone's own button.
     public mutating func tap(_ member: UUID?, in family: Family) {
-        if let member { filter.tap(member) } else { filter.clear() }
+        self.member = member == self.member ? nil : member
         settleSchoolWeek(in: family)
     }
 
@@ -102,7 +102,7 @@ public struct ReadingContext: Equatable, Sendable {
     }
 
     private mutating func settleSchoolWeek(in family: Family) {
-        if !HomeSchool.isAvailable(in: family, for: filter.member) { showsSchoolWeek = false }
+        if !HomeSchool.isAvailable(in: family, for: member) { showsSchoolWeek = false }
     }
 
     /// Home's arrows: a day, or a week over the school week.
@@ -128,14 +128,13 @@ public struct ReadingContext: Equatable, Sendable {
     /// Someone removed in Settings can't stay picked, nor the school week stay
     /// open without a timetable.
     public mutating func familyChanged(to family: Family) {
-        if filter.member != nil, family.member(filter.member) == nil { filter.clear() }
+        if family.member(member) == nil { member = nil }
         settleSchoolWeek(in: family)
     }
 
     /// Nobody has touched the panel for a while: everyone and today again.
     public mutating func displayChanged(to state: DisplayState) {
-        filter.displayChanged(to: state)
-        if state != .active { returnToToday() }
+        if state != .active { self = ReadingContext() }
     }
 }
 

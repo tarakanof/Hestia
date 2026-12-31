@@ -137,7 +137,7 @@ enum ForecastText {
     static func spoken(_ hour: HomeForecastTrack.Hour?) -> String {
         guard let hour else { return unavailable }
         let falls = hour.condition.precipitation == nil ? hour.wet : nil
-        let chance = hour.wet == nil ? nil : hour.precipitationChance.map { "\(Int(($0 * 100).rounded()))%" }
+        let chance = hour.wet == nil ? nil : hour.precipitationChance.map(DayLineText.percent)
         return [
             hour.condition == .unknown ? nil : hour.condition.title,
             falls.map { ($0 == .rain ? WeatherCondition.rain : .snow).title },
@@ -186,7 +186,7 @@ extension WeatherNote {
             return wear == .noJacket ? String(localized: "No jacket needed.", bundle: .app, locale: .app) : nil
         }
         let list = things.joined(separator: ", ")
-        return list.prefix(1).uppercased() + list.dropFirst() + "."
+        return list.capitalizedFirst + "."
     }
 
     // Whole sentences: Russian can't be built from a word and a time.
@@ -251,7 +251,7 @@ extension WeatherNote {
     }
 }
 
-/// The serif note, right-aligned unless told otherwise: "Coat, umbrella." in
+/// The serif note: "Coat, umbrella." in
 /// italic over "Rain from 18:00.". One size for all its lines, the largest at which each fits on one;
 /// where none does (Home's header beside the rail) they run on as one small
 /// paragraph, so no time or advice is cut.
@@ -259,7 +259,6 @@ struct WeatherNoteView: View {
     @Environment(\.pageLook) private var look
     let note: WeatherNote
     var size: CGFloat = 46
-    var alignment: HorizontalAlignment = .trailing
 
     var body: some View {
         let lines = note.lines
@@ -269,11 +268,10 @@ struct WeatherNoteView: View {
             block(lines, size: size * 0.7)
             paragraph(lines, size: size * 0.62)
         }
-        .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
     }
 
     private func block(_ lines: [String], size: CGFloat) -> some View {
-        VStack(alignment: alignment, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(line)
                     .font(index == 0 && lines.count > 1 ? look.serif(size).italic() : look.serif(size))
@@ -391,18 +389,11 @@ struct WeatherAttributionView: View {
 private struct LegalPage: UIViewControllerRepresentable {
     let url: URL
 
-    func makeUIViewController(context: Context) -> SFSafariViewControllerHost {
-        SFSafariViewControllerHost(url: url)
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let page = SFSafariViewController(url: url)
+        page.dismissButtonStyle = .close
+        return page
     }
 
-    func updateUIViewController(_ controller: SFSafariViewControllerHost, context: Context) {}
-}
-
-final class SFSafariViewControllerHost: SFSafariViewController {
-    init(url: URL) {
-        let configuration = SFSafariViewController.Configuration()
-        configuration.entersReaderIfAvailable = false
-        super.init(url: url, configuration: configuration)
-        dismissButtonStyle = .close
-    }
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }

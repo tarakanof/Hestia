@@ -23,7 +23,9 @@ extension AgendaDay {
         func included(_ event: CalendarEvent) -> Bool {
             guard event.school == nil else { return false }
             let owners = family.members.filter { $0.calendars.contains(event.calendarID) }
-            return owners.isEmpty || owners.contains { selected.contains($0.id) }
+            // A shared all-day entry is more often a reminder than a plan.
+            if owners.isEmpty { return !event.isAllDay }
+            return owners.contains { selected.contains($0.id) }
         }
         guard !allDay.contains(where: included),
               let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day),

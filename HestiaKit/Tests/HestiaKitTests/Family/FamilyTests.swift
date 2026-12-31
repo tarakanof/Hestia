@@ -219,38 +219,6 @@ struct FamilyValidationTests {
     }
 }
 
-struct FamilyFilterSessionTests {
-    @Test func aChipTapFiltersAndASecondTapShowsEveryone() {
-        var filter = FamilyFilter()
-
-        filter.tap(dasha.id)
-        #expect(filter.member == dasha.id)
-
-        filter.tap(dasha.id)
-        #expect(filter.member == nil)
-    }
-
-    @Test func tappingAnotherChipSwitchesToThem() {
-        var filter = FamilyFilter()
-        filter.tap(dasha.id)
-
-        filter.tap(mum.id)
-
-        #expect(filter.member == mum.id)
-    }
-
-    @Test func endsWhenActiveEnds() {
-        var filter = FamilyFilter()
-        filter.tap(dasha.id)
-
-        filter.displayChanged(to: .active)
-        #expect(filter.member == dasha.id)
-
-        filter.displayChanged(to: .glance)
-        #expect(filter.member == nil)
-    }
-}
-
 struct PersonAgendaTests {
     private let now = Calendar.gmt.date(byAdding: .hour, value: 12, to: today)!
 

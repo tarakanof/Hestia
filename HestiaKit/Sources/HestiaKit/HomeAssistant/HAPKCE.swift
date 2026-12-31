@@ -14,8 +14,7 @@ public struct HAPKCE: Equatable, Sendable {
 
     /// A fresh verifier: 32 random bytes, base64url, 43 characters.
     public static func make() -> HAPKCE {
-        var generator = SystemRandomNumberGenerator()
-        let bytes = (0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        let bytes = (0..<32).map { _ in UInt8.random(in: .min ... .max) }
         return HAPKCE(verifier: base64URL(Data(bytes)))
     }
 

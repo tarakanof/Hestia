@@ -35,11 +35,9 @@ public enum DialLayout {
         let length = to.timeIntervalSince(from)
         return day.timed.compactMap { entry in
             let event = entry.event
+            guard event.falls(in: DateInterval(start: from, end: to)) else { return nil }
             let start = max(event.start, from)
             let end = max(start, min(event.end, to))
-            // A zero-length event counts when it is inside; others must overlap.
-            let inside = event.end <= event.start ? (event.start >= from && event.start < to) : start < end
-            guard inside else { return nil }
             return Span(
                 event: event, start: start.timeIntervalSince(from) / length, end: end.timeIntervalSince(from) / length
             )

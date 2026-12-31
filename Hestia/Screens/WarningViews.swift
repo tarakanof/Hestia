@@ -149,7 +149,7 @@ struct WarningSheet: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 19, weight: .semibold))
                             .frame(width: 50, height: 50)
-                            .background(look.theme == .dial ? look.button : look.card, in: Circle())
+                            .background(look.button, in: Circle())
                             .overlay(Circle().strokeBorder(look.ink, lineWidth: look.isRuled ? 1 : 0))
                             .contentShape(Circle())
                     }
@@ -366,8 +366,7 @@ enum WarningDays {
 
     /// By the day's index, the worst level it has.
     static func levels(_ warnings: [WeatherWarning], timeline: WeatherTimeline, calendar: Calendar) -> [Int: WeatherWarning.Level] {
-        guard !warnings.isEmpty else { return [:] }
-        return timeline.days.reduce(into: [:]) { $0[$1.index] = warnings.on($1.date, now: timeline.now, calendar: calendar).first?.level }
+        timeline.days.reduce(into: [:]) { $0[$1.index] = warnings.on($1.date, now: timeline.now, calendar: calendar).first?.level }
     }
 
     /// Their hours in `window`, one after another: where some overlap, the worst.

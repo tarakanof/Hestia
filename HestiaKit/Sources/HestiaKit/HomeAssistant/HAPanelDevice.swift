@@ -33,7 +33,6 @@ public actor HAPanelDevice {
     private let transport: HTTPTransport
     private let store: HARegistrationStore
     private let info: HADeviceInfo
-    private let localPush: Bool
     private let throttle: TimeInterval
     private let now: @Sendable () -> Date
     private let sleep: @Sendable (TimeInterval) async throws -> Void
@@ -64,7 +63,6 @@ public actor HAPanelDevice {
         transport: HTTPTransport,
         store: HARegistrationStore,
         info: HADeviceInfo,
-        localPush: Bool = false,
         throttle: TimeInterval = 5,
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
@@ -76,7 +74,6 @@ public actor HAPanelDevice {
         self.transport = transport
         self.store = store
         self.info = info
-        self.localPush = localPush
         self.throttle = throttle
         self.now = now
         self.sleep = sleep
@@ -220,7 +217,7 @@ public actor HAPanelDevice {
             registration = try await register(server)
         }
         if !registrationUpdated {
-            let data = try await post(HAMobileApp.updateRegistration(info, localPush: localPush), to: registration)
+            let data = try await post(HAMobileApp.updateRegistration(info), to: registration)
             // HA answers with the registration it now holds.
             guard JSONValue(data: data)?["device_name"]?.string != nil else { throw HAMobileAppError.malformedResponse }
             registrationUpdated = true
@@ -246,7 +243,7 @@ public actor HAPanelDevice {
     }
 
     private func register(_ server: HAServer) async throws -> HARegistration {
-        let body = HAMobileApp.registrationBody(info, localPush: localPush).data
+        let body = HAMobileApp.registrationBody(info).data
         let (data, http): (Data, HTTPURLResponse)
         do {
             (data, http) = try await session.send(path: HAMobileApp.registrationPath, method: "POST", body: body)

@@ -181,7 +181,7 @@ struct RailLayoutTests {
 struct RailSwipeObserverTests {
     @Test func watchesTheWindowItIsInAndCancelsOnlyWhatItTakes() {
         let window = UIWindow()
-        let view = RailSwipeView(swipe: { _, _ in nil }, swiped: { _ in })
+        let view = WindowRecognizerView(RailSwipeRecognizer(swipe: { _, _ in nil }, swiped: { _ in }))
 
         window.addSubview(view)
         #expect(window.gestureRecognizers?.contains(view.recognizer) == true)

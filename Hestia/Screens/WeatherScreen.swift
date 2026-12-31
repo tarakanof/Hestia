@@ -23,7 +23,6 @@ struct ThemedWeather: View {
 struct WeatherScreen: View {
     @ObservedObject var weather: WeatherModel
     var fixedNow: Date?
-    var calendar = Calendar.autoupdatingCurrent
     let close: () -> Void
 
     var body: some View {
@@ -31,7 +30,7 @@ struct WeatherScreen: View {
             let now = fixedNow ?? context.date
             WeatherScreenContent(
                 now: now, report: weather.shown(at: now), age: weather.age(at: now),
-                isLoading: weather.isLoading, problems: weather.problemLines, calendar: calendar,
+                isLoading: weather.isLoading, problems: weather.problemLines, calendar: .autoupdatingCurrent,
                 style: weather.settings.screen, warnings: weather.warnings.warnings.upcoming(at: now), close: close
             )
         }
@@ -50,7 +49,6 @@ struct WeatherScreenContent: View {
     var style = WeatherScreenStyle.dayLine
     var opensAt = DayLine.Opening()
     var columnsOpenAt = WeatherColumns.Opening()
-    var skyOpensAt = LivingSky.Opening()
     /// Those not over, the worst first (#155).
     var warnings: [WeatherWarning] = []
     @State var showsWarnings = false
@@ -63,7 +61,7 @@ struct WeatherScreenContent: View {
                 let timeline = WeatherTimeline(report, now: now, calendar: calendar)
                 switch style {
                 case .dayLine: DayLine(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: opensAt)
-                case .livingSky: LivingSky(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: skyOpensAt)
+                case .livingSky: LivingSky(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: opensAt)
                 case .columns: WeatherColumns(timeline: timeline, age: age, calendar: calendar, warnings: warnings, openWarnings: openWarnings, opensAt: columnsOpenAt)
                 }
             } else {

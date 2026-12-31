@@ -112,10 +112,7 @@ public actor HASession {
     /// another server meanwhile, it throws `signedOut`, so a connection made
     /// for one server never gets another server's token.
     public func accessToken(for server: HAServer) async throws -> String {
-        guard self.server == server else { throw HAAuthError.signedOut }
-        let token = try await accessToken()
-        guard self.server == server else { throw HAAuthError.signedOut }
-        return token
+        try await accessGrant(for: server, renew: false).token
     }
 
     /// HA refused the access token (a WebSocket `auth_invalid`): the next
@@ -183,8 +180,6 @@ public actor HASession {
         if let refreshing { return try await refreshing.value }
         guard let used = credentials else { throw HAAuthError.signedOut }
         let request = HAAuth.tokenRequest(server: used.server, grant: .refresh(used.refreshToken), config: config)
-        let transport = transport
-        let now = now
         // The task runs on this actor, so the bookkeeping below needs no hop.
         let task = Task { () throws -> String in
             let (data, http) = try await transport.data(for: request)

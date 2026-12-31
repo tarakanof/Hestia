@@ -69,8 +69,6 @@ public struct DisplayBrightness: Equatable, Sendable, Codable {
 
     // Decoding keeps the default for any level that is missing, and leaves
     // behind the Glance level of earlier versions.
-    private enum CodingKeys: String, CodingKey { case active, activeAtNight, ambient, night }
-
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = Self.defaults

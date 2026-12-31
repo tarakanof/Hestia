@@ -4,11 +4,6 @@ import Foundation
 public struct HomeDuration: Equatable, Sendable {
     public var hours: Int
     public var minutes: Int
-
-    public init(hours: Int, minutes: Int) {
-        self.hours = hours
-        self.minutes = minutes
-    }
 }
 
 /// The line over the featured event's title on Home.
@@ -27,11 +22,6 @@ public enum HomeTemperatureTone: Sendable {
 public struct HomeColumnWidths: Equatable, Sendable {
     public var agenda: Double
     public var side: Double?
-
-    public init(agenda: Double, side: Double?) {
-        self.agenda = agenda
-        self.side = side
-    }
 }
 
 /// Layout logic for Home page (Active's Today and Glance).

@@ -33,7 +33,7 @@ struct GlanceScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = fixedNow ?? context.date
-            let picked = reading.wrappedValue.filter.member
+            let picked = reading.wrappedValue.member
             // Another day than today, or another hour, on its own.
             let browsed = browsedDay(now: now)
             // The lessons join here, on the way to the screen: the calendar
@@ -100,6 +100,7 @@ struct GlanceScreen: View {
         .onDisappear {
             Task { await calendar.browse(nil, by: screenID) }
         }
+        .liveAnimation(calendar.events)
     }
 
     private struct Browse: Equatable {
@@ -162,8 +163,8 @@ struct GlanceScreen: View {
         apply(&reading.wrappedValue)
         let after = reading.wrappedValue
         guard after != before else { return }
-        if after.filter != before.filter {
-            Log.display.notice("home filter \(after.filter.member == nil ? "off" : "on", privacy: .public)")
+        if after.member != before.member {
+            Log.display.notice("home filter \(after.member == nil ? "off" : "on", privacy: .public)")
         } else {
             let isToday = after.isToday(now: Date(), calendar: calendar.calendar)
             let page = after.showsSchoolWeek ? "week" : "day"
@@ -593,7 +594,7 @@ struct GlanceContent: View {
             if choresShown, let chores, let member = family.member(filter) {
                 PersonToDoList(
                     toDo: chores, big: true, compact: true, anotherWeek: isAnotherWeek,
-                    tint: member.swatch, look: .of(look.theme), fills: true
+                    tint: member.swatch, look: .of(look.theme)
                 )
                 .environment(\.cardFoot, above)
                 // The next person's card is a new one: nothing of the earlier
@@ -669,7 +670,7 @@ struct AccessOffCard: View {
 
 #Preview("Home") {
     GlanceContent(
-        now: .now, access: .granted, days: GlanceSample.days,
+        now: .now, access: .granted, days: Agenda.days(GlanceSample.events, now: .now, count: 1, calendar: .autoupdatingCurrent),
         calendar: .autoupdatingCurrent, weather: SampleWeather.report(now: .now),
         family: FamilySample.family
     )
@@ -678,11 +679,7 @@ struct AccessOffCard: View {
 /// Fictional events for previews and screenshots.
 @MainActor
 enum GlanceSample {
-    static let calendar = Calendar.autoupdatingCurrent
     static var events: [CalendarEvent] {
-        SampleEvents.events(in: Agenda.range(now: .now, count: CalendarModel.dayCount, calendar: calendar))
-    }
-    static var days: [AgendaDay] {
-        Agenda.days(events, now: .now, count: 1, calendar: calendar)
+        SampleEvents.events(in: Agenda.range(now: .now, count: CalendarModel.dayCount, calendar: .autoupdatingCurrent))
     }
 }

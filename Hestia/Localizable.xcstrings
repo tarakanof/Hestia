@@ -5288,22 +5288,6 @@
         }
       }
     },
-    "weather.none" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет"
-          }
-        }
-      }
-    },
     "Week" : {
       "localizations" : {
         "ru" : {

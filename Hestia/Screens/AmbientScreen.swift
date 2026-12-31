@@ -132,7 +132,7 @@ struct AmbientScreen: View {
             if next != nil || theme == .frame && report != nil {
                 HStack(spacing: 30) {
                     if theme == .frame, let report {
-                        WeatherNoteView(note: WeatherNote(report, now: now), size: 32, alignment: .leading)
+                        WeatherNoteView(note: WeatherNote(report, now: now), size: 32)
                     }
                     if theme == .frame { Spacer(minLength: 0) }
                     if let next {

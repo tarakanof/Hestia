@@ -16,20 +16,21 @@
   #132 (text tests in Russian), #136 (main-thread monitoring), #143 (follow the
   room's light), #166 and #167 (weather and Home text fixes), #183 (Living sky
   redraws). Time together, schedule conflicts and the school walk's forecast are
-  on `feat/family-time`.
+  merged (#190); shared all-day entries no longer block Time together.
 - Files changed: in each PR.
 - Tests run: in each PR; `./scripts/check.sh` is the local gate.
-- Risks, not yet seen or measured on the wall iPad: the audit's fixes; the
-  city on Dial's Home (#179); how Time together reads from
-  across the room, and whether counting shared plans and all-day events as busy hides real gaps; the screensaver's readability at wall
+- Risks, not yet seen or measured on the wall iPad: the audit's fixes; the city
+  on Dial's Home by day, at dusk and in snow (#179, seen only at night); how Time
+  together reads from across the room, and whether counting shared
+  plans with a time as busy hides real gaps; the screensaver's readability at wall
   distance and its power use over days; Paper's weather screens, fog and a real
   warning in force. `pymobiledevice3` doesn't name iPadOS 16 as tested: a later
   version could drop it, and `device.sh` then needs a tap on the icon again.
   GitHub cancels CI jobs that wait too long for a macOS runner, so check
   locally.
 - Next action: the audit's second round, dead code, then the tests' repeated
-  setup. The owner looks at Belgrade on Dial's Home and drags the weather ring
-  on the wall iPad (steps in #179). #11 waits for the owner's restart test
+  setup. The owner drags Dial's weather ring on the wall iPad (steps in
+  #179; it was tried only in the simulator). #11 waits for the owner's restart test
   (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s

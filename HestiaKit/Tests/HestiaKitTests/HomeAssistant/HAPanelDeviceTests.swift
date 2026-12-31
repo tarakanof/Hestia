@@ -147,8 +147,7 @@ private final class StatusLog: @unchecked Sendable {
         #expect(body["os_name"] == "iPadOS")
         #expect(body["os_version"] == "16.7")
         #expect(body["supports_encryption"] == false)
-        #expect(body["app_data"] == nil)
-        #expect(HAMobileApp.registrationBody(info, localPush: true)["app_data"] == ["push_websocket_channel": true])
+        #expect(body["app_data"] == ["push_websocket_channel": true])
     }
 
     @Test func readsTheWebhookID() throws {
@@ -327,6 +326,7 @@ private final class StatusLog: @unchecked Sendable {
         let update = try #require(rig.ha.messages.first?["data"])
         #expect(update["app_version"] == "0.1.0")
         #expect(update["os_version"] == "16.7")
+        #expect(update["app_data"] == ["push_websocket_channel": true])
     }
 
     @Test func anUpdateAnswerThatIsNotHAsIsRetried() async throws {
@@ -518,21 +518,6 @@ private final class StatusLog: @unchecked Sendable {
         #expect(rig.registrations.saved == nil)
         #expect(await rig.device.currentRegistration == nil)
         #expect(await rig.device.status == .off)
-    }
-
-    @Test func localPushAsksForTheWebSocketChannel() async throws {
-        let ha = FakeHA()
-        let session = HASession(
-            store: Credentials(HACredentials(server: home, refreshToken: "r", accessToken: "a", expiresAt: .distantFuture)),
-            transport: ha
-        )
-        let device = HAPanelDevice(
-            session: session, transport: ha, store: Registrations(), info: info, localPush: true, sleep: { _ in }
-        )
-        await device.report(ambient)
-        await device.idle()
-        let body = try #require(ha.registrationRequests.first?.httpBody)
-        #expect(JSONValue(data: body)?["app_data"] == ["push_websocket_channel": true])
     }
 }
 

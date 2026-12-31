@@ -1,4 +1,3 @@
-import CoreGraphics
 import HestiaKit
 import SwiftUI
 
@@ -61,12 +60,10 @@ struct DialHomeSky: View {
         }
         func spot(_ hex: UInt32, _ alpha: Double) {
             let color = HeaderColor(hex)
-            guard let gradient = CGGradient(colorsSpace: nil, colors: [color.cg(alpha), color.cg(0)] as CFArray, locations: nil)
-            else { return }
             context.saveGState()
             context.translateBy(x: center.x, y: center.y)
             context.scaleBy(x: 1, y: squeeze)
-            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius, options: [])
+            radial([color.cg(alpha), color.cg(0)], at: .zero, radius: radius, in: context)
             context.restoreGState()
         }
         spot(hex, strength)

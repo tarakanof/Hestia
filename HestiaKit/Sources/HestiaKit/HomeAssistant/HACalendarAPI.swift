@@ -68,11 +68,7 @@ public enum HACalendarAPI {
 
     /// `calendar.` and a lowercase object ID: letters, digits and underscores.
     static func isCalendarID(_ id: String) -> Bool {
-        guard id.hasPrefix("calendar.") else { return false }
-        let object = id.dropFirst("calendar.".count)
-        return !object.isEmpty && object.allSatisfy {
-            $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_")
-        }
+        id.hasPrefix("calendar.") && HAEntityState.isValidID(id)
     }
 
     private static func list(from data: Data, response: HTTPURLResponse) throws -> [Any] {
@@ -92,7 +88,7 @@ public enum HACalendarAPI {
 
         let startDate: Date, endDate: Date, isAllDay: Bool, startText: String, endText: String
         if let s = start["dateTime"] as? String, let e = end["dateTime"] as? String {
-            guard let from = dateTime(s), let to = dateTime(e), to >= from else { return nil }
+            guard let from = Date.iso8601(s), let to = Date.iso8601(e), to >= from else { return nil }
             (startDate, endDate, isAllDay, startText, endText) = (from, to, false, s, e)
         } else if let s = start["date"] as? String, let e = end["date"] as? String {
             guard let from = day(s, panel), let to = day(e, panel), to > from else { return nil }
@@ -112,33 +108,17 @@ public enum HACalendarAPI {
         )
     }
 
-    /// An RFC 3339 time with an offset or `Z`; one without a zone is refused.
-    private static func dateTime(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: text)
-    }
-
     /// `yyyy-MM-dd` (an ISO, so Gregorian, date) as that day's midnight in the
     /// panel's time zone; nil for a day that doesn't exist.
     private static func day(_ text: String, _ panel: Calendar) -> Date? {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = panel.timeZone
         let parts = text.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
               let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
         else { return nil }
-        let components = DateComponents(year: year, month: month, day: day)
-        guard components.isValidDate(in: gregorian) else { return nil }
-        return gregorian.date(from: components).map { gregorian.startOfDay(for: $0) }
+        return CountdownDay(year: year, month: month, day: day).start(in: panel)
     }
 
     private static func utcText(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter.string(from: date)
+        ISO8601DateFormatter().string(from: date)
     }
 }

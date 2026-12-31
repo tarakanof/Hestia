@@ -104,7 +104,7 @@ public struct HeaderScene: Equatable, Sendable {
         light = times.light(at: now) ?? (underway?.isDaylight ?? reading?.isDaylight).map { $0 ? .day : .night } ?? .unknown
         let strength = 1 - clouds
         let progress = times.progress(at: now)
-        let isUp = progress != nil || (light == .day && !times.isKnown(at: now))
+        let isUp = progress != nil || (light == .day && times.isUp(at: now) == nil)
         let isHidden = fall != nil || fog || condition == .unknown || strength <= 0.15
         sun = isUp && !isHidden ? Sun(progress: progress, strength: strength) : nil
         // A bolt strikes in the Moon's room: they aren't shown together.
@@ -199,8 +199,6 @@ struct SunTimes: Equatable, Sendable {
         if sets.contains(where: { $0.addingTimeInterval(-golden) <= now && now < $0.addingTimeInterval(dark) }) { return .dusk }
         return isUp(at: now).map { $0 ? .day : .night }
     }
-
-    func isKnown(at now: Date) -> Bool { isUp(at: now) != nil }
 
     /// How far between today's sunrise and sunset; nil when the sun is down or
     /// either isn't known.

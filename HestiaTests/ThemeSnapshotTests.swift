@@ -681,7 +681,7 @@ struct ThemeSnapshotTests {
         default: now
         }
         var report = SampleWeather.report(now: now, hours: ["summary", "amounts", "winter-night"].contains(state) ? 48 : 150)
-        var opening = LivingSky.Opening()
+        var opening = DayLine.Opening()
         func all(_ condition: WeatherCondition, degrees: Double = 0, wind: WeatherWind? = WeatherWind(speed: 6, gust: 12, direction: 280)) {
             report.now.condition = condition
             report.now.temperature += degrees
@@ -731,7 +731,7 @@ struct ThemeSnapshotTests {
         }
         let screen = AnyView(WeatherScreenContent(
             now: now, report: report, age: state == "old" ? .hours(5) : .fresh, isLoading: false, problems: [],
-            calendar: .current, style: .livingSky, skyOpensAt: opening,
+            calendar: .current, style: .livingSky, opensAt: opening,
             warnings: state == "warnings" ? SampleWarnings.warnings(now: now).upcoming(at: now) : [], close: {}
         )
         .environment(\.weatherLook, WeatherLook(theme))

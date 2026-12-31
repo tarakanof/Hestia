@@ -231,11 +231,7 @@ struct SchoolWeekView: View {
         let periods = student.week.periods
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                if named {
-                    Text(verbatim: student.member.name).font(look.heading(23)).lineLimit(1)
-                } else {
-                    Text("Lessons").font(look.heading(23)).lineLimit(1)
-                }
+                (named ? Text(verbatim: student.member.name) : Text("Lessons")).font(look.heading(23)).lineLimit(1)
                 Text(verbatim: student.week.shift.title)
                     .font(look.text(17, weight: .semibold))
                     .foregroundColor(look.accent)

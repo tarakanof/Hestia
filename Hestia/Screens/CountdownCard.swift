@@ -32,8 +32,6 @@ struct CountdownCard: View {
         }
     }
 
-    /// The source's card (#94): COUNTDOWN over the emoji big on the left, the
-    /// title and date beside it, and the days left on the right.
     private func content(_ item: Countdowns.Upcoming) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("COUNTDOWN").font(look.caps(11)).tracking(1.4).foregroundColor(look.mute)

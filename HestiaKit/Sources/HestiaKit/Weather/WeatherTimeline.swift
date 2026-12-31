@@ -180,7 +180,7 @@ public struct WeatherTimeline: Equatable, Sendable {
     let sun: SunTimes
     private let calendar: Calendar
 
-    public init(_ report: WeatherReport, now: Date, calendar: Calendar, count: Int = 6) {
+    public init(_ report: WeatherReport, now: Date, calendar: Calendar) {
         let entries = zip(report.hours, HomeForecastTrack.ends(of: report.hours.map(\.date))).map(Entry.init)
         func trace(_ value: (HourForecast) -> Double?) -> WeatherTrace {
             WeatherTrace(entries.compactMap { entry in
@@ -194,16 +194,15 @@ public struct WeatherTimeline: Equatable, Sendable {
         isStale = now.timeIntervalSince(report.fetchedAt) >= WeatherRefresh().staleAfter
         temperature = trace(\.temperature)
         feelsLike = trace(\.feelsLike)
-        let gusts = report.hours.isEmpty ? report.now.wind?.gust != nil : report.hours.contains { $0.wind?.gust != nil }
-        windIsGusts = gusts
+        windIsGusts = report.hours.isEmpty ? report.now.wind?.gust != nil : report.hours.contains { $0.wind?.gust != nil }
         speed = trace { $0.wind?.speed }
-        wind = gusts ? trace { $0.wind?.gust } : speed
+        wind = windIsGusts ? trace { $0.wind?.gust } : speed
 
         let sun = SunTimes(report)
         self.sun = sun
         let today = calendar.startOfDay(for: now)
         let thisHour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
-        days = (0..<count).compactMap { index in
+        days = (0..<6).compactMap { index in
             guard let date = calendar.date(byAdding: .day, value: index, to: today),
                   let next = calendar.date(byAdding: .day, value: 1, to: date)
             else { return nil }

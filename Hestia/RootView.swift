@@ -165,16 +165,15 @@ struct RootView: View {
         ))
         .onChange(of: homeAssistant.status) { status in
             haDashboard.signInChanged(to: status)
-            if status != .signingIn {
-                haButtons.signInChanged()
-                control.signInChanged()
-                toDo.signInChanged()
-                people.signInChanged()
-            }
             if status == .signingIn {
                 settingsIdle?.signInStarted(at: Date())
             } else {
                 settingsIdle?.signInEnded(at: Date())
+                haButtons.signInChanged()
+                control.signInChanged()
+                toDo.signInChanged()
+                people.signInChanged()
+                Task { await weather.signInChanged() }
             }
             let switched = Self.calendarSources.select(for: status, in: calendar)
             // Not started at launch, when the sign-in couldn't be read.
@@ -183,9 +182,6 @@ struct RootView: View {
                 calendarStarted = true
                 Task { await calendar.start() }
             }
-        }
-        .onChange(of: homeAssistant.status) { status in
-            if status != .signingIn { Task { await weather.signInChanged() } }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
@@ -330,7 +326,7 @@ struct RootView: View {
         switch model.state {
         case .ambient: ThemedAmbient(theme: panelSettings.settings.theme, calendar: calendar, weather: weather)
         case .glance:
-            ThemedGlance(
+            GlanceScreen(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,
@@ -383,7 +379,7 @@ struct RootView: View {
     private var railActions: [RailAction] {
         let family = panelSettings.settings.family
         let scale = RailAction.timeScale(isOpen: model.scaleOnScreen) { model.toggleScale() }
-        guard HomeSchool.isAvailable(in: family, for: model.reading.filter.member) else { return [scale] }
+        guard HomeSchool.isAvailable(in: family, for: model.reading.member) else { return [scale] }
         return [scale, .schoolWeek(isOpen: model.schoolWeekOnScreen) { model.toggleSchoolWeek(in: family) }]
     }
 
@@ -428,7 +424,7 @@ struct RootView: View {
     @ViewBuilder private var activeScreen: some View {
         switch model.screen {
         case .today, .weather:
-            ThemedGlance(
+            GlanceScreen(
                 theme: panelSettings.settings.theme, calendar: calendar, weather: weather,
                 family: panelSettings.settings.family, people: people, toDo: toDo,
                 countdowns: panelSettings.settings.countdowns,

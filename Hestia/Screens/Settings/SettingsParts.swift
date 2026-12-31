@@ -136,6 +136,14 @@ enum SettingsCatalog {
         let name: String
     }
 
+    init<Entity>(_ catalog: HACatalog<Entity>, item: (Entity) -> Item) {
+        self = switch catalog {
+        case .idle, .loading: .loading
+        case .failed: .failed
+        case .loaded(let all): .loaded(all.map(item))
+        }
+    }
+
     /// The names to show, with the ID where two are the same.
     static func labels(_ items: [Item]) -> [(id: String, label: String)] {
         let uses = Dictionary(items.map { ($0.name, 1) }, uniquingKeysWith: +)
