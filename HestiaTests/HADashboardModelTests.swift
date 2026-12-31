@@ -196,14 +196,10 @@ struct HADashboardLookTests {
         page.navigationDelegate = nil
         page.stopLoading()
         let screen = HomeAssistantScreen(
-            homeAssistant: homeAssistant, buttons: HAButtonsModel(link: NoButtons(), store: DefaultsButtonStore()),
+            homeAssistant: homeAssistant, buttons: HAButtonsModel(link: FakeEntityLink(), store: DefaultsButtonStore()),
             dashboard: dashboard, openSettings: {}, theme: theme
         )
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: Self.size)
-        window.rootViewController = UIHostingController(rootView: screen.defaultAppStorage(defaults))
-        window.isHidden = false
+        let (window, _) = try showInWindow(screen.defaultAppStorage(defaults), size: Self.size)
         defer { window.isHidden = true }
 
         #expect(try await comesTrue { page.window != nil })
@@ -218,25 +214,15 @@ struct HADashboardLookTests {
             picture = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }
-            return Self.has(mute, picture)
+            return (try? Self.has(mute, picture)) == true
         })
-        if theme != .frame { #expect(!other.contains { Self.has($0, picture) }) }
-        if let folder = Pictures.folder {
-            let language = Locale.current.language.languageCode?.identifier ?? "en"
-            try #require(picture.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
-        }
+        if theme != .frame { #expect(try !other.contains { try Self.has($0, picture) }) }
+        try Pictures.save(picture, name, in: .system)
     }
 
     /// Whether a point under the header has the colour.
-    private static func has(_ color: Color, _ picture: UIImage) -> Bool {
-        guard let image = picture.cgImage?.cropping(to: CGRect(x: 0, y: 200, width: 2048, height: 1336)) else { return false }
-        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            CGContext(
-                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
+    private static func has(_ color: Color, _ picture: UIImage) throws -> Bool {
+        let pixels = try rgba(#require(picture.cgImage?.cropping(to: CGRect(x: 0, y: 200, width: 2048, height: 1336))))
         var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
         UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: nil)
         let wanted = [red, green, blue].map { Int(($0 * 255).rounded()) }
@@ -245,11 +231,4 @@ struct HADashboardLookTests {
                 && abs(Int(pixels[pixel + 2]) - wanted[2]) < 3
         }
     }
-}
-
-private struct NoButtons: HAEntityLink {
-    func states() async throws -> [HAEntityState] { [] }
-    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
-    func callService(_ call: HAServiceCall) async throws {}
-    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
 }

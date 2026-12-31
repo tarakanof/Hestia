@@ -165,15 +165,10 @@ struct AllDayCardTests {
     private static func tap(_ shown: CalendarShown, _ label: (String) -> Bool) async throws {
         let tree = try AccessibilityTree()
         defer { tree.close() }
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        let host = UIHostingController(rootView: ThemedCalendar(theme: .frame, shown: shown))
-        window.rootViewController = host
-        window.isHidden = false
+        let (window, view) = try showInWindow(ThemedCalendar(theme: .frame, shown: shown), size: CGSize(width: 1024, height: 768))
         defer { window.isHidden = true }
         func button() -> NSObject? {
-            AccessibilityTree.elements(in: host.view).first {
+            AccessibilityTree.elements(in: view).first {
                 $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel.map(label) == true
             }
         }
