@@ -131,6 +131,23 @@ extension LivingSkyTests {
         }
     }
 
+    /// The system can take a touch away, and then nothing ends it.
+    @Test func aTouchTheSystemTookLeavesNothingToTheNext() {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 21, minute: 40))!
+        var report = SampleWeather.report(now: now, hours: 150)
+        report.now.isDaylight = false
+        let timeline = WeatherTimeline(report, now: now, calendar: .current)
+        let (day, touch) = (timeline.days[0], LivingSkyTouch())
+        let handle = Self.place(now, timeline, day, .frame)
+        Self.move(touch, CGPoint(x: handle.x - 40, y: handle.y), from: handle, timeline, day, .frame)
+        #expect(touch.finger.value != nil && touch.chosen.value == nil)
+        touch.letGo()
+        #expect(touch.finger.value == nil && !touch.tellsMoon)
+        Self.move(touch, handle, from: handle, timeline, day, .frame)
+        touch.end(timeline: timeline, day: day)
+        #expect(touch.tellsMoon)
+    }
+
     /// The arrows are gone before the city cuts them (#171).
     @Test func theArrowsAreGoneWhereTheCityHidesTheHandle() {
         let timeline = Self.timeline()
