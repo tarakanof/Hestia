@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Local aggregate check. CI runs the same script on a macOS runner.
+# Local aggregate check, and the only gate before a merge: the GitHub workflow
+# that runs it is disabled (`gh workflow enable CI` turns it back on).
 # Bash 3.2 compatible.
 
 cd "$(dirname "$0")/.."

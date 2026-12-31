@@ -42,10 +42,8 @@
     (an 8, seen 2026-12-31 at 11:58).
   - Frame's Day line still fades its sky behind the words: its dark text needs it
     at night.
-  - `HomeScaleTests.daysDrawnAheadFollowAChangeMadeWhileThePageWasHeld` failed once
-    on GitHub: it waits with fixed pauses. `WeatherColumnsTests.aTapDrawsNoOtherColumnAndEachSkyOnce`
-    failed once on a busy Mac.
-  - `docs/agents/pr-review.md` and `scripts/check.sh` still say that CI runs.
+  - `WeatherColumnsTests.aTapDrawsNoOtherColumnAndEachSkyOnce` failed once on a
+    busy Mac.
   - No test notices when `HAEntityClient` forgets to mark a failed subscription
     down, and none cancels a touch.
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s
