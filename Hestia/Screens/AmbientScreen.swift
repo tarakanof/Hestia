@@ -25,6 +25,13 @@ struct AmbientScreen: View {
                 page(scene: scene, height: geometry.size.height)
                     .foregroundColor(scene.ink(in: theme).text)
             }
+            if let holiday = Holiday.at(now, timeZone: calendar.timeZone, events: events) {
+                // Between the digits and the next event, or below Dial's ring.
+                let height = geometry.size.height
+                HolidayPicture(holiday: holiday, theme: theme)
+                    .frame(width: min(240, height * 0.22))
+                    .position(x: geometry.size.width / 2, y: height * (theme == .dial ? 0.90 : 0.735))
+            }
         }
         .background {
             GeometryReader { geometry in

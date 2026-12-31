@@ -2,7 +2,7 @@ import HestiaKit
 import SwiftUI
 
 /// Home's Countdown card (#52), first in the right column: a COUNTDOWN label,
-/// the emoji and title, the date, and the days left big (TODAY on the day). It
+/// the holiday picture or emoji, title, the date, and the days left big (TODAY on the day). It
 /// shows the nearest countdown still to come; a tap shows the next one, then
 /// the first again. Nothing shows when none is left to come. Dial has the days
 /// in a ring.
@@ -66,7 +66,7 @@ struct CountdownCard: View {
             Spacer(minLength: 4)
             // The height chose the scale; "TODAY" may be too wide for it.
             ViewThatFits(in: .horizontal) {
-                ForEach([3, 2.2, 1.6, 1].filter { $0 <= scale }, id: \.self) { figure(item, scale: $0) }
+                ForEach([3, 2.2, 1.6, 1].filter { $0 <= scale }, id: \.self) { figure(item, scale: $0, cardScale: scale) }
             }
             words(item, scale: 0.9 + scale / 4).padding(.top, 4)
             Spacer(minLength: 0)
@@ -74,11 +74,29 @@ struct CountdownCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func figure(_ item: Countdowns.Upcoming, scale: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 16) {
+    @ViewBuilder private func illustration(_ countdown: Countdown, width: CGFloat, emojiSize: CGFloat) -> some View {
+        if let emoji = countdown.emoji {
+            Text(verbatim: emoji).font(.system(size: emojiSize))
+        } else if let holiday = countdown.holidayPicture {
+            HolidayPicture(holiday: holiday, theme: look.theme)
+                .frame(width: width, height: width / 1.6)
+        }
+    }
+
+    private func figure(_ item: Countdowns.Upcoming, scale: CGFloat, cardScale: CGFloat) -> some View {
+        let holiday = item.countdown.holidayPicture
+        return HStack(spacing: holiday == nil ? 16 : 0) {
             daysLeft(item.daysLeft, scale: scale)
             Spacer(minLength: 0)
-            if let emoji = item.countdown.emoji {
+            if let holiday {
+                // Size the art by card height even when a wide number scales down.
+                // The PNG already has clear margins on every side.
+                let width = min(220, 100 * cardScale, 130 * scale)
+                HolidayPicture(holiday: holiday, theme: look.theme)
+                    .frame(width: width, height: width / 1.6)
+                    .padding(.horizontal, -width * 0.06)
+                    .padding(.vertical, -width * 0.05)
+            } else if let emoji = item.countdown.emoji {
                 Text(verbatim: emoji).font(.system(size: 32 * scale))
             }
         }
@@ -99,9 +117,7 @@ struct CountdownCard: View {
 
     private func row(_ item: Countdowns.Upcoming, scale: CGFloat, words size: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            if let emoji = item.countdown.emoji {
-                Text(verbatim: emoji).font(.system(size: 34 * size))
-            }
+            illustration(item.countdown, width: 68 * size, emojiSize: 34 * size)
             words(item, scale: size)
             Spacer(minLength: 4)
             daysLeft(item.daysLeft, scale: scale).layoutPriority(1)

@@ -11,6 +11,21 @@ low contrast against the sky, text covering the waterfront and a missing age on 
 and Calm, pauses when covered or set to Still, and respects Reduce Motion
 and Low Power Mode. Night keeps its dim clock.
 
+`HolidayTests` covers the local midnight rollover and overlapping dates.
+`HolidayArtTests` checks the bundled layers and compares Ambient with and
+without a birthday on the same day. With `TEST_RUNNER_HESTIA_SNAPSHOT_DIR`
+set, the three `holiday-<theme>` images show the cake below the clock or ring.
+The cake and candles should both be visible, with no change to the next event.
+Each illustration uses a transparent 480 × 300 PNG at 2×. A moving detail
+shares its base picture’s canvas and uses the suffix `-detail`.
+
+## Home countdown
+
+`CountdownTests` checks whole-name holiday matching, including a household
+date different from the public holiday and an explicit emoji. `HolidayArtTests`
+renders a New Year countdown beside the number in all three themes. Its
+`countdown-small` pictures show the same illustration in the compact row.
+
 ## Frame Home (#104)
 
 `./scripts/check.sh` runs these. `HouseholdTests` walks the whole page over the

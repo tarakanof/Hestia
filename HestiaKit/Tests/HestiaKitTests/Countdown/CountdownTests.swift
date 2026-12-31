@@ -112,4 +112,16 @@ struct CountdownTests {
         #expect(countdown.daysLeft(now: now, calendar: hebrew) == 10)
         #expect(CountdownDay(moment(2026, 12, 25, 9, in: belgrade), calendar: hebrew) == christmas)
     }
+
+    @Test func holidayArtFollowsTheSavedCountdown() {
+        let day = CountdownDay(year: 2027, month: 1, day: 31)
+        for title in ["New year", "НОВЫЙ ГОД 2027", "Nova godina", "Нова година"] {
+            #expect(Countdown(title: title, day: day).holidayPicture == .tree)
+        }
+        #expect(Countdown(title: "8 марта", day: day).holidayPicture == .womensDay)
+        #expect(Countdown(title: "Пасха", day: day).holidayPicture == .easter)
+        #expect(Countdown(title: "New Year", day: day, emoji: "✈️").holidayPicture == nil)
+        let january = CountdownDay(year: 2027, month: 1, day: 1)
+        #expect(Countdown(title: "New year trip", day: january).holidayPicture == nil)
+    }
 }
