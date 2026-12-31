@@ -127,3 +127,34 @@ public enum Countdowns {
 
     private static let checking = Calendar(identifier: .gregorian)
 }
+
+extension Countdown {
+    /// A household can count down to its own celebration date. Match only a
+    /// whole holiday name, never a calendar event or a coincidental date.
+    public var holidayPicture: Holiday? {
+        guard emoji == nil else { return nil }
+        var words = title.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        if let last = words.last, last.count == 4, Int(last) != nil { words.removeLast() }
+        switch words.joined(separator: " ") {
+        case "new year", "new year s eve", "new year s day", "новый год", "нова година", "nova godina": return .tree
+        case "old new year", "старый новый год", "српска нова година", "srpska nova godina": return .fireworks
+        case "saint sava", "свети сава", "sveti sava", "савиндан", "savindan": return .saintSava
+        case "valentine s day", "valentines day", "день святого валентина", "дан заљубљених", "dan zaljubljenih": return .valentine
+        case "sretenje", "сретење", "дан државности", "dan državnosti", "serbian statehood day": return .sretenje
+        case "defender of the fatherland day", "день защитника отечества", "23 февраля": return .defender
+        case "women s day", "international women s day", "8 марта", "международный женский день",
+             "8 март", "8 mart", "дан жена", "dan žena": return .womensDay
+        case "maslenitsa", "масленица": return .maslenitsa
+        case "easter", "orthodox easter", "пасха", "васкрс", "ускрс", "vaskrs", "uskrs": return .easter
+        case "may day", "labour day", "1 мая", "первомай", "праздник труда", "празник рада", "praznik rada": return .mayDay
+        case "victory day", "день победы", "9 мая", "дан победе", "dan pobede": return .victory
+        case "russia day", "день россии": return .russiaDay
+        case "vidovdan", "видовдан": return .vidovdan
+        case "halloween", "хэллоуин", "ноћ вештица", "noć veštica": return .halloween
+        case "national unity day", "день народного единства": return .unity
+        case "armistice day", "дан примирја", "dan primirja": return .armistice
+        case "birthday", "день рождения", "рођендан", "rođendan": return .birthday
+        default: return nil
+        }
+    }
+}

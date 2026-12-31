@@ -2,8 +2,8 @@ import HestiaKit
 import SwiftUI
 
 /// How things move (design note "Motion"), light enough for the 2 GB wall
-/// iPad: only a change in what is shown starts an animation. One thing loops,
-/// the weather scene (`HeaderScenery`), and Core Animation runs it.
+/// iPad: only a change in what is shown starts an animation. Core Animation runs the
+/// continuous weather, windsock and holiday details.
 /// Reduce Motion turns slides into fades and switches the live details off.
 enum Motion {
     /// Calendar pages and Active's screens.

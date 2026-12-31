@@ -44,7 +44,7 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
 
     static func event(_ event: EKEvent) -> CalendarEvent {
         let start = event.startDate ?? Date.distantPast
-        return CalendarEvent(
+        var result = CalendarEvent(
             // One identifier per occurrence: repeating events share the item's.
             id: "\(event.calendarItemIdentifier)@\(start.timeIntervalSinceReferenceDate)",
             title: event.title ?? "",
@@ -56,6 +56,8 @@ final class EventKitCalendar: CalendarSource, @unchecked Sendable {
             color: color(event.calendar?.cgColor),
             location: event.location
         )
+        if event.calendar?.type == .birthday { result.isBirthday = true }
+        return result
     }
 
     /// EventKit ends an all-day event at 23:59:59 of its last day. Hestia's

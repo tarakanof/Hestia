@@ -21,6 +21,8 @@ public struct CalendarEvent: Equatable, Identifiable, Codable, Sendable {
     public var start: Date
     public var end: Date
     public var isAllDay: Bool
+    /// Set only for the system Birthdays calendar. Older saved events lack this field.
+    public var isBirthday: Bool?
     public var calendarID: String
     /// The calendar's name; calendars are usually one per person ("Mila").
     public var calendarTitle: String

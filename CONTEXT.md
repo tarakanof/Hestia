@@ -14,6 +14,11 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Panel**: one wall-mounted iPad running Hestia.
 - **Display state**: what the panel shows now. One of:
   - **Ambient**: nobody there; large clock + current weather, dim.
+    On a holiday the local day picks a themed illustration below the clock.
+    An active event in a selected EventKit Birthdays calendar takes precedence,
+    then Orthodox Easter, fixed dates, then the final weekend of Maslenitsa.
+    The tree and fireworks mark New Year and Old New Year. There is no
+    Christmas illustration. No calendar permission is needed for public dates.
   - **Glance**: a person is seen; the agenda and the forecast (the **Home**
     page).
   - **Active**: someone touched the screen; navigable screens.
@@ -178,7 +183,10 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
 - **Countdown**: a title, a calendar day (no time, no time zone) and an optional
   emoji, set in Settings › Calendar and kept in Panel settings. Days left
   count calendar days in the iPad's time zone; the day itself reads TODAY and
-  past ones hide. `Countdowns.upcoming` in HestiaKit.
+  past ones hide. An explicit emoji wins. Otherwise a whole holiday name in
+  English, Russian or Serbian can supply the theme’s holiday picture, even
+  if the household picked a different date. This does not create countdowns.
+  See `Countdowns.upcoming` and `Countdown.holidayPicture` in HestiaKit.
 - **Rail**: the navigation column of Active (#106), the same in every theme: icons only,
   about 6 % of the width, down the **right** edge and shut when Active starts:
   HOME (Today), CALENDAR, HOUSE (House), then SETUP (Settings) and Hide (›) at
@@ -422,8 +430,7 @@ dashboard on demand. Swift, SwiftUI, iPadOS 16+, landscape.
   unknown sky, which draws nothing. An hour whose source
   says nothing about daylight takes it from the report's sunrise and sunset.
 - **Motion**: light, for the 2 GB wall iPad: only a change in what is shown
-  starts an animation. Only the header scene's sky and landscape
-  and the windsock loop, in the header and on the Weather screen (Living sky's
+  starts an animation. The weather scene, windsock and holiday details loop (Living sky's
   24 hours and gust run only while asked for): Core Animation moves pictures drawn once, at 10 to 30 frames a second,
   and they stand still under Reduce Motion, in Low Power Mode, with Effects on Still, and whenever Home
   is covered, left or not in front. Display states cross-fade (0.6 s, into

@@ -5,6 +5,23 @@
 > Replace the state; history is in git and the PRs, lasting facts in `CONTEXT.md`,
 > `docs/adr/` and `docs/`.
 
+## Holiday artwork (2026-12-31)
+
+- Summary — Ambient follows the local holiday calendar. Home countdowns use
+  recognized titles unless the owner supplied an emoji. All three themes have
+  transparent illustrations. Night stays unchanged.
+- Files changed — Holiday, CalendarEvent, EventKitCalendar, Countdown,
+  AmbientScreen, CountdownCard, HolidayPicture, HolidayArt and their tests.
+- Tests run — 950 package tests passed. HolidayArtTests passed for all themes.
+  On the wall iPad running iPadOS 16.7.16, Paper showed the tree beside the
+  bridge with the skyline visible. The owner approved the larger Home card
+  after the 17:18 install. Compact countdown renders were unchanged.
+- Risks — Frame and Dial have simulator coverage only for this change.
+- Next action — review the holiday branch before merging.
+- Follow-ups — check the tree-to-fireworks transition on the panel when
+  Ambient next appears on New Year's Day. Local midnight is covered in tests.
+- Docs updated — CONTEXT.md and docs/testing/regression-checklist.md.
+
 ## State (2026-12-31)
 
 - Summary: v1 and the family, Frame Home and weather work are merged. The code
@@ -16,8 +33,7 @@
   and one ×. #202 stops a lesson's name being cut. Paper's scene is drawn the
   moment the theme is chosen, with nothing pale behind the words; its Home shows
   a strip of river, and Day line the river down to the near bank
-  (`fix/paper-header-after-switch`). The wall iPad runs that branch without #202
-  since 2026-12-31. Open
+  (`fix/paper-header-after-switch`). The wall iPad runs the holiday build described above. Open
   issues: #1 (v1 PRD), #11 (wall-mount setup), #132 (text tests in Russian),
   #136 (main-thread monitoring), #143 (follow the room's light), #166 and #167
   (weather and Home text fixes), #183 (Living sky redraws).
