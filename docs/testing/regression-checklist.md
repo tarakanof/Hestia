@@ -35,7 +35,7 @@ fail, a seven-hour forecast).
 | Trees, smoke, leaves, petals, lying snow, past hours, Effects | `LandscapeTests`, `SeasonTests`, `WeatherModelTests`, `ThemeSnapshotTests` |
 | The Belgrade Waterfront in the city: clear of the clock, the weather, trees and smoke | `SeasonTests`, `HeaderSceneryTests`, `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Dial's Home sky: words readable, nothing below the header, the city after dark, warning sign | `DialHomeSkyTests` |
-| Paper's Home: the engraved scene, clear paper behind the words, the sun clear of the people | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
+| Paper's Home: the engraved scene, as strong behind the words as beside them, the river over the date, the sun clear of the people | `PaperHomeSceneTests`, `ThemeSnapshotTests` |
 | Settings lock | `SettingsLockTests`, `SettingsIdleTests`, `PinChangeTests` |
 | Seven rows at 1024 × 768 and 1194 × 834, menu shut and open | `HouseholdTests`, `HomePageTests` |
 | The strip from edge to edge, few rows taller, no hole among the people, the Day line to its card's edges, the week over New Year | `HomeScaleTests`, `HomePageTests`, `ThemedHomeTests`, `DayLineTests`, `CalendarTitleTests` |

@@ -36,7 +36,7 @@ doesn't count.
 | `LivingSkyTests/theHandlesHeightHasNoJumpAndNoKink` | The handle's height jumped at twilight on some summer and winter days. |
 | `PanelSettingsModelTests/changedTimeoutsApplyWithoutARestart` | The shadowed name, and repeated presence results that were filtered out. |
 | `PanelSettingsModelTests/nightHoursChangedInSettingsDoNotCloseIt` | The shadowed name: the night state broke. |
-| `PaperHomeSceneTests/thePaperIsClearBehindTheWords` | A trimmed wash left the last line of words on the drawing. |
+| `PaperHomeSceneTests/theWordsStandOutFromTheDrawing` | The last line of words was hard to read on the drawing. |
 | `ReadingContextTests/aPickedDayKeepsItsPlaceInTheMonth` | Paging by month from the 31st lost the day. |
 | `SchoolHomeTests/theNextSchoolDayStopsShortOfTheMenuButton` | A line of lessons ran under Paper's menu button. |
 | `SeasonTests/smokeStaysClearOfTheWaterfront` | Smoke lay over the Belgrade Waterfront. |

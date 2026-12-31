@@ -283,10 +283,11 @@ struct DayLineTests {
     /// Each theme has its own page behind the same content.
     @Test(arguments: Theme.allCases)
     func eachThemeDrawsItsOwnScreen(theme: Theme) throws {
-        // Low in the margin beside the graph, where only the page is.
-        let corner = try HeaderSceneryTests.luminances(Self.picture(theme), in: CGRect(x: 2, y: 500, width: 8, height: 8))
+        // Low in the margin beside the hours, where there are no words.
+        let corner = try HeaderSceneryTests.luminances(Self.picture(theme), in: CGRect(x: 2, y: 580, width: 8, height: 8))
         let page = HeaderSceneryTests.luminance(WeatherLook(theme).page)
-        #expect(corner.allSatisfy { abs($0 - page) < 0.01 }, "\(theme.rawValue)")
+        // A line of Paper's river may cross it.
+        #expect(corner.filter { abs($0 - page) < 0.01 }.count > corner.count / 2, "\(theme.rawValue)")
     }
 
     /// The words keep 4.5:1 over Paper's engraving and Dial's light too.
@@ -299,6 +300,51 @@ struct DayLineTests {
         ).environment(\.headerMotion, .snapshot).frame(width: 1024, height: 246))
         let shades = try HeaderSceneryTests.luminances(#require(renderer.cgImage), in: CGRect(x: 34, y: 24, width: 620, height: 156))
         #expect(HeaderSceneryTests.worst(look.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition)")
+    }
+
+    /// Paper's graph has no card, so a line that stopped at the margin looked cut off.
+    @Test func papersLineRunsOffThePage() throws {
+        let picture = try Self.picture(.paper)
+        let width = CGFloat(picture.width)
+        let page = HeaderSceneryTests.luminance(Paper.paper)
+        for x in [1, width - 3] {
+            // The line is far darker than the night, the river and the fill.
+            let edge = try HeaderSceneryTests.luminances(picture, in: CGRect(x: x, y: 320, width: 2, height: 220))
+            #expect(edge.contains { $0 < page * 0.45 }, "at \(x)")
+        }
+    }
+
+    /// The small grey words lie on the river, clear of the plants.
+    @Test func theDaysAreReadableOverPapersRiver() throws {
+        let size = CGSize(width: 1024, height: 768)
+        let renderer = ImageRenderer(content: PaperRiver(top: 298, days: 6, margin: DayLine.margin, gap: 10)
+            .background(Paper.paper).frame(width: size.width, height: size.height))
+        let picture = try #require(renderer.cgImage)
+        let step = (size.width - 2 * DayLine.margin + 10) / 6
+        for day in 0..<6 {
+            let words = CGRect(x: DayLine.margin + CGFloat(day) * step, y: 624, width: 100, height: 112)
+            let shades = try HeaderSceneryTests.luminances(picture, in: words)
+            #expect(shades.contains { $0 < HeaderSceneryTests.luminance(Paper.paper) - 0.05 }, "no river")
+            #expect(HeaderSceneryTests.worst(WeatherLook(.paper).mute, over: shades) >= 4.5, "day \(day)")
+        }
+    }
+
+    /// Nothing pales Paper's sky, and the city stays under the words: a line
+    /// of it through a figure can't be read.
+    @Test(arguments: [HeaderScene.Light.day, .night], [false, true])
+    func papersCityStandsUnderTheWords(light: HeaderScene.Light, warns: Bool) throws {
+        let height = DayLine.skyHeight(.paper, warns: warns)
+        let renderer = ImageRenderer(content: DayLineSky(
+            scene: HeaderSceneryTests.scene(light, .cloudy, wind: 2), height: height, look: WeatherLook(.paper)
+        ).environment(\.headerMotion, .snapshot).frame(width: 1024, height: height))
+        let picture = try #require(renderer.cgImage)
+        let ink = HeaderSceneryTests.luminance(Paper.ink)
+        func inked(_ area: CGRect) throws -> Int { try HeaderSceneryTests.luminances(picture, in: area).filter { $0 < ink + 0.3 }.count }
+        // From under the clouds, whose lines are dark where they cross, and as
+        // far as the words reach: the sun and the Moon stand right of them.
+        #expect(try inked(CGRect(x: 0, y: 110, width: 700, height: DayLineSky.words - 110)) == 0)
+        // As dark on the left, under the words, as anywhere.
+        #expect(try inked(CGRect(x: 0, y: height - 46, width: 400, height: 46)) > 200)
     }
 
     /// The sky alone, as used in Columns. Day line measures the live cache above.

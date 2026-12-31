@@ -107,11 +107,9 @@ struct AmbientScreen: View {
                     Text(now.formatted(.appDateTime.day().month(.wide)))
                         .font(look.serif(41))
                 }
-                .background { if theme == .paper { PaperWash() } }
                 Spacer(minLength: 0)
                 if let report {
                     AmbientWeather(report: report, now: now, age: age, ink: scene.ink(in: theme).text)
-                        .background { if theme == .paper { PaperWash() } }
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.65)

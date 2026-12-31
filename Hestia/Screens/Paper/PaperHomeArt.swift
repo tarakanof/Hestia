@@ -2,15 +2,15 @@ import HestiaKit
 import SwiftUI
 
 /// What only Paper's Home draws (#152): Belgrade engraved on the header's
-/// hairline, its trees and its smoke. The sky over it is `HeaderSketch`'s. In
+/// bank, its trees and its smoke. The sky over it is `HeaderSketch`'s. In
 /// the header's design points, and like the rest drawn once per look, off the
 /// main thread.
 enum PaperHomeArt {
     enum Part: Hashable, Sendable {
         /// `isDark`: closer lines, and windows left bare for the lamps.
         case city(isDark: Bool, snow: Bool)
-        /// The river under the bank, on Living sky only (#174): Home's city
-        /// stands on the hairline over the day's plans.
+        /// The river under the bank. Home shows only its first strokes, over
+        /// the date.
         case water(isDark: Bool)
         /// Upright: the wind leans the layer.
         case tree(Season, variant: Int)
@@ -26,8 +26,10 @@ enum PaperHomeArt {
     /// no higher than Kula Belgrade.
     static let citySize = CGSize(width: 1780, height: 84)
     static let cityTop = HeaderArt.designHeight - citySize.height
-    /// The hairline, which the houses stand on.
+    /// The bank, which the houses stand on.
     static let ground = HeaderArt.designHeight
+    /// How much of the river Home has room for, in points.
+    static let river: CGFloat = 13
     static let waterSize = CGSize(width: citySize.width, height: 23)
     /// The middle of Kula Belgrade, on Home under the weather's words.
     static let towerX: CGFloat = 380
@@ -276,7 +278,7 @@ private struct City {
         }
     }
 
-    /// Low houses along the hairline.
+    /// Low houses along the bank.
     private func town() {
         let mix = PaperHomeArt.mix
         var (x, index): (CGFloat, Int) = (-6, 0)
@@ -460,7 +462,7 @@ private struct City {
         line(-40.8, -46.8, -40.6, -40)
     }
 
-    /// Snow against the houses, its shade by the hairline.
+    /// Snow against the houses, its shade by the bank.
     private func drifts() {
         let path = CGMutablePath()
         path.move(to: CGPoint(x: -4, y: ground + 3))
@@ -483,7 +485,7 @@ extension HeaderArt.Part {
 
 extension HeaderScene {
     /// Every picture of Paper's Home: its weather screen's sky, and the city.
-    var paperHomeParts: [HeaderArt.Part] { sketchParts(.paper).map(\.sharp) + [paperCity] + paperTrees + [paperCurl].compactMap { $0 } }
+    var paperHomeParts: [HeaderArt.Part] { sketchParts(.paper).map(\.sharp) + [paperCity, paperWater] + paperTrees + [paperCurl].compactMap { $0 } }
 
     var paperCity: HeaderArt.Part { .paperHome(.city(isDark: light == .night, snow: landscape?.snowLies == true)) }
 

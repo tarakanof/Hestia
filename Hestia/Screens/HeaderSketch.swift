@@ -254,10 +254,11 @@ enum HeaderSketch {
         context.setFillColor(page.cg())
         context.fillPath()
         context.addPath(path)
-        context.setStrokeColor(ink.cg(0.42))
+        // Words are read over them.
+        context.setStrokeColor(ink.cg(0.3))
         context.setLineWidth(1)
         context.strokePath()
-        context.setStrokeColor(ink.cg(0.2))
+        context.setStrokeColor(ink.cg(0.15))
         context.setLineWidth(0.8)
         for step in 0..<3 {
             let y = -CGFloat(step + 1) * rise * 0.15
