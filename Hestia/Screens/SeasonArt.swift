@@ -203,6 +203,14 @@ enum SeasonArt {
 }
 
 extension HeaderScene {
+    /// Dial's Home stands after dark: its city, its trees and its smoke.
+    var dialCity: HeaderArt.Part { .dialCity(light, landscape?.season, snow: landscape?.snowLies == true) }
+    var dialTrees: [HeaderArt.Part] {
+        guard let landscape else { return [] }
+        return (0..<SeasonArt.trees).map { .season(.tree(landscape.season, variant: $0, .night, isGrey: true)) }
+    }
+    var dialPuff: HeaderArt.Part? { puffPart == nil ? nil : .season(.puff(onDark: true)) }
+
     private var isDark: Bool { palette.isDark }
 
     /// The trees and the smoke, where the city is drawn.

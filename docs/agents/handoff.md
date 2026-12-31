@@ -19,7 +19,8 @@
   merged (#190); shared all-day entries no longer block Time together.
 - Files changed: in each PR.
 - Tests run: in each PR; `./scripts/check.sh` is the local gate.
-- Risks, not yet seen or measured on the wall iPad: the audit's fixes; how Time
+- Risks, not yet seen or measured on the wall iPad: the audit's fixes; the city
+  on Dial's Home by day, at dusk and in snow (#179, seen only at night); how Time
   together reads from across the room, and whether counting shared
   plans with a time as busy hides real gaps; the screensaver's readability at wall
   distance and its power use over days; Paper's weather screens, fog and a real
@@ -28,8 +29,8 @@
   GitHub cancels CI jobs that wait too long for a macOS runner, so check
   locally.
 - Next action: the audit's second round, dead code, then the tests' repeated
-  setup. #179 (Belgrade on Dial's Home) is open and conflicts with `main`: bring
-  it up to date and review it. #11 waits for the owner's restart test
+  setup. The owner drags Dial's weather ring on the wall iPad (steps in
+  #179; it was tried only in the simulator). #11 waits for the owner's restart test
   (`docs/setup-guide.md`, Part 6).
 - Follow-ups:
   - Panel sensors disabled in Home Assistant are still sent: read `get_config`'s
