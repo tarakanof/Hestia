@@ -297,6 +297,7 @@ extension LivingSkyTests {
         defer { show.window.isHidden = true }
         #expect(try await comesTrue { touch.hasHandles && touch.store.drawn > 0 })
         // Rest on every look of the day.
+        let (stage, scale) = (Self.stage(theme), show.view.traitCollection.displayScale)
         var rested: [[HeaderArt.Part]] = []
         for instant in stride(from: day.window.start, to: day.window.end, by: WeatherTimeline.step) {
             let scene = timeline.scene(at: instant, in: day)
@@ -304,7 +305,9 @@ extension LivingSkyTests {
             guard !rested.contains(parts) else { continue }
             rested.append(parts)
             touch.chosen.set(instant)
-            try await Task.sleep(nanoseconds: 450_000_000)
+            // Moving on sooner drops the look, and the drag draws it then.
+            let pictures = parts.map { stage.picture($0, scale: scale) }
+            try #require(await comesTrue { pictures.allSatisfy { touch.store.tile($0) != nil } })
         }
         touch.blow(left: false, y: 260, with: timeline.scene(at: timeline.now, in: day))
         try await Task.sleep(nanoseconds: 500_000_000)
