@@ -74,10 +74,6 @@ public struct FamilyMember: Equatable, Identifiable, Sendable, Codable {
         self.person = person
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id, name, color, picture, calendars, toDoList, layout, person
-    }
-
     /// A field this version doesn't have or know (from a later one) gets its
     /// default, so one odd field doesn't lose the member.
     public init(from decoder: Decoder) throws {
@@ -201,7 +197,7 @@ public struct Family: Equatable, Sendable, Codable {
         return family
     }
 
-    private static func unique(_ ids: [String]) -> [String] {
+    static func unique(_ ids: [String]) -> [String] {
         var seen = Set<String>()
         return ids.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
@@ -273,28 +269,6 @@ extension Family {
         case .member(let id):
             if let index = members.firstIndex(where: { $0.id == id }) { members[index].calendars.append(calendarID) }
         }
-    }
-}
-
-/// The member whose chip is on: a tap chooses them, a second tap shows
-/// everyone again, and the filter ends when Active ends.
-public struct FamilyFilter: Equatable, Sendable {
-    public private(set) var member: UUID?
-
-    public init(member: UUID? = nil) {
-        self.member = member
-    }
-
-    public mutating func tap(_ id: UUID) {
-        member = member == id ? nil : id
-    }
-
-    public mutating func clear() {
-        member = nil
-    }
-
-    public mutating func displayChanged(to state: DisplayState) {
-        if state != .active { member = nil }
     }
 }
 

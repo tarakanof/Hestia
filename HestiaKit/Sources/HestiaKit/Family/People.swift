@@ -50,13 +50,6 @@ public enum PersonPlace: Equatable, Sendable {
     /// How many people are where, for the log: no names, no zones.
     public struct Counts: Equatable, Sendable {
         public var home = 0, away = 0, zone = 0, unknown = 0
-
-        public init(home: Int = 0, away: Int = 0, zone: Int = 0, unknown: Int = 0) {
-            self.home = home
-            self.away = away
-            self.zone = zone
-            self.unknown = unknown
-        }
     }
 
     public static func counts(_ places: [PersonPlace]) -> Counts {
@@ -79,11 +72,6 @@ public struct PersonRow: Equatable, Identifiable, Sendable {
     public let member: FamilyMember
     public let place: PersonPlace
 
-    public init(member: FamilyMember, place: PersonPlace) {
-        self.member = member
-        self.place = place
-    }
-
     public var id: UUID { member.id }
 }
 
@@ -98,8 +86,7 @@ extension Family {
     /// The `person.*` entities members are linked to, each once: what the
     /// People column follows.
     public var personIDs: [String] {
-        var seen = Set<String>()
-        return members.compactMap(\.person).filter { seen.insert($0).inserted }
+        Self.unique(members.compactMap(\.person))
     }
 
     /// The People column: the members linked to a person, in family order,

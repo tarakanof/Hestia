@@ -66,24 +66,24 @@ struct HomeScaleTests {
                 GlanceContent(
                     now: page.now, access: .granted, coverage: page.coverage,
                     days: Agenda.days(
-                        page.family.events(HomeScaleTests.events, for: page.reading.filter.member),
+                        page.family.events(HomeScaleTests.events, for: page.reading.member),
                         from: page.day, count: 1, now: page.now, calendar: utc
                     ),
                     calendar: utc, weather: page.weather,
                     family: page.family, members: page.family.members.map { MemberTile(member: $0) },
-                    filter: page.reading.filter.member,
+                    filter: page.reading.member,
                     openWeather: { page.weatherOpened += 1 },
                     tapMember: { page.reading.tap($0, in: page.family) },
                     step: { page.reading.step($0, now: page.now, calendar: utc) },
                     returnToToday: { page.reading.returnToToday() },
                     timeline: page.showsScale ? HomeTimeline(
-                        HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member,
+                        HomeScaleTests.events + page.added, family: page.family, member: page.reading.member,
                         around: page.day, calendar: utc
                     ) { _, _ in .confirmed } : nil,
                     around: { day in
                         page.built.append(day)
                         return HomeTimeline(
-                            HomeScaleTests.events + page.added, family: page.family, member: page.reading.filter.member,
+                            HomeScaleTests.events + page.added, family: page.family, member: page.reading.member,
                             around: day, calendar: utc, margin: 0
                         ) { _, _ in .confirmed }
                     },
@@ -528,8 +528,8 @@ struct HomeScaleTests {
                 $0.accessibilityLabel?.contains("Person 2") == true && $0.accessibilityTraits.contains(.button)
             })
             #expect(name.accessibilityActivate())
-            try await Self.settle { page.reading.filter.member != nil && scale.bounds.height < 60 }
-            #expect(page.reading.filter.member == page.family.members[1].id)
+            try await Self.settle { page.reading.member != nil && scale.bounds.height < 60 }
+            #expect(page.reading.member == page.family.members[1].id)
             #expect(Self.isAt(scale, on(14, 10)) && page.day == on(14))
         }
     }
@@ -892,8 +892,8 @@ struct HomeScaleTests {
                 $0.accessibilityLabel?.hasPrefix("Person 1") == true && $0.accessibilityTraits.contains(.button)
             })
             #expect(name.accessibilityActivate())
-            try await Self.settle { page.reading.filter.member != nil && Set(page.rows.keys) == ["train"] }
-            #expect(page.reading.filter.member != nil && page.day == on(12))
+            try await Self.settle { page.reading.member != nil && Set(page.rows.keys) == ["train"] }
+            #expect(page.reading.member != nil && page.day == on(12))
             #expect(Self.labels(view).contains(Self.heading(on(12), page)))
             #expect(Set(page.rows.keys) == ["train"])
         }
