@@ -387,8 +387,8 @@ struct GlanceContent: View {
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Words don't lie over the Moon or a bolt, nor Paper's clear
-            // ground over its sun.
+            // Words don't lie over the Moon or a bolt, nor over Paper's
+            // sun.
             if scene.moon != nil || scene.lightning || look.isRuled && scene.sun != nil { Color.clear.frame(width: HeaderScenery.moonRoom(height: skyHeight)) }
             if !members.isEmpty {
                 HomePeople(

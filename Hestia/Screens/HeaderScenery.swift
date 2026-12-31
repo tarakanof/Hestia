@@ -238,8 +238,8 @@ struct HeaderScenery: View {
         return isPaperHome ? scene.paperHomeParts : theme != .frame ? scene.sketchParts(theme) : showsCity ? scene.parts : scene.skyParts
     }
 
-    /// Paper's city, which stands on its own ground. The header's words bring
-    /// their own clear paper.
+    /// Paper's city, which stands on its own ground. The header's words are
+    /// read straight over the drawing, so its lines stay pale.
     private var isPaperHome: Bool { theme == .paper && showsCity }
     /// In design points: where the words end and what hail bounces off.
     private var words: CGFloat { if let stage { return stage.words / stage.air }
