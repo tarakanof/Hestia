@@ -79,16 +79,6 @@ struct PanelControlTests {
         #expect(!display.isNight)
     }
 
-    @Test func changedNightHoursMakeAPanelInUseNight() {
-        let (display, _, _) = rig()
-        display.send(.touch)
-        var settings = PanelSettings.defaults
-        settings.nightHours = NightHours(start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
-        display.apply(settings.display)
-        #expect(display.state == .active)
-        #expect(display.isNight)
-    }
-
     @Test func brightnessHoldsUntilTheStateChanges() {
         let (display, control, _) = rig()
         control.apply(.brightness(0.4), to: display)

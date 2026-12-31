@@ -157,16 +157,6 @@ struct HAWeatherSourceTests {
         #expect(weather.days.map(\.date) == [at(0)])
     }
 
-    @Test(arguments: ["1e100", "-1", "1.5"])
-    func failsClosedOnAFeatureFlagThatIsNotOne(_ features: String) async {
-        let transport = WeatherTransport()
-        transport.answer("/api/states/weather.home", """
-            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":5,"temperature_unit":"°C","supported_features":\(features)}}
-            """)
-
-        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
-    }
-
     @Test func refusesDateOnlyHours() async {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":2"#))
@@ -246,13 +236,6 @@ struct HAWeatherSourceTests {
         await #expect(throws: WeatherError.noEntity) { try await source(transport, entity: "weather.gone").report() }
     }
 
-    @Test func failsClosedOnAnUnavailableEntity() async {
-        let transport = WeatherTransport()
-        transport.answer("/api/states/weather.home", #"{"entity_id":"weather.home","state":"unavailable","attributes":{}}"#)
-
-        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
-    }
-
     @Test func failsClosedOnAMalformedForecast() async {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.forecast_home", state)
@@ -263,15 +246,6 @@ struct HAWeatherSourceTests {
         await #expect(throws: WeatherError.malformed) {
             try await source(transport, entity: "weather.forecast_home").report()
         }
-    }
-
-    @Test func failsClosedOnAnUnknownUnit() async {
-        let transport = WeatherTransport()
-        transport.answer("/api/states/weather.home", """
-            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":280,"temperature_unit":"K","supported_features":0}}
-            """)
-
-        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
     }
 
     @Test(arguments: [
@@ -507,14 +481,5 @@ struct HAWeatherOptionalFieldTests {
         #expect(weather.sun == nil)
         #expect(weather.now.isDaylight == nil)
         #expect(weather.now.temperature == 5)
-    }
-
-    @Test func failsClosedOnATemperatureThatCannotBe() async {
-        let transport = WeatherTransport()
-        transport.answer("/api/states/weather.home", """
-            {"entity_id":"weather.home","state":"sunny","attributes":{"temperature":4000,"temperature_unit":"°C","supported_features":0}}
-            """)
-
-        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
     }
 }

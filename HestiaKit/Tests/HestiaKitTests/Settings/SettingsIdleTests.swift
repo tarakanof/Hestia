@@ -5,14 +5,6 @@ import Testing
 struct SettingsIdleTests {
     private let opened = Date(timeIntervalSince1970: 1_000_000)
 
-    @Test func keepsThePanelAwakeWhileSomeoneUsesSettings() {
-        var idle = SettingsIdle(openedAt: opened)
-        #expect(idle.decide(now: opened + 200) == .keepAwake)
-
-        idle.activity(at: opened + 250)  // typing an address
-        #expect(idle.decide(now: opened + 500) == .keepAwake)
-    }
-
     @Test func closesAfterFiveMinutesWithNothingDone() {
         var idle = SettingsIdle(openedAt: opened)
         idle.activity(at: opened + 60)

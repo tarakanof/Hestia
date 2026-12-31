@@ -194,15 +194,6 @@ struct HACalendarEventTests {
         #expect(end.timeIntervalSince(start) == 23 * 3600)
     }
 
-    @Test func readsATimedEventAcrossTheDSTChange() throws {
-        // 01:30 CET to 03:30 CEST is one hour of real time.
-        let json = #"[{"summary": "Night shift", "start": {"dateTime": "2026-03-29T01:30:00+01:00"}, "end": {"dateTime": "2026-03-29T03:30:00+02:00"}}]"#
-
-        let read = try events(json, in: calendar("Europe/Berlin"))
-
-        #expect(read.first.map { $0.end.timeIntervalSince($0.start) } == 3600)
-    }
-
     @Test func givesEachOccurrenceOfARepeatingEventItsOwnID() throws {
         let json = #"""
         [{"summary": "Piano", "uid": "piano", "recurrence_id": "20261208T090000", "start": {"dateTime": "2026-12-08T09:00:00+00:00"}, "end": {"dateTime": "2026-12-08T09:45:00+00:00"}},

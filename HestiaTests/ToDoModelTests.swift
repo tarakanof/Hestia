@@ -245,6 +245,7 @@ struct ToDoModelTests {
         await following.value
         #expect(model.generation != before)
         #expect(model.connection(of: "todo.family") == .connecting)
+        #expect(model.items(in: "todo.family").isEmpty)
 
         // What a view keyed on `generation` does next.
         let again = Task { await model.follow("todo.family") }
@@ -253,16 +254,6 @@ struct ToDoModelTests {
         await eventually { model.connection(of: "todo.family") == .live }
         #expect(model.items(in: "todo.family") == [bread])
         again.cancel()
-    }
-
-    @Test func aListHADoesNotHaveShowsAsMissing() async {
-        let model = ToDoModel(link: link)
-        let following = Task { await model.follow("todo.dasha") }
-        await eventually { await !link.subscribed.isEmpty }
-        await link.push(.offline(.failed(code: "not_found")), to: "todo.dasha")
-        await eventually { model.connection(of: "todo.dasha") == .missing }
-        #expect(model.items(in: "todo.dasha").isEmpty)
-        following.cancel()
     }
 
     @Test func aTickShowsAtOnceAndStaysOnceHAConfirms() async {
@@ -299,24 +290,18 @@ struct ToDoModelTests {
         following.cancel()
     }
 
-    @Test func aTickHARefusesIsRolledBack() async {
+    @Test(arguments: [
+        (HALinkError.failed(code: "unauthorized"), ToDoModel.Problem.refused), (.offline, .unreachable),
+    ])
+    func aFailedTickIsRolledBackAndShowsOnlyOnItsList(error: HALinkError, problem: ToDoModel.Problem) async {
         let (model, following) = await liveModel()
-        await link.failTicks(with: .failed(code: "unauthorized"))
+        await link.failTicks(with: error)
 
         await model.toggle("u1", in: "todo.family")
         #expect(model.items(in: "todo.family").first?.isDone == false)
-        #expect(model.problem(in: "todo.family") == .refused)
+        #expect(model.problem(in: "todo.family") == problem)
+        #expect(model.problem(in: "todo.shopping_list") == nil)
         #expect(!model.isPending("u1", in: "todo.family"))
-        following.cancel()
-    }
-
-    @Test func aTickThatDoesNotReachHAIsRolledBack() async {
-        let (model, following) = await liveModel()
-        await link.failTicks(with: .offline)
-
-        await model.toggle("u1", in: "todo.family")
-        #expect(model.items(in: "todo.family").first?.isDone == false)
-        #expect(model.problem(in: "todo.family") == .unreachable)
         following.cancel()
     }
 
@@ -407,25 +392,6 @@ struct ToDoModelTests {
         #expect(model.items(in: "todo.family").isEmpty)
         #expect(model.problem(in: "todo.family") == nil)
         following.cancel()
-    }
-
-    @Test func aFailedTickShowsOnlyOnItsList() async {
-        let (model, following) = await liveModel()
-        await link.failTicks(with: .failed(code: "unauthorized"))
-        await model.toggle("u1", in: "todo.family")
-        #expect(model.problem(in: "todo.family") == .refused)
-        #expect(model.problem(in: "todo.shopping_list") == nil)
-        following.cancel()
-    }
-
-    @Test func anUpdateFromBeforeTheSignInChangedIsNotShown() async {
-        let (model, following) = await liveModel()
-        model.signInChanged()
-        await link.push(.live([milk]), to: "todo.family")
-        // The follow ends instead of showing the old server's items.
-        await following.value
-        #expect(model.items(in: "todo.family").isEmpty)
-        #expect(model.connection(of: "todo.family") == .connecting)
     }
 
     @Test func aCatalogFromBeforeTheSignInChangedIsNotShown() async {

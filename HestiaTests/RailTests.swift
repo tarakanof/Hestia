@@ -105,11 +105,10 @@ struct RailLayoutTests {
 
     private struct Screen: View {
         @ObservedObject var panel: Panel
-        var actions: [RailAction] = []
 
         var body: some View {
             RailLayout(
-                rail: PanelRail(selected: .today, show: { _ in }, openSettings: {}, actions: actions),
+                rail: PanelRail(selected: .today, show: { _ in }, openSettings: {}),
                 menuOpen: panel.menuOpen
             ) {
                 ScrollView {

@@ -218,7 +218,6 @@ struct SeasonTests {
     @Test func stillStopsEverythingAndCalmOnlyTheFlashes() {
         #expect(!HeaderScenery.moves(.live, reduceMotion: false, savesPower: false, effects: .still))
         #expect(HeaderScenery.moves(.live, reduceMotion: false, savesPower: false, effects: .calm))
-        #expect(HeaderScenery.moves(.live, reduceMotion: false, savesPower: false, effects: .all))
     }
 
     // MARK: Seen

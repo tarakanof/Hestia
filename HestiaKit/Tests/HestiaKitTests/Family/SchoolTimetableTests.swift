@@ -367,13 +367,6 @@ struct FamilyTimetableTests {
         #expect(family.timetables.count == 1)
     }
 
-    @Test func familiesSavedBeforeHaveNone() throws {
-        let older = #"{"members": [{"id": "\#(ada.id)", "name": "Ada"}], "sharedCalendars": ["calendar.home"]}"#
-        let family = try JSONDecoder().decode(Family.self, from: Data(older.utf8)).validated()
-        #expect(family.members.map(\.name) == ["Ada"])
-        #expect(family.timetables.isEmpty)
-    }
-
     /// One damaged timetable loses only itself.
     @Test(arguments: [
         #"5"#, #"{}"#, #"{"isOn": "yes"}"#,

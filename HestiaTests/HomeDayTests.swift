@@ -359,8 +359,7 @@ struct HomeBrowsingTests {
         try await Self.show(source) { panel, model in
             source.hold()
             Self.step(panel, 70)
-            try await Self.settle { panel.rows.isEmpty }
-            #expect(panel.rows.isEmpty)
+            #expect(try await comesTrue { panel.rows.isEmpty })
             let day = Agenda.range(now: Self.event(70).start, count: 1, calendar: Self.calendar)
             #expect(model.coverage(of: day, family: Family(), now: .now).isChecking)
 
@@ -412,8 +411,7 @@ struct HomeBrowsingTests {
 
             // And back on today's hour nothing of it lingers.
             panel.reading.returnToToday()
-            try await Self.settle { panel.rows.isEmpty }
-            #expect(panel.rows.isEmpty)
+            #expect(try await comesTrue { panel.rows.isEmpty })
         }
     }
 
@@ -426,8 +424,7 @@ struct HomeBrowsingTests {
 
             // Ben has no calendar of his own: nothing, not the family's.
             panel.reading.tap(Self.ben.id, in: Self.family)
-            try await Self.settle { panel.rows.isEmpty }
-            #expect(panel.rows.isEmpty)
+            #expect(try await comesTrue { panel.rows.isEmpty })
 
             panel.reading.tap(nil, in: Self.family)
             try await Self.settle { Set(panel.rows.keys) == ["day 2"] }
@@ -445,8 +442,7 @@ struct HomeBrowsingTests {
             panel.showsCalendar = true
             // Its page, and the days Home had read around it, are there.
             let later = Agenda.range(now: Self.event(72).start, count: 1, calendar: Self.calendar)
-            try await Self.settle { model.coverage(of: later, family: Family(), now: .now).isConfirmed }
-            #expect(model.coverage(of: later, family: Family(), now: .now).isConfirmed)
+            #expect(try await comesTrue { model.coverage(of: later, family: Family(), now: .now).isConfirmed })
             #expect(model.events.contains { $0.id == "day 70" })
 
             panel.showsCalendar = false

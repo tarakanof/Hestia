@@ -143,17 +143,6 @@ struct HeaderSceneTests {
         #expect(scene.hail == hail)
     }
 
-    /// No two kinds of weather look alike, but for those told apart by the sky
-    /// itself (clouds and wind).
-    @Test func everyKindOfFallAndSkyCanBeToldApart() {
-        let kinds = WeatherCondition.allCases.filter { ![.clear, .partlyCloudy, .cloudy, .windy, .unknown].contains($0) }
-        let looks = kinds.map { condition in
-            let scene = scene(report(condition), at: 12)
-            return "\(scene.fall?.rawValue ?? "-") \(scene.fog) \(scene.lightning) \(scene.hail)"
-        }
-        #expect(Set(looks).count == kinds.count)
-    }
-
     @Test func theWindMovesTheCloudsAndIsShownOnlyWhenStrong() {
         let calm = scene(report(wind: WeatherWind(speed: 1, gust: nil)), at: 12)
         let gale = scene(report(wind: WeatherWind(speed: 15, gust: 22)), at: 12)

@@ -169,8 +169,7 @@ struct HouseholdTests {
 
         let offline = Panel(calendars: .init(reachable: false), keep: keep)
         try await Self.show(offline) { _, page in
-            try await Self.settle { page.says("Dentist") }
-            #expect(page.says("Dentist"))
+            #expect(try await comesTrue { page.says("Dentist") })
             #expect(!offline.calendar.coverage(of: House.calendar.dateInterval(of: .day, for: House.friday)!, family: House.family, now: House.friday).isConfirmed)
         }
     }
@@ -233,14 +232,12 @@ struct HouseholdTests {
 
             // Friday to Monday: the second shift.
             panel.display.reading.step(3, now: panel.now, calendar: House.calendar)
-            try await Self.settle { page.says("Football") }
-            #expect(page.says("Football"))
+            #expect(try await comesTrue { page.says("Football") })
             #expect(page.says(Self.secondShiftStarts))
             #expect(!page.says("Dentist"))
 
             panel.display.reading.returnToToday()
-            try await Self.settle { page.says("Dentist") }
-            #expect(page.says("Dentist"))
+            #expect(try await comesTrue { page.says("Dentist") })
 
             panel.display.openMenu()
             panel.display.reading.step(1, now: panel.now, calendar: House.calendar)
@@ -259,34 +256,29 @@ struct HouseholdTests {
             #expect(page.says(Self.text("\(1) of \(3)")), "\(page.said)")
 
             await panel.toDo.toggle("2", in: list)
-            try await Self.settle { page.says(Self.text("\(2) of \(3)")) }
-            #expect(page.says(Self.text("\(2) of \(3)")))
+            #expect(try await comesTrue { page.says(Self.text("\(2) of \(3)")) })
 
             await panel.chores.failTicks()
             await panel.toDo.toggle("3", in: list)
-            try await Self.settle { page.says(Self.text("The tick didn't reach Home Assistant.")) }
-            #expect(page.says(Self.text("The tick didn't reach Home Assistant.")))
+            #expect(try await comesTrue { page.says(Self.text("The tick didn't reach Home Assistant.")) })
             #expect(page.says(Self.text("\(2) of \(3)")))
 
             // Home Assistant opens them again for the new week.
             await panel.chores.recur()
-            try await Self.settle { page.says(Self.text("\(0) of \(3)")) }
-            #expect(page.says(Self.text("\(0) of \(3)")))
+            #expect(try await comesTrue { page.says(Self.text("\(0) of \(3)")) })
         }
     }
 
     @Test func theWeatherOpensOverHomeAndShutsWithActive() async throws {
         try await Self.show { panel, page in
             panel.display.show(.weather)
-            try await Self.settle { page.says(Self.text("Close")) }
-            #expect(page.says(Self.text("Close")))
+            #expect(try await comesTrue { page.says(Self.text("Close")) })
             #expect(page.unnamedButtons.isEmpty)
             // The household's forecast, not the screen with none.
             #expect(page.says(Self.text("Time of the forecast")), "\(page.said)")
             #expect(!page.says(Self.text("No weather yet.")))
             panel.display.show(.today)
-            try await Self.settle { !page.says(Self.text("Close")) }
-            #expect(!page.says(Self.text("Close")))
+            #expect(try await comesTrue { !page.says(Self.text("Close")) })
             panel.display.show(.weather)
             await panel.advance(minutes: 60)
             #expect(panel.display.screen == .today)

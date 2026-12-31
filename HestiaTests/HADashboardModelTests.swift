@@ -49,8 +49,7 @@ struct HADashboardModelTests {
         model.show(server: server)
         #expect(model.webView != nil)
         #expect(model.load == .loading)
-        #expect(model.webView?.url?.absoluteString == "http://192.168.1.10:8123/?external_auth=1"
-            || model.webView?.url == nil)
+        #expect(model.webView?.url?.absoluteString == "http://192.168.1.10:8123/?external_auth=1")
 
         model.tick(now: start + 600)
         #expect(model.webView != nil)

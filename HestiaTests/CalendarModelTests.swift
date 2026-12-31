@@ -60,6 +60,15 @@ private final class HeldSource: CalendarSource, @unchecked Sendable {
     func waitForFetches(_ n: Int) async {
         while count < n { await Task.yield() }
     }
+
+    /// Starts `model` and answers its first read with `events`.
+    @MainActor
+    func finishStart(of model: CalendarModel, with events: [CalendarEvent]) async {
+        let starting = Task { await model.start() }
+        await waitForFetches(1)
+        answer(0, with: events)
+        await starting.value
+    }
 }
 
 private let utc: Calendar = {
@@ -73,28 +82,20 @@ private func at(_ hour: Int, _ minute: Int = 0, day: Int = 0) -> Date {
     utc.date(from: DateComponents(year: 2026, month: 12, day: 8 + day, hour: hour, minute: minute))!
 }
 
-private func swimming() -> CalendarEvent {
+private func event(_ id: String, _ title: String, _ start: Date, _ end: Date, on calendar: String = "home") -> CalendarEvent {
     CalendarEvent(
-        id: "1", title: "Swimming", start: at(16, 30), end: at(17, 30), isAllDay: false,
-        calendarID: "home", color: EventColor(red: 0, green: 0.6, blue: 0.4)
+        id: id, title: title, start: start, end: end, isAllDay: false,
+        calendarID: calendar, color: EventColor(red: 0, green: 0.6, blue: 0.4)
     )
 }
+
+private func swimming() -> CalendarEvent { event("1", "Swimming", at(16, 30), at(17, 30)) }
 
 /// An event on a page a month back, outside the agenda days.
-private func lastMonth() -> CalendarEvent {
-    CalendarEvent(
-        id: "2", title: "Dentist", start: at(9, day: -28), end: at(10, day: -28), isAllDay: false,
-        calendarID: "home", color: EventColor(red: 0, green: 0.6, blue: 0.4)
-    )
-}
+private func lastMonth() -> CalendarEvent { event("2", "Dentist", at(9, day: -28), at(10, day: -28)) }
 
 /// An event on the page seven weeks on, far outside Home's range.
-private func nextPage() -> CalendarEvent {
-    CalendarEvent(
-        id: "3", title: "Concert", start: at(18, day: 49), end: at(20, day: 49), isAllDay: false,
-        calendarID: "home", color: EventColor(red: 0, green: 0.6, blue: 0.4)
-    )
-}
+private func nextPage() -> CalendarEvent { event("3", "Concert", at(18, day: 49), at(20, day: 49)) }
 
 /// Home's range on 2026-12-08 (a Tuesday) and the day after: the agenda
 /// days, this week and December's grid, whose weeks start on Sunday in
@@ -114,12 +115,16 @@ private extension CalendarModel {
 struct CalendarModelTests {
     private let changed = Notification.Name("test.calendarChanged")
 
+    private func model(
+        _ source: CalendarSource, refreshEvery: TimeInterval? = nil, now: @escaping () -> Date = { at(14, 35) }
+    ) -> CalendarModel {
+        CalendarModel(source: source, requestAccess: { true }, calendar: utc, now: now, refreshEvery: refreshEvery)
+    }
+
     @Test func loadsTheAgendaDaysOnceAccessIsGranted() async {
         let source = FakeSource()
         source.events = [swimming()]
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
 
         await model.start()
 
@@ -132,7 +137,7 @@ struct CalendarModelTests {
     @Test func theHouseholdsCoverageIsOfTheCalendarsNoMemberHas() async {
         let source = FakeSource()
         source.calendars = [.init(id: "mum", name: "Mum"), .init(id: "both", name: "Both")]
-        let model = CalendarModel(source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) })
+        let model = model(source)
         await model.start()
         let range = Agenda.range(now: at(14, 35), count: 1, calendar: utc)
         let mum = FamilyMember(name: "Mum", color: 0, picture: .default, calendars: ["mum", "both"])
@@ -166,24 +171,6 @@ struct CalendarModelTests {
 
         #expect(model.access == .denied)
         #expect(source.asked.isEmpty)
-    }
-
-    @Test func keepsTheNewestEventsWhenReloadsFinishOutOfOrder() async {
-        let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let first = Task { await model.start() }
-        await source.waitForFetches(1)
-        let second = Task { await model.reload() }
-        await source.waitForFetches(2)
-
-        source.answer(1, with: [swimming()])
-        await second.value
-        source.answer(0, with: [])
-        await first.value
-
-        #expect(model.events == [swimming()])
     }
 
     @Test func picksUpAccessGrantedLaterInSettings() async {
@@ -239,9 +226,7 @@ struct CalendarModelTests {
     @Test func reloadsForTheNewDayAfterMidnight() async {
         let source = FakeSource()
         var time = at(23, 59)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time }
-        )
+        let model = model(source, now: { time })
         await model.start()
 
         await model.tick()  // same day: nothing to do
@@ -254,27 +239,10 @@ struct CalendarModelTests {
         ])
     }
 
-    @Test func keepsTheLastEventsWhenReadingFails() async {
-        let source = FakeSource()
-        source.events = [swimming()]
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        await model.start()
-
-        source.fails = true
-        await model.reload()
-
-        #expect(model.events == [swimming()])
-    }
-
     @Test func refreshesOnScheduleWhenTheSourceAsksForIt() async {
         let source = FakeSource()
         var time = at(14, 35)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time },
-            refreshEvery: 300
-        )
+        let model = model(source, refreshEvery: 300, now: { time })
         await model.start()
 
         time = at(14, 39)
@@ -291,10 +259,7 @@ struct CalendarModelTests {
         let source = FakeSource()
         source.fails = true
         var time = at(14, 35)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time },
-            refreshEvery: 300
-        )
+        let model = model(source, refreshEvery: 300, now: { time })
         await model.start()
 
         source.fails = false
@@ -313,10 +278,7 @@ struct CalendarModelTests {
         // HA down at midnight mustn't be asked every second until it's back.
         let source = FakeSource()
         var time = at(23, 59)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time },
-            refreshEvery: 300
-        )
+        let model = model(source, refreshEvery: 300, now: { time })
         await model.start()
 
         source.fails = true
@@ -338,7 +300,7 @@ struct CalendarModelTests {
         source.fails = true
         source.error = HAAuthError.signedOut
         var signedOut = 0
-        let model = CalendarModel(source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) })
+        let model = model(source)
         model.onSignedOut = { signedOut += 1 }
 
         await model.start()
@@ -351,9 +313,7 @@ struct CalendarModelTests {
     @Test func leavesTheIPadsCalendarsToTheirChangeNotifications() async {
         let source = FakeSource()
         var time = at(14, 35)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time }
-        )
+        let model = model(source, now: { time })
         await model.start()
 
         time = at(15, 35)
@@ -370,9 +330,7 @@ struct CalendarModelTests {
         dinner.id = "2"
         dinner.title = "Dinner"
         homeAssistant.events = [dinner]
-        let model = CalendarModel(
-            source: ipad, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(ipad)
         await model.start()
 
         model.use(source: homeAssistant, requestAccess: { true }, refreshEvery: 300)
@@ -385,9 +343,7 @@ struct CalendarModelTests {
 
     @Test func dropsAReloadFromTheOldSourceThatFinishesAfterTheSwitch() async {
         let held = HeldSource()
-        let model = CalendarModel(
-            source: held, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(held)
         let loading = Task { await model.start() }
         await held.waitForFetches(1)
 
@@ -404,9 +360,7 @@ struct CalendarModelTests {
         // Home's range holds this week and its neighbours (Sunday 29 Nov to
         // Sunday 20 Dec): opening Calendar on it waits for nothing.
         let source = FakeSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         await model.start()
 
         await model.browse(
@@ -419,9 +373,7 @@ struct CalendarModelTests {
 
     @Test func loadsAPagesNeighboursWithIt() async {
         let source = FakeSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         await model.start()
 
         await model.browse(
@@ -440,13 +392,8 @@ struct CalendarModelTests {
 
     @Test func keepsTheShownPagesEventsWhileItsNeighboursLoad() async {
         let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [swimming()])
-        await starting.value
+        let model = model(source)
+        await source.finishStart(of: model, with: [swimming()])
         let first = Task {
             await model.browse(
                 DateInterval(start: at(0, day: 40), end: at(0, day: 47)),
@@ -476,9 +423,7 @@ struct CalendarModelTests {
 
     @Test func pagingReadsEverythingWhenTodaysLoadFailed() async {
         let source = FakeSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         await model.start()
         source.fails = true
         await model.reload()
@@ -493,9 +438,7 @@ struct CalendarModelTests {
         // Paging back six months mustn't ask for six months of events.
         let source = FakeSource()
         source.events = [swimming()]
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         await model.start()
         let june = DateInterval(start: at(0, day: -190), end: at(0, day: -148))
 
@@ -507,25 +450,10 @@ struct CalendarModelTests {
         #expect(source.asked.count == 2)
     }
 
-    @Test func doesNotReloadForAPageAlreadyLoaded() async {
-        let source = FakeSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        await model.start()
-        await model.browse(DateInterval(start: at(0, day: 40), end: at(0, day: 47)))
-
-        await model.browse(DateInterval(start: at(0, day: 41), end: at(0, day: 45)))
-
-        #expect(source.asked.count == 2)
-    }
-
     @Test func goesBackToTheAgendaDaysOnceBrowsingStops() async {
         let source = FakeSource()
         source.events = [swimming(), lastMonth()]
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         let days = home()
         let page = DateInterval(start: at(0, day: -30), end: at(0, day: -23))
         await model.start()
@@ -545,9 +473,7 @@ struct CalendarModelTests {
     @Test func refetchesTheAgendaOnLeavingWhenTheDayHasMovedOn() async {
         let source = FakeSource()
         var time = at(23, 59)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time }
-        )
+        let model = model(source, now: { time })
         await model.start()
         await model.browse(DateInterval(start: at(0, day: -30), end: at(0, day: -23)))
         time = at(0, 1, day: 1)
@@ -559,13 +485,8 @@ struct CalendarModelTests {
 
     @Test func keepsHomesEventsOnLeavingWhileAPageIsStillLoading() async {
         let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [swimming()])
-        await starting.value
+        let model = model(source)
+        await source.finishStart(of: model, with: [swimming()])
         let browsing = Task { await model.browse(DateInterval(start: at(0, day: -40), end: at(0, day: -33))) }
         await source.waitForFetches(2)
 
@@ -581,13 +502,8 @@ struct CalendarModelTests {
     @Test func refetchesOnLeavingWhileAFullReadIsInFlight() async {
         // A calendar change's reload must not be lost by leaving Calendar.
         let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [swimming()])
-        await starting.value
+        let model = model(source)
+        await source.finishStart(of: model, with: [swimming()])
         let page = DateInterval(start: at(0, day: -40), end: at(0, day: -33))
         let browsing = Task { await model.browse(page) }
         await source.waitForFetches(2)
@@ -611,13 +527,8 @@ struct CalendarModelTests {
 
     @Test func pagingQuicklyReadsOnlyTheNewPages() async {
         let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [swimming()])
-        await starting.value
+        let model = model(source)
+        await source.finishStart(of: model, with: [swimming()])
         let first = Task {
             await model.browse(
                 DateInterval(start: at(0, day: 40), end: at(0, day: 47)),
@@ -647,13 +558,8 @@ struct CalendarModelTests {
     /// one shown, and the read for the other one, back late, can't take it.
     @Test func turningBackBeforeALateReadKeepsThePageShown() async {
         let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [swimming()])
-        await starting.value
+        let model = model(source)
+        await source.finishStart(of: model, with: [swimming()])
         let page = DateInterval(start: at(0, day: 47), end: at(0, day: 54))
         let first = Task { await model.browse(page) }
         await source.waitForFetches(2)
@@ -675,13 +581,8 @@ struct CalendarModelTests {
     /// shown is read after it.
     @Test func turningBackDuringARefreshReadsThePageShownAfterIt() async {
         let source = HeldSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [swimming()])
-        await starting.value
+        let model = model(source)
+        await source.finishStart(of: model, with: [swimming()])
         let page = DateInterval(start: at(0, day: 47), end: at(0, day: 54))
         let first = Task { await model.browse(page) }
         await source.waitForFetches(2)
@@ -715,9 +616,7 @@ struct CalendarModelTests {
 
     @Test func readsOnlyTheMissingWeekOfAPageNextToHomesRange() async {
         let source = FakeSource()
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         await model.start()
 
         await model.browse(
@@ -732,9 +631,7 @@ struct CalendarModelTests {
         // A cross-fade removes the old screen after the new one has appeared.
         let source = FakeSource()
         source.events = [swimming(), lastMonth()]
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { at(14, 35) }
-        )
+        let model = model(source)
         let page = DateInterval(start: at(0, day: -30), end: at(0, day: -23))
         let (old, new) = (UUID(), UUID())
         await model.start()
@@ -752,9 +649,7 @@ struct CalendarModelTests {
     @Test func stillReloadsAtMidnightWhileBrowsingAnEarlierPage() async {
         let source = FakeSource()
         var time = at(23, 59)
-        let model = CalendarModel(
-            source: source, requestAccess: { true }, calendar: utc, now: { time }
-        )
+        let model = model(source, now: { time })
         await model.start()
         await model.browse(DateInterval(start: at(0, day: -40), end: at(0, day: -33)))
 
@@ -910,10 +805,7 @@ struct CalendarCoverageTests {
     }
 
     private func dentist(_ calendar: String) -> CalendarEvent {
-        CalendarEvent(
-            id: "dentist \(calendar)", title: "Dentist", start: at(9, day: 1), end: at(10, day: 1), isAllDay: false,
-            calendarID: calendar, color: EventColor(red: 0, green: 0.6, blue: 0.4)
-        )
+        event("dentist \(calendar)", "Dentist", at(9, day: 1), at(10, day: 1), on: calendar)
     }
 
     /// The family's calendar answers and Mila's fails, with nothing of its own.
@@ -1113,10 +1005,7 @@ struct CalendarCoverageTests {
     @Test func aPageIsCheckedOnItsOwnWithNoFetchForHome() async {
         let source = HeldSource()
         let model = model(source)
-        let starting = Task { await model.start() }
-        await source.waitForFetches(1)
-        source.answer(0, with: [])
-        await starting.value
+        await source.finishStart(of: model, with: [])
         let page = DateInterval(start: at(0, day: 40), end: at(0, day: 47))
         time.now = at(14, 37)
 

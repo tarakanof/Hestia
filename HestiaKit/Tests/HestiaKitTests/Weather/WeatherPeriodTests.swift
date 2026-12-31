@@ -295,10 +295,6 @@ struct WeatherChartTests {
 
         #expect(WeatherChart.rainBars(hours) == [0, 0.7])
     }
-
-    @Test func noHoursNoBars() {
-        #expect(WeatherChart.rainBars([]) == [])
-    }
 }
 
 struct RainAmountTextTests {

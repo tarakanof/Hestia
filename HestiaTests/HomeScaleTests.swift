@@ -428,8 +428,7 @@ struct HomeScaleTests {
             #expect(said().contains { $0.hasSuffix(", \(nothing)") })
 
             page.coverage = ScheduleCoverage(parts: [.init(name: "", standing: .checking)])
-            try await Self.settle { !said().contains { $0.contains(nothing) } }
-            #expect(!said().contains { $0.contains(nothing) })
+            #expect(try await comesTrue { !said().contains { $0.contains(nothing) } })
             #expect(said().contains(unread))
             #expect(said().contains { $0.hasSuffix(", \(unread)") })
         }
@@ -642,8 +641,7 @@ struct HomeScaleTests {
             #expect(page.read.isEmpty)
 
             page.now = on(12, 0, 1)
-            try await Self.settle { Self.isAt(scale, on(12, 0, 1)) }
-            #expect(Self.isAt(scale, on(12, 0, 1)))
+            #expect(try await comesTrue { Self.isAt(scale, on(12, 0, 1)) })
         }
     }
 
@@ -686,8 +684,7 @@ struct HomeScaleTests {
             #expect(page.reading == ReadingContext())
             #expect(Self.isAt(back, page.now))
             page.reading.scrub(to: on(12, 9), calendar: utc)
-            try await Self.settle { Self.isAt(back, on(12, 9)) }
-            #expect(Self.isAt(back, on(12, 9)))
+            #expect(try await comesTrue { Self.isAt(back, on(12, 9)) })
         }
     }
 
@@ -949,8 +946,7 @@ struct HomeScaleTests {
                 $0.accessibilityLabel?.contains("work") == true && $0.accessibilityTraits.contains(.button)
             })
             #expect(row.accessibilityActivate())
-            try await Self.settle { Self.isAt(scale, on(11, 11)) }
-            #expect(Self.isAt(scale, on(11, 11)))
+            #expect(try await comesTrue { Self.isAt(scale, on(11, 11)) })
             #expect(page.reading.moment == on(11, 11) && page.reading.selected == "work")
 
             // The two on at one: the lower bar is the call's.
@@ -1063,13 +1059,11 @@ struct HomeScaleTests {
                 guard let row = page.rows[id] else { return false }
                 return row.minY > 270 && row.maxY < 754
             }
-            try await Self.settle { isInView("busy 12") }
-            #expect(isInView("busy 12"))
+            #expect(try await comesTrue { isInView("busy 12") })
             #expect(!isInView("busy 0"))
 
             page.reading.scrub(to: on(15, 8, 10), calendar: utc)
-            try await Self.settle { isInView("busy 0") }
-            #expect(isInView("busy 0"))
+            #expect(try await comesTrue { isInView("busy 0") })
         }
     }
 
@@ -1093,16 +1087,13 @@ struct HomeScaleTests {
     @Test func anArrowOpensADayAtItsFirstEvent() async throws {
         try await Self.show { page, scale, _ in
             page.reading.step(3, now: page.now, calendar: utc)
-            try await Self.settle { Self.isAt(scale, on(14, 10)) }
-            #expect(Self.isAt(scale, on(14, 10)))
+            #expect(try await comesTrue { Self.isAt(scale, on(14, 10)) })
             // A free day, at noon; and a day far off.
             page.reading.step(3, now: page.now, calendar: utc)
-            try await Self.settle { Self.isAt(scale, on(17, 12)) }
-            #expect(Self.isAt(scale, on(17, 12)))
+            #expect(try await comesTrue { Self.isAt(scale, on(17, 12)) })
             page.reading.step(400, now: page.now, calendar: utc)
             let far = utc.date(byAdding: .day, value: 400, to: on(17, 12))!
-            try await Self.settle { Self.isAt(scale, far) }
-            #expect(Self.isAt(scale, far))
+            #expect(try await comesTrue { Self.isAt(scale, far) })
         }
     }
 
@@ -1135,8 +1126,7 @@ struct HomeScaleTests {
             page.reading.scrub(to: on(11, 9, 30), calendar: utc)
             try await Self.settle { page.rows["dentist"] != nil }
             page.showsScale = false
-            try await Self.settle { Self.scale(in: view) == nil }
-            #expect(Self.scale(in: view) == nil)
+            #expect(try await comesTrue { Self.scale(in: view) == nil })
             #expect(page.rows["dentist"] != nil)
             #expect(page.reading.moment == on(11, 9, 30))
         }

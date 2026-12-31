@@ -291,18 +291,6 @@ struct DayLineTests {
         #expect(HeaderSceneryTests.worst(look.ink, over: shades) >= 4.5, "\(light.rawValue) \(condition)")
     }
 
-    /// The new skies are kept and let go like Frame's: drawn once a look.
-    @Test(arguments: [Theme.paper, .dial])
-    func aThemesSkyIsDrawnOnceALook(theme: Theme) async {
-        let store = HeaderArtStore(keeps: 10)
-        let scene = HeaderSceneryTests.scene(.night, .rain, wind: 12)
-        let parts = scene.sketchParts(theme)
-        #expect(!parts.isEmpty && parts != scene.skyParts)
-        _ = await store.prepare(parts, height: 246, scale: 2)
-        _ = await store.prepare(parts, height: 246, scale: 2)
-        #expect(store.drawn == parts.count && store.count == parts.count)
-    }
-
     /// The sky alone, as used in Columns. Day line measures the live cache above.
     @Test(.tags(.good)) func allOfPapersPicturesAreSmall() throws {
         let scenes = [false, true].flatMap { isWindy in

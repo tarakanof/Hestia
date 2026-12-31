@@ -126,7 +126,9 @@ struct SettingsSnapshotTests {
 /// (signed out, it would search the real network).
 @MainActor
 enum SettingsSample {
-    static func context(timetable: SchoolTimetable? = nil, weather: WeatherModel? = nil) async throws -> SettingsContext {
+    static func context(
+        timetable: SchoolTimetable? = nil, weather: WeatherModel? = nil, onActivity: @escaping () -> Void = {}
+    ) async throws -> SettingsContext {
         let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
         defaults.removePersistentDomain(forName: "settings-snapshots")
         // The language model reads the run's language; an empty store would reset it.
@@ -151,7 +153,7 @@ enum SettingsSample {
             buttons: HAButtonsModel(link: SampleEntities(), store: SampleButtons()),
             dashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
             toDo: ToDoModel(link: NoToDo(), onSignedOut: {}), people: PeopleModel(link: SamplePeopleLink()),
-            weather: weather ?? WeatherModel.live(session: session), calendarSources: sources
+            weather: weather ?? WeatherModel.live(session: session), calendarSources: sources, onActivity: onActivity
         )
     }
 

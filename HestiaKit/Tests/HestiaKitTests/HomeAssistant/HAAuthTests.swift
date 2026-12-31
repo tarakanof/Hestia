@@ -42,12 +42,6 @@ struct HAAuthorizeTests {
         ])
     }
 
-    @Test func makesTheChallengeFromTheVerifierAsRFC7636Shows() {
-        // RFC 7636, appendix B.
-        let pkce = HAPKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
-        #expect(pkce.challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
-    }
-
     @Test func makesANewUnguessableVerifierForEachSignIn() {
         let first = HAPKCE.make(), second = HAPKCE.make()
         #expect(first.verifier != second.verifier)

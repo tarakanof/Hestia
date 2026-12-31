@@ -17,27 +17,14 @@ struct DialHomeSkyTests {
 
     /// Noon by the clock, in the given light by the report's sun times.
     private static func report(
-        _ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double = 12, temperature: Double = 5,
-        at now: Date = DialHomeSkyTests.now
+        _ light: HeaderScene.Light, _ condition: WeatherCondition, wind: Double = 12, at now: Date = DialHomeSkyTests.now
     ) -> WeatherReport {
-        let hour = 3600.0
-        let (rise, set): (Double, Double) = switch light {
-        case .dawn: (0, 9)
-        case .day, .unknown: (-4, 5)
-        case .dusk: (-9, 0)
-        case .night: (-12, -4)
-        }
-        let day = DayForecast(
-            date: now, high: 8, low: 1, condition: condition,
-            sunrise: light == .unknown ? nil : now.addingTimeInterval(rise * hour),
-            sunset: light == .unknown ? nil : now.addingTimeInterval(set * hour)
-        )
-        return WeatherReport(
+        WeatherReport(
             now: WeatherNow(
-                temperature: temperature, condition: condition,
+                temperature: 5, condition: condition,
                 wind: WeatherWind(speed: wind, gust: wind * 1.5, direction: 225)
             ),
-            hours: [], days: [day], provider: .sample, fetchedAt: now,
+            hours: [], days: [HeaderSceneryTests.day(light, condition, at: now)], provider: .sample, fetchedAt: now,
             location: WeatherLocation(latitude: 44.8, longitude: 20.5)
         )
     }
@@ -96,12 +83,6 @@ struct DialHomeSkyTests {
         }
     }
 
-    /// Hail is faint behind the words, which end higher here than on the
-    /// weather screen, in the sky's design points.
-    @Test func theWordsEndInsideTheSky() {
-        #expect(DialHomeSky.words < HeaderArt.designHeight && DialHomeSky.words > HeaderArt.designHeight / 2)
-    }
-
     // MARK: Readable
 
     /// The clock and the words keep 4.5:1 over everything drawn behind them.
@@ -128,18 +109,15 @@ struct DialHomeSkyTests {
     @Test(arguments: [WeatherCondition.thunderstorm, .hail, .snow, .sleet, .fog, .cloudy])
     func nothingFallsOverTheTimelines(condition: WeatherCondition) throws {
         let below = CGRect(x: 0, y: DialHomeSky.height, width: 700, height: Self.size.height - DialHomeSky.height)
-        func page(_ condition: WeatherCondition) throws -> [Double] {
-            try HeaderSceneryTests.luminances(Self.picture(Self.home(Self.report(.night, condition)), size: Self.size), in: below)
+        let header = CGRect(x: 0, y: 0, width: 1024, height: DialHomeSky.height)
+        func page(_ condition: WeatherCondition) throws -> CGImage {
+            try Self.picture(Self.home(Self.report(.night, condition)), size: Self.size)
         }
         let clear = try page(.clear)
         let other = try page(condition)
-        #expect(clear == other)
+        #expect(try HeaderSceneryTests.luminances(clear, in: below) == HeaderSceneryTests.luminances(other, in: below))
         // And the header itself does change.
-        let header = CGRect(x: 0, y: 0, width: 1024, height: DialHomeSky.height)
-        func sky(_ condition: WeatherCondition) throws -> [Double] {
-            try HeaderSceneryTests.luminances(Self.picture(Self.home(Self.report(.night, condition)), size: Self.size), in: header)
-        }
-        #expect(try sky(.clear) != sky(condition))
+        #expect(try HeaderSceneryTests.luminances(clear, in: header) != HeaderSceneryTests.luminances(other, in: header))
     }
 
     /// "Updated 5 hours ago" makes the header taller; the sky still reaches

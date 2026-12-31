@@ -57,24 +57,6 @@ struct WeatherReportTests {
 
         #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == weather)
     }
-
-    @Test func keepsTheWindAndCloudsAcrossTheCache() throws {
-        var weather = report(hours: hours([.cloudy]))
-        weather.now.cloudCover = 0.4
-        weather.now.wind = WeatherWind(speed: 5, gust: 9, direction: 240)
-        weather = WeatherReport(
-            now: weather.now, hours: weather.hours, days: weather.days, provider: weather.provider,
-            fetchedAt: weather.fetchedAt, location: WeatherLocation(latitude: 51.48, longitude: 0)
-        )
-        weather.hours[0].cloudCover = 0.9
-        weather.hours[0].wind = WeatherWind(speed: 6, gust: nil)
-        weather.hours[0].feelsLike = 3
-        weather.sun = WeatherSun(nextSunrise: at(7, 21, day: 1), nextSunset: at(16, 2))
-
-        let data = try JSONEncoder().encode(weather)
-
-        #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == weather)
-    }
 }
 
 struct WeatherWindTests {

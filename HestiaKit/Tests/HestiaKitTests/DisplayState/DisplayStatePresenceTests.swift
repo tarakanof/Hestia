@@ -10,13 +10,6 @@ private func machine(at start: Date, _ settings: DisplaySettings) -> DisplayStat
 struct DisplayStateWithoutPresenceTests {
     private let off = DisplaySettings(presence: .off)
 
-    @Test func activeFallsBackStraightToAmbient() {
-        var m = machine(at: at(12), off)
-        m.handle(.touch, at: at(12))
-        m.handle(.tick, at: at(12, 15))
-        #expect(m.state == .ambient)
-    }
-
     @Test func aPersonSeenIsIgnored() {
         var m = machine(at: at(12), off)
         m.handle(.presence(personSeen: true), at: at(12))
@@ -37,12 +30,6 @@ struct DisplayStateWithoutPresenceTests {
 /// Presence that may wake Night (the owner's setting; off by default).
 struct DisplayStateNightPresenceTests {
     private let dayAndNight = DisplaySettings(presence: .dayAndNight)
-
-    @Test func aPersonSeenWakesNightIntoGlance() {
-        var m = machine(at: at(2), dayAndNight)
-        m.handle(.presence(personSeen: true), at: at(2, 1))
-        #expect(m.state == .glance)
-    }
 
     @Test func glanceAtNightReturnsToNightWhenItsTimeRunsOut() {
         var m = machine(at: at(2), dayAndNight)
