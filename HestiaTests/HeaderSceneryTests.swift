@@ -191,6 +191,37 @@ struct HeaderSceneryTests {
         #expect(try await reaches(false))
     }
 
+    /// The new theme draws the same weather, so nothing but its own pictures
+    /// tells the header to show them.
+    @Test(.tags(.good), arguments: [(Theme.frame, Theme.paper), (.paper, .frame)])
+    func aNewThemeShowsItsPicturesAtOnce(old: Theme, new: Theme) async throws {
+        let store = HeaderArtStore()
+        let scene = Self.scene(.day, .partlyCloudy, wind: 3)
+        func header(_ theme: Theme) -> HeaderScenery {
+            HeaderScenery(scene: scene, height: Self.size.height, theme: theme, store: store)
+        }
+        let window = try testWindow(size: Self.size)
+        defer { window.isHidden = true }
+        let host = UIHostingController(rootView: header(old))
+        window.rootViewController = host
+        window.isHidden = false
+
+        /// The pictures the moving layers show, by identity.
+        func shown(_ view: UIView) -> Set<ObjectIdentifier> {
+            let own = view is TileStreamView ? pictures(view.layer) : []
+            return view.subviews.reduce(into: own) { $0.formUnion(shown($1)) }
+        }
+        func pictures(_ layer: CALayer) -> Set<ObjectIdentifier> {
+            let own = layer.contents.map { [ObjectIdentifier($0 as AnyObject)] } ?? []
+            return (layer.sublayers ?? []).reduce(into: Set(own)) { $0.formUnion(pictures($1)) }
+        }
+        try #require(await comesTrue { !shown(window).isEmpty })
+        let before = shown(window)
+        host.rootView = header(new)
+        // Not the old theme's, which are still fading out.
+        #expect(try await comesTrue(within: 5) { !shown(window).subtracting(before).isEmpty })
+    }
+
     // MARK: Drawing
 
     /// A minute later, with the sun further and the wind up, nothing is drawn

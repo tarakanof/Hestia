@@ -115,14 +115,14 @@ struct PaperHomeSceneTests {
         #expect(apart(width - 2, 1) <= usual, "\(apart(width - 2, 1)) against \(usual)")
     }
 
-    // MARK: Clear paper behind the words
+    // MARK: Behind the words
 
     nonisolated static let looks: [(HeaderScene.Light, WeatherCondition)] = lights.flatMap { light in WeatherCondition.allCases.map { (light, $0) } }
 
-    /// Behind the clock and the weather's words there is paper, whatever the weather: no
-    /// line there is darker than a light grey, and hardly any is seen.
+    /// The clock and the weather's words are read over the drawing, whatever
+    /// the weather: every line there is far paler than the ink.
     @Test(.tags(.good), arguments: looks, [1024.0, 928])
-    func thePaperIsClearBehindTheWords(look: (HeaderScene.Light, WeatherCondition), width: Double) throws {
+    func theWordsStandOutFromTheDrawing(look: (HeaderScene.Light, WeatherCondition), width: Double) throws {
         var scene = Self.scene(look.0, look.1, wind: 15)
         scene.landscape = SeasonTests.scene(.winterSnowfall, look.0, speed: 15).landscape
         let picture = try #require(ImageRenderer(content: Self.header(scene, condition: look.1, width: width, shows: false)).cgImage)
@@ -132,13 +132,37 @@ struct PaperHomeSceneTests {
         let middle = (222 + width - 288 - (hasRoom ? HeaderScenery.moonRoom(height: Self.size.height) : 0)) / 2
         for area in [CGRect(x: 24, y: 18, width: 180, height: 68), CGRect(x: middle - 110, y: 16, width: 220, height: 64)] {
             let shades = try HeaderSceneryTests.luminances(picture, in: area)
-            for color in [Paper.ink, WeatherLook(.paper).mute] {
-                #expect(HeaderSceneryTests.worst(color, over: shades) >= 4.5, "\(area)")
-            }
-            let paper = HeaderSceneryTests.luminance(Paper.paper)
-            let marked = shades.filter { paper - $0 > 0.12 }.count
-            #expect(Double(marked) < Double(shades.count) * 0.01, "\(marked) of \(shades.count) in \(area)")
+            let ink = scene.ink(in: .paper)
+            #expect(HeaderSceneryTests.worst(ink.text, over: shades) >= 7, "\(area)")
+            #expect(HeaderSceneryTests.worst(ink.warm, over: shades) >= 3 && HeaderSceneryTests.worst(ink.cold, over: shades) >= 3, "\(area)")
         }
+    }
+
+    /// Nothing pales the sky behind the clock: a clear patch there looks like a hole.
+    @Test(arguments: lights)
+    func theSkyGoesOnBehindTheClock(light: HeaderScene.Light) throws {
+        let scene = Self.scene(light, .cloudy)
+        let area = CGRect(x: 10, y: 6, width: 200, height: 86)
+        let home = try #require(ImageRenderer(content: Self.header(scene, condition: .cloudy, shows: false)).cgImage)
+        let sky = try #require(ImageRenderer(content: HeaderScenery(scene: scene, height: Self.size.height, theme: .paper)
+            .environment(\.headerMotion, .snapshot).frame(width: Self.size.width, height: Self.size.height)).cgImage)
+        let (shown, bare) = (try HeaderSceneryTests.luminances(home, in: area), try HeaderSceneryTests.luminances(sky, in: area))
+        #expect(zip(shown, bare).allSatisfy { abs($0 - $1) < 0.01 })
+    }
+
+    /// The river runs under the bank and is gone where the date's words are.
+    @Test(arguments: [HeaderScene.Light.day, .night])
+    func theRiverRunsBetweenTheBankAndTheDate(light: HeaderScene.Light) throws {
+        let view = HeaderScenery(scene: Self.scene(light, .clear), height: Self.size.height, theme: .paper)
+            .environment(\.headerMotion, .snapshot).frame(width: Self.size.width, height: Self.size.height)
+            .padding(.bottom, 30).background(Paper.paper)
+        let picture = try #require(ImageRenderer(content: view).cgImage)
+        let paper = HeaderSceneryTests.luminance(Paper.paper)
+        func marked(_ y: CGFloat, _ high: CGFloat) throws -> Int {
+            try HeaderSceneryTests.luminances(picture, in: CGRect(x: 0, y: Self.size.height + y, width: 1024, height: high)).filter { paper - $0 > 0.05 }.count
+        }
+        #expect(try marked(1, 8) > 500)
+        #expect(try marked(PaperHomeArt.river, 14) == 0)
     }
 
     /// Hail is full only under the words, and bounces off the hairline.
