@@ -273,7 +273,7 @@ struct DayLineTests {
     private static func picture(_ theme: Theme) throws -> CGImage {
         let weather = WeatherModel(
             makeSource: { _, _ in SampleWeather() }, isSignedIn: { false },
-            settingsStore: MemorySettings(), cache: MemoryCache(SampleWeather.report(now: Date(), hours: 150))
+            settingsStore: MemorySettings(), cache: MemoryCache(SampleWeather.report(now: now, hours: 150))
         )
         let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: weather, fixedNow: now, close: {})
             .environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height))
