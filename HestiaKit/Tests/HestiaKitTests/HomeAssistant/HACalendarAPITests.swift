@@ -38,6 +38,12 @@ struct HACalendarListTests {
          {"entity_id": "sensor.power", "name": "Power"},
          {"entity_id": "calendar.../../api/states", "name": "Sneaky"},
          {"entity_id": "calendar.Mila?x=1", "name": "Mila"},
+         {"entity_id": "calendar.", "name": "Empty"},
+         {"entity_id": "calendar.mila.x", "name": "Two dots"},
+         {"entity_id": "calendar.mila/x", "name": "Slash"},
+         {"entity_id": "calendar.mila\n", "name": "New line"},
+         {"entity_id": "calendar.änna", "name": "Not ASCII"},
+         {"entity_id": "calendar.١", "name": "Not an ASCII digit"},
          {"name": "No ID"},
          {"entity_id": 7, "name": "Number"},
          "calendar.text"]
@@ -153,6 +159,25 @@ struct HACalendarEventTests {
 
         #expect(read.first?.start == at(0, day: 1))
         #expect(read.first?.end == at(0, day: 4))
+    }
+
+    @Test(arguments: [
+        "2026-2-28", "2026-002-8", "26-02-28", "2026-02-29", "2026-13-01", "2026-00-10", "2026-12-00", "0000-01-01",
+        "2026-02-28 ", "2026-02-28T00:00:00Z", "2026/02/28", "٢٠٢٦-٠٢-٢٨", "2026-02", "2026-02-28-", "--", "",
+    ])
+    func dropsAnAllDayEventWithAnOddDate(_ date: String) throws {
+        let json = #"[{"summary": "Odd", "start": {"date": "\#(date)"}, "end": {"date": "2030-01-01"}}]"#
+        #expect(try events(json).isEmpty)
+    }
+
+    @Test func readsAnAllDayEventWhereTheClocksSkipMidnight() throws {
+        // Cairo's 24 April 2026 starts at 01:00.
+        let json = #"[{"summary": "Clocks change", "start": {"date": "2026-04-24"}, "end": {"date": "2026-04-25"}}]"#
+
+        let read = try #require(try events(json, in: calendar("Africa/Cairo")).first)
+
+        #expect(read.start == ISO8601DateFormatter().date(from: "2026-04-23T22:00:00Z"))
+        #expect(read.end.timeIntervalSince(read.start) == 23 * 3600)
     }
 
     @Test func readsAnAllDayEventOnTheDayClocksGoForward() throws {

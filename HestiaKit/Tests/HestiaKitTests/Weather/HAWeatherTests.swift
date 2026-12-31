@@ -179,11 +179,15 @@ struct HAWeatherSourceTests {
         }
     }
 
-    @Test func refusesADateThatDoesNotExist() async {
+    @Test(arguments: [
+        "2026-13-08", "2026-02-30", "2026-00-08", "0000-12-08", "2026-+1-08", "2026-12-8", "2026-12-08 ", "2026-12-08T10:00:00",
+        "2026-12- 8", "٢٠٢٦-١٢-٠٨", "2026/12/08",
+    ])
+    func refusesADailyDateThatIsNotOne(_ date: String) async {
         let transport = WeatherTransport()
         transport.answer("/api/states/weather.forecast_home", state.replacingOccurrences(of: #""supported_features":3"#, with: #""supported_features":1"#))
         transport.answer(forecasts, """
-            {"service_response":{"weather.forecast_home":{"forecast":[{"datetime":"2026-13-08","temperature":6}]}}}
+            {"service_response":{"weather.forecast_home":{"forecast":[{"datetime":"\(date)","temperature":6}]}}}
             """)
 
         await #expect(throws: WeatherError.malformed) {
@@ -270,11 +274,15 @@ struct HAWeatherSourceTests {
         await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
     }
 
-    @Test func refusesAnEntityIDThatIsNotAWeatherEntity() async {
+    @Test(arguments: [
+        "weather.home/../../config", "weather.", "weather.Home", "weather.home.x", "weather.home?x", "weather.home\n",
+        "weather.hôme", "weather.١", "sensor.home", "home",
+    ])
+    func refusesAnEntityIDThatIsNotAWeatherEntity(_ id: String) async {
         let transport = WeatherTransport()
 
         await #expect(throws: WeatherError.noEntity) {
-            try await source(transport, entity: "weather.home/../../config").report()
+            try await source(transport, entity: id).report()
         }
         #expect(transport.sent.isEmpty)
     }

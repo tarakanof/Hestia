@@ -32,7 +32,7 @@ struct ChoreStarsTests {
         ])
     }
 
-    @Test(arguments: ["todo.", "light.dasha", "dasha", "", "todo.da sha"])
+    @Test(arguments: ["todo.", "light.dasha", "dasha", "", "todo.da sha", "todo.Dasha", "todo.dasha.x", "todo.dasha/x", "todo.däsha", "todo.١"])
     func noHelpersForAnOddList(_ list: String) {
         #expect(StarHelpers(list: list) == nil)
     }
