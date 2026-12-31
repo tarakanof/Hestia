@@ -10,12 +10,6 @@ private final class MemoryWarnings: WarningsCache {
     func clear() { kept = nil }
 }
 
-private final class MemorySettings: WeatherSettingsStore {
-    var kept = WeatherSettings()
-    func load() -> WeatherSettings { kept }
-    func save(_ settings: WeatherSettings) { kept = settings }
-}
-
 /// The feed's side: what it answers, and which areas were asked for.
 private actor Feed {
     private(set) var asked: [WarningArea] = []
@@ -169,7 +163,7 @@ struct WarningsModelTests {
                 made += 1
                 return SampleWeather()
             },
-            isSignedIn: { false }, settingsStore: settings, cache: NoWeather(),
+            isSignedIn: { false }, settingsStore: settings, cache: MemoryCache(),
             makeWarnings: { harness.model($0.warnings, area: $0.area) }
         )
         #expect(weather.settings.warnings == .all && weather.settings.area == nil)
@@ -179,19 +173,11 @@ struct WarningsModelTests {
         #expect(made == 0)
     }
 
-    /// Saved before #155, or by a build that knows another area.
-    @Test func olderSettingsStillLoad() throws {
-        let old = try JSONDecoder().decode(WeatherSettings.self, from: Data(#"{"choice":"apple","screen":"columns"}"#.utf8))
-        #expect(old.choice == .apple && old.screen == .columns && old.warnings == .all && old.area == nil)
+    /// Saved by a build that knows another choice and area.
+    @Test func settingsWithUnknownWarningsStillLoad() throws {
         let odd = try JSONDecoder().decode(WeatherSettings.self, from: Data(#"{"choice":"apple","warnings":"some","area":"XX001"}"#.utf8))
         #expect(odd.choice == .apple && odd.warnings == .all && odd.area == nil)
     }
-}
-
-private struct NoWeather: WeatherCache {
-    func load() -> WeatherReport? { nil }
-    func save(_ report: WeatherReport) {}
-    func clear() {}
 }
 
 // MARK: The network

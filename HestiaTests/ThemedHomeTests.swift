@@ -85,11 +85,7 @@ struct ThemedHomeTests {
         .onPreferenceChange(key) { found.frames = $0 }
         .ignoresSafeArea()
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        window.rootViewController = UIHostingController(rootView: home)
-        window.isHidden = false
+        let (window, _) = try showInWindow(home, size: size)
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 500_000_000)
         return found.frames
@@ -98,10 +94,4 @@ struct ThemedHomeTests {
 
 private final class Found {
     var frames: [UUID: CGRect] = [:]
-}
-
-private struct NoLists: HAToDoLink {
-    func toDoLists() async throws -> [HAToDoList] { [] }
-    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
-    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }

@@ -1,13 +1,11 @@
 import Foundation
 import HestiaKit
-import SwiftUI
 import Testing
 @testable import Hestia
 
 /// The note's words in both languages. The language is global, so these tests
 /// never suspend while it isn't System (see `LanguageTests`).
 @MainActor
-@Suite(.serialized)
 struct WeatherNoteTextTests {
     private static let now = Date(timeIntervalSince1970: 1_796_828_400)  // 2026-12-09 15:00 UTC
     private static func at(_ hours: Int) -> Date { now.addingTimeInterval(Double(hours) * 3600) }

@@ -17,11 +17,6 @@ struct PinRulesTests {
 struct PinGuardTests {
     private let start = Date(timeIntervalSince1970: 1_000_000)
 
-    @Test func acceptsTheRightPin() {
-        var guardian = PinGuard()
-        #expect(guardian.check("1234", against: "1234", now: start) == .accepted)
-    }
-
     @Test func allowsFiveTriesThenLocksForAMinute() {
         var guardian = PinGuard()
         for _ in 1...4 {

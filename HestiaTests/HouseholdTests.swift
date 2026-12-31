@@ -107,17 +107,13 @@ struct HouseholdTests {
         let following = Task { await panel.toDo.follow(lists: House.family.toDoLists) }
         defer { following.cancel() }
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(
-            rootView: Screen(panel: panel, display: panel.display)
-                .frame(width: size.width, height: size.height).ignoresSafeArea()
+        let (window, view) = try showInWindow(
+            Screen(panel: panel, display: panel.display)
+                .frame(width: size.width, height: size.height).ignoresSafeArea(),
+            size: size
         )
-        window.rootViewController = host
-        window.isHidden = false
         defer { window.isHidden = true }
-        let seen = Seen(view: host.view)
+        let seen = Seen(view: view)
         try await settle { seen.says(House.mila.name) }
         try await body(panel, seen)
     }
@@ -233,14 +229,12 @@ struct HouseholdTests {
 
             // Friday to Monday: the second shift.
             panel.display.reading.step(3, now: panel.now, calendar: House.calendar)
-            try await Self.settle { page.says("Football") }
-            #expect(page.says("Football"))
+            #expect(try await comesTrue { page.says("Football") })
             #expect(page.says(Self.secondShiftStarts))
             #expect(!page.says("Dentist"))
 
             panel.display.reading.returnToToday()
-            try await Self.settle { page.says("Dentist") }
-            #expect(page.says("Dentist"))
+            #expect(try await comesTrue { page.says("Dentist") })
 
             panel.display.openMenu()
             panel.display.reading.step(1, now: panel.now, calendar: House.calendar)
@@ -259,19 +253,16 @@ struct HouseholdTests {
             #expect(page.says(Self.text("\(1) of \(3)")), "\(page.said)")
 
             await panel.toDo.toggle("2", in: list)
-            try await Self.settle { page.says(Self.text("\(2) of \(3)")) }
-            #expect(page.says(Self.text("\(2) of \(3)")))
+            #expect(try await comesTrue { page.says(Self.text("\(2) of \(3)")) })
 
             await panel.chores.failTicks()
             await panel.toDo.toggle("3", in: list)
-            try await Self.settle { page.says(Self.text("The tick didn't reach Home Assistant.")) }
-            #expect(page.says(Self.text("The tick didn't reach Home Assistant.")))
+            #expect(try await comesTrue { page.says(Self.text("The tick didn't reach Home Assistant.")) })
             #expect(page.says(Self.text("\(2) of \(3)")))
 
             // Home Assistant opens them again for the new week.
             await panel.chores.recur()
-            try await Self.settle { page.says(Self.text("\(0) of \(3)")) }
-            #expect(page.says(Self.text("\(0) of \(3)")))
+            #expect(try await comesTrue { page.says(Self.text("\(0) of \(3)")) })
         }
     }
 
@@ -336,17 +327,4 @@ struct HouseholdTests {
 
 private final class Clock: @unchecked Sendable {
     var now = FakeHousehold.friday
-}
-
-private final class MemoryCache: WeatherCache {
-    private var kept: WeatherReport?
-    func load() -> WeatherReport? { kept }
-    func save(_ report: WeatherReport) { kept = report }
-    func clear() { kept = nil }
-}
-
-private final class MemorySettings: WeatherSettingsStore {
-    private var kept = WeatherSettings()
-    func load() -> WeatherSettings { kept }
-    func save(_ settings: WeatherSettings) { kept = settings }
 }

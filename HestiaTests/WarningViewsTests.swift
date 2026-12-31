@@ -59,30 +59,20 @@ struct WarningViewsTests {
     @Test(arguments: names)
     func draws(name: String) async throws {
         let parts = name.split(separator: "-", maxSplits: 2).map(String.init)
-        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
-        if chosen != .system { AppText.use(chosen) }
+        let chosen = Pictures.language()
         let (window, _) = try Self.host(Self.screen(try #require(Theme(rawValue: parts[0])), parts[2]).appLanguage(chosen))
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 400_000_000)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1.5
         let image = UIGraphicsImageRenderer(size: Self.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        if let folder = Pictures.folder {
-            let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
-        }
+        try Pictures.save(image, name, in: chosen)
     }
 
     private static let size = CGSize(width: 1024, height: 768)
 
     private static func host(_ view: some View) throws -> (UIWindow, UIView) {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(rootView: view.environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height).ignoresSafeArea())
-        window.rootViewController = host
-        window.isHidden = false
-        return (window, host.view)
+        try showInWindow(view.environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height).ignoresSafeArea(), size: size)
     }
 
     /// A tap on the strip opens the sheet, and × puts it away.
@@ -169,16 +159,15 @@ struct WarningViewsTests {
         func when(_ from: Date, _ to: Date) -> String {
             WarningText.when(SampleWarnings.warning("a", .yellow, .wind, from, to, issued: Self.at(0)), now: Self.now, calendar: .current)
         }
-        func text(_ date: Date) -> String { hourText(date) }
         func day(_ date: Date) -> String { date.formatted(.appDateTime.day().month(.wide)) }
         let (today, tomorrow) = (DayLineText.day(Self.now, now: Self.now, calendar: .current), DayLineText.day(Self.at(0, 1), now: Self.now, calendar: .current))
-        #expect(when(Self.at(17), Self.at(23)) == "\(today), \(text(Self.at(17)))–\(text(Self.at(23)))")
+        #expect(when(Self.at(17), Self.at(23)) == "\(today), \(hourText(Self.at(17)))–\(hourText(Self.at(23)))")
         // As the service writes a day's end.
         #expect(when(Self.at(0, 1), Self.at(0, 2).addingTimeInterval(-1)) == String(localized: "\(tomorrow), all day", bundle: .app, locale: .app))
         #expect(when(Self.at(9), Self.at(0, 1).addingTimeInterval(-1)) == String(localized: "Until midnight", bundle: .app, locale: .app))
         #expect(when(Self.at(9), Self.at(0, 3).addingTimeInterval(-1)) == String(localized: "Until the end of \(day(Self.at(0, 2)))", bundle: .app, locale: .app))
-        #expect(when(Self.at(9), Self.at(18, 2)) == String(localized: "Until \(day(Self.at(0, 2))), \(text(Self.at(18)))", bundle: .app, locale: .app))
-        #expect(when(Self.at(17), Self.at(18, 2)) == "\(today), \(text(Self.at(17))) – \(day(Self.at(0, 2))), \(text(Self.at(18)))")
+        #expect(when(Self.at(9), Self.at(18, 2)) == String(localized: "Until \(day(Self.at(0, 2))), \(hourText(Self.at(18)))", bundle: .app, locale: .app))
+        #expect(when(Self.at(17), Self.at(18, 2)) == "\(today), \(hourText(Self.at(17))) – \(day(Self.at(0, 2))), \(hourText(Self.at(18)))")
     }
 
     @Test func theHoursOfOneDay() {

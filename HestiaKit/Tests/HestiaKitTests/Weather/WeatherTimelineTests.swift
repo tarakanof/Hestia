@@ -241,8 +241,7 @@ struct WeatherTimelineTests {
 
     @Test(arguments: [(3, 29, 23), (10, 25, 25)])
     func aDayKeepsItsLengthWhenTheClocksChange(month: Int, day: Int, length: Int) throws {
-        var belgrade = Calendar(identifier: .gregorian)
-        belgrade.timeZone = try #require(TimeZone(identifier: "Europe/Belgrade"))
+        let belgrade = zoned("Europe/Belgrade")
         let eve = try #require(belgrade.date(from: DateComponents(year: 2026, month: month, day: day - 1, hour: 20)))
         let hours = (0..<72).map { HourForecast(date: eve.addingTimeInterval(Double($0) * 3600), temperature: Double($0), condition: .clear) }
         let line = Self.timeline(report(hours: hours, fetchedAt: eve), now: eve, calendar: belgrade)

@@ -49,9 +49,6 @@ struct HADiscoveryTests {
         #expect(HADiscovery.found(txt: txt, serviceName: "x")?.name.count == 60)
     }
 
-    /// Anyone on the network can announce the service, so only an address on
-    /// the home network is offered: a rogue announcement can't send the login
-    /// to a look-alike page on the internet.
     @Test(arguments: [
         ["internal_url": "", "base_url": "", "external_url": "https://home.example.com"],
         ["internal_url": "https://home.example.com"],

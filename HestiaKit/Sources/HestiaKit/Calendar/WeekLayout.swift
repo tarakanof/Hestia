@@ -103,7 +103,7 @@ public struct WeekLayout: Equatable, Sendable {
             let day = calendar.date(byAdding: .day, value: offset, to: first)!
             let next = calendar.date(byAdding: .day, value: 1, to: day)!
             let interval = DateInterval(start: day, end: next)
-            let onDay = events.filter { $0.overlaps(interval) }
+            let onDay = events.filter { $0.falls(in: interval) }
             let wholeDay = onDay.filter { $0.isAllDay || ($0.start <= day && $0.end >= next) }
             let timed = onDay.filter { event in !wholeDay.contains { $0.id == event.id } }
 
@@ -224,7 +224,7 @@ public struct MonthLayout: Equatable, Sendable {
         while day < range.end {
             let next = calendar.date(byAdding: .day, value: 1, to: day)!
             let interval = DateInterval(start: day, end: next)
-            let onDay = events.filter { $0.overlaps(interval) }
+            let onDay = events.filter { $0.falls(in: interval) }
             let allDay = onDay.filter(\.isAllDay).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
             let timed = onDay.filter { !$0.isAllDay }.sorted { a, b in a.start != b.start ? a.start < b.start : a.id < b.id }
             cells.append(MonthCell(

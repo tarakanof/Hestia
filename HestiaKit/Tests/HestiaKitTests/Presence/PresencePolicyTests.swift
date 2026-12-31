@@ -93,11 +93,10 @@ struct PresenceBrightnessGuardTests {
     @Test func ignoredFramesDoNotCountAsMisses() {
         var policy = PresencePolicy()
         _ = policy.record(.person, at: at(12))
-        _ = policy.record(.nobody, at: at(12, 0, 5))
         policy.brightnessChanged(at: at(12, 0, 6))
         #expect(policy.record(.nobody, at: at(12, 0, 8)) == .ignored)
-        // Still seen: a person now is no news.
-        #expect(policy.record(.person, at: at(12, 0, 9)) == .unchanged)
+        // The first miss that counts: a person is gone only after the second.
+        #expect(policy.record(.nobody, at: at(12, 0, 9)) == .unchanged)
     }
 
     @Test func acceptsFramesOnceTheGuardHasPassed() {

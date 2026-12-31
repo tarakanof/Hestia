@@ -39,13 +39,6 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
-private final class MemoryStore: HACredentialStore, @unchecked Sendable {
-    var saved: HACredentials?
-    func load() throws -> HACredentials? { saved }
-    func save(_ credentials: HACredentials) throws { saved = credentials }
-    func clear() throws { saved = nil }
-}
-
 /// Fails every save, like a Keychain that refuses the item.
 private final class BrokenStore: HACredentialStore, @unchecked Sendable {
     struct Refused: Error {}
@@ -132,14 +125,6 @@ private final class SilentRevoke: HTTPTransport, @unchecked Sendable {
         while !lock.withLock({ released }) { try await Task.sleep(nanoseconds: 1_000_000) }
         throw URLError(.timedOut)
     }
-}
-
-private func eventually(_ condition: () async -> Bool) async throws {
-    for _ in 0..<400 {
-        if await condition() { return }
-        try await Task.sleep(nanoseconds: 5_000_000)
-    }
-    Issue.record("condition never held")
 }
 
 private final class Clock: @unchecked Sendable {

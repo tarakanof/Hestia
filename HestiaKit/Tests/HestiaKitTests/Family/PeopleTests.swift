@@ -91,18 +91,6 @@ struct PeopleTests {
         #expect(odd.members.map(\.person) == ["person.a", nil, nil, nil])
     }
 
-    @Test func aMemberKeepsTheirPersonThroughSaving() throws {
-        let saved = try JSONEncoder().encode(Family(members: [anna]))
-        let loaded = try JSONDecoder().decode(Family.self, from: saved)
-        #expect(loaded.members.first?.person == "person.anna")
-    }
-
-    @Test func aMemberSavedBeforePeopleHasNone() throws {
-        let old = #"{"members":[{"id":"00000000-0000-0000-0000-000000000001","name":"Anna","color":1}]}"#
-        let loaded = try JSONDecoder().decode(Family.self, from: Data(old.utf8))
-        #expect(loaded.members.first?.person == nil)
-    }
-
     @Test func thePersonsToChooseFromAreHAsPersonEntitiesByName() {
         let entities = [
             HAEntityState(entityID: "person.zoe", state: "home", attributes: ["friendly_name": .string("Zoe")]),

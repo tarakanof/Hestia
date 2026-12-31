@@ -16,13 +16,7 @@ struct WeatherColumnsTests {
     }
 
     private static func host(_ view: some View) throws -> (UIWindow, UIView) {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(rootView: view.frame(width: size.width, height: size.height).ignoresSafeArea())
-        window.rootViewController = host
-        window.isHidden = false
-        return (window, host.view)
+        try showInWindow(view.frame(width: size.width, height: size.height).ignoresSafeArea(), size: size)
     }
 
     // MARK: Taps
@@ -135,12 +129,9 @@ struct WeatherColumnsTests {
     }
 
         @Test func theChosenScreenShowsAtOnce() async throws {
-        let scratch = "hestia.tests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: scratch))
-        defer { defaults.removePersistentDomain(forName: scratch) }
         let weather = WeatherModel(
             makeSource: { _, _ in SampleWeather() }, isSignedIn: { false },
-            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: OneReport()
+            settingsStore: MemorySettings(), cache: MemoryCache(SampleWeather.report(now: Date(), hours: 150))
         )
         var columns = 0
         WeatherColumn.draws.seen = { _ in columns += 1 }
@@ -210,10 +201,4 @@ struct WeatherColumnsTests {
         let ink = theme == .frame ? scene.ink.text : look.ink
         #expect(HeaderSceneryTests.worst(ink, over: shades) >= 4.5, "\(light.rawValue) \(condition)")
     }
-}
-
-private struct OneReport: WeatherCache {
-    func load() -> WeatherReport? { SampleWeather.report(now: Date(), hours: 150) }
-    func save(_ report: WeatherReport) {}
-    func clear() {}
 }

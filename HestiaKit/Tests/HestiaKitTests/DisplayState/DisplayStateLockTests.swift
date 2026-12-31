@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func machine(at start: Date, _ settings: DisplaySettings = .init()) -> DisplayStateMachine {
-    DisplayStateMachine(settings: settings, calendar: utc, now: start)
-}
-
 /// Unlocked (Glance and Active) lasts a set time from being unlocked or last
 /// touched, whatever the camera saw (#135).
 struct DisplayStateLockTests {

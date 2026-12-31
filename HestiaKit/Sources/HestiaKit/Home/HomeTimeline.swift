@@ -118,11 +118,11 @@ public struct HomeTimeline: Equatable, Sendable {
         self.days = days
         let span = DateInterval(start: days.first!.start, end: days.last!.end)
         let theirs = family.events(events, for: member)
-        let shown = theirs.filter { $0.overlaps(span) }
+        let shown = theirs.filter { $0.falls(in: span) }
         // Rows are shared out among all that overlaps, however far it reaches
         // past these days: a bar over a midnight keeps its height on each.
         let reach = Self.reach(of: span, over: theirs.filter { !$0.isAllDay })
-        let timed = theirs.filter { !$0.isAllDay && $0.overlaps(reach) }
+        let timed = theirs.filter { !$0.isAllDay && $0.falls(in: reach) }
         let school = Self.schoolReach(reach, near: span, calendar: calendar)
         let reached = sequence(first: calendar.startOfDay(for: school.start)) {
             calendar.date(byAdding: .day, value: 1, to: $0)
@@ -147,7 +147,7 @@ public struct HomeTimeline: Equatable, Sendable {
                     .filter { $0.start < span.end && ($0.end > span.start || $0.start >= span.start) },
                 coverage: days.map { coverage(owner, DateInterval(start: $0.start, end: $0.end)) },
                 allDay: days.map { day in
-                    allDay.filter { $0.overlaps(DateInterval(start: day.start, end: day.end)) }
+                    allDay.filter { $0.falls(in: DateInterval(start: day.start, end: day.end)) }
                 }
             )
         }
@@ -172,7 +172,7 @@ public struct HomeTimeline: Equatable, Sendable {
     static func reach(of span: DateInterval, over events: [CalendarEvent]) -> DateInterval {
         var reach = span
         while true {
-            let touching = events.filter { $0.overlaps(reach) }
+            let touching = events.filter { $0.falls(in: reach) }
             let grown = DateInterval(
                 start: min(reach.start, touching.map(\.start).min() ?? reach.start),
                 end: max(reach.end, touching.map(\.end).max() ?? reach.end)

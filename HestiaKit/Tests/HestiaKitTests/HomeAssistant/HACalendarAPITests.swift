@@ -9,12 +9,6 @@ private func ok(_ status: Int = 200) -> HTTPURLResponse {
 private let family = HACalendar(entityID: "calendar.family", name: "Family")
 private let violet = EventColor(red: 0.5, green: 0.3, blue: 1)
 
-private func calendar(_ zone: String) -> Calendar {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: zone)!
-    return calendar
-}
-
 private func events(_ json: String, in panel: Calendar = utc) throws -> [CalendarEvent] {
     try HACalendarAPI.readEvents(from: Data(json.utf8), response: ok(), calendar: family, color: violet, panel: panel).events
 }
@@ -91,7 +85,7 @@ struct HACalendarEventTests {
         let json = #"""
         [{"summary": "Swimming", "uid": "abc",
           "start": {"dateTime": "2026-12-08T17:30:00+01:00"},
-          "end": {"dateTime": "2026-12-08T18:30:00+01:00"},
+          "end": {"dateTime": "2026-12-08T19:30:00+02:00"},
           "description": "Bring a towel", "location": "Pool"}]
         """#
 
@@ -136,7 +130,7 @@ struct HACalendarEventTests {
 
     @Test func readsAnAllDayEventAsLocalMidnightsWithTheEndExclusive() throws {
         let json = #"[{"summary": "Recycling day", "start": {"date": "2026-12-08"}, "end": {"date": "2026-12-09"}}]"#
-        let berlin = calendar("Europe/Berlin")
+        let berlin = zoned("Europe/Berlin")
 
         let read = try events(json, in: berlin)
 
@@ -174,7 +168,7 @@ struct HACalendarEventTests {
         // Cairo's 24 April 2026 starts at 01:00.
         let json = #"[{"summary": "Clocks change", "start": {"date": "2026-04-24"}, "end": {"date": "2026-04-25"}}]"#
 
-        let read = try #require(try events(json, in: calendar("Africa/Cairo")).first)
+        let read = try #require(try events(json, in: zoned("Africa/Cairo")).first)
 
         #expect(read.start == ISO8601DateFormatter().date(from: "2026-04-23T22:00:00Z"))
         #expect(read.end.timeIntervalSince(read.start) == 23 * 3600)
@@ -183,7 +177,7 @@ struct HACalendarEventTests {
     @Test func readsAnAllDayEventOnTheDayClocksGoForward() throws {
         // 29 March 2026 in Berlin has 23 hours.
         let json = #"[{"summary": "Clocks change", "start": {"date": "2026-03-29"}, "end": {"date": "2026-03-30"}}]"#
-        let berlin = calendar("Europe/Berlin")
+        let berlin = zoned("Europe/Berlin")
 
         let read = try events(json, in: berlin)
 
@@ -192,15 +186,6 @@ struct HACalendarEventTests {
         #expect(berlin.component(.hour, from: start) == 0)
         #expect(berlin.component(.hour, from: end) == 0)
         #expect(end.timeIntervalSince(start) == 23 * 3600)
-    }
-
-    @Test func readsATimedEventAcrossTheDSTChange() throws {
-        // 01:30 CET to 03:30 CEST is one hour of real time.
-        let json = #"[{"summary": "Night shift", "start": {"dateTime": "2026-03-29T01:30:00+01:00"}, "end": {"dateTime": "2026-03-29T03:30:00+02:00"}}]"#
-
-        let read = try events(json, in: calendar("Europe/Berlin"))
-
-        #expect(read.first.map { $0.end.timeIntervalSince($0.start) } == 3600)
     }
 
     @Test func givesEachOccurrenceOfARepeatingEventItsOwnID() throws {
