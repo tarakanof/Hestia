@@ -5,6 +5,20 @@
 > Replace the state; history is in git and the PRs, lasting facts in `CONTEXT.md`,
 > `docs/adr/` and `docs/`.
 
+## Faster Ambient presence (2026-12-31)
+
+- Summary — Ambient waits one second after each camera check. Night still
+  waits three seconds when enabled. Dark frames still extend the wait to ten.
+- Files changed — PresencePolicy, PresencePolicyTests and PresenceMonitorTests.
+- Tests run — scripts/check.sh passed with 950 package and 588 app tests.
+  Local review found no issues. Installed a0a33d1 on the wall iPad. Its first
+  ten-minute summary recorded 314 samples, two ignored, zero failures, zero
+  stalls, 50 MB memory and nominal thermal state.
+- Risks — Long-term power use and comparative detection rate remain unmeasured.
+- Next action — Integrate fix/faster-ambient-presence before the next release.
+- Follow-ups — Keep the normal ten-minute summaries for longer comparisons.
+- Docs updated — CONTEXT.md, device-testing.md, presence design and this handoff.
+
 ## Holiday artwork (2026-12-31)
 
 - Summary — Ambient follows the local holiday calendar. Home countdowns use
