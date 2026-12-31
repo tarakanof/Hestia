@@ -4,14 +4,6 @@ import Testing
 import UIKit
 @testable import Hestia
 
-private func gregorian(_ zone: String = "UTC") -> Calendar {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: zone)!
-    return calendar
-}
-
-private let utc = gregorian()
-
 private func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) -> Date {
     utc.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
 }
@@ -312,13 +304,9 @@ struct HomeBrowsingTests {
         let model = CalendarModel(source: source, requestAccess: { true })
         await model.start()
         let panel = Panel()
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        window.rootViewController = UIHostingController(
-            rootView: Screen(panel: panel, calendar: model, family: family)
+        let (window, _) = try showInWindow(
+            Screen(panel: panel, calendar: model, family: family), size: CGSize(width: 1024, height: 768)
         )
-        window.isHidden = false
         defer { window.isHidden = true }
         try await settle { panel.rows.count > 0 }
         try await body(panel, model)
@@ -484,18 +472,14 @@ struct HomePeopleAccessibilityTests {
         defer { tree.close() }
 
         let anna = FamilyMember(name: "Anna", color: 0, picture: .default)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 400, height: 200)
-        let host = UIHostingController(rootView: HomePeople(
+        let people = HomePeople(
             tiles: [MemberTile(member: anna)], selected: nil, tap: { _ in }, open: { _ in }, height: 100
-        ))
-        window.rootViewController = host
-        window.isHidden = false
+        )
+        let (window, view) = try showInWindow(people, size: CGSize(width: 400, height: 200))
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 300_000_000)
 
-        let names = AccessibilityTree.elements(in: host.view).reduce(into: [String: [String]]()) { found, element in
+        let names = AccessibilityTree.elements(in: view).reduce(into: [String: [String]]()) { found, element in
             guard let label = element.accessibilityLabel else { return }
             found[label] = (element.accessibilityCustomActions ?? []).map(\.name)
         }
@@ -559,22 +543,11 @@ struct SavedCalendarModeTests {
 
 @MainActor
 private func hosted(_ content: some View, body: (UIView) async throws -> Void) async throws {
-    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    let window = UIWindow(windowScene: scene)
-    window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-    let host = UIHostingController(rootView: content.frame(width: 1024, height: 768))
-    window.rootViewController = host
-    window.isHidden = false
+    let (window, view) = try showInWindow(content.frame(width: 1024, height: 768), size: CGSize(width: 1024, height: 768))
     defer { window.isHidden = true }
-    try await body(host.view)
+    try await body(view)
 }
 
 private final class Found {
     var rows: [String: CGRect] = [:]
-}
-
-private struct NoLists: HAToDoLink {
-    func toDoLists() async throws -> [HAToDoList] { [] }
-    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
-    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }

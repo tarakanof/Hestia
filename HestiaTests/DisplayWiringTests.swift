@@ -7,11 +7,9 @@ import UIKit
 @MainActor
 struct DisplayModelTests {
     @Test func publishesTheStateForEachInputAtTheInjectedTime() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         // 2026-12-08 12:00 UTC.
         var time = Date(timeIntervalSince1970: 1_796_731_200)
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         #expect(model.state == .ambient)
 
         model.send(.touch)
@@ -23,10 +21,8 @@ struct DisplayModelTests {
     }
 
     @Test func publishesTheLatestPresenceResult() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         #expect(!model.personSeen)
         model.send(.presence(personSeen: true))
         #expect(model.personSeen)
@@ -53,10 +49,8 @@ struct DisplayModelTests {
     }
 
     @Test func opensAScreenFromTheButtonsAndReturnsToTodayWhenActiveEnds() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         #expect(model.screen == .today)
 
         model.send(.touch)
@@ -83,10 +77,8 @@ struct DisplayModelTests {
     /// from Glance too; it closes with its ✕, with any rail tap, and when
     /// Active ends, so the panel never sits on a child's page.
     @Test(.tags(.good)) func oneTapOnAMemberOpensTheirPageUntilActiveEnds() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         let dasha = UUID()
         model.send(.presence(personSeen: true))
         #expect(model.state == .glance)
@@ -150,11 +142,9 @@ struct DisplayModelTests {
     }
 
     @Test(.tags(.good)) func reportsEachStateChangeWithItsCause() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)
         var changes: [DisplayChange] = []
-        let model = DisplayModel(calendar: calendar, now: { time }, onChange: { changes.append($0) })
+        let model = DisplayModel(calendar: utc, now: { time }, onChange: { changes.append($0) })
 
         model.send(.touch)
         model.send(.tick)  // no change: not reported

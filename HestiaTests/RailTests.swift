@@ -5,11 +5,6 @@ import Testing
 import UIKit
 @testable import Hestia
 
-private let utc: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    return calendar
-}()
 private let noon = utc.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 12))!
 
 /// Frame's rail on the right (#106), as the display runs.
@@ -123,14 +118,9 @@ struct RailLayoutTests {
     }
 
     private func host<Root: View>(_ screen: Root) throws -> (UIWindow, UIView) {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: Self.size)
-        let controller = UIHostingController(rootView: screen)
-        window.rootViewController = controller
-        window.isHidden = false
+        let (window, view) = try showInWindow(screen, size: Self.size)
         window.layoutIfNeeded()
-        return (window, controller.view)
+        return (window, view)
     }
 
     private func scrollView(in view: UIView) -> UIScrollView? {

@@ -25,14 +25,6 @@ private final class WeatherTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
-private final class KeptCredentials: HACredentialStore, @unchecked Sendable {
-    var saved: HACredentials?
-    init(_ saved: HACredentials?) { self.saved = saved }
-    func load() throws -> HACredentials? { saved }
-    func save(_ credentials: HACredentials) throws { saved = credentials }
-    func clear() throws { saved = nil }
-}
-
 private let signedInCredentials = HACredentials(
     server: testServer, refreshToken: "r1", accessToken: "a1",
     expiresAt: Date(timeIntervalSinceNow: 3600)
@@ -42,7 +34,7 @@ private func source(
     _ transport: WeatherTransport, entity: String? = nil, signedIn: Bool = true
 ) -> HAWeatherSource {
     let session = HASession(
-        store: KeptCredentials(signedIn ? signedInCredentials : nil), transport: transport, config: testConfig
+        store: MemoryStore(signedIn ? signedInCredentials : nil), transport: transport, config: testConfig
     )
     return HAWeatherSource(session: session, entity: entity, calendar: utc, now: { at(14, 30) })
 }
@@ -148,13 +140,30 @@ struct HAWeatherSourceTests {
             """)
         var buddhist = Calendar(identifier: .buddhist)
         buddhist.timeZone = utc.timeZone
-        let session = HASession(store: KeptCredentials(signedInCredentials), transport: transport, config: testConfig)
+        let session = HASession(store: MemoryStore(signedInCredentials), transport: transport, config: testConfig)
 
         let weather = try await HAWeatherSource(
             session: session, entity: "weather.forecast_home", calendar: buddhist, now: { at(14, 30) }
         ).report()
 
         #expect(weather.days.map(\.date) == [at(0)])
+    }
+
+    @Test(arguments: [
+        #""state":"unavailable","attributes":{"temperature":5,"temperature_unit":"°C"}"#,
+        // An unknown unit, and a temperature that cannot be.
+        #""state":"sunny","attributes":{"temperature":280,"temperature_unit":"K","supported_features":0}"#,
+        #""state":"sunny","attributes":{"temperature":4000,"temperature_unit":"°C","supported_features":0}"#,
+        // Feature flags that are not flags.
+        #""state":"sunny","attributes":{"temperature":5,"temperature_unit":"°C","supported_features":1e100}"#,
+        #""state":"sunny","attributes":{"temperature":5,"temperature_unit":"°C","supported_features":-1}"#,
+        #""state":"sunny","attributes":{"temperature":5,"temperature_unit":"°C","supported_features":1.5}"#,
+    ])
+    func failsClosedOnAStateThatMakesNoSense(_ state: String) async {
+        let transport = WeatherTransport()
+        transport.answer("/api/states/weather.home", #"{"entity_id":"weather.home",\#(state)}"#)
+
+        await #expect(throws: WeatherError.malformed) { try await source(transport, entity: "weather.home").report() }
     }
 
     @Test func refusesDateOnlyHours() async {

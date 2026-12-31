@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func machine(at start: Date) -> DisplayStateMachine {
-    DisplayStateMachine(settings: .init(), calendar: utc, now: start)
-}
-
 struct DisplayStateStartTests {
     @Test func startsInNightDuringNightHours() {
         #expect(machine(at: at(2)).state == .night)

@@ -107,17 +107,13 @@ struct HouseholdTests {
         let following = Task { await panel.toDo.follow(lists: House.family.toDoLists) }
         defer { following.cancel() }
 
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(
-            rootView: Screen(panel: panel, display: panel.display)
-                .frame(width: size.width, height: size.height).ignoresSafeArea()
+        let (window, view) = try showInWindow(
+            Screen(panel: panel, display: panel.display)
+                .frame(width: size.width, height: size.height).ignoresSafeArea(),
+            size: size
         )
-        window.rootViewController = host
-        window.isHidden = false
         defer { window.isHidden = true }
-        let seen = Seen(view: host.view)
+        let seen = Seen(view: view)
         try await settle { seen.says(House.mila.name) }
         try await body(panel, seen)
     }
@@ -169,7 +165,8 @@ struct HouseholdTests {
 
         let offline = Panel(calendars: .init(reachable: false), keep: keep)
         try await Self.show(offline) { _, page in
-            #expect(try await comesTrue { page.says("Dentist") })
+            try await Self.settle { page.says("Dentist") }
+            #expect(page.says("Dentist"))
             #expect(!offline.calendar.coverage(of: House.calendar.dateInterval(of: .day, for: House.friday)!, family: House.family, now: House.friday).isConfirmed)
         }
     }
@@ -272,13 +269,15 @@ struct HouseholdTests {
     @Test func theWeatherOpensOverHomeAndShutsWithActive() async throws {
         try await Self.show { panel, page in
             panel.display.show(.weather)
-            #expect(try await comesTrue { page.says(Self.text("Close")) })
+            try await Self.settle { page.says(Self.text("Close")) }
+            #expect(page.says(Self.text("Close")))
             #expect(page.unnamedButtons.isEmpty)
             // The household's forecast, not the screen with none.
             #expect(page.says(Self.text("Time of the forecast")), "\(page.said)")
             #expect(!page.says(Self.text("No weather yet.")))
             panel.display.show(.today)
-            #expect(try await comesTrue { !page.says(Self.text("Close")) })
+            try await Self.settle { !page.says(Self.text("Close")) }
+            #expect(!page.says(Self.text("Close")))
             panel.display.show(.weather)
             await panel.advance(minutes: 60)
             #expect(panel.display.screen == .today)
@@ -328,17 +327,4 @@ struct HouseholdTests {
 
 private final class Clock: @unchecked Sendable {
     var now = FakeHousehold.friday
-}
-
-private final class MemoryCache: WeatherCache {
-    private var kept: WeatherReport?
-    func load() -> WeatherReport? { kept }
-    func save(_ report: WeatherReport) { kept = report }
-    func clear() { kept = nil }
-}
-
-private final class MemorySettings: WeatherSettingsStore {
-    private var kept = WeatherSettings()
-    func load() -> WeatherSettings { kept }
-    func save(_ settings: WeatherSettings) { kept = settings }
 }

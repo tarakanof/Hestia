@@ -368,8 +368,6 @@ struct HomeAssistantModelTests {
             transport.answer("/api/webhook/hook1", 200, #"{"battery_level":{"success":true},"battery_charging":{"success":true},"presence":{"success":true},"display_state":{"success":true}}"#)
         }
         // A fixed noon: on the real clock the panel starts at night after dark.
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
         let noon = Date(timeIntervalSince1970: 1_796_731_200) // 2026-12-08 12:00 UTC
         let display = DisplayModel(calendar: utc, now: { noon }, onChange: { _ in })
         let feed = PanelFeed()
@@ -377,19 +375,11 @@ struct HomeAssistantModelTests {
         let running = Task { await feed.run(display: display, device: device) }
         defer { running.cancel() }
 
-        try await waitFor { sent.all.last?.display == .ambient }
+        await eventually { sent.all.last?.display == .ambient }
         display.send(.touch)
         // Unlocked, so someone is there (#135).
-        try await waitFor { sent.all.last?.display == .active && sent.all.last?.personSeen == true }
+        await eventually { sent.all.last?.display == .active && sent.all.last?.personSeen == true }
         #expect(sent.all.first?.display == .ambient)
-    }
-
-    private func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<2000 {
-            if condition() { return }
-            try await Task.sleep(nanoseconds: 10_000_000)
-        }
-        Issue.record("condition never held")
     }
 }
 

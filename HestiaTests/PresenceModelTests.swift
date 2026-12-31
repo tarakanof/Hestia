@@ -40,11 +40,6 @@ struct PresenceModelTests {
         let name = "PresenceModelTests.\(UUID().uuidString)"
         return UserDefaults(suiteName: name)!
     }()
-    private let utc: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }()
     /// 2026-12-08 12:00 UTC.
     private let noon = Date(timeIntervalSince1970: 1_796_731_200)
 

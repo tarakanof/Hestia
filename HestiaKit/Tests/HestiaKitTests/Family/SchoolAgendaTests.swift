@@ -4,12 +4,6 @@ import Testing
 
 // Everything here is made up: no real school, subjects or bell times.
 
-private func zoned(_ zone: String = "UTC") -> Calendar {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: zone)!
-    return calendar
-}
-
 private let zulu = zoned()
 
 /// A time in September 2026; the 7th is a Monday.

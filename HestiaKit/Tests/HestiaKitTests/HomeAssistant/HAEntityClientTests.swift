@@ -5,7 +5,7 @@ import Testing
 /// The panel's sign-in as the client sees it: the server, and the token
 /// `HAWebSocket` signs in with. `expire` stands for `HASession.expireAccessToken`:
 /// the next token is a new one.
-private actor FakeSignIn {
+actor FakeSignIn {
     var server: HAServer? = HAServer("http://192.168.1.10:8123")
     private(set) var token = "a1"
     private(set) var expired = 0
@@ -26,7 +26,7 @@ private actor FakeSignIn {
 }
 
 /// Records each wait and returns at once.
-private final class Waits: @unchecked Sendable {
+final class Waits: @unchecked Sendable {
     private let lock = NSLock()
     private var seconds: [TimeInterval] = []
     var all: [TimeInterval] { lock.withLock { seconds } }
@@ -38,7 +38,7 @@ private final class Waits: @unchecked Sendable {
     }
 }
 
-private func makeClient(
+func makeClient(
     _ ha: FakeHAServer, _ signIn: FakeSignIn = FakeSignIn(), _ waits: Waits = Waits(),
     commandTimeout: TimeInterval = 30, sleep: (@Sendable (TimeInterval) async throws -> Void)? = nil
 ) -> HAEntityClient {
@@ -129,12 +129,9 @@ struct HAEntityClientTests {
 
     @Test func listsAllStatesAndClosesTheSocketWhenNobodyNeedsIt() async throws {
         let ha = FakeHAServer()
-        ha.answer = { message, connection in
-            guard message["type"]?.string == "get_states" else { return FakeHAServer.standard(message, connection) }
-            return [["id": message["id"] ?? nil, "type": "result", "success": true, "result": [
-                ["entity_id": "light.kitchen", "state": "on", "attributes": ["friendly_name": "Kitchen"]],
-            ]]]
-        }
+        ha.answer = answering("get_states", with: [
+            ["entity_id": "light.kitchen", "state": "on", "attributes": ["friendly_name": "Kitchen"]],
+        ])
         let client = makeClient(ha)
 
         #expect(try await client.states().map(\.entityID) == ["light.kitchen"])
@@ -159,10 +156,7 @@ struct HAEntityClientTests {
 
     @Test func refusesAStatesListWithTheWrongShape() async throws {
         let ha = FakeHAServer()
-        ha.answer = { message, connection in
-            guard message["type"]?.string == "get_states" else { return FakeHAServer.standard(message, connection) }
-            return [["id": message["id"] ?? nil, "type": "result", "success": true, "result": ["entity_id": "x"]]]
-        }
+        ha.answer = answering("get_states", with: ["entity_id": "x"])
         await #expect(throws: HALinkError.malformed) { try await makeClient(ha).states() }
     }
 
@@ -238,7 +232,6 @@ struct HAEntityClientTests {
         #expect(await feed.next() == .offline(.refused))
         #expect(await feed.next() == .connecting)
         #expect(await feed.next() == .refused)
-        for _ in 1...20 { await Task.yield() }
         try await Task.sleep(nanoseconds: 50_000_000)
         #expect(ha.connectionCount == 2)
         #expect(await signIn.expired == 2)

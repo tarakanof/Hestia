@@ -74,8 +74,7 @@ struct HeaderSceneryTests {
 
     private static func stream(moves: Bool) throws -> (view: TileStreamView, window: UIWindow, tile: HeaderArt.Tile) {
         let tile = try #require(HeaderArt.draw(.fall(.rain, onDark: false, isWindy: false), height: 192, scale: 1))
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.isHidden = false
         let view = TileStreamView(frame: CGRect(origin: .zero, size: size))
         view.show(tile, step: (1, 4), speed: 400, rate: 30)
@@ -161,8 +160,7 @@ struct HeaderSceneryTests {
 
     @Test(.tags(.good), arguments: Theme.allCases)
     func screensaverWeatherStartsAndStops(theme: Theme) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         defer { window.isHidden = true }
         let now = Date.now
         var report = SampleWeather.report(now: now)

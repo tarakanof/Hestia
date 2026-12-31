@@ -182,11 +182,7 @@ struct SettingsScreenTests {
     }
 
     private static func window(_ view: some View) throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
+        let (window, _) = try showInWindow(view, size: CGSize(width: 1024, height: 768))
         draw(window)
         return window
     }

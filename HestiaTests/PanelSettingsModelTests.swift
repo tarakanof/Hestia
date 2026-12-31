@@ -99,10 +99,8 @@ struct PanelSettingsModelTests {
 @MainActor
 struct DisplaySettingsWiringTests {
     @Test(.tags(.good)) func changedTimeoutsApplyWithoutARestart() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)  // 12:00 UTC
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         model.send(.touch)
 
         var settings = PanelSettings.defaults
@@ -115,10 +113,8 @@ struct DisplaySettingsWiringTests {
     }
 
     @Test(.tags(.good)) func nightHoursChangedInSettingsDoNotCloseIt() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)  // 12:00 UTC
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         model.send(.touch)
 
         var settings = PanelSettings.defaults

@@ -8,6 +8,15 @@ let testConfig = HAAuthConfig(
     redirectURI: URL(string: "hestia://auth-callback")!
 )
 
+/// The sign-in, kept in memory.
+final class MemoryStore: HACredentialStore, @unchecked Sendable {
+    var saved: HACredentials?
+    init(_ saved: HACredentials? = nil) { self.saved = saved }
+    func load() throws -> HACredentials? { saved }
+    func save(_ credentials: HACredentials) throws { saved = credentials }
+    func clear() throws { saved = nil }
+}
+
 private func query(_ url: URL) -> [String: String] {
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
@@ -28,6 +37,7 @@ func response(_ status: Int, _ json: String) -> (Data, HTTPURLResponse) {
 
 struct HAAuthorizeTests {
     @Test func sendsThePersonToTheServersLoginPage() {
+        // The verifier and its challenge are RFC 7636's, appendix B.
         let pkce = HAPKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
         let url = HAAuth.authorizeURL(server: testServer, config: testConfig, state: "s1", pkce: pkce)
 

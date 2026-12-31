@@ -71,12 +71,6 @@ private final class HeldSource: CalendarSource, @unchecked Sendable {
     }
 }
 
-private let utc: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    return calendar
-}()
-
 /// 2026-12-08 at `hour` UTC, `day` days later.
 private func at(_ hour: Int, _ minute: Int = 0, day: Int = 0) -> Date {
     utc.date(from: DateComponents(year: 2026, month: 12, day: 8 + day, hour: hour, minute: minute))!

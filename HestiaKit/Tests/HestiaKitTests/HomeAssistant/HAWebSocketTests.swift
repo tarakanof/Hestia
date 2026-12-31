@@ -8,16 +8,16 @@ private func socket(_ fake: FakeHAServer, token: String = "a1") -> HAWebSocket {
     HAWebSocket(server: server, connector: fake, token: { token })
 }
 
-/// Waits until `condition` holds, for messages that arrive on the read loop.
-private func eventually(_ condition: @escaping () async -> Bool) async throws {
-    for _ in 0..<200 {
+/// Waits until `condition` holds, for what another task does.
+func eventually(_ condition: () async -> Bool) async throws {
+    for _ in 0..<400 {
         if await condition() { return }
         try await Task.sleep(nanoseconds: 5_000_000)
     }
     Issue.record("condition never held")
 }
 
-@Suite struct JSONValueTests {
+struct JSONValueTests {
     @Test func tellsBooleansFromNumbers() {
         let value = JSONValue(text: #"{"id":1,"ok":true,"level":0.5,"name":"x","none":null,"list":[1,false]}"#)
         #expect(value?["id"] == .number(1))
@@ -39,7 +39,7 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
     }
 }
 
-@Suite struct HAWebSocketTests {
+struct HAWebSocketTests {
     @Test func connectsToTheWebSocketPathAndAuthenticates() async throws {
         let fake = FakeHAServer()
         let ws = socket(fake)
@@ -149,12 +149,12 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
         }
     }
 
-    @Test func coalescedMessagesAreEachHandled() async throws {
+    @Test(.timeLimit(.minutes(1))) func coalescedMessagesAreEachHandled() async throws {
         let fake = FakeHAServer()
         fake.answer = { message, connection in
             if message["type"]?.string == "two" {
                 let id = message["id"]?.int ?? 0
-                connection.pushText(#"[{"id":\#(id),"type":"result","success":true,"result":"ok"}]"#)
+                connection.pushText(#"[{"id":99,"type":"event","event":{}},{"id":\#(id),"type":"result","success":true,"result":"ok"}]"#)
                 return []
             }
             return FakeHAServer.standard(message, connection)
@@ -291,7 +291,7 @@ private func eventually(_ condition: @escaping () async -> Bool) async throws {
     }
 }
 
-@Suite struct HABackoffTests {
+struct HABackoffTests {
     @Test func doublesUpToTheLimitAndStartsOverAfterReset() {
         var backoff = HABackoff(first: 1, limit: 60)
         #expect((0..<8).map { _ in backoff.next() } == [1, 2, 4, 8, 16, 32, 60, 60])

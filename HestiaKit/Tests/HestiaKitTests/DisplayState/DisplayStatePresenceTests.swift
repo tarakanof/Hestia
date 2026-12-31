@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func machine(at start: Date, _ settings: DisplaySettings) -> DisplayStateMachine {
-    DisplayStateMachine(settings: settings, calendar: utc, now: start)
-}
-
 /// Presence off (turned off, camera denied or missing): touch only.
 struct DisplayStateWithoutPresenceTests {
     private let off = DisplaySettings(presence: .off)

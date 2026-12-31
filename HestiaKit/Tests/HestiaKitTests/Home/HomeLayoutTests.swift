@@ -149,7 +149,6 @@ struct HomePageLayoutTests {
     @Test func theAgendaTakesSixTenthsAndTheSideTheRest() {
         let columns = HomeLayout.columnWidths(total: 1014, spacing: 14, hasSide: true)
         #expect(columns == HomeColumnWidths(agenda: 600, side: 400))
-        #expect(columns.agenda + 14 + columns.side! == 1014)
     }
 
     @Test func withNothingForTheSideTheAgendaTakesTheWholeWidth() {

@@ -121,12 +121,10 @@ struct HAToDoTests {
             return [["id": message["id"] ?? nil, "type": "result", "success": false,
                      "error": ["code": "not_found", "message": "x"]]]
         }
-        let gate = Gate()
-        let tries = Counter()
-        let client = makeClient(ha, sleep: { _ in
-            // The first wait (after the outage) returns; the next holds.
-            if await tries.next() > 1 { await gate.wait() }
-        })
+        let gate = AsyncStream<Void>.makeStream()
+        // The first wait (after the outage) returns; the next holds.
+        gate.continuation.yield()
+        let client = makeClient(ha, sleep: { _ in for await _ in gate.stream { return } })
         var feed = await client.subscribeToDo("todo.dasha").makeAsyncIterator()
         #expect(await feed.next() == .connecting)
         #expect(await feed.next() == .offline(.unreachable))
@@ -134,7 +132,7 @@ struct HAToDoTests {
         #expect(await feed.next() == .offline(.failed(code: "not_found")))
 
         try await client.setToDo("u1", in: "todo.family", to: .completed)
-        await gate.open()
+        gate.continuation.finish()
     }
 
     @Test func ticksAndUnticksAnItemByItsUID() async throws {
@@ -170,53 +168,8 @@ struct HAToDoTests {
 
 private let milk: JSONValue = ["items": [["uid": "u1", "summary": "Milk", "status": "needs_action"]]]
 
-private actor TokenSource {
-    private var number = 1
-    var token: String { "a\(number)" }
-    func expire() { number += 1 }
-}
-
-private actor Counter {
-    private var count = 0
-    func next() -> Int {
-        count += 1
-        return count
-    }
-}
-
-/// Holds a reconnect wait until the test is done with the feed.
-private actor Gate {
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-    private var isOpen = false
-
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { waiters.append($0) }
-    }
-
-    func open() {
-        isOpen = true
-        for waiter in waiters { waiter.resume() }
-        waiters = []
-    }
-}
-
-private func makeClient(
-    _ ha: FakeHAServer, sleep: (@Sendable (TimeInterval) async throws -> Void)? = nil
-) -> HAEntityClient {
-    let tokens = TokenSource()
-    return HAEntityClient(
-        server: { HAServer("http://192.168.1.10:8123") },
-        makeSocket: { server in
-            HAWebSocket(server: server, connector: ha, keepAlive: nil) { await tokens.token }
-        },
-        tokenRejected: { await tokens.expire() },
-        commandTimeout: 30,
-        sleep: sleep ?? { _ in await Task.yield() }
-    )
-}
-
-private func answering(_ type: String, with result: JSONValue) -> @Sendable (JSONValue, FakeConnection) -> [JSONValue] {
+/// Success with `result` for commands of one type.
+func answering(_ type: String, with result: JSONValue) -> @Sendable (JSONValue, FakeConnection) -> [JSONValue] {
     { message, connection in
         guard message["type"]?.string == type else { return FakeHAServer.standard(message, connection) }
         return [["id": message["id"] ?? nil, "type": "result", "success": true, "result": result]]

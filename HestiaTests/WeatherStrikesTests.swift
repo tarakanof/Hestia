@@ -60,8 +60,7 @@ struct WeatherStrikesTests {
     }
 
     private static func window() throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.isHidden = false
         return window
     }
@@ -89,17 +88,7 @@ struct WeatherStrikesTests {
         let renderer = ImageRenderer(content: HeaderScenery(scene: scene, height: size.height, moonInset: inset, theme: theme)
             .environment(\.headerMotion, .snapshot).environment(\.headerStrikes, strikes)
             .frame(width: size.width, height: size.height))
-        let image = try #require(renderer.cgImage)
-        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        try bytes.withUnsafeMutableBytes { buffer in
-            let context = try #require(CGContext(
-                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-                bytesPerRow: image.width * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
-        return bytes
+        return try rgba(#require(renderer.cgImage))
     }
 
     /// The bolt shows, only in the Moon's room, between the words and whatever
@@ -220,10 +209,7 @@ struct WeatherStrikesTests {
             }
         }
         .environment(\.headerMotion, .snapshot)
-        let renderer = ImageRenderer(content: sheet)
-        let png = try #require(renderer.uiImage?.pngData())
-        let url = try #require(Pictures.folder).appendingPathComponent("sky-\(theme.rawValue)-\(light.rawValue).png")
-        try png.write(to: url)
+        try SeasonTests.write(sheet, "sky-\(theme.rawValue)-\(light.rawValue)", scale: 1)
     }
 
     /// Columns' open day: the sky on a card, its words on the left (#148).
@@ -245,9 +231,6 @@ struct WeatherStrikesTests {
             }
         }
         .environment(\.headerMotion, .snapshot)
-        let renderer = ImageRenderer(content: sheet)
-        let png = try #require(renderer.uiImage?.pngData())
-        let url = try #require(Pictures.folder).appendingPathComponent("sky-columns-\(theme.rawValue)-\(light.rawValue).png")
-        try png.write(to: url)
+        try SeasonTests.write(sheet, "sky-columns-\(theme.rawValue)-\(light.rawValue)", scale: 1)
     }
 }

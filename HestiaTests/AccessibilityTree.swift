@@ -28,4 +28,6 @@ struct AccessibilityTree {
         let views = (root as? UIView)?.subviews ?? []
         return [root] + (inside + views).flatMap(elements)
     }
+
+    static func labels(in root: NSObject) -> [String] { elements(in: root).compactMap(\.accessibilityLabel) }
 }

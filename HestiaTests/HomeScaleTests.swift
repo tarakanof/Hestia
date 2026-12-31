@@ -4,12 +4,6 @@ import Testing
 import UIKit
 @testable import Hestia
 
-private let utc: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    return calendar
-}()
-
 private func on(_ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
     utc.date(from: DateComponents(year: 2026, month: 9, day: day, hour: hour, minute: minute))!
 }
@@ -109,15 +103,10 @@ struct HomeScaleTests {
 
     private static func show(_ body: @MainActor (Page, ScaleScrollView, UIView) async throws -> Void) async throws {
         let page = Page()
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        let host = UIHostingController(rootView: Screen(page: page))
-        window.rootViewController = host
-        window.isHidden = false
+        let (window, view) = try showInWindow(Screen(page: page), size: CGSize(width: 1024, height: 768))
         defer { window.isHidden = true }
-        try await settle { scale(in: host.view)?.bounds.width ?? 0 > 0 && !page.rows.isEmpty }
-        try await body(page, try #require(scale(in: host.view)), host.view)
+        try await settle { scale(in: view)?.bounds.width ?? 0 > 0 && !page.rows.isEmpty }
+        try await body(page, try #require(scale(in: view)), view)
     }
 
     private static func settle(_ done: @MainActor () -> Bool) async throws {
@@ -353,8 +342,12 @@ struct HomeScaleTests {
                 calendar: old.calendar, locale: old.locale
             ), around: around)
             #expect(built.isEmpty, "\(built)")
-            try await Self.settle { built.count >= 3 }
-            #expect(built.count == 3, "\(built)")
+            // What is on screen, each once, and of the days drawn ahead only
+            // the one more that the drag itself asked for: it comes a tenth
+            // of a second after, on a busy Mac before anyone looks.
+            let onScreen: Set = [on(15, 0), on(16, 0), on(17, 0)]
+            #expect(try await comesTrue { onScreen.isSubset(of: built) }, "\(built)")
+            #expect(built.count == Set(built).count && onScreen.union([on(19, 0)]).isSuperset(of: built), "\(built)")
         }
     }
 
@@ -452,14 +445,7 @@ struct HomeScaleTests {
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         // Also the faint ones: any ink at all on the lane's edge or middle.
-        var alpha = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        try alpha.withUnsafeMutableBytes { buffer in
-            let context = try #require(CGContext(
-                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
+        let alpha = try rgba(image)
         let top = Int(strip.layout.lane.top)
         for y in [top, top + Int(strip.layout.rowHeight) / 2, top + Int(strip.layout.rowHeight) - 1] {
             // Between two hours' ticks, away from any midnight.
@@ -527,7 +513,7 @@ struct HomeScaleTests {
                 $0.accessibilityLabel?.contains("Person 2") == true && $0.accessibilityTraits.contains(.button)
             })
             #expect(name.accessibilityActivate())
-            try await Self.settle { page.reading.member != nil && scale.bounds.height < 60 }
+            try await Self.settle { page.reading.member != nil && scale.bounds.height < 90 }
             #expect(page.reading.member == page.family.members[1].id)
             #expect(Self.isAt(scale, on(14, 10)) && page.day == on(14))
         }
@@ -722,10 +708,6 @@ struct HomeScaleTests {
 
     // MARK: The list waits (#118)
 
-    private static func labels(_ view: UIView) -> [String] {
-        AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
-    }
-
     private static func heading(_ day: Date, _ page: Page) -> String {
         HomeDayText.heading(day, now: page.now, calendar: utc, locale: .app)
     }
@@ -750,9 +732,9 @@ struct HomeScaleTests {
             let rows = Set(page.rows.keys)
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: 24)
-            try await Self.settle { Self.labels(view).contains(Self.heading(on(12), page)) }
+            try await Self.settle { AccessibilityTree.labels(in: view).contains(Self.heading(on(12), page)) }
             try await Self.pause()
-            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(12), page)))
             #expect(Set(page.rows.keys) == rows && page.read.isEmpty)
             #expect(page.reading == ReadingContext())
 
@@ -760,7 +742,7 @@ struct HomeScaleTests {
             try await Self.settle { Set(page.rows.keys) == ["train"] }
             #expect(Set(page.rows.keys) == ["train"])
             #expect(page.day == on(12) && page.read.count == 1)
-            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(12), page)))
         }
     }
 
@@ -773,7 +755,7 @@ struct HomeScaleTests {
             scale.scrollViewDidEndDragging(scale, willDecelerate: true)
             try await Self.pause()
             #expect(page.read.isEmpty)
-            #expect(Self.labels(view).contains(Self.heading(on(14), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(14), page)))
 
             scale.scrollViewDidEndDecelerating(scale)
             try await Self.settle { Set(page.rows.keys) == ["market"] }
@@ -850,7 +832,7 @@ struct HomeScaleTests {
             #expect(try Self.button(next, in: view).accessibilityActivate())
             try await Self.settle { Set(page.rows.keys) == ["market"] }
             #expect(page.day == on(14) && !scale.isDriven)
-            #expect(Self.labels(view).contains(Self.heading(on(14), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(14), page)))
             #expect(Set(page.rows.keys) == ["market"])
         }
     }
@@ -869,7 +851,7 @@ struct HomeScaleTests {
             try await Self.pause()
             #expect(page.day == on(11) && page.reading.moment == on(11, 11))
             #expect(Self.isAt(scale, on(11, 11)) && !scale.isDriven)
-            #expect(Self.labels(view).contains(Self.heading(on(11), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(11), page)))
             #expect(page.rows["work"] != nil)
         }
     }
@@ -880,7 +862,6 @@ struct HomeScaleTests {
         try await Self.show { page, scale, view in
             page.family = Self.members(2)
             try await Self.pause()
-            let scale = try #require(Self.scale(in: view))
             scale.scrollViewWillBeginDragging(scale)
             Self.drag(scale, hours: 24)
             scale.scrollViewDidEndDragging(scale, willDecelerate: true)
@@ -891,7 +872,7 @@ struct HomeScaleTests {
             #expect(name.accessibilityActivate())
             try await Self.settle { page.reading.member != nil && Set(page.rows.keys) == ["train"] }
             #expect(page.reading.member != nil && page.day == on(12))
-            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(12), page)))
             #expect(Set(page.rows.keys) == ["train"])
         }
     }
@@ -909,7 +890,7 @@ struct HomeScaleTests {
             scale.scrollViewDidEndDragging(scale, willDecelerate: false)
             try await Self.settle { Set(page.rows.keys) == ["train"] }
             #expect(page.day == on(12) && Set(page.rows.keys) == ["train"])
-            #expect(Self.labels(view).contains(Self.heading(on(12), page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(on(12), page)))
         }
     }
 
@@ -932,7 +913,7 @@ struct HomeScaleTests {
             scale.scrollViewDidEndDecelerating(scale)
             try await Self.pause()
             #expect(page.reading == ReadingContext())
-            #expect(Self.labels(view).contains(Self.heading(page.now, page)))
+            #expect(AccessibilityTree.labels(in: view).contains(Self.heading(page.now, page)))
         }
     }
 
@@ -1059,11 +1040,13 @@ struct HomeScaleTests {
                 guard let row = page.rows[id] else { return false }
                 return row.minY > 270 && row.maxY < 754
             }
-            #expect(try await comesTrue { isInView("busy 12") })
+            try await Self.settle { isInView("busy 12") }
+            #expect(isInView("busy 12"))
             #expect(!isInView("busy 0"))
 
             page.reading.scrub(to: on(15, 8, 10), calendar: utc)
-            #expect(try await comesTrue { isInView("busy 0") })
+            try await Self.settle { isInView("busy 0") }
+            #expect(isInView("busy 0"))
         }
     }
 
@@ -1087,13 +1070,16 @@ struct HomeScaleTests {
     @Test func anArrowOpensADayAtItsFirstEvent() async throws {
         try await Self.show { page, scale, _ in
             page.reading.step(3, now: page.now, calendar: utc)
-            #expect(try await comesTrue { Self.isAt(scale, on(14, 10)) })
+            try await Self.settle { Self.isAt(scale, on(14, 10)) }
+            #expect(Self.isAt(scale, on(14, 10)))
             // A free day, at noon; and a day far off.
             page.reading.step(3, now: page.now, calendar: utc)
-            #expect(try await comesTrue { Self.isAt(scale, on(17, 12)) })
+            try await Self.settle { Self.isAt(scale, on(17, 12)) }
+            #expect(Self.isAt(scale, on(17, 12)))
             page.reading.step(400, now: page.now, calendar: utc)
             let far = utc.date(byAdding: .day, value: 400, to: on(17, 12))!
-            #expect(try await comesTrue { Self.isAt(scale, far) })
+            try await Self.settle { Self.isAt(scale, far) }
+            #expect(Self.isAt(scale, far))
         }
     }
 

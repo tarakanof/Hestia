@@ -63,8 +63,7 @@ struct WeatherPeriodTests {
 
     /// By the wall clock, on a day of 25 hours too.
     @Test func thePartsKeepTheirHoursWhenTheClocksChange() throws {
-        var belgrade = Calendar(identifier: .gregorian)
-        belgrade.timeZone = try #require(TimeZone(identifier: "Europe/Belgrade"))
+        let belgrade = zoned("Europe/Belgrade")
         let now = try #require(belgrade.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 1)))
         let hours = (0..<40).map { HourForecast(date: now.addingTimeInterval(Double($0) * 3600), temperature: 9, condition: .clear) }
         let parts = periods(report(hours: hours, fetchedAt: now), now: now, calendar: belgrade)

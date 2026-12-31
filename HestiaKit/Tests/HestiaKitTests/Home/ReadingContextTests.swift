@@ -2,12 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func zoned(_ zone: String = "UTC") -> Calendar {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: zone)!
-    return calendar
-}
-
 private let gmt = zoned()
 
 private func at(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0, in calendar: Calendar = gmt) -> Date {

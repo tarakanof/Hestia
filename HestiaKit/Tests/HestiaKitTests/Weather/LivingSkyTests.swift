@@ -2,6 +2,10 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
+private func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
+    HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
+}
+
 /// Living sky's handle (#154): what stands in the sky at an instant and how
 /// high, and the 24-hour ring. The clock is 14:35 on 2026-12-08 UTC.
 struct LivingSkyTests {
@@ -112,9 +116,6 @@ struct LivingSkyTests {
     }
 
     @Test func aBarIsNamedByItsAmountAndElseByItsChance() {
-        func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
-            HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
-        }
         #expect(WeatherChart.rainFigure(hour(1.2, 0.8)) == .millimetres(1.2))
         #expect(WeatherChart.rainFigure(hour(1.2, nil)) == .millimetres(1.2))
         #expect(WeatherChart.rainFigure(hour(nil, 0.8)) == .chance(0.8))
@@ -126,9 +127,6 @@ struct LivingSkyTests {
     }
 
     @Test func aSpellIsNamedEvenWhenNothingInItCanBeMeasured() {
-        func hour(_ amount: Double?, _ chance: Double?) -> HourForecast {
-            HourForecast(date: at(14), temperature: 1, condition: .rain, precipitationChance: chance, precipitationAmount: amount)
-        }
         #expect(WeatherChart.peakFigure([hour(0, 0.6), hour(0.05, 0.8)]) == .chance(0.8))
         #expect(WeatherChart.peakFigure([hour(0, 0.9), hour(0.4, 0.5), hour(1.2, nil)]) == .millimetres(1.2))
         #expect(WeatherChart.peakFigure([hour(0, 0), hour(nil, nil)]) == nil && WeatherChart.peakFigure([]) == nil)
@@ -156,8 +154,7 @@ struct LivingSkyTests {
 
     /// On the days the clocks change the hours are still where the clock has them.
     @Test func theRingKeepsToTheClockWhenItChanges() throws {
-        var berlin = Calendar(identifier: .gregorian)
-        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let berlin = zoned("Europe/Berlin")
         for (month, dayOfMonth) in [(3, 29), (10, 25)] {
             let start = try #require(berlin.date(from: DateComponents(year: 2026, month: month, day: dayOfMonth)))
             let end = try #require(berlin.date(byAdding: .day, value: 1, to: start))
@@ -170,8 +167,7 @@ struct LivingSkyTests {
     }
 
     @Test func anArcIsAsLongAsTheClockSays() throws {
-        var berlin = Calendar(identifier: .gregorian)
-        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let berlin = zoned("Europe/Berlin")
         func at(_ month: Int, _ day: Int, _ hour: Int) throws -> Date {
             try #require(berlin.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
         }

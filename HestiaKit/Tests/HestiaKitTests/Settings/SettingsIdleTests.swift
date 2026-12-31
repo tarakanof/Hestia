@@ -5,6 +5,10 @@ import Testing
 struct SettingsIdleTests {
     private let opened = Date(timeIntervalSince1970: 1_000_000)
 
+    @Test func openingItStartsTheFiveMinutes() {
+        #expect(SettingsIdle(openedAt: opened).decide(now: opened + 200) == .keepAwake)
+    }
+
     @Test func closesAfterFiveMinutesWithNothingDone() {
         var idle = SettingsIdle(openedAt: opened)
         idle.activity(at: opened + 60)

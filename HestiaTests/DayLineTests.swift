@@ -131,16 +131,12 @@ struct DayLineTests {
     func aDragRedrawsNeitherTheGraphNorASkyItHasSeen(theme: Theme) async throws {
         let timeline = Self.timeline()
         let touch = DayLineTouch()
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: Self.size)
-        let host = UIHostingController(
-            rootView: DayLine(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
+        let (window, view) = try showInWindow(
+            DayLine(timeline: timeline, age: .fresh, calendar: .current, touch: touch)
                 .environment(\.weatherLook, WeatherLook(theme))
-                .frame(width: Self.size.width, height: Self.size.height).ignoresSafeArea()
+                .frame(width: Self.size.width, height: Self.size.height).ignoresSafeArea(),
+            size: Self.size
         )
-        window.rootViewController = host
-        window.isHidden = false
         defer { window.isHidden = true }
         #expect(try await comesTrue { touch.store.drawn > 0 })
         try await Task.sleep(nanoseconds: 500_000_000)
@@ -155,8 +151,8 @@ struct DayLineTests {
         func drag(_ xs: some Sequence<CGFloat>) async throws {
             for x in xs {
                 touch.move(to: x, layout: layout, timeline: timeline, day: day)
-                host.view.setNeedsLayout()
-                host.view.layoutIfNeeded()
+                view.setNeedsLayout()
+                view.layoutIfNeeded()
                 try await Task.sleep(nanoseconds: 8_000_000)
             }
         }
@@ -256,14 +252,9 @@ struct DayLineTests {
     // MARK: Paper and Dial (#147)
 
     private static func picture(_ theme: Theme) throws -> CGImage {
-        // Settings of its own: a hand run of this simulator may have saved
-        // another weather screen in the app's.
-        let scratch = "hestia.tests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: scratch))
-        defer { defaults.removePersistentDomain(forName: scratch) }
         let weather = WeatherModel(
             makeSource: { _, _ in SampleWeather() }, isSignedIn: { false },
-            settingsStore: DefaultsWeatherSettings(defaults: defaults), cache: Cached()
+            settingsStore: MemorySettings(), cache: MemoryCache(SampleWeather.report(now: Date(), hours: 150))
         )
         let renderer = ImageRenderer(content: ThemedWeather(theme: theme, weather: weather, fixedNow: now, close: {})
             .environment(\.headerMotion, .snapshot).frame(width: size.width, height: size.height))
@@ -303,11 +294,4 @@ struct DayLineTests {
         }
         #expect(bytes <= 32_000_000, "\(bytes)")
     }
-}
-
-/// The sample report, at hand before anything is read.
-private struct Cached: WeatherCache {
-    func load() -> WeatherReport? { SampleWeather.report(now: Date(), hours: 150) }
-    func save(_ report: WeatherReport) {}
-    func clear() {}
 }

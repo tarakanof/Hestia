@@ -194,8 +194,7 @@ struct SeasonTests {
     }
 
     @Test func theSpritesMoveOnlyWhileTheyMay() throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.isHidden = false
         defer { window.isHidden = true }
         let view = SpritesView(frame: CGRect(x: 0, y: 0, width: Self.width, height: 192))
@@ -253,9 +252,9 @@ struct SeasonTests {
         #expect(try bytes(scene, .all) != bytes(bare, .all))
     }
 
-    private static func write(_ view: some View, _ name: String) throws {
+    static func write(_ view: some View, _ name: String, scale: CGFloat = 2) throws {
         let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
+        renderer.scale = scale
         let url = try #require(Pictures.folder).appendingPathComponent("\(name).png")
         try #require(renderer.uiImage?.pngData()).write(to: url)
     }
@@ -286,8 +285,7 @@ struct SeasonTests {
     /// The layers Core Animation moves, a moment into their ways, where the
     /// drawn picture has them.
     @Test func theSceneMoves() async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         let looks: [Look] = [.summer, .autumn, .winterSnow]
         window.rootViewController = UIHostingController(rootView: VStack(spacing: 4) {
             ForEach(looks, id: \.self) { look in
@@ -321,17 +319,7 @@ struct SeasonTests {
     /// The pictures of the heaviest scenes at 2×, for the PR; a ceiling, so
     /// that nobody adds megabytes unseen.
     @Test func thePicturesFitTheWallIPad() {
-        // Each picture is drawn once: many scenes share them.
-        var drawn: [HeaderArt.Part: Int] = [:]
-        func bytes(_ part: HeaderArt.Part) -> Int {
-            if let known = drawn[part] { return known }
-            let size = HeaderArt.draw(part, height: 192, scale: 2).map { $0.image.bytesPerRow * $0.image.height } ?? 0
-            drawn[part] = size
-            return size
-        }
-        func megabytes(_ parts: [HeaderArt.Part]) -> Double {
-            Double(Set(parts).reduce(0) { $0 + bytes($1) }) / 1_048_576
-        }
+        var sizes = PartSizes(height: 192)
         var heaviest: [WeatherEffects: (Double, String)] = [:]
         for look in Look.allCases {
             for condition in WeatherCondition.allCases {
@@ -339,7 +327,7 @@ struct SeasonTests {
                     var scene = HeaderSceneryTests.scene(light, condition, wind: 15)
                     scene.landscape = Self.scene(look, light, speed: 15).landscape
                     for effects in WeatherEffects.allCases {
-                        let size = megabytes(scene.shown(with: effects).parts)
+                        let size = sizes.megabytes(scene.shown(with: effects).parts)
                         if size > heaviest[effects]?.0 ?? 0 { heaviest[effects] = (size, "\(look) \(condition) \(light)") }
                     }
                 }

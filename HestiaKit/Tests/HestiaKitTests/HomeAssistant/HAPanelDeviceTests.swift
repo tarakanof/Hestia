@@ -14,8 +14,7 @@ private final class FakeHA: HTTPTransport, @unchecked Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         lock.withLock { requests.append(request) }
         let (status, body) = try (route ?? FakeHA.standard)(request, self)
-        let http = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
-        return (Data(body.utf8), http)
+        return response(status, body)
     }
 
     func nextWebhookID() -> String {
@@ -57,14 +56,6 @@ private final class FakeHA: HTTPTransport, @unchecked Sendable {
     func reset() {
         lock.withLock { requests = [] }
     }
-}
-
-private final class Credentials: HACredentialStore, @unchecked Sendable {
-    var saved: HACredentials?
-    init(_ saved: HACredentials?) { self.saved = saved }
-    func load() throws -> HACredentials? { saved }
-    func save(_ credentials: HACredentials) throws { saved = credentials }
-    func clear() throws { saved = nil }
 }
 
 private final class Registrations: HARegistrationStore, @unchecked Sendable {
@@ -110,13 +101,16 @@ private struct Rig {
     let ha = FakeHA()
     let clock = Clock()
     let registrations = Registrations()
-    let credentials: Credentials
-    let statuses = StatusLog()
+    let credentials: MemoryStore
+    let statuses = Recorded<HAPanelDevice.Status>()
     let session: HASession
     let device: HAPanelDevice
 
-    init(signedIn: Bool = true, registration: HARegistration? = nil) {
-        credentials = Credentials(signedIn ? HACredentials(
+    init(
+        signedIn: Bool = true, registration: HARegistration? = nil,
+        sleep: (@Sendable (TimeInterval) async throws -> Void)? = nil
+    ) {
+        credentials = MemoryStore(signedIn ? HACredentials(
             server: home, refreshToken: "r1", accessToken: "a1", expiresAt: Date(timeIntervalSince1970: 9_999_999_999)
         ) : nil)
         registrations.saved = registration
@@ -125,19 +119,12 @@ private struct Rig {
         let statuses = statuses
         device = HAPanelDevice(
             session: session, transport: ha, store: registrations, info: info,
-            now: { clock.now }, sleep: { try clock.sleep($0) }, onStatus: { statuses.append($0) }
+            now: { clock.now }, sleep: sleep ?? { try clock.sleep($0) }, onStatus: { statuses.append($0) }
         )
     }
 }
 
-private final class StatusLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var items: [HAPanelDevice.Status] = []
-    func append(_ status: HAPanelDevice.Status) { lock.withLock { items.append(status) } }
-    var all: [HAPanelDevice.Status] { lock.withLock { items } }
-}
-
-@Suite struct HAMobileAppTests {
+struct HAMobileAppTests {
     @Test func registrationBodyDescribesThePanelWithoutEncryption() {
         let body = HAMobileApp.registrationBody(info)
         #expect(body["device_id"] == "dev1")
@@ -151,11 +138,10 @@ private final class StatusLog: @unchecked Sendable {
     }
 
     @Test func readsTheWebhookID() throws {
-        let http = HTTPURLResponse(url: home.url, statusCode: 201, httpVersion: nil, headerFields: nil)!
-        let made = try HAMobileApp.registration(
-            from: Data(#"{"webhook_id":"abc_123-x","cloudhook_url":"https://hooks.nabu.casa/x","remote_ui_url":null,"secret":null}"#.utf8),
-            response: http, server: home
+        let (data, http) = response(
+            201, #"{"webhook_id":"abc_123-x","cloudhook_url":"https://hooks.nabu.casa/x","remote_ui_url":null,"secret":null}"#
         )
+        let made = try HAMobileApp.registration(from: data, response: http, server: home)
         #expect(made == HARegistration(server: home, webhookID: "abc_123-x"))
     }
 
@@ -192,7 +178,7 @@ private final class StatusLog: @unchecked Sendable {
     }
 }
 
-@Suite struct HAPanelSensorsTests {
+struct HAPanelSensorsTests {
     @Test func registersFourSensorsWithTheirClassesAndStates() {
         let messages = HAPanelSensors.registrations(ambient)
         #expect(messages.map { $0["type"] } == Array(repeating: "register_sensor", count: 4))
@@ -236,7 +222,7 @@ private final class StatusLog: @unchecked Sendable {
     }
 }
 
-@Suite struct HAPanelDeviceTests {
+struct HAPanelDeviceTests {
     @Test func registersThenRegistersTheSensors() async throws {
         let rig = Rig()
         await rig.device.report(ambient)
@@ -399,9 +385,8 @@ private final class StatusLog: @unchecked Sendable {
 
     @Test func unreachableHAIsRetriedWithAGrowingDelay() async throws {
         let rig = Rig()
-        let failures = Counter()
         rig.ha.route = { request, ha in
-            if failures.next() <= 3 { throw URLError(.cannotConnectToHost) }
+            if ha.requests.count <= 3 { throw URLError(.cannotConnectToHost) }
             return try FakeHA.standard(request, ha)
         }
         await rig.device.report(ambient)
@@ -482,18 +467,18 @@ private final class StatusLog: @unchecked Sendable {
     }
 
     @Test func resendWakesARetryWait() async throws {
-        let rig = Rig()
-        let down = Flag(true)
-        rig.ha.route = { request, ha in
-            if down.value { throw URLError(.notConnectedToInternet) }
-            return try FakeHA.standard(request, ha)
-        }
-        rig.clock.limit = 1
+        let waits = Recorded<TimeInterval>()
+        let rig = Rig(sleep: { seconds in
+            waits.append(seconds)
+            // Only the retry wait holds. Left to run out, it ends the retries.
+            guard waits.all.count == 1 else { return }
+            try await Task.sleep(nanoseconds: 3_000_000_000)
+            throw CancellationError()
+        })
+        rig.ha.route = { _, _ in throw URLError(.notConnectedToInternet) }
         await rig.device.report(ambient)
-        await rig.device.idle()
-        #expect(await rig.device.status == .problem(.unreachable))
-        down.value = false
-        rig.clock.limit = 20
+        try await eventually { await rig.device.status == .problem(.unreachable) }
+        rig.ha.route = nil
         await rig.device.resend()
         await rig.device.idle()
         #expect(await rig.device.status == .reporting)
@@ -522,15 +507,7 @@ private final class StatusLog: @unchecked Sendable {
 }
 
 /// The push channel wired to the device and the session as in the app.
-@Suite struct HAPushChannelTests {
-    private func eventually(_ condition: () async -> Bool) async throws {
-        for _ in 0..<400 {
-            if await condition() { return }
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
-        Issue.record("condition never held")
-    }
-
+struct HAPushChannelTests {
     private func webhooks(_ socket: FakeHAServer) -> [JSONValue] {
         socket.all.flatMap(\.sentMessages)
             .filter { $0["type"] == "mobile_app/push_notification_channel" }
@@ -540,22 +517,22 @@ private final class StatusLog: @unchecked Sendable {
     @Test func followsThePanelToItsNewWebhook() async throws {
         let ha = FakeHA()
         let session = HASession(
-            store: Credentials(HACredentials(server: home, refreshToken: "r", accessToken: "a1", expiresAt: .distantFuture)),
+            store: MemoryStore(HACredentials(server: home, refreshToken: "r", accessToken: "a1", expiresAt: .distantFuture)),
             transport: ha
         )
         let registrations = Registrations()
         registrations.saved = HARegistration(server: home, webhookID: "deleted")
-        let box = ListenerBox()
+        let box = Locked<HAPushListener?>(nil)
         let device = HAPanelDevice(
             session: session, transport: ha, store: registrations, info: info, sleep: { _ in },
-            onRegistered: { Task { await box.listener?.registrationChanged() } }
+            onRegistered: { Task { await box.value?.registrationChanged() } }
         )
         let socket = FakeHAServer()
         let listener = HAPushListener(
             device: device, session: session, connector: socket,
             sleep: { _ in try await Task.sleep(nanoseconds: 1_000_000) }
         )
-        box.listener = listener
+        box.value = listener
         let running = Task { await listener.run { _ in } }
         defer { running.cancel() }
         try await eventually { webhooks(socket) == ["deleted"] }
@@ -576,52 +553,26 @@ private final class StatusLog: @unchecked Sendable {
         let other = HAServer("http://192.168.1.99:8123")!
         let ha = FakeHA()
         let session = HASession(
-            store: Credentials(HACredentials(server: other, refreshToken: "r", accessToken: "a1", expiresAt: .distantFuture)),
+            store: MemoryStore(HACredentials(server: other, refreshToken: "r", accessToken: "a1", expiresAt: .distantFuture)),
             transport: ha
         )
         let registrations = Registrations()
         registrations.saved = HARegistration(server: home, webhookID: "old")
         let device = HAPanelDevice(session: session, transport: ha, store: registrations, info: info)
         let socket = FakeHAServer()
-        let tries = Counter()
+        let tries = Recorded<TimeInterval>()
         let listener = HAPushListener(
             device: device, session: session, connector: socket,
-            sleep: { _ in
-                _ = tries.next()
+            sleep: { seconds in
+                tries.append(seconds)
                 try await Task.sleep(nanoseconds: 1_000_000)
             }
         )
 
         let running = Task { await listener.run { _ in } }
         defer { running.cancel() }
-        try await eventually { tries.current > 2 || !socket.all.flatMap(\.sentMessages).isEmpty }
+        try await eventually { tries.all.count > 2 || !socket.all.flatMap(\.sentMessages).isEmpty }
 
         #expect(socket.all.flatMap(\.sentMessages).isEmpty)
-    }
-}
-
-private final class ListenerBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: HAPushListener?
-    var listener: HAPushListener? {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
-    }
-}
-
-private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-    func next() -> Int { lock.withLock { count += 1; return count } }
-    var current: Int { lock.withLock { count } }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: Bool
-    init(_ value: Bool) { stored = value }
-    var value: Bool {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
     }
 }

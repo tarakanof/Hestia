@@ -5,7 +5,7 @@ import Testing
 private let dasha = FamilyMember(
     id: UUID(uuidString: "00000000-0000-0000-0000-00000000000D")!,
     name: "Даша", color: 2, picture: .emoji("🦊"),
-    calendars: ["calendar.dasha"], toDoList: "todo.dasha", layout: .bigAndSimple
+    calendars: ["calendar.dasha"], toDoList: "todo.dasha", layout: .bigAndSimple, person: "person.dasha"
 )
 private let mum = FamilyMember(
     id: UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!,
@@ -15,7 +15,7 @@ private let mum = FamilyMember(
 private let family = Family(members: [dasha, mum], sharedCalendars: ["calendar.semia", "calendar.dom"])
 
 private func event(_ id: String, on calendarID: String, hour: Int = 10, day: Int = 0) -> CalendarEvent {
-    let start = Calendar.gmt.date(byAdding: .hour, value: day * 24 + hour, to: today)!
+    let start = utc.date(byAdding: .hour, value: day * 24 + hour, to: today)!
     return CalendarEvent(
         id: id, title: id, start: start, end: start.addingTimeInterval(3600), isAllDay: false,
         calendarID: calendarID, calendarTitle: calendarID, color: EventColor(red: 0, green: 0, blue: 0)
@@ -23,14 +23,6 @@ private func event(_ id: String, on calendarID: String, hour: Int = 10, day: Int
 }
 
 private let today = Date(timeIntervalSince1970: 1_797_206_400)  // 2026-12-14 00:00 UTC
-
-private extension Calendar {
-    static var gmt: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }
-}
 
 private let events = [
     event("lesson", on: "calendar.dasha"),
@@ -86,7 +78,7 @@ struct OwnedOnlyTests {
         var standard = dasha
         standard.layout = .standard
 
-        let days = PersonAgenda.days(events, member: standard, family: family, now: today, calendar: .gmt)
+        let days = PersonAgenda.days(events, member: standard, family: family, now: today, calendar: utc)
 
         #expect(days[0].timed.map(\.id) == ["lesson"])
     }
@@ -206,6 +198,8 @@ struct FamilyValidationTests {
         #expect(decoded.members[0].layout == .standard)
         #expect(decoded.members[0].picture == FamilyMember.Picture.default)
         #expect(decoded.members[0].calendars.isEmpty)
+        #expect(decoded.members[0].person == nil)
+        #expect(decoded.timetables.isEmpty)
         #expect(decoded.sharedCalendars.isEmpty)
     }
 
@@ -220,7 +214,7 @@ struct FamilyValidationTests {
 }
 
 struct PersonAgendaTests {
-    private let now = Calendar.gmt.date(byAdding: .hour, value: 12, to: today)!
+    private let now = utc.date(byAdding: .hour, value: 12, to: today)!
 
     private var personEvents: [CalendarEvent] { [
         event("morning", on: "calendar.dasha", hour: 8),
@@ -235,7 +229,7 @@ struct PersonAgendaTests {
         var standard = dasha
         standard.layout = .standard
 
-        let days = PersonAgenda.days(personEvents, member: standard, family: family, now: now, calendar: .gmt)
+        let days = PersonAgenda.days(personEvents, member: standard, family: family, now: now, calendar: utc)
 
         #expect(days.count == PersonAgenda.dayCount(for: .standard))
         #expect(days[0].day == today)
@@ -245,7 +239,7 @@ struct PersonAgendaTests {
     }
 
     @Test func bigAndSimpleShowsFewerDaysOnlyTheirOwnAndNothingAlreadyOver() {
-        let days = PersonAgenda.days(personEvents, member: dasha, family: family, now: now, calendar: .gmt)
+        let days = PersonAgenda.days(personEvents, member: dasha, family: family, now: now, calendar: utc)
 
         #expect(days.count == PersonAgenda.dayCount(for: .bigAndSimple))
         #expect(days[0].timed.map(\.event.id) == ["lesson"])
@@ -253,7 +247,7 @@ struct PersonAgendaTests {
     }
 
     @Test func theRangeCoversTheDaysShown() {
-        let range = PersonAgenda.range(for: .standard, now: now, calendar: .gmt)
+        let range = PersonAgenda.range(for: .standard, now: now, calendar: utc)
 
         #expect(range.start == today)
         #expect(range.duration == Double(PersonAgenda.dayCount(for: .standard)) * 86400)

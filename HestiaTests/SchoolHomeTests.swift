@@ -19,15 +19,10 @@ struct SchoolHomeTests {
     private static func hosted(
         _ view: some View, _ size: CGSize, _ body: (UIView) async throws -> Void
     ) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(rootView: view)
-        window.rootViewController = host
-        window.isHidden = false
+        let (window, hosted) = try showInWindow(view, size: size)
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 300_000_000)
-        try await body(host.view)
+        try await body(hosted)
     }
 
     @Test func theNextSchoolDayIsReadWholeAndOpens() async throws {
@@ -161,7 +156,7 @@ struct SchoolHomeTests {
         let found = Rows()
         let home = GlanceScreen(
             calendar: model, weather: WeatherModel.live(session: SampleHomeAssistant.session()), family: family,
-            people: PeopleModel(link: SamplePeopleLink()), toDo: ToDoModel(link: NoToDoLists(), onSignedOut: {}),
+            people: PeopleModel(link: SamplePeopleLink()), toDo: ToDoModel(link: NoLists(), onSignedOut: {}),
             reading: .constant(reading)
         )
         .onPreferenceChange(HomeRowFrames.self) { found.ids = Set($0.keys) }
@@ -173,8 +168,6 @@ struct SchoolHomeTests {
     }
 
     @Test func aWeekIsNamedByItsMondayAndFriday() {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
         func week(_ year: Int, _ month: Int, _ day: Int, _ locale: String = "en_US") -> String {
             let date = utc.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
             let now = utc.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 12))!
@@ -195,12 +188,6 @@ private final class Rows {
     var cards: [UUID: SchoolDayFrame] = [:]
 }
 
-private struct NoToDoLists: HAToDoLink {
-    func toDoLists() async throws -> [HAToDoList] { [] }
-    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
-    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
-}
-
 extension SchoolHomeTests {
     @Test func everyoneCanCompareTheDayWithoutChangingTheAgenda() async throws {
         let tree = try AccessibilityTree()
@@ -208,7 +195,7 @@ extension SchoolHomeTests {
         var picks = 0
         try await Self.hosted(Self.everyone { picks += 1 }, CGSize(width: 1024, height: 768)) { view in
             @MainActor func rows() -> [String] {
-                Self.labels(in: view).filter { $0.contains("Dentist") || $0.contains("Lunch with Anna") }
+                AccessibilityTree.labels(in: view).filter { $0.contains("Dentist") || $0.contains("Lunch with Anna") }
             }
             let before = rows()
             #expect(!before.isEmpty)
@@ -238,7 +225,7 @@ extension SchoolHomeTests {
             #expect(compare.accessibilityActivate())
             #expect(try await comesTrue { Self.cardIsOpen(in: view) })
             #expect(try await comesTrue(within: 3) {
-                Self.labels(in: view).contains { $0.contains("Water under the sink") }
+                AccessibilityTree.labels(in: view).contains { $0.contains("Water under the sink") }
             })
         }
     }
@@ -251,10 +238,6 @@ extension SchoolHomeTests {
             calendar: .current, family: FamilySample.family, countdowns: [], tapMember: { _ in picked() },
             messages: messages
         )
-    }
-
-    private static func labels(in view: UIView) -> [String] {
-        AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
     }
 
     private static func element(_ key: String.LocalizationValue, in view: UIView) -> NSObject? {

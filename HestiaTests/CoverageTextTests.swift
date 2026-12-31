@@ -5,19 +5,13 @@ import Testing
 
 /// What the screens say when plans may be missing (#111).
 struct CoverageTextTests {
-    private let calendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        return calendar
-    }()
-
     private func at(_ hour: Int, day: Int = 8) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+        utc.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
     }
 
     private func line(_ parts: [ScheduleCoverage.Part], isOff: Bool = false) -> String? {
         CoverageText.line(
-            ScheduleCoverage(parts: parts, isOff: isOff), now: at(16), calendar: calendar, locale: Locale(identifier: "en_GB")
+            ScheduleCoverage(parts: parts, isOff: isOff), now: at(16), calendar: utc, locale: Locale(identifier: "en_GB")
         )
     }
 
