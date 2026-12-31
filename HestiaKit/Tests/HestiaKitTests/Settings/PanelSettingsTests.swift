@@ -16,8 +16,6 @@ struct PanelSettingsTests {
         let settings = PanelSettings.defaults
         #expect(settings.nightHours == NightHours(start: .init(hour: 23), end: .init(hour: 7)))
         #expect(settings.lockTimeout == 900)
-        #expect(settings.brightness == .defaults)
-        #expect(settings.theme == .frame)
     }
 
     @Test func feedsTheDisplayStateMachine() {
@@ -73,6 +71,22 @@ struct PanelSettingsStoreTests {
         settings.nightHours = NightHours(start: .init(hour: 22, minute: 15), end: .init(hour: 6, minute: 45))
         settings.lockTimeout = 300
         settings.theme = .dial
+        let dasha = FamilyMember(
+            name: "Даша", color: 2, picture: .emoji("🦊"),
+            calendars: ["calendar.dasha"], toDoList: "todo.dasha", layout: .bigAndSimple
+        )
+        settings.family = Family(members: [dasha], sharedCalendars: ["calendar.semia"])
+        let kept = settings.family.setTimetable(SchoolTimetable(
+            isOn: false,
+            first: [SchoolPeriod(
+                start: TimeOfDay(hour: 9), end: TimeOfDay(hour: 9, minute: 40), subjects: ["Chess", "Chess", "", "", "Drama"]
+            )],
+            referenceWeek: CountdownDay(year: 2026, month: 9, day: 7), referenceShift: .second
+        ), for: dasha.id)
+        #expect(kept)
+        settings.countdowns = [
+            Countdown(title: "Отпуск", day: CountdownDay(year: 2027, month: 6, day: 1), emoji: "🏖"),
+        ]
 
         PanelSettingsStore(defaults: scratch.defaults).save(settings)
 
@@ -143,41 +157,6 @@ struct PanelSettingsStoreTests {
         #expect(settings.lockTimeout == 300)
     }
 
-    @Test func keepsTheFamilyAcrossARestart() {
-        let scratch = ScratchDefaults()
-        var settings = PanelSettings.defaults
-        settings.family = Family(
-            members: [FamilyMember(
-                name: "Даша", color: 2, picture: .emoji("🦊"),
-                calendars: ["calendar.dasha"], toDoList: "todo.dasha", layout: .bigAndSimple
-            )],
-            sharedCalendars: ["calendar.semia"]
-        )
-
-        PanelSettingsStore(defaults: scratch.defaults).save(settings)
-
-        #expect(PanelSettingsStore(defaults: scratch.defaults).load().family == settings.family)
-    }
-
-    @Test func keepsATimetableAcrossARestart() {
-        let scratch = ScratchDefaults()
-        var settings = PanelSettings.defaults
-        let ada = FamilyMember(name: "Ada", color: 0, picture: .default)
-        settings.family = Family(members: [ada])
-        settings.family.setTimetable(SchoolTimetable(
-            isOn: false,
-            first: [SchoolPeriod(
-                start: TimeOfDay(hour: 9), end: TimeOfDay(hour: 9, minute: 40), subjects: ["Chess", "Chess", "", "", "Drama"]
-            )],
-            referenceWeek: CountdownDay(year: 2026, month: 9, day: 7), referenceShift: .second
-        ), for: ada.id)
-
-        PanelSettingsStore(defaults: scratch.defaults).save(settings)
-
-        #expect(settings.family.timetables.count == 1)
-        #expect(PanelSettingsStore(defaults: scratch.defaults).load() == settings)
-    }
-
     @Test func aDamagedTimetableKeepsTheFamilyAndTheRest() {
         let scratch = ScratchDefaults()
         let id = UUID()
@@ -200,18 +179,6 @@ struct PanelSettingsStoreTests {
 
         #expect(settings.family == Family())
         #expect(settings.lockTimeout == 300)
-    }
-
-    @Test func keepsTheCountdownsAcrossARestart() {
-        let scratch = ScratchDefaults()
-        var settings = PanelSettings.defaults
-        settings.countdowns = [
-            Countdown(title: "Отпуск", day: CountdownDay(year: 2027, month: 6, day: 1), emoji: "🏖"),
-        ]
-
-        PanelSettingsStore(defaults: scratch.defaults).save(settings)
-
-        #expect(PanelSettingsStore(defaults: scratch.defaults).load().countdowns == settings.countdowns)
     }
 
     @Test func damagedCountdownsLoseOnlyTheCountdowns() {

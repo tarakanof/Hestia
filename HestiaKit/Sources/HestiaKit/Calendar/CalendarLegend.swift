@@ -13,7 +13,7 @@ public enum CalendarLegend {
     /// of its first event. Calendars without a name are left out.
     public static func entries(_ events: [CalendarEvent], in range: DateInterval) -> [Entry] {
         var colors: [String: EventColor] = [:]
-        for event in events where !event.calendarTitle.isEmpty && event.overlaps(range) && colors[event.calendarTitle] == nil {
+        for event in events where !event.calendarTitle.isEmpty && event.falls(in: range) && colors[event.calendarTitle] == nil {
             colors[event.calendarTitle] = event.color
         }
         return colors.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }

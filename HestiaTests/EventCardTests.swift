@@ -90,22 +90,8 @@ struct EventCardTests {
         ])
         #expect(shown.owner(of: event) == "Robin J.")
     }
-}
 
-/// A stack's card (#86): each row's hours, and what stays of it when events go.
-struct StackCardTests {
-    private static let locale = Locale(identifier: "en_GB")
-
-    private static var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        calendar.locale = locale
-        return calendar
-    }
-
-    private static func date(_ day: Int, _ hour: Int = 0) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
-    }
+    // MARK: A stack's card (#86): each row's hours, and what stays of it when events go
 
     private static func event(_ id: String, _ start: Date, _ end: Date) -> CalendarEvent {
         CalendarEvent(

@@ -22,15 +22,9 @@ struct SettingsSnapshotTests {
         // The whole page at once, to check what is below the fold.
         let height: CGFloat = name.hasSuffix("-full") ? 1500 : 768
         let size = CGSize(width: 1024, height: height)
-        // As in `ThemeSnapshotTests`: the language chosen in Settings.
-        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
-        // Kept: every snapshot of such a run has the same language, and
-        // resetting would change it under one that is still waiting.
-        if chosen != .system { AppText.use(chosen) }
+        let chosen = Pictures.language()
         let view = try await Self.screen(name)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
+        let window = try testWindow(size: size)
         window.overrideUserInterfaceStyle = .light
         window.rootViewController = UIHostingController(rootView: view.appLanguage(chosen))
         window.isHidden = false
@@ -42,10 +36,7 @@ struct SettingsSnapshotTests {
         let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        if let folder = Pictures.folder {
-            let language = chosen == .system ? Locale.current.language.languageCode?.identifier ?? "en" : "app-\(chosen.rawValue)"
-            try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
-        }
+        try Pictures.save(image, name, in: chosen)
     }
 
     /// Made up: a double lesson, a gap, a free day, and another order after New Year.
@@ -81,7 +72,8 @@ struct SettingsSnapshotTests {
         switch name {
         case "settings-pin": return AnyView(SettingsScreen(context: context))
         case "settings-pin-wrong":
-            SettingsSample.unlock(context.lock)
+            context.lock.submit("1234")
+            context.lock.submit("1234")
             context.lock.relock()
             context.lock.submit("9999")
             return AnyView(SettingsScreen(context: context))
@@ -101,7 +93,7 @@ struct SettingsSnapshotTests {
         case "settings-weather-warnings-full":
             let read = MeteoAlarmReading(messages: [:], dropped: 1)
             let weather = WeatherModel(
-                makeSource: { _, _ in SampleWeather() }, isSignedIn: { false }, settingsStore: NoWeatherSettings(), cache: NoWeatherCache(),
+                makeSource: { _, _ in SampleWeather() }, isSignedIn: { false }, settingsStore: MemorySettings(), cache: MemoryCache(),
                 makeWarnings: { WarningsModel(choice: $0.warnings, area: $0.area, read: { _, _ in read }, cache: NoWarningsCache()) }
             )
             await weather.warn(.orangeAndRed, area: .southWest)
@@ -126,7 +118,9 @@ struct SettingsSnapshotTests {
 /// (signed out, it would search the real network).
 @MainActor
 enum SettingsSample {
-    static func context(timetable: SchoolTimetable? = nil, weather: WeatherModel? = nil) async throws -> SettingsContext {
+    static func context(
+        timetable: SchoolTimetable? = nil, weather: WeatherModel? = nil, onActivity: @escaping () -> Void = {}
+    ) async throws -> SettingsContext {
         let defaults = try #require(UserDefaults(suiteName: "settings-snapshots"))
         defaults.removePersistentDomain(forName: "settings-snapshots")
         // The language model reads the run's language; an empty store would reset it.
@@ -144,32 +138,16 @@ enum SettingsSample {
         let sources = CalendarSources(defaults: defaults, session: session)
         _ = sources.select(for: homeAssistant.status, in: sources.makeModel())
         return SettingsContext(
-            lock: SettingsLock(store: PinVault(), attempts: NoAttempts()),
+            lock: SettingsLock(store: PinVault(), attempts: Attempts()),
             language: LanguageModel(defaults: defaults), panel: panel,
             presence: PresenceModel(camera: FakeCamera(fallback: "nobody"), permission: FakeCameraPermission(), defaults: defaults),
             homeAssistant: homeAssistant,
             buttons: HAButtonsModel(link: SampleEntities(), store: SampleButtons()),
             dashboard: HADashboardModel(grant: { _, _ in throw CancellationError() }),
-            toDo: ToDoModel(link: NoToDo(), onSignedOut: {}), people: PeopleModel(link: SamplePeopleLink()),
-            weather: weather ?? WeatherModel.live(session: session), calendarSources: sources
+            toDo: ToDoModel(link: NoLists(), onSignedOut: {}), people: PeopleModel(link: SamplePeopleLink()),
+            weather: weather ?? WeatherModel.live(session: session), calendarSources: sources, onActivity: onActivity
         )
     }
-
-    static func unlock(_ lock: SettingsLock) {
-        lock.submit("1234")
-        lock.submit("1234")
-    }
-}
-
-private struct NoWeatherSettings: WeatherSettingsStore {
-    func load() -> WeatherSettings { WeatherSettings() }
-    func save(_ settings: WeatherSettings) {}
-}
-
-private struct NoWeatherCache: WeatherCache {
-    func load() -> WeatherReport? { nil }
-    func save(_ report: WeatherReport) {}
-    func clear() {}
 }
 
 private struct SampleButtons: HAButtonStore {
@@ -185,15 +163,4 @@ private struct SampleEntities: HAEntityLink {
     func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> { AsyncStream { $0.finish() } }
     func callService(_ call: HAServiceCall) async throws {}
     func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
-}
-
-private final class NoAttempts: PinAttemptStore {
-    func load() -> PinGuard? { nil }
-    func save(_ guardian: PinGuard) {}
-}
-
-private struct NoToDo: HAToDoLink {
-    func toDoLists() async throws -> [HAToDoList] { [] }
-    func subscribeToDo(_ list: String) async -> AsyncStream<HAToDoFeed> { AsyncStream { $0.finish() } }
-    func setToDo(_ uid: String, in list: String, to status: HAToDoItem.Status) async throws {}
 }

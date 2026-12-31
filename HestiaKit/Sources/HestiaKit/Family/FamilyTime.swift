@@ -64,7 +64,7 @@ extension AgendaDay {
             guard event.school == nil else { continue }
             for member in family.members where member.calendars.contains(event.calendarID) {
                 let owner = member.id
-                if let walk = school[owner], event.overlaps(walk) { result.insert(event.id) }
+                if let walk = school[owner], event.falls(in: walk) { result.insert(event.id) }
                 if let previous = latest[owner] {
                     if event.start < max(previous.end, previous.start.addingTimeInterval(60)) {
                         result.insert(previous.id)

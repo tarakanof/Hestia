@@ -2,12 +2,6 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private func zoned(_ zone: String = "UTC") -> Calendar {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: zone)!
-    return calendar
-}
-
 private let gmt = zoned()
 /// Clocks go forward on 29 March 2026 at 2:00 and back on 25 October at 3:00.
 private let belgrade = zoned("Europe/Belgrade")
@@ -106,8 +100,7 @@ struct HomeForecastTrackTests {
     /// Hourly at first and every sixth hour later: each entry reaches by its
     /// own neighbours, and the later ones are still named.
     @Test func aForecastThatThinsOutKeepsNamingItsEntries() {
-        let head = report(from: on(12, 22), count: 6)
-        var thinning = head
+        var thinning = report(from: on(12, 22), count: 6)
         thinning.hours += [8, 14, 20].map {
             HourForecast(date: on(12, 22, $0), temperature: 4, condition: .cloudy)
         }

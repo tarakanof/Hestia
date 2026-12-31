@@ -3,53 +3,6 @@ import HestiaKit
 import Testing
 @testable import Hestia
 
-/// Plays Home Assistant's side of the link: the test pushes feed updates.
-private actor FakeLink: HAEntityLink {
-    private(set) var subscribed: [[String]] = []
-    /// Every subscription's feed, oldest first.
-    private var feeds: [AsyncStream<HAEntityFeed>.Continuation] = []
-    private var catalog: Result<[HAEntityState], HALinkError> = .success([])
-
-    private(set) var catalogReads = 0
-    /// While held, `states()` doesn't answer.
-    private var held = false
-
-    /// Like the real link, a cancelled request ends as an unreachable one.
-    func states() async throws -> [HAEntityState] {
-        catalogReads += 1
-        while held {
-            if Task.isCancelled { throw HALinkError.unreachable }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return try catalog.get()
-    }
-    func hold(_ on: Bool) { held = on }
-    func areas() async throws -> HAAreas { HAAreas(all: [], byEntity: [:]) }
-    func callService(_ call: HAServiceCall) async throws {}
-
-    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
-        subscribed.append(entityIDs)
-        let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
-        feeds.append(continuation)
-        return stream
-    }
-
-    /// To the newest subscription, or to the one at `index`.
-    func push(_ update: HAEntityFeed, to index: Int? = nil) {
-        (index.map { feeds[$0] } ?? feeds.last)?.yield(update)
-    }
-    func set(catalog: Result<[HAEntityState], HALinkError>) { self.catalog = catalog }
-}
-
-@MainActor
-private func eventually(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<5000 {
-        if await condition() { return }
-        try? await Task.sleep(nanoseconds: 2_000_000)
-    }
-    Issue.record("condition never held")
-}
-
 private let anna = FamilyMember(name: "Anna", color: 1, picture: .default, person: "person.anna")
 private let boris = FamilyMember(name: "Boris", color: 2, picture: .default, person: "person.boris")
 private let vera = FamilyMember(name: "Vera", color: 3, picture: .default)
@@ -61,7 +14,7 @@ private func person(_ id: String, _ state: String, name: String? = nil) -> HAEnt
 
 @MainActor
 struct PeopleModelTests {
-    private let link = FakeLink()
+    private let link = FakeEntityLink()
 
     @Test func followsTheLinkedPersonsAndShowsWhereTheyAre() async {
         let model = PeopleModel(link: link)

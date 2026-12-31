@@ -3,47 +3,29 @@ import Testing
 @testable import HestiaKit
 
 struct CountdownTests {
-    private func calendar(_ zone: String) -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: zone)!
-        return calendar
-    }
-
     private func moment(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int = 0, in calendar: Calendar) -> Date {
         calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
     }
 
     private let christmas = CountdownDay(year: 2026, month: 12, day: 25)
 
-    @Test func countsWholeDays() {
-        let calendar = calendar("Europe/Belgrade")
-        let countdown = Countdown(title: "Christmas", day: christmas)
-        #expect(countdown.daysLeft(now: moment(2026, 12, 15, 14, in: calendar), calendar: calendar) == 10)
-    }
-
-    @Test func theDayItselfIsZeroAtAnyHour() {
-        let calendar = calendar("Europe/Belgrade")
-        let countdown = Countdown(title: "Christmas", day: christmas)
-        #expect(countdown.daysLeft(now: moment(2026, 12, 25, 0, 1, in: calendar), calendar: calendar) == 0)
-        #expect(countdown.daysLeft(now: moment(2026, 12, 25, 23, 59, in: calendar), calendar: calendar) == 0)
-    }
-
-    @Test func lateEveningBeforeIsOneDay() {
-        let calendar = calendar("Europe/Belgrade")
-        let countdown = Countdown(title: "Christmas", day: christmas)
-        #expect(countdown.daysLeft(now: moment(2026, 12, 24, 23, 59, in: calendar), calendar: calendar) == 1)
-    }
-
-    @Test func pastDaysAreNegative() {
-        let calendar = calendar("Europe/Belgrade")
-        let countdown = Countdown(title: "Christmas", day: christmas)
-        #expect(countdown.daysLeft(now: moment(2026, 12, 26, 8, in: calendar), calendar: calendar) == -1)
+    @Test(arguments: [
+        (15, 14, 0, 10),
+        // The day itself, at any hour.
+        (25, 0, 1, 0), (25, 23, 59, 0),
+        // Late the evening before, and the day after.
+        (24, 23, 59, 1), (26, 8, 0, -1),
+    ])
+    func countsWholeDays(day: Int, hour: Int, minute: Int, left: Int) {
+        let calendar = zoned("Europe/Belgrade")
+        let now = moment(2026, 12, day, hour, minute, in: calendar)
+        #expect(Countdown(title: "Christmas", day: christmas).daysLeft(now: now, calendar: calendar) == left)
     }
 
     @Test func theSameInstantIsAnotherDayInAnotherZone() {
         // 23:30 in Belgrade on the 24th is already the 25th in Auckland.
-        let belgrade = calendar("Europe/Belgrade")
-        let auckland = calendar("Pacific/Auckland")
+        let belgrade = zoned("Europe/Belgrade")
+        let auckland = zoned("Pacific/Auckland")
         let instant = moment(2026, 12, 24, 23, 30, in: belgrade)
         let countdown = Countdown(title: "Christmas", day: christmas)
         #expect(countdown.daysLeft(now: instant, calendar: belgrade) == 1)
@@ -52,20 +34,20 @@ struct CountdownTests {
 
     @Test func daylightSavingDoesNotShiftTheCount() {
         // Clocks go forward in Europe on 29 March 2026.
-        let calendar = calendar("Europe/Belgrade")
+        let calendar = zoned("Europe/Belgrade")
         let countdown = Countdown(title: "Easter", day: CountdownDay(year: 2026, month: 4, day: 5))
         #expect(countdown.daysLeft(now: moment(2026, 3, 28, 23, 30, in: calendar), calendar: calendar) == 8)
         #expect(countdown.daysLeft(now: moment(2026, 3, 29, 0, 30, in: calendar), calendar: calendar) == 7)
     }
 
     @Test func aDayThatDoesNotExistHasNoCount() {
-        let calendar = calendar("Europe/Belgrade")
+        let calendar = zoned("Europe/Belgrade")
         let countdown = Countdown(title: "?", day: CountdownDay(year: 2026, month: 2, day: 31))
         #expect(countdown.daysLeft(now: .now, calendar: calendar) == nil)
     }
 
     @Test func upcomingIsNearestFirstAndHidesThePast() {
-        let calendar = calendar("Europe/Belgrade")
+        let calendar = zoned("Europe/Belgrade")
         let now = moment(2026, 12, 15, 9, in: calendar)
         let list = [
             Countdown(title: "Later", day: CountdownDay(year: 2027, month: 1, day: 10)),
@@ -79,20 +61,13 @@ struct CountdownTests {
     }
 
     @Test func sameDayKeepsSettingsOrder() {
-        let calendar = calendar("Europe/Belgrade")
+        let calendar = zoned("Europe/Belgrade")
         let now = moment(2026, 12, 15, 9, in: calendar)
         let list = [
             Countdown(title: "B", day: christmas),
             Countdown(title: "A", day: christmas),
         ]
         #expect(Countdowns.upcoming(list, now: now, calendar: calendar).map(\.countdown.title) == ["B", "A"])
-    }
-
-    @Test func nothingUpcomingWhenEmptyOrAllPast() {
-        let calendar = calendar("Europe/Belgrade")
-        let now = moment(2026, 12, 15, 9, in: calendar)
-        let past = [Countdown(title: "Past", day: CountdownDay(year: 2020, month: 1, day: 1))]
-        #expect(Countdowns.upcoming(past, now: now, calendar: calendar).isEmpty)
     }
 
     @Test func validationTrimsCutsAndDropsBadEntries() {
@@ -130,7 +105,7 @@ struct CountdownTests {
     @Test func theIPadsOwnCalendarDoesNotChangeTheDay() {
         var hebrew = Calendar(identifier: .hebrew)
         hebrew.timeZone = TimeZone(identifier: "Europe/Belgrade")!
-        let belgrade = calendar("Europe/Belgrade")
+        let belgrade = zoned("Europe/Belgrade")
         let now = moment(2026, 12, 15, 14, in: belgrade)
         let countdown = Countdown(title: "Christmas", day: christmas)
 

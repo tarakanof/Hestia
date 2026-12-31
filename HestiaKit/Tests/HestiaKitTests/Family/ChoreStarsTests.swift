@@ -5,11 +5,7 @@ import Testing
 /// Stars toward a goal (#65): Home Assistant banks each day's ticked chores at
 /// 04:00; the panel adds today's ticks on top.
 struct ChoreStarsTests {
-    private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
-        return calendar
-    }
+    private let calendar = zoned("Europe/Berlin")
 
     private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!

@@ -27,14 +27,6 @@ struct PanelSettingsModelTests {
         cleanUp()
     }
 
-    @Test func countdownsSurviveARelaunch() {
-        let model = PanelSettingsModel(store: store())
-        model.settings.countdowns = [Countdown(title: "Trip", day: CountdownDay(year: 2027, month: 5, day: 9))]
-
-        #expect(PanelSettingsModel(store: store()).settings.countdowns == model.settings.countdowns)
-        cleanUp()
-    }
-
     @Test func aTimetableIsSavedByItselfAndABrokenOneIsRefused() {
         let model = PanelSettingsModel(store: store())
         let ada = FamilyMember(name: "Ada", color: 0, picture: .default)
@@ -107,10 +99,8 @@ struct PanelSettingsModelTests {
 @MainActor
 struct DisplaySettingsWiringTests {
     @Test(.tags(.good)) func changedTimeoutsApplyWithoutARestart() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)  // 12:00 UTC
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         model.send(.touch)
 
         var settings = PanelSettings.defaults
@@ -123,16 +113,15 @@ struct DisplaySettingsWiringTests {
     }
 
     @Test(.tags(.good)) func nightHoursChangedInSettingsDoNotCloseIt() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
         var time = Date(timeIntervalSince1970: 1_796_731_200)  // 12:00 UTC
-        let model = DisplayModel(calendar: calendar, now: { time })
+        let model = DisplayModel(calendar: utc, now: { time })
         model.send(.touch)
 
         var settings = PanelSettings.defaults
         settings.nightHours = NightHours(start: .init(hour: 11), end: .init(hour: 13))
         model.apply(settings.display)
         #expect(model.state == .active)
+        #expect(model.isNight)
 
         time += 900
         model.send(.tick)

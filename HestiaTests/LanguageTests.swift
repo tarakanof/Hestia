@@ -130,9 +130,7 @@ private final class HostedScreen {
     }
 
     init(model: LanguageModel, @ViewBuilder content: @escaping () -> some View) throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        window = try testWindow(size: CGSize(width: 1024, height: 768))
         window.overrideUserInterfaceStyle = .light
         window.rootViewController = UIHostingController(rootView: Host(model: model, content: content))
         window.isHidden = false

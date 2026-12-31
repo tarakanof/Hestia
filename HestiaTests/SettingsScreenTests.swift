@@ -155,13 +155,7 @@ struct SettingsScreenTests {
     /// The keyboard is another window, whose taps Hestia never sees.
     @Test func typingCountsAsUsingSettings() async throws {
         var activity = 0
-        let sample = try await SettingsSample.context()
-        let context = SettingsContext(
-            lock: sample.lock, language: sample.language, panel: sample.panel, presence: sample.presence,
-            homeAssistant: sample.homeAssistant, buttons: sample.buttons, dashboard: sample.dashboard,
-            toDo: sample.toDo, people: sample.people, weather: sample.weather,
-            calendarSources: sample.calendarSources, onActivity: { activity += 1 }
-        )
+        let context = try await SettingsSample.context(onActivity: { activity += 1 })
         let window = try Self.window(SettingsScreen(context: context))
         defer { window.isHidden = true }
         NotificationCenter.default.post(name: UITextField.textDidChangeNotification, object: UITextField())
@@ -188,11 +182,7 @@ struct SettingsScreenTests {
     }
 
     private static func window(_ view: some View) throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
+        let (window, _) = try showInWindow(view, size: CGSize(width: 1024, height: 768))
         draw(window)
         return window
     }

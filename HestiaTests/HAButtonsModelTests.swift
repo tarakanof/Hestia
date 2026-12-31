@@ -4,60 +4,6 @@ import Testing
 import UIKit
 @testable import Hestia
 
-/// Plays Home Assistant's side of the link: the test pushes feed updates and
-/// sees the service calls.
-private actor FakeLink: HAEntityLink {
-    private(set) var subscribed: [[String]] = []
-    private(set) var calls: [HAServiceCall] = []
-    private var feed: AsyncStream<HAEntityFeed>.Continuation?
-    var catalog: Result<[HAEntityState], HALinkError> = .success([])
-    var callResult: HALinkError?
-
-    private(set) var catalogReads = 0
-
-    /// Like the real link, a cancelled request ends as an unreachable one.
-    func states() async throws -> [HAEntityState] {
-        catalogReads += 1
-        let answer = catalog
-        while held {
-            if Task.isCancelled { throw HALinkError.unreachable }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return try answer.get()
-    }
-
-    var house: Result<HAAreas, HALinkError> = .success(HAAreas(all: [], byEntity: [:]))
-    private(set) var areaReads = 0
-    /// While held, `areas()` and `states()` don't answer.
-    private var held = false
-
-    func areas() async throws -> HAAreas {
-        areaReads += 1
-        let answer = house
-        while held { try? await Task.sleep(nanoseconds: 2_000_000) }
-        return try answer.get()
-    }
-
-    func set(house: Result<HAAreas, HALinkError>) { self.house = house }
-    func hold(_ on: Bool) { held = on }
-
-    func subscribe(_ entityIDs: [String]) async -> AsyncStream<HAEntityFeed> {
-        subscribed.append(entityIDs)
-        let (stream, continuation) = AsyncStream<HAEntityFeed>.makeStream()
-        feed = continuation
-        return stream
-    }
-
-    func callService(_ call: HAServiceCall) async throws {
-        calls.append(call)
-        if let callResult { throw callResult }
-    }
-
-    func push(_ update: HAEntityFeed) { feed?.yield(update) }
-    func set(catalog: Result<[HAEntityState], HALinkError>) { self.catalog = catalog }
-    func failCalls(with problem: HALinkError) { callResult = problem }
-}
-
 private final class MemoryButtons: HAButtonStore {
     var ids: [String] = []
     func load() -> [String] { ids }
@@ -67,20 +13,21 @@ private final class MemoryButtons: HAButtonStore {
 private let kitchen = HAEntityState(entityID: "light.kitchen", state: "on", attributes: ["friendly_name": .string("Kitchen")])
 private let outside = HAEntityState(entityID: "sensor.outside", state: "4.5", attributes: ["unit_of_measurement": .string("°C")])
 
-/// Waits for the model to catch up with something pushed on another actor.
-@MainActor
-private func eventually(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<5000 {
-        if await condition() { return }
-        try? await Task.sleep(nanoseconds: 2_000_000)
-    }
-    Issue.record("condition never held")
-}
-
 @MainActor
 struct HAButtonsModelTests {
-    private let link = FakeLink()
+    private let link = FakeEntityLink()
     private let store = MemoryButtons()
+
+    /// A model with one button chosen, live; without a state HA doesn't have it.
+    private func liveModel(_ id: String, _ state: HAEntityState?) async -> (HAButtonsModel, Task<Void, Never>) {
+        store.ids = [id]
+        let model = HAButtonsModel(link: link, store: store)
+        let following = Task { await model.follow() }
+        await eventually { await !link.subscribed.isEmpty }
+        await link.push(.live(state.map { [id: $0] } ?? [:]))
+        await eventually { model.connection == .live }
+        return (model, following)
+    }
 
     @Test func followsTheChosenEntitiesAndGreysThemWhileOffline() async {
         store.ids = ["light.kitchen", "sensor.outside"]
@@ -101,24 +48,14 @@ struct HAButtonsModelTests {
     }
 
     @Test func aChosenEntityHANoLongerHasShowsAsMissing() async {
-        store.ids = ["light.gone"]
-        let model = HAButtonsModel(link: link, store: store)
-        let following = Task { await model.follow() }
-        await eventually { await !link.subscribed.isEmpty }
-        await link.push(.live([:]))
-        await eventually { model.connection == .live }
+        let (model, following) = await liveModel("light.gone", nil)
         #expect(model.buttons.map(\.entityID) == ["light.gone"])
         #expect(model.buttons.first?.state == nil)
         following.cancel()
     }
 
     @Test func aTapSendsTheEntitysServiceCall() async {
-        store.ids = ["light.kitchen"]
-        let model = HAButtonsModel(link: link, store: store)
-        let following = Task { await model.follow() }
-        await eventually { await !link.subscribed.isEmpty }
-        await link.push(.live(["light.kitchen": kitchen]))
-        await eventually { model.connection == .live }
+        let (model, following) = await liveModel("light.kitchen", kitchen)
 
         await model.tap("light.kitchen")
         #expect(await link.calls == [HAServiceCall(domain: "light", service: "toggle", entityID: "light.kitchen")])
@@ -128,12 +65,7 @@ struct HAButtonsModelTests {
     }
 
     @Test func aFailedTapSaysSo() async {
-        store.ids = ["light.kitchen"]
-        let model = HAButtonsModel(link: link, store: store)
-        let following = Task { await model.follow() }
-        await eventually { await !link.subscribed.isEmpty }
-        await link.push(.live(["light.kitchen": kitchen]))
-        await eventually { model.connection == .live }
+        let (model, following) = await liveModel("light.kitchen", kitchen)
         await link.failCalls(with: .offline)
 
         await model.tap("light.kitchen")
@@ -149,36 +81,23 @@ struct HAButtonsModelTests {
     }
 
     @Test func aDisplayOnlyEntityIgnoresTaps() async {
-        store.ids = ["sensor.outside"]
-        let model = HAButtonsModel(link: link, store: store)
-        let following = Task { await model.follow() }
-        await eventually { await !link.subscribed.isEmpty }
-        await link.push(.live(["sensor.outside": outside]))
-        await eventually { model.connection == .live }
+        let (model, following) = await liveModel("sensor.outside", outside)
 
         await model.tap("sensor.outside")
         #expect(await link.calls.isEmpty)
         following.cancel()
     }
 
-    @Test func saysSoWhenHAKeepsRefusingTheSignIn() async {
+    @Test(arguments: [
+        (HAEntityFeed.refused, HAButtonsModel.Connection.refused), (.signedOut, .signedOut),
+    ])
+    func aRefusedOrEndedSignInIsItsOwnState(update: HAEntityFeed, connection: HAButtonsModel.Connection) async {
         store.ids = ["light.kitchen"]
         let model = HAButtonsModel(link: link, store: store)
         let following = Task { await model.follow() }
         await eventually { await link.subscribed.count == 1 }
-
-        await link.push(.refused)
-        await eventually { model.connection == .refused }
-        following.cancel()
-    }
-
-    @Test func signedOutIsItsOwnState() async {
-        store.ids = ["light.kitchen"]
-        let model = HAButtonsModel(link: link, store: store)
-        let following = Task { await model.follow() }
-        await eventually { await !link.subscribed.isEmpty }
-        await link.push(.signedOut)
-        await eventually { model.connection == .signedOut }
+        await link.push(update)
+        await eventually { model.connection == connection }
         following.cancel()
     }
 

@@ -44,12 +44,10 @@ struct CalendarHeaderTests {
 /// The week title is ordered by the locale (#61).
 struct CalendarTitleTests {
     private static func title(_ locale: String, from start: DateComponents) throws -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let day = try #require(calendar.date(from: start))
+        let day = try #require(utc.date(from: start))
         let shown = CalendarShown(
             page: CalendarPage(mode: .week, anchor: day), now: day, events: [],
-            access: .granted, calendar: calendar, locale: Locale(identifier: locale))
+            access: .granted, calendar: utc, locale: Locale(identifier: locale))
         return shown.title
     }
 

@@ -15,14 +15,6 @@ private struct URLSessionTestTransport: HTTPTransport {
     }
 }
 
-private final class TokenStore: HACredentialStore, @unchecked Sendable {
-    let credentials: HACredentials?
-    init(_ credentials: HACredentials?) { self.credentials = credentials }
-    func load() throws -> HACredentials? { credentials }
-    func save(_ credentials: HACredentials) throws {}
-    func clear() throws {}
-}
-
 @Suite(.enabled(if: environment["HESTIA_HA_TEST_TOKEN"] != nil && environment["HESTIA_HA_TEST_URL"] != nil))
 struct HAWeatherLiveTests {
     private func source(_ entity: String?) -> HAWeatherSource {
@@ -30,7 +22,7 @@ struct HAWeatherLiveTests {
             server: HAServer(environment["HESTIA_HA_TEST_URL"]!)!, refreshToken: "unused",
             accessToken: environment["HESTIA_HA_TEST_TOKEN"]!, expiresAt: .distantFuture
         )
-        let session = HASession(store: TokenStore(credentials), transport: URLSessionTestTransport())
+        let session = HASession(store: MemoryStore(credentials), transport: URLSessionTestTransport())
         return HAWeatherSource(session: session, entity: entity)
     }
 

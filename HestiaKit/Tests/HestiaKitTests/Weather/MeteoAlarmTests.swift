@@ -245,11 +245,7 @@ struct MeteoAlarmTests {
 }
 
 struct WeatherWarningTests {
-    private let calendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Belgrade")!
-        return calendar
-    }()
+    private let calendar = zoned("Europe/Belgrade")
 
     private func at(_ day: Int, _ hour: Int, _ minute: Int = 0, _ second: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour, minute: minute, second: second))!

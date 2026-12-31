@@ -72,8 +72,7 @@ struct MemberTileTests {
     }
 
     @Test func theListsToFollowAreEveryMembersOnce() {
-        var sister = member("Sister", 4, list: "todo.semia")
-        sister.layout = .bigAndSimple
+        let sister = member("Sister", 4, list: "todo.semia", layout: .bigAndSimple)
         let family = Family(members: [mum, dad, dasha, sister])
         #expect(family.toDoLists == ["todo.semia", "todo.dasha"])
     }
@@ -81,8 +80,7 @@ struct MemberTileTests {
     /// Stars follow only the children's chore lists (#65): big & simple with
     /// a list, each once, in family order.
     @Test func theStarListsAreTheChildrensChoreLists() {
-        var sister = member("Sister", 4, list: "todo.semia")
-        sister.layout = .bigAndSimple
+        let sister = member("Sister", 4, list: "todo.semia", layout: .bigAndSimple)
         let twin = member("Twin", 5, list: "todo.dasha", layout: .bigAndSimple)
         #expect(Family(members: [mum, dad, dasha, sister, twin]).choreLists == ["todo.dasha", "todo.semia"])
         #expect(Family(members: [mum, dad]).choreLists.isEmpty)
@@ -98,11 +96,7 @@ struct MemberTileTests {
 
 /// When the next event is, in words a child reads (#78).
 struct ChildWhenTests {
-    private static var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
-        return calendar
-    }
+    private static let calendar = zoned("Europe/Berlin")
 
     /// 2026-12-15 14:35 in Berlin.
     private static let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 14, minute: 35))!

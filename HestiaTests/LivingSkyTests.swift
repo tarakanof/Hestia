@@ -252,15 +252,7 @@ extension LivingSkyTests {
     }
 
     private static func show(_ theme: Theme, _ timeline: WeatherTimeline, _ touch: LivingSkyTouch) throws -> (window: UIWindow, view: UIView) {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(
-            rootView: page(theme, timeline, touch)
-        )
-        window.rootViewController = host
-        window.isHidden = false
-        return (window, host.view)
+        try showInWindow(page(theme, timeline, touch), size: size)
     }
 
     /// The graph and the days stand still under a finger and in the day's play, and a look seen before isn't drawn again.
@@ -517,8 +509,7 @@ extension LivingSkyTests {
 
     @Test func aFingersGustIsFeltOnceAndCrossesOnce() async throws {
         let (touch, view) = (LivingSkyTouch(), SkyPushView(frame: CGRect(origin: .zero, size: Self.size)))
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.addSubview(view)
         window.isHidden = false
         defer { window.isHidden = true }

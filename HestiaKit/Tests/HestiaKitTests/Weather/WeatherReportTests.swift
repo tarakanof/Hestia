@@ -44,32 +44,23 @@ struct WeatherReportTests {
     }
 
     @Test func survivesACacheRoundTrip() throws {
+        let hour = HourForecast(
+            date: at(14), temperature: 6, condition: .cloudy, precipitationChance: 0.6, precipitationAmount: 0.4,
+            feelsLike: 3, cloudCover: 0.9, wind: WeatherWind(speed: 6, gust: nil)
+        )
         let weather = WeatherReport(
-            now: WeatherNow(temperature: 6, condition: .partlyCloudy, feelsLike: 4, isDaylight: true),
-            hours: hours([.cloudy, .rain], chance: 0.6),
+            now: WeatherNow(
+                temperature: 6, condition: .partlyCloudy, feelsLike: 4, isDaylight: true,
+                cloudCover: 0.4, wind: WeatherWind(speed: 5, gust: 9, direction: 240)
+            ),
+            hours: [hour],
             days: [DayForecast(date: at(0), high: 9, low: 2, condition: .rain, precipitationChance: 0.8, sunrise: at(7, 21), sunset: at(16, 2))],
             provider: .homeAssistant,
             fetchedAt: at(14, 30),
-            attribution: WeatherAttribution(text: "Weather forecast from met.no")
+            attribution: WeatherAttribution(text: "Weather forecast from met.no"),
+            sun: WeatherSun(nextSunrise: at(7, 21, day: 1), nextSunset: at(16, 2)),
+            location: WeatherLocation(latitude: 51.48, longitude: 0)
         )
-
-        let data = try JSONEncoder().encode(weather)
-
-        #expect(try JSONDecoder().decode(WeatherReport.self, from: data) == weather)
-    }
-
-    @Test func keepsTheWindAndCloudsAcrossTheCache() throws {
-        var weather = report(hours: hours([.cloudy]))
-        weather.now.cloudCover = 0.4
-        weather.now.wind = WeatherWind(speed: 5, gust: 9, direction: 240)
-        weather = WeatherReport(
-            now: weather.now, hours: weather.hours, days: weather.days, provider: weather.provider,
-            fetchedAt: weather.fetchedAt, location: WeatherLocation(latitude: 51.48, longitude: 0)
-        )
-        weather.hours[0].cloudCover = 0.9
-        weather.hours[0].wind = WeatherWind(speed: 6, gust: nil)
-        weather.hours[0].feelsLike = 3
-        weather.sun = WeatherSun(nextSunrise: at(7, 21, day: 1), nextSunset: at(16, 2))
 
         let data = try JSONEncoder().encode(weather)
 

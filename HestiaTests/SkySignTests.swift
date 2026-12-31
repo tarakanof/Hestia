@@ -86,9 +86,7 @@ struct SkySignTests {
             HeaderScenery(scene: scene, height: size.height, showsCity: false, moonInset: 100, store: store, settle: 0.4)
                 .frame(width: size.width, height: size.height).ignoresSafeArea()
         }
-        let windowScene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: windowScene)
-        window.frame = CGRect(origin: .zero, size: size)
+        let window = try testWindow(size: size)
         let host = UIHostingController(rootView: view(night))
         window.rootViewController = host
         window.isHidden = false
@@ -165,14 +163,7 @@ struct SkySignTests {
         let image = try #require(WindsockArt.sheet(sock, ink: Self.ink, height: 39, scale: 2)).image
         let (wide, high) = (image.width / WindsockArt.columns, image.height / WindsockArt.rows)
         #expect(wide == 80 && high == 78)
-        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        try bytes.withUnsafeMutableBytes { buffer in
-            let context = try #require(CGContext(
-                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ))
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
+        let bytes = try rgba(image)
         // A blank picture would have nothing cut off.
         #expect(bytes.contains { $0 != 0 })
         var cut = Set<Int>()
@@ -185,8 +176,7 @@ struct SkySignTests {
     }
 
     @Test func itMovesOnlyWhileItMayAndIsDrawnOncePerWind() async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         window.isHidden = false
         defer { window.isHidden = true }
         let view = WindsockLayerView(frame: CGRect(x: 0, y: 0, width: 46, height: 32))

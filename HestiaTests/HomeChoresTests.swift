@@ -39,23 +39,14 @@ struct HomeChoresTests {
     private static func hosted(
         _ view: some View, _ size: CGSize, _ body: (UIView) async throws -> Void
     ) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(origin: .zero, size: size)
-        let host = UIHostingController(rootView: view.frame(width: size.width, height: size.height).ignoresSafeArea())
-        window.rootViewController = host
-        window.isHidden = false
+        let (window, hosted) = try showInWindow(view.frame(width: size.width, height: size.height).ignoresSafeArea(), size: size)
         defer { window.isHidden = true }
         try await Task.sleep(nanoseconds: 500_000_000)
-        try await body(host.view)
+        try await body(hosted)
     }
 
     private static func text(_ key: String.LocalizationValue) -> String {
         String(localized: key, bundle: .app, locale: .app)
-    }
-
-    private static func labels(_ view: UIView) -> [String] {
-        AccessibilityTree.elements(in: view).compactMap(\.accessibilityLabel)
     }
 
     /// Three ordinary chores show whole, above the next school day, with the
@@ -124,7 +115,7 @@ struct HomeChoresTests {
         let tree = try AccessibilityTree()
         defer { tree.close() }
         try await Self.hosted(Self.home(Self.list(Self.three), day: offset), Self.glance) { view in
-            let labels = Self.labels(view)
+            let labels = AccessibilityTree.labels(in: view)
             #expect(labels.contains { $0.contains(Self.text("Current week")) } == told, "\(labels)")
             #expect(labels.contains { $0.hasPrefix("Feed the cat") })
         }
@@ -140,7 +131,7 @@ struct HomeChoresTests {
             let finished = [HAToDoItem(uid: "9", summary: "Water the plants", status: .completed)]
             switcher.home = Self.home(Self.list(finished), member: FamilySample.dad)
             try await Task.sleep(nanoseconds: 50_000_000)
-            let labels = Self.labels(view)
+            let labels = AccessibilityTree.labels(in: view)
             #expect(!labels.contains { $0.hasPrefix("Feed the cat") }, "\(labels)")
             #expect(labels.contains { $0.hasPrefix("Water the plants") })
             #expect(!labels.contains(Self.text("All done!")))

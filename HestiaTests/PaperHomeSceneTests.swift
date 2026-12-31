@@ -107,14 +107,7 @@ struct PaperHomeSceneTests {
     func theLinesMeetTheirCopy(part: HeaderSketch.Part) throws {
         let image = try #require(HeaderArt.draw(.sketch(part), height: 192, scale: 1)).image
         let (width, height) = (image.width, image.height)
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        bytes.withUnsafeMutableBytes { buffer in
-            CGContext(
-                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
+        let bytes = try rgba(image)
         func alpha(_ x: Int) -> [Int] { (0..<height).map { Int(bytes[($0 * width + x) * 4 + 3]) } }
         func apart(_ a: Int, _ b: Int) -> Int { zip(alpha(a), alpha(b)).reduce(0) { $0 + abs($1.0 - $1.1) } }
         // The step over the edge is like any other.
@@ -165,13 +158,7 @@ struct PaperHomeSceneTests {
 
     /// The heaviest scene at 2×, for the PR, with a ceiling.
     @Test func thePicturesFitTheWallIPad() {
-        var drawn: [HeaderArt.Part: Int] = [:]
-        func bytes(_ part: HeaderArt.Part) -> Int {
-            if let known = drawn[part] { return known }
-            let size = HeaderArt.draw(part, height: Self.size.height, scale: 2).map { $0.image.bytesPerRow * $0.image.height } ?? 0
-            drawn[part] = size
-            return size
-        }
+        var sizes = PartSizes(height: Self.size.height)
         var heaviest: [WeatherEffects: (Double, String)] = [:]
         for look in SeasonTests.Look.allCases {
             for condition in WeatherCondition.allCases {
@@ -179,7 +166,7 @@ struct PaperHomeSceneTests {
                     var scene = Self.scene(light, condition, wind: 15)
                     scene.landscape = SeasonTests.scene(look, light, speed: 15).landscape
                     for effects in WeatherEffects.allCases {
-                        let size = Double(Set(scene.shown(with: effects).paperHomeParts).reduce(0) { $0 + bytes($1) }) / 1_048_576
+                        let size = sizes.megabytes(scene.shown(with: effects).paperHomeParts)
                         if size > heaviest[effects]?.0 ?? 0 { heaviest[effects] = (size, "\(look) \(condition) \(light)") }
                     }
                 }
@@ -193,8 +180,7 @@ struct PaperHomeSceneTests {
 
     /// Everything that moves does so on screen, and stands once Home is covered.
     @Test func itMovesOnlyWhileItMay() async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
+        let window = try testWindow()
         defer { window.isHidden = true }
         func show(_ motion: HeaderMotion, _ effects: WeatherEffects) -> AnyView {
             AnyView(HeaderScenery(scene: SeasonTests.scene(.autumn), height: Self.size.height, moonInset: 600, theme: .paper)
@@ -232,8 +218,7 @@ struct PaperHomeSceneTests {
     // MARK: Looked at
 
     private static func write(_ view: some View, _ name: String) throws {
-        let chosen = AppLanguage(code: ProcessInfo.processInfo.environment["HESTIA_APP_LANGUAGE"])
-        if chosen != .system { AppText.use(chosen) }
+        let chosen = Pictures.language()
         let renderer = ImageRenderer(content: view.appLanguage(chosen))
         renderer.scale = 2
         let folder = try #require(Pictures.folder)

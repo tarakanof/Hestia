@@ -2,11 +2,7 @@ import Foundation
 import Testing
 @testable import HestiaKit
 
-private let gmt: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
-    return calendar
-}()
+private let gmt = zoned()
 
 /// Tuesday 22 December 2026, unless another day of the month is named.
 private func on(_ hour: Int, _ minute: Int = 0, day: Int = 22) -> Date {
@@ -26,7 +22,6 @@ private let kid = FamilyMember(name: "Kid", color: 2, picture: .default)
 
 private func household() -> Family {
     var timetable = SchoolTimetable(referenceWeek: CountdownDay(year: 2026, month: 12, day: 21))
-    timetable.isOn = true
     let subjects = ["Chess", "Music", "Drama", "Pottery", "Botany"]
     timetable[.first] = [
         SchoolPeriod(start: TimeOfDay(hour: 9, minute: 0), end: TimeOfDay(hour: 9, minute: 40), subjects: subjects),
@@ -137,8 +132,7 @@ struct HomeLaneTests {
     /// An appointment during school is beside the school day, breaks included,
     /// and the lessons keep to the school day's row.
     @Test func anAppointmentInABreakIsNotLaidOverSchool() {
-        let family = household()
-        var withClinic = family
+        var withClinic = household()
         withClinic.members[2].calendars = ["kid"]
         let lane = timeline([event("clinic", "kid", on(9, 45), on(9, 55))], family: withClinic).lanes[2]
         let today = lane.bars.filter { gmt.isDate($0.start, inSameDayAs: on(12)) }

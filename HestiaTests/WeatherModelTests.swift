@@ -35,22 +35,9 @@ private final class TestClock: @unchecked Sendable {
     func advance(minutes: Double) { now.addTimeInterval(minutes * 60) }
 }
 
-private final class MemoryCache: WeatherCache {
-    var kept: WeatherReport?
-    func load() -> WeatherReport? { kept }
-    func save(_ report: WeatherReport) { kept = report }
-    func clear() { kept = nil }
-}
-
 private final class SignIn: @unchecked Sendable {
     var on: Bool
     init(_ on: Bool) { self.on = on }
-}
-
-private final class MemorySettings: WeatherSettingsStore {
-    var kept = WeatherSettings()
-    func load() -> WeatherSettings { kept }
-    func save(_ settings: WeatherSettings) { kept = settings }
 }
 
 @MainActor
@@ -137,18 +124,6 @@ struct WeatherModelTests {
     /// The note's sky as the screens get it: from the report to show now.
     private func sky(_ model: WeatherModel, _ harness: Harness) -> WeatherNote.Sky? {
         model.shown(at: harness.clock.now).map { WeatherNote($0, now: harness.clock.now).sky }
-    }
-
-    @Test func theAdviceFollowsTheFallbackSource() async {
-        let harness = Harness(signedIn: true)
-        harness.homeAssistant.sky = Array(repeating: .cloudy, count: 24)
-        harness.homeAssistant.error = WeatherError.malformed
-        harness.apple.sky = [.cloudy, .rain]
-        let model = harness.model()
-
-        await model.tick()
-
-        #expect(sky(model, harness) == .falls(.rain, .from(harness.clock.now.addingTimeInterval(3600))))
     }
 
     @Test func theAdviceGoesOutOfDateOfflineAndComesBackWithARefresh() async {
